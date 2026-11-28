@@ -67,8 +67,11 @@ const jsonResponse = (body: unknown): Response =>
     headers: { 'Content-Type': 'application/json' },
   });
 
+type FetchCall = readonly [input: RequestInfo | URL, init?: RequestInit];
+
 const mockFetch = () => {
-  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    void init;
     const url = String(input);
     if (url.endsWith('/api/v1/profiles/me/educations')) {
       return Promise.resolve(jsonResponse(EDUCATIONS));
@@ -151,10 +154,9 @@ describe('CandidateProfilePage (HS-02)', () => {
       await screen.findByText('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0'),
     ).toBeInTheDocument();
 
-    const putCalls = fetchMock.mock.calls.filter((call) => {
-      const init = call[1] as RequestInit | undefined;
-      return init?.method === 'PUT';
-    });
+    const putCalls = (fetchMock.mock.calls as readonly FetchCall[]).filter(
+      (call) => call[1]?.method === 'PUT',
+    );
     expect(putCalls).toHaveLength(0);
   });
 
@@ -180,12 +182,11 @@ describe('CandidateProfilePage (HS-02)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
 
     await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find((call) => {
-        const init = call[1] as RequestInit | undefined;
-        return init?.method === 'PUT';
-      });
+      const putCall = (fetchMock.mock.calls as readonly FetchCall[]).find(
+        (call) => call[1]?.method === 'PUT',
+      );
       expect(putCall).toBeDefined();
-      const body = JSON.parse(String((putCall?.[1] as RequestInit).body));
+      const body = JSON.parse(String(putCall?.[1]?.body));
       expect(body.phone).toBe('0912345678');
       expect(body.program).toBeUndefined();
       expect(body.classCode).toBeUndefined();
