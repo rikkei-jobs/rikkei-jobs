@@ -10,18 +10,18 @@ VALUES
     (2, 'Trần Thị Bình', '2003-08-25', 'FEMALE', '0912345678', 'candidate2@rikkeijobs.test', 'Đà Nẵng', 'Lập trình viên Frontend', 'Sinh viên kỹ sư phần mềm, tập trung vào React và TypeScript.', 'Kỹ sư phần mềm', 'KS25-CNTT2', 'K25', TRUE),
     (3, 'Lê Minh Châu', '2004-01-09', 'FEMALE', '0923456789', 'candidate3@rikkeijobs.test', 'Hồ Chí Minh', 'Lập trình viên Fullstack', 'Sinh viên kỹ sư phần mềm, quan tâm đến phát triển sản phẩm.', 'Kỹ sư phần mềm', 'KS25-CNTT1', 'K25', FALSE)
 ON CONFLICT (user_id) DO UPDATE SET
-    full_name = EXCLUDED.full_name,
-    dob = EXCLUDED.dob,
-    gender = EXCLUDED.gender,
-    phone = EXCLUDED.phone,
-    email = EXCLUDED.email,
-    address = EXCLUDED.address,
-    headline = EXCLUDED.headline,
-    summary = EXCLUDED.summary,
-    program = EXCLUDED.program,
-    class_code = EXCLUDED.class_code,
-    course_name = EXCLUDED.course_name,
-    is_public = EXCLUDED.is_public;
+    full_name = excluded.full_name,
+    dob = excluded.dob,
+    gender = excluded.gender,
+    phone = excluded.phone,
+    email = excluded.email,
+    address = excluded.address,
+    headline = excluded.headline,
+    summary = excluded.summary,
+    program = excluded.program,
+    class_code = excluded.class_code,
+    course_name = excluded.course_name,
+    is_public = excluded.is_public;
 
 INSERT INTO educations (user_id, school, major, from_date, to_date, gpa, note)
 SELECT *
