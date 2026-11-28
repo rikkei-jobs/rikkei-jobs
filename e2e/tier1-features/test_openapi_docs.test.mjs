@@ -46,6 +46,11 @@ const EXPECTED_OPERATIONS = new Map([
   ['/api/v1/profiles/me/self-skills', ['put']],
   ['/api/v1/files', ['post']],
   ['/api/v1/files/{id}', ['get']],
+  ['/api/v1/profiles/me/portfolio', ['get', 'post']],
+  ['/api/v1/profiles/me/portfolio/order', ['put']],
+  ['/api/v1/profiles/me/portfolio/{id}', ['put', 'delete']],
+  ['/api/v1/profiles/me/portfolio/{id}/media', ['post']],
+  ['/api/v1/profiles/{userId}/portfolio', ['get']],
   ['/api/v1/profiles/{userId}/skills', ['get']],
   ['/api/v1/target-positions', ['get']],
   ['/api/v1/me/target', ['get', 'put']],
@@ -266,7 +271,7 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
     const paths = backendApiRes.body.paths || {};
     const actualPathKeys = Object.keys(paths).sort();
     const expectedPathKeys = [...EXPECTED_OPERATIONS.keys()].sort();
-    assert.deepStrictEqual(actualPathKeys, expectedPathKeys, 'OpenAPI paths must match all 53 merged module endpoints');
+    assert.deepStrictEqual(actualPathKeys, expectedPathKeys, 'OpenAPI paths must match all 58 merged module endpoints');
 
     let totalOperations = 0;
     const rootSecurity = backendApiRes.body.security || [];
@@ -293,7 +298,7 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
       }
     }
 
-    assert.strictEqual(totalOperations, 61, `Expected 61 OpenAPI operations, got ${totalOperations}`);
+    assert.strictEqual(totalOperations, 68, `Expected 68 OpenAPI operations, got ${totalOperations}`);
 
     const getCompanyByIdOp = paths['/api/v1/companies/{id}']?.get;
     assert.ok(getCompanyByIdOp, 'GET /api/v1/companies/{id} must exist in OpenAPI');

@@ -355,7 +355,7 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    13,
+                    14,
                     migrationCount,
                     "Only schema migrations V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23 and V25 must be applied");
 
@@ -416,7 +416,7 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    13,
+                    14,
                     totalMigrations,
                     "Default profile must have exactly 13 schema migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25)");
 
