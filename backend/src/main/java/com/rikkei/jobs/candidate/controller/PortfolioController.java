@@ -141,6 +141,10 @@ public class PortfolioController {
                         description = "Dữ liệu không hợp lệ: VALIDATION_ERROR",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "403",
                         description =
                                 "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
@@ -173,6 +177,10 @@ public class PortfolioController {
                                                         implementation =
                                                                 PortfolioProjectResponse.class))),
                 @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "400",
                         description = "Dữ liệu không hợp lệ: VALIDATION_ERROR",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -196,6 +204,10 @@ public class PortfolioController {
             description = "Dự án thực tập IOC không thể xoá và trả 400 VALIDATION_ERROR.",
             responses = {
                 @ApiResponse(responseCode = "204", description = "Đã xoá dự án"),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "400",
                         description = "Dự án IOC không thể xoá: VALIDATION_ERROR",
@@ -232,6 +244,10 @@ public class PortfolioController {
                                                                                 PortfolioProjectResponse
                                                                                         .class)))),
                 @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "400",
                         description = "Danh sách thứ tự không hợp lệ: VALIDATION_ERROR",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -259,6 +275,10 @@ public class PortfolioController {
                                                 @Schema(
                                                         implementation =
                                                                 PortfolioProjectResponse.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "400",
                         description = "Tệp không phải ảnh hoặc đã đủ 6 ảnh: VALIDATION_ERROR",
