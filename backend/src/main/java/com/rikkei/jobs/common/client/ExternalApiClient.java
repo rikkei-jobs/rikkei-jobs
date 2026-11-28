@@ -362,6 +362,21 @@ public class ExternalApiClient {
         }
     }
 
+    /**
+     * Fetches LMS student identity fields via GET /lms/students/{lmsUserId}. Used by HS-02 to
+     * bootstrap a candidate profile with read-only program, class and course data.
+     */
+    public String getStudentProfile(String lmsUserId) {
+        if (lmsUserId == null || lmsUserId.isBlank()) {
+            throw new ValidationException("LMS User ID không được để trống");
+        }
+
+        String encodedLmsUserId =
+                URLEncoder.encode(lmsUserId.trim(), StandardCharsets.UTF_8).replace("+", "%20");
+
+        return executeRequest("GET", "/lms/students/" + encodedLmsUserId, null, null);
+    }
+
     public String getStudentInternships(String lmsUserId) {
         if (lmsUserId == null || lmsUserId.isBlank()) {
             throw new ValidationException("LMS User ID không được để trống");
