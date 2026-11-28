@@ -30,7 +30,7 @@ The system is partitioned into **7 business modules** plus the foundational **Id
 | Module | Backend Package | Frontend Feature | Domain Responsibility | Exclusively Owned Tables |
 |---|---|---|---|---|
 | **Identity & Access** | `identity` | `features/identity` | Authentication, RBAC roles, SSO verification, user accounts | `roles`, `users`, `used_sso_tickets` |
-| **Candidate Profile** | `candidate` | `features/candidate` | Competency profile, CV generation, portfolio, privacy settings | `skill_profiles`, `profile_evidences`, `candidate_cvs`, `portfolios` |
+| **Candidate Profile** | `candidate` | `features/candidate` | Competency profile, education, certificates, CV generation, portfolio, privacy settings | `candidate_profiles`, `educations`, `certificates`, `candidate_files`, `skill_profiles`, `profile_evidences`, `candidate_cvs`, `portfolios` |
 | **Company & Job** | `company`, `job` | `features/company`, `features/job` | Enterprise management, HR accounts, JD creation, JD approval | `companies`, `company_hr_profiles`, `job_descriptions`, `job_skills` |
 | **Internship IOC** | `internship` | `features/internship` | IOC internship sync from `lms-pm`, batch/topic tracking, accepted task scores (future allocation tables: `internship_batches`, `internship_members`) | `internships`, `internship_tasks` |
 | **Assessment** | `assessment` | `features/assessment` | Mentor evaluations, self-assessments, 20-skills catalogue | `skills`, `assessment_templates`, `assessment_forms`, `skill_badges` |

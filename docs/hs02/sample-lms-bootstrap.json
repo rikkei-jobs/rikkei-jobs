@@ -1,0 +1,12 @@
+{
+  "users": [
+    {
+      "lmsUserId": "lms-sv-001",
+      "email": "candidate1@rikkeijobs.test",
+      "fullName": "Nguyễn Văn An",
+      "program": "Kỹ sư phần mềm",
+      "classCode": "KS25-CNTT1",
+      "courseName": "K25"
+    }
+  ]
+}
