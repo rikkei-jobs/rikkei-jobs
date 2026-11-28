@@ -181,6 +181,12 @@ public class PortfolioController {
                         description = "Chưa xác thực tài khoản: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "400",
                         description = "Dữ liệu không hợp lệ: VALIDATION_ERROR",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -207,6 +213,12 @@ public class PortfolioController {
                 @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "400",
@@ -248,6 +260,12 @@ public class PortfolioController {
                         description = "Chưa xác thực tài khoản: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "400",
                         description = "Danh sách thứ tự không hợp lệ: VALIDATION_ERROR",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -278,6 +296,12 @@ public class PortfolioController {
                 @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "400",
