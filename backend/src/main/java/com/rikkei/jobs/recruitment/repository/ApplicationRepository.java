@@ -51,4 +51,6 @@ public interface ApplicationRepository
     Page<Application> findByJobIdAndStatus(Long jobId, ApplicationStatus status, Pageable pageable);
 
     Optional<Application> findByIdAndJobId(Long id, Long jobId);
+
+    boolean existsByIdAndUserId(Long id, Long userId);
 }

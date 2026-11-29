@@ -19,7 +19,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /** REST Controller for Mentor Evaluation management (Gate G4 & G5). */
 @SecurityScheme(
@@ -91,7 +97,11 @@ public class EvaluationController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "404",
-            description = "Mẫu phiếu hoặc ứng viên không tồn tại: NOT_FOUND",
+            description = "Mẫu phiếu, ứng viên hoặc nhiệm vụ đánh giá không tồn tại: NOT_FOUND",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "Đã tồn tại phiếu đánh giá cho nhiệm vụ này: CONFLICT",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @PreAuthorize("hasRole('MENTOR')")
     @PostMapping
@@ -105,7 +115,7 @@ public class EvaluationController {
     @Operation(
             summary = "Cập nhật phiếu đánh giá",
             description =
-                    "Mentor cập nhật nhận xét và điểm số của phiếu đánh giá khi đang ở trạng thái DRAFT",
+                    "Mentor cập nhật nhận xét và điểm số của phiếu đánh giá khi đang ở trạng thái DRAFT. Theo quy tắc D6: với mỗi phần tử có mặt trong scores, giá trị score nguyên (0-100) lưu điểm mới, còn score bằng null hoặc không truyền trường score sẽ xóa điểm về chưa chấm; các tiêu chí không liệt kê trong scores được giữ nguyên; comment và overallComment giữ nguyên giá trị cũ khi bằng null và xóa trắng khi là chuỗi rỗng. Khi gửi phiếu (POST /submit) vẫn yêu cầu chấm đủ 100% tiêu chí.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponse(responseCode = "200", description = "Cập nhật thành công")
     @ApiResponse(

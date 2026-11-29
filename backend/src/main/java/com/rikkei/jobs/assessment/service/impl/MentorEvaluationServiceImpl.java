@@ -1,24 +1,35 @@
 package com.rikkei.jobs.assessment.service.impl;
 
+import com.rikkei.jobs.assessment.dto.response.MentorCandidateSummaryResponse;
+import com.rikkei.jobs.assessment.dto.response.MentorCandidateSummaryResponse.MentorCandidateSkillSummary;
+import com.rikkei.jobs.assessment.dto.response.MentorCandidateSummaryResponse.MentorInternshipTaskSummary;
 import com.rikkei.jobs.assessment.dto.response.MentorEvaluationTaskResponse;
 import com.rikkei.jobs.assessment.dto.response.MentorEvaluationTaskStatus;
 import com.rikkei.jobs.assessment.dto.response.MentorEvaluationTasksResponse;
 import com.rikkei.jobs.assessment.model.Evaluation;
 import com.rikkei.jobs.assessment.model.EvaluationContext;
+import com.rikkei.jobs.assessment.model.EvaluationStatus;
 import com.rikkei.jobs.assessment.repository.EvaluationRepository;
 import com.rikkei.jobs.assessment.service.MentorEvaluationService;
-import com.rikkei.jobs.identity.model.User;
-import com.rikkei.jobs.identity.repository.UserRepository;
-import com.rikkei.jobs.internship.model.Internship;
-import com.rikkei.jobs.internship.repository.InternshipRepository;
-import com.rikkei.jobs.recruitment.model.Application;
-import com.rikkei.jobs.recruitment.model.InterviewRound;
-import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
-import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
-import jakarta.persistence.EntityNotFoundException;
-import java.util.*;
+import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
+import com.rikkei.jobs.candidate.service.CandidatePublicService;
+import com.rikkei.jobs.common.exception.ResourceNotFoundException;
+import com.rikkei.jobs.common.exception.ValidationException;
+import com.rikkei.jobs.identity.dto.UserSummaryDto;
+import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.internship.dto.MentorInternshipAssignmentDto;
+import com.rikkei.jobs.internship.dto.MentorInternshipTaskDto;
+import com.rikkei.jobs.internship.service.InternshipPublicService;
+import com.rikkei.jobs.recruitment.dto.MentorInterviewRoundDto;
+import com.rikkei.jobs.recruitment.service.RecruitmentPublicService;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,197 +37,283 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MentorEvaluationServiceImpl implements MentorEvaluationService {
 
-    private final InternshipRepository internshipRepository;
-    private final UserRepository userRepository;
+    private static final String TASK_NOT_FOUND_MESSAGE = "Không tìm thấy nhiệm vụ đánh giá";
+    private static final int MAX_BATCH_ID_LENGTH = 255;
+
+    private record InternshipTaskKey(Long userId, String batchId) {}
+
+    private record InterviewTaskKey(Long userId, Long roundId) {}
+
+    private final InternshipPublicService internshipPublicService;
+    private final RecruitmentPublicService recruitmentPublicService;
+    private final IdentityPublicService identityPublicService;
+    private final CandidatePublicService candidatePublicService;
     private final EvaluationRepository evaluationRepository;
-    private final ApplicationRepository applicationRepository;
-    private final InterviewRoundRepository interviewRoundRepository;
 
     public MentorEvaluationServiceImpl(
-            InternshipRepository internshipRepository,
-            UserRepository userRepository,
-            EvaluationRepository evaluationRepository,
-            ApplicationRepository applicationRepository,
-            InterviewRoundRepository interviewRoundRepository) {
-        this.internshipRepository = internshipRepository;
-        this.userRepository = userRepository;
+            InternshipPublicService internshipPublicService,
+            RecruitmentPublicService recruitmentPublicService,
+            IdentityPublicService identityPublicService,
+            CandidatePublicService candidatePublicService,
+            EvaluationRepository evaluationRepository) {
+        this.internshipPublicService = internshipPublicService;
+        this.recruitmentPublicService = recruitmentPublicService;
+        this.identityPublicService = identityPublicService;
+        this.candidatePublicService = candidatePublicService;
         this.evaluationRepository = evaluationRepository;
-        this.applicationRepository = applicationRepository;
-        this.interviewRoundRepository = interviewRoundRepository;
     }
 
     @Override
     public MentorEvaluationTasksResponse getEvaluationTasks(
-            EvaluationContext context, String batchId) {
-
-        String mentorEmail = SecurityContextHolder.getContext().getAuthentication().getName();
-
-        User mentor =
-                userRepository
-                        .findByEmail(mentorEmail)
-                        .orElseThrow(() -> new IllegalArgumentException("Mentor not found"));
+            Long mentorId, String mentorEmail, EvaluationContext context, String batchId) {
+        if (context == null) {
+            throw new ValidationException("Context đánh giá không được để trống");
+        }
+        String normalizedBatchId = (batchId == null || batchId.isBlank()) ? null : batchId.trim();
+        if (normalizedBatchId != null && normalizedBatchId.length() > MAX_BATCH_ID_LENGTH) {
+            throw new ValidationException("Mã đợt thực tập không được vượt quá 255 ký tự");
+        }
+        if (context == EvaluationContext.INTERVIEW && normalizedBatchId != null) {
+            throw new ValidationException("Không được truyền batchId khi context là INTERVIEW");
+        }
 
         return switch (context) {
-            case INTERNSHIP -> getInternshipTasks(mentor, mentorEmail, batchId);
-            case INTERVIEW -> getInterviewTasks(mentor, mentorEmail);
+            case INTERNSHIP -> getInternshipTasks(mentorId, mentorEmail, normalizedBatchId);
+            case INTERVIEW -> getInterviewTasks(mentorId, mentorEmail);
         };
     }
 
-    private MentorEvaluationTasksResponse getInternshipTasks(
-            User mentor, String mentorEmail, String batchId) {
-
-        // 1. Lấy danh sách Internship Mentor phụ trách
-        List<Internship> internships =
-                (batchId == null || batchId.isBlank())
-                        ? internshipRepository.findAllByMentorEmailIgnoreCase(mentorEmail)
-                        : internshipRepository.findAllByMentorEmailIgnoreCaseAndBatchId(
-                                mentorEmail, batchId);
-
-        // 2. Lấy Evaluation của Mentor trong context INTERNSHIP
-        List<Evaluation> evaluations =
-                evaluationRepository.findAllByMentorIdAndContext(
-                        mentor.getId(), EvaluationContext.INTERNSHIP);
-
-        // 3. Map Evaluation theo userId + batchId
-        Map<String, Evaluation> evaluationMap = new LinkedHashMap<>();
-
-        for (Evaluation evaluation : evaluations) {
-            String key = buildKey(evaluation.getUserId(), evaluation.getBatchId());
-
-            evaluationMap.putIfAbsent(key, evaluation);
+    @Override
+    public MentorCandidateSummaryResponse getCandidateSummary(
+            Long mentorId,
+            String mentorEmail,
+            EvaluationContext context,
+            Long userId,
+            String batchId,
+            Long interviewRoundId) {
+        if (context == null || userId == null || userId <= 0) {
+            throw new ValidationException("Tham số truy vấn ứng viên không hợp lệ");
+        }
+        String normalizedBatchId = (batchId == null || batchId.isBlank()) ? null : batchId.trim();
+        if (normalizedBatchId != null && normalizedBatchId.length() > MAX_BATCH_ID_LENGTH) {
+            throw new ValidationException("Mã đợt thực tập không được vượt quá 255 ký tự");
         }
 
-        // 4. Ghép Internship với Evaluation
-        Map<String, MentorEvaluationTaskResponse> taskMap = new LinkedHashMap<>();
-
-        for (Internship internship : internships) {
-            User user =
-                    userRepository
-                            .findById(internship.getUserId())
-                            .orElseThrow(() -> new EntityNotFoundException("User not found"));
-
-            if (user == null) {
-                continue;
+        List<MentorInternshipTaskSummary> internshipTasks;
+        if (context == EvaluationContext.INTERNSHIP) {
+            if (normalizedBatchId == null || interviewRoundId != null) {
+                throw new ValidationException(
+                        "Tóm tắt thực tập sinh yêu cầu batchId và không được truyền interviewRoundId");
             }
-
-            String key = buildKey(user.getId(), internship.getBatchId());
-            Evaluation evaluation = evaluationMap.get(key);
-
-            MentorEvaluationTaskResponse task =
-                    new MentorEvaluationTaskResponse(
-                            user.getId(),
-                            user.getFullName(),
-                            user.getEmail(),
-                            evaluation != null ? evaluation.getId() : null,
-                            mapStatus(evaluation),
-                            internship.getBatchId(),
-                            internship.getBatchName(),
-                            null);
-
-            taskMap.putIfAbsent(key, task);
+            Optional<List<MentorInternshipTaskDto>> tasksOpt =
+                    internshipPublicService.getTasksForMentorBatch(
+                            userId, normalizedBatchId, mentorEmail);
+            if (tasksOpt.isEmpty()) {
+                throw new ResourceNotFoundException(TASK_NOT_FOUND_MESSAGE);
+            }
+            internshipTasks =
+                    tasksOpt.get().stream()
+                            .map(
+                                    t ->
+                                            new MentorInternshipTaskSummary(
+                                                    t.id(),
+                                                    t.title(),
+                                                    t.acceptedScore(),
+                                                    t.acceptedAt()))
+                            .toList();
+        } else {
+            if (interviewRoundId == null || interviewRoundId <= 0 || normalizedBatchId != null) {
+                throw new ValidationException(
+                        "Tóm tắt ứng viên phỏng vấn yêu cầu interviewRoundId và không được truyền batchId");
+            }
+            if (!recruitmentPublicService.isInterviewerAssignedToRound(
+                    interviewRoundId, userId, mentorEmail)) {
+                throw new ResourceNotFoundException(TASK_NOT_FOUND_MESSAGE);
+            }
+            internshipTasks = List.of();
         }
 
-        List<MentorEvaluationTaskResponse> items = List.copyOf(taskMap.values());
+        List<CandidateSkillSummaryDto> skillDtos =
+                candidatePublicService.getCandidateSkillSummaries(userId);
+        List<MentorCandidateSkillSummary> skills =
+                skillDtos.stream()
+                        .map(
+                                s ->
+                                        new MentorCandidateSkillSummary(
+                                                s.skillId(),
+                                                s.skillCode(),
+                                                s.skillName(),
+                                                s.verifiedScore(),
+                                                s.selfScore(),
+                                                s.level()))
+                        .toList();
 
-        return new MentorEvaluationTasksResponse(
-                EvaluationContext.INTERNSHIP, batchId, items.size(), items);
+        return new MentorCandidateSummaryResponse(userId, skills, internshipTasks);
     }
 
-    private MentorEvaluationTasksResponse getInterviewTasks(User mentor, String mentorEmail) {
+    private MentorEvaluationTasksResponse getInternshipTasks(
+            Long mentorId, String mentorEmail, String batchId) {
+        List<MentorInternshipAssignmentDto> assignments =
+                internshipPublicService.findAssignmentsForMentor(mentorEmail, batchId);
 
-        // 1. Lấy các vòng phỏng vấn mà Mentor phụ trách
-        List<InterviewRound> rounds =
-                interviewRoundRepository.findAllByInterviewerEmailIgnoreCase(mentorEmail);
-
-        if (rounds.isEmpty()) {
+        if (assignments.isEmpty()) {
             return new MentorEvaluationTasksResponse(
-                    EvaluationContext.INTERVIEW, null, 0, List.of());
+                    EvaluationContext.INTERNSHIP, batchId, 0, 0L, List.of());
         }
 
-        // 2. Lấy danh sách Application ID
-        List<Long> applicationIds =
-                rounds.stream().map(InterviewRound::getApplicationId).distinct().toList();
-
-        // 3. Lấy Applications tương ứng
-        Map<Long, Application> applicationMap = new HashMap<>();
-
-        for (Application application : applicationRepository.findAllById(applicationIds)) {
-            applicationMap.put(application.getId(), application);
-        }
-
-        // 4. Lấy danh sách Candidate ID
         Set<Long> candidateIds =
-                rounds.stream()
-                        .map(round -> applicationMap.get(round.getApplicationId()))
-                        .filter(application -> application != null)
-                        .map(Application::getUserId)
+                assignments.stream()
+                        .map(MentorInternshipAssignmentDto::userId)
                         .collect(Collectors.toSet());
+        Map<Long, UserSummaryDto> userMap = identityPublicService.getUsersByIds(candidateIds);
 
-        // 5. Lấy thông tin Candidate
-        Map<Long, User> candidateMap = new HashMap<>();
-
-        for (User candidate : userRepository.findAllById(candidateIds)) {
-            candidateMap.put(candidate.getId(), candidate);
-        }
-
-        // 6. Lấy Evaluation của Mentor trong context INTERVIEW
         List<Evaluation> evaluations =
                 evaluationRepository.findAllByMentorIdAndContext(
-                        mentor.getId(), EvaluationContext.INTERVIEW);
+                        mentorId, EvaluationContext.INTERNSHIP);
 
-        // 7. Map Evaluation theo interviewRoundId
-        Map<Long, Evaluation> evaluationMap = new HashMap<>();
-
+        Map<InternshipTaskKey, Evaluation> evaluationMap = new HashMap<>();
         for (Evaluation evaluation : evaluations) {
-            if (evaluation.getInterviewRoundId() != null) {
-                evaluationMap.putIfAbsent(evaluation.getInterviewRoundId(), evaluation);
-            }
-        }
-
-        // 8. Ghép InterviewRound với Candidate và Evaluation
-        List<MentorEvaluationTaskResponse> items = new ArrayList<>();
-
-        for (InterviewRound round : rounds) {
-
-            Application application = applicationMap.get(round.getApplicationId());
-
-            if (application == null) {
+            if (evaluation.getUserId() == null || evaluation.getBatchId() == null) {
                 continue;
             }
+            String evalBatchId = evaluation.getBatchId().trim();
+            if (evalBatchId.isEmpty()) {
+                continue;
+            }
+            InternshipTaskKey key = new InternshipTaskKey(evaluation.getUserId(), evalBatchId);
+            evaluationMap.merge(key, evaluation, MentorEvaluationServiceImpl::selectDeterministic);
+        }
 
-            User candidate = candidateMap.get(application.getUserId());
-
+        Map<InternshipTaskKey, MentorEvaluationTaskResponse> taskMap = new LinkedHashMap<>();
+        for (MentorInternshipAssignmentDto assignment : assignments) {
+            UserSummaryDto candidate = userMap.get(assignment.userId());
             if (candidate == null) {
                 continue;
             }
 
-            Evaluation evaluation = evaluationMap.get(round.getId());
+            InternshipTaskKey key =
+                    new InternshipTaskKey(candidate.id(), assignment.batchId().trim());
+            Evaluation evaluation = evaluationMap.get(key);
+            String deadline = assignment.endDate() != null ? assignment.endDate().toString() : null;
+
+            MentorEvaluationTaskResponse task =
+                    new MentorEvaluationTaskResponse(
+                            candidate.id(),
+                            candidate.fullName(),
+                            candidate.email(),
+                            evaluation != null ? evaluation.getId() : null,
+                            mapStatus(evaluation),
+                            assignment.batchId(),
+                            assignment.batchName(),
+                            null,
+                            null,
+                            null,
+                            deadline);
+            taskMap.putIfAbsent(key, task);
+        }
+
+        List<MentorEvaluationTaskResponse> items = List.copyOf(taskMap.values());
+        long remainingCount = countRemaining(items);
+
+        return new MentorEvaluationTasksResponse(
+                EvaluationContext.INTERNSHIP, batchId, items.size(), remainingCount, items);
+    }
+
+    private MentorEvaluationTasksResponse getInterviewTasks(Long mentorId, String mentorEmail) {
+        List<MentorInterviewRoundDto> rounds =
+                recruitmentPublicService.findInterviewRoundsForMentor(mentorEmail);
+
+        if (rounds.isEmpty()) {
+            return new MentorEvaluationTasksResponse(
+                    EvaluationContext.INTERVIEW, null, 0, 0L, List.of());
+        }
+
+        Set<Long> candidateIds =
+                rounds.stream()
+                        .map(MentorInterviewRoundDto::candidateUserId)
+                        .collect(Collectors.toSet());
+        Map<Long, UserSummaryDto> candidateMap = identityPublicService.getUsersByIds(candidateIds);
+
+        List<Evaluation> evaluations =
+                evaluationRepository.findAllByMentorIdAndContext(
+                        mentorId, EvaluationContext.INTERVIEW);
+
+        // K12: Match strictly on BOTH (userId, interviewRoundId); deterministic selection on legacy
+        // duplicates (SUBMITTED first, otherwise highest evaluation id).
+        Map<InterviewTaskKey, Evaluation> evaluationMap = new HashMap<>();
+        for (Evaluation evaluation : evaluations) {
+            if (evaluation.getUserId() == null || evaluation.getInterviewRoundId() == null) {
+                continue;
+            }
+            InterviewTaskKey key =
+                    new InterviewTaskKey(evaluation.getUserId(), evaluation.getInterviewRoundId());
+            evaluationMap.merge(key, evaluation, MentorEvaluationServiceImpl::selectDeterministic);
+        }
+
+        List<MentorEvaluationTaskResponse> items = new ArrayList<>(rounds.size());
+        for (MentorInterviewRoundDto round : rounds) {
+            UserSummaryDto candidate = candidateMap.get(round.candidateUserId());
+            if (candidate == null) {
+                continue;
+            }
+
+            Evaluation evaluation =
+                    evaluationMap.get(new InterviewTaskKey(candidate.id(), round.roundId()));
+            String deadline = round.scheduledAt() != null ? round.scheduledAt().toString() : null;
 
             items.add(
                     new MentorEvaluationTaskResponse(
-                            candidate.getId(),
-                            candidate.getFullName(),
-                            candidate.getEmail(),
+                            candidate.id(),
+                            candidate.fullName(),
+                            candidate.email(),
                             evaluation != null ? evaluation.getId() : null,
                             mapStatus(evaluation),
                             null,
                             null,
-                            round.getId()));
+                            round.roundId(),
+                            round.roundNo(),
+                            round.roundName(),
+                            deadline));
         }
 
+        List<MentorEvaluationTaskResponse> immutableItems = List.copyOf(items);
+        long remainingCount = countRemaining(immutableItems);
+
         return new MentorEvaluationTasksResponse(
-                EvaluationContext.INTERVIEW, null, items.size(), List.copyOf(items));
+                EvaluationContext.INTERVIEW,
+                null,
+                immutableItems.size(),
+                remainingCount,
+                immutableItems);
     }
 
-    private String mapStatus(Evaluation evaluation) {
+    private static Evaluation selectDeterministic(Evaluation current, Evaluation candidate) {
+        boolean currentSubmitted = current.getStatus() == EvaluationStatus.SUBMITTED;
+        boolean candidateSubmitted = candidate.getStatus() == EvaluationStatus.SUBMITTED;
+        if (candidateSubmitted != currentSubmitted) {
+            return candidateSubmitted ? candidate : current;
+        }
+        Long currentId = current.getId();
+        Long candidateId = candidate.getId();
+        if (currentId == null) {
+            return candidate;
+        }
+        if (candidateId == null) {
+            return current;
+        }
+        return candidateId > currentId ? candidate : current;
+    }
+
+    private static long countRemaining(List<MentorEvaluationTaskResponse> items) {
+        return items.stream()
+                .filter(item -> !EvaluationStatus.SUBMITTED.name().equals(item.status()))
+                .count();
+    }
+
+    private static String mapStatus(Evaluation evaluation) {
         if (evaluation == null) {
             return MentorEvaluationTaskStatus.NOT_STARTED.name();
         }
-
         return evaluation.getStatus().name();
-    }
-
-    private String buildKey(Long userId, String batchId) {
-        return userId + ":" + batchId;
     }
 }

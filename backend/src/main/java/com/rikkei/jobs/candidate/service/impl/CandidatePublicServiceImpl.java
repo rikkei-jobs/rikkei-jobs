@@ -3,6 +3,7 @@ package com.rikkei.jobs.candidate.service.impl;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
+import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
@@ -288,5 +289,41 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                 .filter(updatedAt -> updatedAt != null)
                 .max(Comparator.naturalOrder())
                 .orElse(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CandidateSkillSummaryDto> getCandidateSkillSummaries(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            return List.of();
+        }
+        List<SkillScore> scores = skillScoreRepository.findByUserId(candidateUserId);
+        if (scores.isEmpty()) {
+            return List.of();
+        }
+        Map<Integer, SkillDto> catalogue =
+                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+
+        return scores.stream()
+                .filter(score -> catalogue.containsKey(score.getSkillId()))
+                .sorted(
+                        Comparator.comparing(
+                                        (SkillScore s) -> catalogue.get(s.getSkillId()).group())
+                                .thenComparing(
+                                        SkillScore::getVerifiedScore,
+                                        Comparator.nullsLast(Comparator.reverseOrder()))
+                                .thenComparing(s -> catalogue.get(s.getSkillId()).code()))
+                .map(
+                        score -> {
+                            SkillDto skill = catalogue.get(score.getSkillId());
+                            return new CandidateSkillSummaryDto(
+                                    skill.id(),
+                                    skill.code(),
+                                    skill.name(),
+                                    score.getVerifiedScore(),
+                                    score.getSelfScore(),
+                                    score.getLevel() == null ? null : score.getLevel().name());
+                        })
+                .toList();
     }
 }

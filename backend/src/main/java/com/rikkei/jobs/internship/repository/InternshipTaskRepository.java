@@ -9,4 +9,6 @@ import org.springframework.stereotype.Repository;
 public interface InternshipTaskRepository extends JpaRepository<InternshipTask, Long> {
 
     List<InternshipTask> findByInternshipId(Long internshipId);
+
+    List<InternshipTask> findByInternshipIdOrderByIdAsc(Long internshipId);
 }

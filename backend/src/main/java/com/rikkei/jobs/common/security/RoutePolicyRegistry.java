@@ -336,6 +336,12 @@ public class RoutePolicyRegistry {
                             true,
                             "Mentor retrieves internship and interview evaluation tasks",
                             OwnershipGuard.ROLE_MENTOR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/mentor/evaluation-tasks/candidate-summary",
+                            true,
+                            "Mentor retrieves assigned candidate skill summary and internship tasks",
+                            OwnershipGuard.ROLE_MENTOR),
 
                     // 7. Staff & Company (literal /me and /me/logo BEFORE parameterized /{id})
                     RoutePolicy.roles(
