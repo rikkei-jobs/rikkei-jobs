@@ -39,6 +39,7 @@ const testTiers = [
       'test_auth_features.test.mjs',
       'test_round_b_features.test.mjs',
       'test_evaluation_features.test.mjs',
+      'test_mentor_evaluation_dg04.test.mjs',
       'test_company_features.test.mjs',
       'test_openapi_docs.test.mjs',
       'test_internships.test.mjs',
