@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 45-path / 48-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full merged OpenAPI contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,6 +44,13 @@ const EXPECTED_OPERATIONS = new Map([
   ['/api/v1/profiles/me/certificates', ['get', 'post']],
   ['/api/v1/profiles/me/certificates/{id}', ['put', 'delete']],
   ['/api/v1/profiles/me/self-skills', ['put']],
+  ['/api/v1/profiles/me/visibility', ['get']],
+  ['/api/v1/profiles/me/publish', ['post']],
+  ['/api/v1/profiles/me/withdraw', ['post']],
+  ['/api/v1/profiles/me/review-history', ['get']],
+  ['/api/v1/staff/profile-reviews', ['get']],
+  ['/api/v1/staff/profiles/{userId}/approve', ['post']],
+  ['/api/v1/staff/profiles/{userId}/reject', ['post']],
   ['/api/v1/files', ['post']],
   ['/api/v1/files/{id}', ['get']],
   ['/api/v1/profiles/{userId}/skills', ['get']],
@@ -266,7 +273,7 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
     const paths = backendApiRes.body.paths || {};
     const actualPathKeys = Object.keys(paths).sort();
     const expectedPathKeys = [...EXPECTED_OPERATIONS.keys()].sort();
-    assert.deepStrictEqual(actualPathKeys, expectedPathKeys, 'OpenAPI paths must match all 53 merged module endpoints');
+    assert.deepStrictEqual(actualPathKeys, expectedPathKeys, 'OpenAPI paths must match all 60 merged module endpoints');
 
     let totalOperations = 0;
     const rootSecurity = backendApiRes.body.security || [];
@@ -293,7 +300,8 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
       }
     }
 
-    assert.strictEqual(totalOperations, 61, `Expected 61 OpenAPI operations, got ${totalOperations}`);
+    const expectedOperationCount = [...EXPECTED_OPERATIONS.values()].reduce((total, methods) => total + methods.length, 0);
+    assert.strictEqual(totalOperations, expectedOperationCount, `Expected ${expectedOperationCount} OpenAPI operations, got ${totalOperations}`);
 
     const getCompanyByIdOp = paths['/api/v1/companies/{id}']?.get;
     assert.ok(getCompanyByIdOp, 'GET /api/v1/companies/{id} must exist in OpenAPI');

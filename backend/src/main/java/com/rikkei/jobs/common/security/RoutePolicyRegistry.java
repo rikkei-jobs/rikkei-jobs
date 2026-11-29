@@ -302,6 +302,48 @@ public class RoutePolicyRegistry {
                             "HS-02: candidate replaces own self-declared skills",
                             OwnershipGuard.ROLE_CANDIDATE),
                     RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/visibility",
+                            true,
+                            "HS-05: candidate reads own publication state",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/publish",
+                            true,
+                            "HS-05: candidate submits own profile for review (requires consent)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/withdraw",
+                            true,
+                            "HS-05: candidate withdraws own publication immediately",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/review-history",
+                            true,
+                            "HS-05: candidate reads own review history",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/profile-reviews",
+                            true,
+                            "HS-05: staff reads the pending review queue",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/profiles/{userId}/approve",
+                            true,
+                            "HS-05: staff approves a pending profile",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/profiles/{userId}/reject",
+                            true,
+                            "HS-05: staff rejects a pending profile with a reason",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
                             HttpMethod.POST,
                             "/api/v1/files",
                             true,

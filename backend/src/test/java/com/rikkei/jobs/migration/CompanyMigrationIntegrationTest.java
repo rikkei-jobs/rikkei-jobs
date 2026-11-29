@@ -82,7 +82,7 @@ public class CompanyMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(13), appliedCount);
+                assertEquals(Integer.valueOf(14), appliedCount);
 
                 Boolean hasV9 =
                         jdbc.queryForObject(
@@ -168,7 +168,7 @@ public class CompanyMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(23), appliedCount);
+                assertEquals(Integer.valueOf(25), appliedCount);
                 assertEquals(
                         Integer.valueOf(2),
                         jdbc.queryForObject("SELECT count(*) FROM companies", Integer.class));
@@ -227,7 +227,7 @@ public class CompanyMigrationIntegrationTest {
                 latestFlyway.migrate();
 
                 assertEquals(
-                        Integer.valueOf(23),
+                        Integer.valueOf(25),
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));

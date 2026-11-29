@@ -72,7 +72,7 @@ type FetchCall = readonly [input: RequestInfo | URL, init?: RequestInit];
 const mockFetch = () => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     void init;
-    const url = String(input);
+    const url = new URL(String(input), 'http://localhost').pathname;
     if (url.endsWith('/api/v1/profiles/me/educations')) {
       return Promise.resolve(jsonResponse(EDUCATIONS));
     }
@@ -81,6 +81,23 @@ const mockFetch = () => {
     }
     if (url.endsWith('/api/v1/profiles/me/skills')) {
       return Promise.resolve(jsonResponse(SKILLS));
+    }
+    if (url.endsWith('/api/v1/profiles/me/visibility')) {
+      return Promise.resolve(
+        jsonResponse({
+          visibility: 'PRIVATE',
+          publicProfile: false,
+          visibleToRecruiters: false,
+          lastRejectionReason: null,
+          consentAt: null,
+          consentWithdrawnAt: null,
+        }),
+      );
+    }
+    if (url.endsWith('/api/v1/profiles/me/review-history')) {
+      return Promise.resolve(
+        jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+      );
     }
     if (url.endsWith('/api/v1/profiles/me')) {
       return Promise.resolve(jsonResponse(PROFILE));
@@ -191,6 +208,7 @@ describe('CandidateProfilePage (HS-02)', () => {
       expect(body.program).toBeUndefined();
       expect(body.classCode).toBeUndefined();
       expect(body.courseName).toBeUndefined();
+      expect(body.publicProfile).toBeUndefined();
     });
   });
 
@@ -198,9 +216,26 @@ describe('CandidateProfilePage (HS-02)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        const url = String(input);
+        const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me')) {
           return Promise.resolve(jsonResponse(PROFILE));
+        }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
         }
         return Promise.resolve(jsonResponse([]));
       }),
@@ -229,7 +264,9 @@ describe('CandidateProfilePage (HS-02)', () => {
     render(<CandidateProfilePage />);
 
     await waitFor(() =>
-      expect(screen.getByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')).toBeInTheDocument(),
+      expect(
+        screen.getByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'),
+      ).toBeInTheDocument(),
     );
   });
 

@@ -150,7 +150,30 @@ class CandidateProfileHs02Test {
         assertEquals("KS25-CNTT1", response.classCode(), "class_code is LMS-owned and unchanged");
         assertEquals("Kỹ sư phần mềm", response.program());
         assertEquals("K25", response.courseName());
-        assertTrue(response.publicProfile());
+        assertTrue(!response.publicProfile(), "Profile edits cannot grant publication consent");
+    }
+
+    @Test
+    void editingPendingProfilePreservesPublicationConsent() {
+        CandidateProfile existing = new CandidateProfile(1L);
+        existing.submitForReview(java.time.OffsetDateTime.now(FIXED_CLOCK));
+        existing.updateEditableFields(
+                "Updated name",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                java.time.OffsetDateTime.now(FIXED_CLOCK));
+
+        assertTrue(existing.isPublicProfile(), "A stale HS-02 form must not revoke HS-05 consent");
+        assertEquals(
+                com.rikkei.jobs.candidate.model.ProfileVisibility.PENDING,
+                existing.getVisibility());
     }
 
     @Test

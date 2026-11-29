@@ -69,7 +69,8 @@ public class SkillProfileService {
                         Set.of(OwnershipGuard.ROLE_HR),
                         NOT_FOUND_MESSAGE);
         if (!isSelf
-                && !candidateProfileRepository.existsByUserIdAndPublicProfileTrue(targetUserId)) {
+                && !candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        targetUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC)) {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
 

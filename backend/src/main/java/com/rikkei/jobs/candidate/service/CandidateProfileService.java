@@ -100,9 +100,14 @@ public class CandidateProfileService {
         return toResponse(profile);
     }
 
+    /**
+     * Recruiter visibility (HS-05): the candidate opted in AND a reviewer approved the profile.
+     * Shares the rule with {@link CandidatePublicService#isProfilePublic(Long)}.
+     */
     @Transactional(readOnly = true)
     public boolean isProfilePublic(Long userId) {
-        return profileRepository.existsByUserIdAndPublicProfileTrue(userId);
+        return profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                userId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC);
     }
 
     private Optional<LmsStudent> fetchLmsStudent(Long userId) {
