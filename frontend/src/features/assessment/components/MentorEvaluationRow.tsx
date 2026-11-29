@@ -1,47 +1,42 @@
-
 import React from 'react';
-import { Icon } from '../../../shared/components/Icon';
+import { Icon, type IconName } from '../../../shared/components/Icon';
+import type { EvaluationContext, MentorEvaluationStatus, MentorEvaluationTask } from '../types';
+import {
+  formatEvaluationDeadline,
+  formatEvaluationTaskContext,
+} from '../utils/evaluationFormatters';
 
-import type {
-  EvaluationContext,
-  MentorEvaluationTask,
-} from '../types';
-
-interface MentorEvaluationRowProps {
-  task: MentorEvaluationTask;
-  context: EvaluationContext;
-  onCreate: (task: MentorEvaluationTask) => void;
-  onEdit: (task: MentorEvaluationTask) => void;
-  onView: (task: MentorEvaluationTask) => void;
+export interface MentorEvaluationRowProps {
+  readonly task: MentorEvaluationTask;
+  readonly context: EvaluationContext;
+  readonly onCreate: (task: MentorEvaluationTask) => void;
+  readonly onEdit: (task: MentorEvaluationTask) => void;
+  readonly onView: (task: MentorEvaluationTask) => void;
 }
 
-const STATUS_LABELS = {
-  NOT_STARTED: 'Chưa đánh giá',
-  DRAFT: 'Bản nháp',
-  SUBMITTED: 'Đã gửi',
-} as const;
+const STATUS_META: Readonly<
+  Record<MentorEvaluationStatus, { readonly label: string; readonly icon: IconName }>
+> = {
+  NOT_STARTED: { label: 'Chưa làm', icon: 'clock' },
+  DRAFT: { label: 'Nháp', icon: 'pencil' },
+  SUBMITTED: { label: 'Đã gửi', icon: 'check-circle' },
+};
 
-export const MentorEvaluationRow: React.FC<
-  MentorEvaluationRowProps
-> = ({
+export const MentorEvaluationRow: React.FC<MentorEvaluationRowProps> = ({
   task,
   context,
   onCreate,
   onEdit,
   onView,
 }) => {
-  const statusClass = `me-status me-status--${task.status
-    .toLowerCase()
-    .replace('_', '-')}`;
+  const statusSlug = task.status.toLowerCase().replace('_', '-');
+  const statusMeta = STATUS_META[task.status];
+  const contextName = formatEvaluationTaskContext(task, context);
+  const deadlineLabel = formatEvaluationDeadline(task.deadline);
+  const contextColumnLabel = context === 'INTERNSHIP' ? 'Đợt thực tập' : 'Vòng phỏng vấn';
+  const emailAtIndex = task.email.indexOf('@');
 
-  const contextName =
-    context === 'INTERNSHIP'
-      ? task.batchName || task.batchId || '—'
-      : task.interviewRoundId
-        ? `Vòng #${task.interviewRoundId}`
-        : '—';
-
-  const handleEdit = () => {
+  const handleEditOrCreate = () => {
     if (task.status === 'NOT_STARTED') {
       onCreate(task);
     } else if (task.status === 'DRAFT') {
@@ -51,38 +46,51 @@ export const MentorEvaluationRow: React.FC<
 
   return (
     <tr>
-      <td>
+      <td data-label="Ứng viên">
         <div className="me-candidate">
           <strong>{task.fullName}</strong>
-          <span>{task.email}</span>
+          <span>
+            {emailAtIndex > 0 ? (
+              <>
+                {task.email.slice(0, emailAtIndex + 1)}
+                <wbr />
+                {task.email.slice(emailAtIndex + 1)}
+              </>
+            ) : (
+              task.email
+            )}
+          </span>
         </div>
       </td>
 
-      <td>{contextName}</td>
+      <td data-label={contextColumnLabel}>
+        <span className="me-context-text">{contextName}</span>
+      </td>
 
-      <td>
-        <span className={statusClass}>
-          {STATUS_LABELS[task.status]}
+      <td data-label="Hạn">
+        <span className="me-deadline rj-tabular-nums">{deadlineLabel}</span>
+      </td>
+
+      <td data-label="Trạng thái">
+        <span className={`me-badge me-badge--${statusSlug}`}>
+          <Icon name={statusMeta.icon} size={14} />
+          <span>{statusMeta.label}</span>
         </span>
       </td>
 
-      <td>
+      <td data-label="Thao tác">
         <div className="me-actions">
           {task.status !== 'SUBMITTED' && (
             <button
               type="button"
               className="me-action-btn"
-              onClick={handleEdit}
+              onClick={handleEditOrCreate}
               aria-label={
                 task.status === 'NOT_STARTED'
-                  ? 'Tạo phiếu đánh giá'
-                  : 'Chỉnh sửa phiếu đánh giá'
+                  ? `Tạo phiếu đánh giá cho ${task.fullName} — ${contextName}`
+                  : `Chỉnh sửa phiếu đánh giá cho ${task.fullName} — ${contextName}`
               }
-              title={
-                task.status === 'NOT_STARTED'
-                  ? 'Tạo phiếu'
-                  : 'Chỉnh sửa phiếu'
-              }
+              title={task.status === 'NOT_STARTED' ? 'Tạo phiếu' : 'Chỉnh sửa phiếu'}
             >
               <Icon name="pencil" size={18} />
             </button>
@@ -93,7 +101,7 @@ export const MentorEvaluationRow: React.FC<
               type="button"
               className="me-action-btn"
               onClick={() => onView(task)}
-              aria-label="Xem phiếu đánh giá"
+              aria-label={`Xem phiếu đánh giá cho ${task.fullName} — ${contextName}`}
               title="Xem phiếu"
             >
               <Icon name="eye" size={18} />

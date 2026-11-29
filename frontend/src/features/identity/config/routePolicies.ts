@@ -88,6 +88,16 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/mentor/evaluations',
     allowedRoles: ['MENTOR'],
   },
+  mentorEvaluationNew: {
+    id: 'mentorEvaluationNew',
+    path: '/mentor/evaluations/new',
+    allowedRoles: ['MENTOR'],
+  },
+  mentorEvaluationDetail: {
+    id: 'mentorEvaluationDetail',
+    path: '/mentor/evaluations/:id',
+    allowedRoles: ['MENTOR'],
+  },
   staffHome: {
     id: 'staffHome',
     path: '/staff',

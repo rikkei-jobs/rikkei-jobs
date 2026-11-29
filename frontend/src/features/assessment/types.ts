@@ -1,82 +1,128 @@
 export type EvaluationContext = 'INTERNSHIP' | 'INTERVIEW';
 
 export interface EvaluationCriterion {
-  id: number;
-  skillId: number | null;
-  description: string;
-  weight: number;
+  readonly id: number;
+  readonly skillId: number | null;
+  readonly description: string;
+  /** Percentage weight on a 0.01..100.00 scale (template criteria sum to 100.00). */
+  readonly weight: number;
 }
 
 export interface EvaluationTemplate {
-  id: number;
-  name: string;
-  position: string | null;
-  context: EvaluationContext;
-  active: boolean;
-  criteria: EvaluationCriterion[];
+  readonly id: number;
+  readonly name: string;
+  readonly position: string | null;
+  readonly context: EvaluationContext | string;
+  readonly active: boolean;
+  readonly criteria: readonly EvaluationCriterion[];
 }
 
 export type MentorEvaluationStatus = 'NOT_STARTED' | 'DRAFT' | 'SUBMITTED';
 
 export interface MentorEvaluationTask {
-  userId: number;
-  fullName: string;
-  email: string;
-  evaluationId: number | null;
-  status: MentorEvaluationStatus;
-  batchId: string | null;
-  batchName: string | null;
-  interviewRoundId: number | null;
+  readonly userId: number;
+  readonly fullName: string;
+  readonly email: string;
+  readonly evaluationId: number | null;
+  readonly status: MentorEvaluationStatus;
+  readonly batchId: string | null;
+  readonly batchName: string | null;
+  readonly interviewRoundId: number | null;
+  readonly roundNo?: number | null;
+  readonly roundName?: string | null;
+  readonly deadline?: string | null;
 }
 
 export interface MentorEvaluationTasksResponse {
-  context: EvaluationContext;
-  batchId: string | null;
-  total: number;
-  items: MentorEvaluationTask[];
+  readonly context: EvaluationContext;
+  readonly batchId: string | null;
+  readonly total: number;
+  readonly remainingCount: number;
+  readonly items: readonly MentorEvaluationTask[];
 }
+
+export interface MentorCandidateSkillSummary {
+  readonly skillId: number;
+  readonly skillCode: string;
+  readonly skillName: string;
+  readonly verifiedScore: number | null;
+  readonly selfScore: number | null;
+  readonly level: string | null;
+}
+
+export interface MentorInternshipTaskSummary {
+  readonly id: number;
+  readonly title: string;
+  readonly acceptedScore: number | null;
+  readonly acceptedAt: string | null;
+}
+
+export interface MentorCandidateSummaryResponse {
+  readonly userId: number;
+  readonly skills: readonly MentorCandidateSkillSummary[];
+  readonly internshipTasks: readonly MentorInternshipTaskSummary[];
+}
+
 export type EvaluationStatus = 'DRAFT' | 'SUBMITTED';
 
+export interface EvaluationTemplateCriterionSummary {
+  readonly criterionId: number;
+  readonly skillId: number | null;
+  readonly skillCode: string | null;
+  readonly skillName: string | null;
+  readonly description: string;
+  readonly weight: number;
+}
+
 export interface EvaluationScore {
-  id: number | null;
-  criterionId: number;
-  score: number | null;
-  comment: string | null;
+  readonly id: number | null;
+  readonly criterionId: number;
+  readonly score: number | null;
+  readonly comment: string | null;
+  readonly skillId?: number | null;
+  readonly skillCode?: string | null;
+  readonly skillName?: string | null;
+  readonly criterionDescription?: string | null;
+  readonly weight?: number | null;
 }
 
 export interface EvaluationResponse {
-  id: number;
-  templateId: number;
-  userId: number;
-  mentorId: number;
-  context: EvaluationContext;
-  batchId: string | null;
-  interviewRoundId: number | null;
-  status: EvaluationStatus;
-  overallComment: string | null;
-  submittedAt: string | null;
-  scores: EvaluationScore[];
+  readonly id: number;
+  readonly templateId: number;
+  readonly userId: number;
+  readonly mentorId: number;
+  readonly context: EvaluationContext;
+  readonly batchId: string | null;
+  readonly interviewRoundId: number | null;
+  readonly status: EvaluationStatus;
+  readonly overallComment: string | null;
+  readonly submittedAt: string | null;
+  readonly scores: readonly EvaluationScore[];
+  readonly templateName?: string | null;
+  readonly templatePosition?: string | null;
+  readonly templateActive?: boolean | null;
+  readonly templateCriteria?: readonly EvaluationTemplateCriterionSummary[] | null;
 }
 
 export interface CreateEvaluationRequest {
-  templateId: number;
-  userId: number;
-  context: EvaluationContext;
-  batchId: string | null;
-  interviewRoundId: number | null;
-  overallComment: string | null;
-  scores: {
-    criterionId: number;
-    score: number | null;
-    comment: string | null;
-  }[];
+  readonly templateId: number;
+  readonly userId: number;
+  readonly context: EvaluationContext;
+  readonly batchId: string | null;
+  readonly interviewRoundId: number | null;
+  readonly overallComment: string | null;
+  readonly scores: ReadonlyArray<{
+    readonly criterionId: number;
+    readonly score: number | null;
+    readonly comment: string | null;
+  }>;
 }
 
 export interface UpdateEvaluationRequest {
-  overallComment: string | null;
-  scores: {
-    criterionId: number;
-    score: number | null;
-    comment: string | null;
-  }[];
+  readonly overallComment: string | null;
+  readonly scores: ReadonlyArray<{
+    readonly criterionId: number;
+    readonly score: number | null;
+    readonly comment: string | null;
+  }>;
 }

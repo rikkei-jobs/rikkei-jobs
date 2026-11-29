@@ -1,10 +1,8 @@
 import type { EvidenceSource, SkillLevel } from './api/skillProfile';
+import { formatSkillScore, SKILL_LEVEL_LABELS } from '../../shared/i18n/skillLabels';
 
 export const LEVEL_LABELS: Record<SkillLevel, string> = {
-  BASIC: 'Cơ bản',
-  INTERMEDIATE: 'Khá',
-  ADVANCED: 'Tốt',
-  EXPERT: 'Xuất sắc',
+  ...SKILL_LEVEL_LABELS,
 };
 
 export const LEVEL_RANGES: ReadonlyArray<{ level: SkillLevel; range: string }> = [
@@ -42,8 +40,7 @@ export const GROUP_LABELS: Record<string, string> = {
   GENERAL: 'Khác',
 };
 
-export const formatScore = (score: number): string =>
-  Number.isInteger(score) ? String(score) : score.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+export const formatScore = formatSkillScore;
 
 export const formatDate = (iso: string): string =>
   new Intl.DateTimeFormat('vi-VN', {

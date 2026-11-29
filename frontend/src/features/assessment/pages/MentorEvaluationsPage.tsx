@@ -7,8 +7,9 @@ export const MentorEvaluationsPage: React.FC = () => {
     <RoleHomeLayout
       roleTitle="Mentor"
       roleBadgeClass="rj-role-mentor"
-      roleIcon="user"
+      roleIcon="graduation-cap"
       description="Theo dõi danh sách ứng viên cần đánh giá trong quá trình thực tập và phỏng vấn."
+      density="airy"
       hideAccountCard
     >
       <MentorEvaluations headingLevel={1} />

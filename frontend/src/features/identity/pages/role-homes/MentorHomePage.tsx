@@ -1,10 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../../../../shared/components/Icon';
+import { useUnsavedChanges } from '../../../../shared/context/useUnsavedChanges';
 import {
   getShowcaseStaggerStyle,
   hasPlayedMotionOnce,
   markMotionPlayed,
+  navigateWithTransition,
 } from '../../../../shared/utils/motion';
+import { preloadRouteForPath } from '../../../../shared/utils/routeLazy';
 import {
   fetchEvaluationTemplates,
   type EvaluationTemplateItem,
@@ -23,6 +27,8 @@ function formatCriterionWeight(weight: number): string {
 
 export const MentorHomePage: React.FC = () => {
   const { user, accessToken } = useAuth();
+  const navigate = useNavigate();
+  const { requestNavigation } = useUnsavedChanges();
 
   const [playEntrance] = useState<boolean>(() => !hasPlayedMotionOnce('mentor-home-entrance'));
   useEffect(() => {
@@ -47,17 +53,11 @@ export const MentorHomePage: React.FC = () => {
 
     const loadTemplates = async () => {
       try {
-        const [internshipTemplates, interviewTemplates] = await Promise.all([
-          fetchEvaluationTemplates('INTERNSHIP', controller.signal),
-          fetchEvaluationTemplates('INTERVIEW', controller.signal),
-        ]);
-
+        const data = await fetchEvaluationTemplates(controller.signal);
         if (cancelled || controller.signal.aborted) {
           return;
         }
-
-        setTemplates([...internshipTemplates, ...interviewTemplates]);
-
+        setTemplates(Array.isArray(data) ? data : []);
         setTemplatesError(null);
       } catch {
         if (cancelled || controller.signal.aborted) {
@@ -122,11 +122,43 @@ export const MentorHomePage: React.FC = () => {
                     : 'Chuẩn bị tiêu chí cho đợt đánh giá sắp tới'}
                 </h2>
                 <p className="rj-role-card-desc">
-                  Xem trước các bộ tiêu chí và trọng số chấm điểm. Giao diện nhập phiếu trực tiếp
-                  cho từng học viên sẽ mở ở bản cập nhật tiếp theo.
+                  Xem danh sách ứng viên được phân công trong các đợt thực tập IOC và vòng phỏng
+                  vấn, chấm điểm theo tiêu chí và lưu nháp tự động.
                 </p>
               </div>
-              <span className="rj-card-soon-badge">Chấm điểm trực tiếp: Sắp ra mắt</span>
+              <Link
+                to="/mentor/evaluations"
+                className="rj-btn rj-btn-primary rj-cand-next-cta"
+                data-unsaved-guard-handled="true"
+                onMouseEnter={() => {
+                  void preloadRouteForPath('/mentor/evaluations');
+                }}
+                onFocus={() => {
+                  void preloadRouteForPath('/mentor/evaluations');
+                }}
+                onClick={(event) => {
+                  if (
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  requestNavigation(() => {
+                    void navigateWithTransition(
+                      () => navigate('/mentor/evaluations'),
+                      () => preloadRouteForPath('/mentor/evaluations'),
+                    );
+                  });
+                }}
+              >
+                <Icon name="badge-check" size={18} />
+                <span>Mở danh sách cần đánh giá</span>
+              </Link>
             </div>
           </div>
         </section>
@@ -205,15 +237,6 @@ export const MentorHomePage: React.FC = () => {
               Tính năng sắp ra mắt
             </h2>
             <ul className="rj-cand-list rj-stack-sm">
-              <li className="rj-cand-tile rj-row-between">
-                <div>
-                  <strong className="rj-cand-skill">Đánh giá ứng viên</strong>
-                  <p className="rj-cand-meta">
-                    Ghi nhận điểm từng tiêu chí và nhận xét sau buổi phỏng vấn hoặc nghiệm thu.
-                  </p>
-                </div>
-                <span className="rj-card-soon-badge">Sắp ra mắt</span>
-              </li>
               <li className="rj-cand-tile rj-row-between">
                 <div>
                   <strong className="rj-cand-skill">Theo dõi thực tập IOC</strong>
