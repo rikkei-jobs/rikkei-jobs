@@ -208,6 +208,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         })),
       ).toEqual([
         { label: 'Hồ sơ ứng tuyển', path: '/staff/applications', disabled: false },
+        { label: 'Đồng bộ dữ liệu', path: '/staff/data-sync', disabled: false },
         { label: 'Duyệt hồ sơ', path: undefined, disabled: true },
         { label: 'Duyệt JD', path: undefined, disabled: true },
         { label: 'Doanh nghiệp', path: undefined, disabled: true },
@@ -272,6 +273,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         icon: 'briefcase' as const,
         expectedItems: [
           'Hồ sơ ứng tuyển',
+          'Đồng bộ dữ liệu',
           'Duyệt hồ sơ',
           'Duyệt JD',
           'Doanh nghiệp',

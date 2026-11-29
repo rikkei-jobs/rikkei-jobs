@@ -12,14 +12,14 @@ Structure automated testing across three distinct pyramid tiers adhering to esta
 
 - Unit Tests (~70% of total test suite):
   - Scope: Test pure business logic, domain models, validations, state transitions, and utility functions in complete isolation.
-  - Backend: JUnit 5 with Mockito for service and domain layer tests (baseline 1445 tests across 96 classes).
-  - Frontend: Vitest 5.1.0 with @testing-library/react for component and hook testing (baseline 624 tests across 51 files).
+  - Backend: JUnit 5 with Mockito for service and domain layer tests (baseline 1488 tests across 109 classes).
+  - Frontend: Vitest 5.1.0 with @testing-library/react for component and hook testing (baseline 659 tests across 52 files).
 - Integration Tests (~20% of total test suite):
   - Scope: Verify component interactions, database operations, security filters, and HTTP error boundaries.
   - Backend: Spring Boot @SpringBootTest combined with Testcontainers 2.0.5 for PostgreSQL integration tests.
   - Mock Server: Standalone integration suite in mock/test-runner.js verifying 11 business endpoints + Cloudinary mock namespace and 5 testing tools.
 - End-to-End Tests (~10% of total test suite):
-  - Scope: Validate full-stack user journeys and contracts using opaque-box testing across 4 Tiers via e2e/run-all.mjs (31 suites, 364 test cases, 2475 assertions; `TC-T1-UT01-15` skipped awaiting HS-04).
+  - Scope: Validate full-stack user journeys and contracts using opaque-box testing across 4 Tiers via e2e/run-all.mjs (32 suites, 371 test cases, 2592 assertions; `TC-T1-UT01-15` skipped awaiting HS-04).
 
 ## 3. Test-Driven Development (TDD) Default
 
@@ -52,15 +52,15 @@ Treat any intermittent or non-deterministic test failure as a critical severity 
 Execute the verified testing commands locally:
 
 ```bash
-# Run backend unit and Testcontainers integration tests (1445 tests across 96 classes)
+# Run backend unit and Testcontainers integration tests (1488 tests across 109 classes)
 ./mvnw test
 
-# Run frontend Vitest unit test suite (624 tests across 51 files)
+# Run frontend Vitest unit test suite (659 tests across 52 files)
 npm run test --prefix frontend
 
 # Run external mock server integration test suite
 node mock/test-runner.js
 
-# Execute complete opaque-box 4-tier E2E test suite (31 suites, 364 test cases, 2475 assertions; TC-T1-UT01-15 skipped awaiting HS-04)
+# Execute complete opaque-box 4-tier E2E test suite (32 suites, 371 test cases, 2592 assertions; TC-T1-UT01-15 skipped awaiting HS-04)
 node e2e/run-all.mjs
 ```
