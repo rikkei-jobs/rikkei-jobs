@@ -436,7 +436,13 @@ describe('Role Home Pages', () => {
     expect(screen.getByText('Teamwork (15%)')).toBeInTheDocument();
     expect(screen.getByText('Architecture (12.5%)')).toBeInTheDocument();
     expect(screen.queryByText(/3000%|2500%|2000%|1000%|1500%|1250%/)).not.toBeInTheDocument();
-    expect(screen.getByText('Đánh giá ứng viên')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Mở danh sách cần đánh giá/i })).toHaveAttribute(
+      'href',
+      '/mentor/evaluations',
+    );
+    expect(screen.queryByText(/sẽ mở ở bản cập nhật tiếp theo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chấm điểm trực tiếp: Sắp ra mắt/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Đánh giá ứng viên')).not.toBeInTheDocument();
   });
 
   it('renders StaffHomePage with real target positions and operational copy', async () => {

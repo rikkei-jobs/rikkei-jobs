@@ -1,30 +1,31 @@
 import { request } from '../../../shared/api/httpClient';
+import type { EvaluationContext, EvaluationCriterion, EvaluationTemplate } from '../types';
 
-export interface EvaluationTemplateCriterion {
-  readonly id: number;
-  readonly skillId: number;
-  readonly description: string;
-  /** Percentage weight on a 0.01..100.00 scale (template criteria sum to 100.00). */
-  readonly weight: number;
-}
+export type EvaluationTemplateCriterion = EvaluationCriterion;
 
-export interface EvaluationTemplateItem {
-  readonly id: number;
-  readonly name: string;
-  readonly position: string;
-  readonly context: 'INTERVIEW' | 'INTERNSHIP' | string;
-  readonly active: boolean;
-  readonly criteria: readonly EvaluationTemplateCriterion[];
-}
+export type EvaluationTemplateItem = EvaluationTemplate;
 
 /**
  * Fetches active evaluation templates for the authenticated mentor.
  * Endpoint: GET /api/v1/evaluation-templates
  */
-export const fetchEvaluationTemplates = (
+export function fetchEvaluationTemplates(signal?: AbortSignal): Promise<EvaluationTemplateItem[]>;
+export function fetchEvaluationTemplates(
+  context: EvaluationContext,
   signal?: AbortSignal,
-): Promise<EvaluationTemplateItem[]> =>
-  request<EvaluationTemplateItem[]>('/api/v1/evaluation-templates', {
+): Promise<EvaluationTemplateItem[]>;
+export function fetchEvaluationTemplates(
+  contextOrSignal?: EvaluationContext | AbortSignal,
+  maybeSignal?: AbortSignal,
+): Promise<EvaluationTemplateItem[]> {
+  const context = typeof contextOrSignal === 'string' ? contextOrSignal : undefined;
+  const signal = typeof contextOrSignal === 'string' ? maybeSignal : contextOrSignal;
+  const endpoint = context
+    ? `/api/v1/evaluation-templates?${new URLSearchParams({ context }).toString()}`
+    : '/api/v1/evaluation-templates';
+
+  return request<EvaluationTemplateItem[]>(endpoint, {
     method: 'GET',
     signal,
   });
+}

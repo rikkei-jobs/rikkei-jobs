@@ -1,0 +1,125 @@
+.rj-unsaved-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--rj-z-modal-backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--rj-primitive-space-4);
+  background: var(--rj-color-surface-overlay);
+  overscroll-behavior: contain;
+  touch-action: none;
+  animation: rj-unsaved-fade-in var(--rj-duration-normal) var(--rj-ease-entrance) both;
+}
+
+.rj-unsaved-dialog {
+  position: relative;
+  z-index: var(--rj-z-modal);
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--rj-primitive-space-6);
+  border: 1px solid var(--rj-color-border-elevated);
+  border-radius: var(--rj-radius-xl);
+  background: var(--rj-color-surface-elevated);
+  color: var(--rj-color-text-primary);
+  box-shadow: var(--rj-shadow-4);
+  font-family: var(--rj-font-body);
+  line-height: var(--rj-line-height-base);
+  animation: rj-unsaved-dialog-in var(--rj-duration-moderate) var(--rj-ease-spring-gentle) both;
+}
+
+.rj-unsaved-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rj-primitive-space-3);
+}
+
+.rj-unsaved-dialog-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--rj-radius-full);
+  background: var(--rj-color-status-warning-bg);
+  color: var(--rj-color-status-warning-text);
+  border: 1px solid var(--rj-color-status-warning-border);
+}
+
+.rj-unsaved-dialog-title {
+  margin: 0 0 var(--rj-primitive-space-2);
+  font-family: var(--rj-font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--rj-color-text-primary);
+}
+
+.rj-unsaved-dialog-desc {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--rj-color-text-secondary);
+}
+
+.rj-unsaved-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--rj-primitive-space-3);
+  margin-top: var(--rj-primitive-space-5);
+  padding-top: var(--rj-primitive-space-4);
+  border-top: 1px solid var(--rj-color-border-subtle);
+}
+
+.rj-unsaved-leave-btn {
+  border-color: var(--rj-color-status-danger-text);
+  background: var(--rj-color-status-danger-text);
+  color: var(--rj-color-text-inverse);
+}
+
+.rj-unsaved-leave-btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+@keyframes rj-unsaved-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rj-unsaved-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rj-motion-dist-md)) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 480px) {
+  .rj-unsaved-dialog {
+    padding: var(--rj-primitive-space-5);
+  }
+
+  .rj-unsaved-dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rj-unsaved-backdrop,
+  .rj-unsaved-dialog {
+    animation-duration: 100ms;
+    animation-name: rj-unsaved-fade-in;
+  }
+}

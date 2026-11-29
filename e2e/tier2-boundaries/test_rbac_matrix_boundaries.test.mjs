@@ -762,4 +762,69 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       assert.strictEqual(meRes.body?.mustChangePassword, false);
     }
   });
+
+  it('TC-T2-RBAC-14: Should lock DG-04 endpoints (GET /evaluations/{id}, GET /mentor/evaluation-tasks, GET /mentor/evaluation-tasks/candidate-summary) to assigned MENTOR only across :8080 and :3000', async () => {
+    assert.ok(backendOnline && frontendOnline && mockOnline, 'Backend, Frontend Nginx, and Mock must be reachable');
+
+    const dg04Paths = [
+      '/api/v1/evaluations/1',
+      '/api/v1/mentor/evaluation-tasks?context=INTERNSHIP',
+      '/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=1'
+    ];
+
+    for (const p of dg04Paths) {
+      assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}${p}`), 401, 'UNAUTHORIZED', `anon :8080 ${p}`);
+      assertErrorStatusAndCode(await http.get(`${FRONTEND_BASE_URL}${p}`), 401, 'UNAUTHORIZED', `anon :3000 ${p}`);
+
+      assertErrorStatusAndCode(
+        await http.get(`${BACKEND_BASE_URL}${p}`, { headers: authHeaders(hr1.token) }),
+        403,
+        'MUST_CHANGE_PASSWORD',
+        `hr1 :8080 ${p}`
+      );
+      assertErrorStatusAndCode(
+        await http.get(`${FRONTEND_BASE_URL}${p}`, { headers: authHeaders(hr1.token) }),
+        403,
+        'MUST_CHANGE_PASSWORD',
+        `hr1 :3000 ${p}`
+      );
+
+      for (const [roleName, actor] of [['CANDIDATE', cand1], ['HR', hr2], ['STAFF', staff1], ['ADMIN', admin1]]) {
+        assertErrorStatusAndCode(
+          await http.get(`${BACKEND_BASE_URL}${p}`, { headers: authHeaders(actor.token) }),
+          403,
+          'FORBIDDEN',
+          `${roleName} :8080 ${p}`
+        );
+        assertErrorStatusAndCode(
+          await http.get(`${FRONTEND_BASE_URL}${p}`, { headers: authHeaders(actor.token) }),
+          403,
+          'FORBIDDEN',
+          `${roleName} :3000 ${p}`
+        );
+      }
+
+      const m8080 = await http.get(`${BACKEND_BASE_URL}${p}`, { headers: authHeaders(mentor1.token) });
+      const m3000 = await http.get(`${FRONTEND_BASE_URL}${p}`, { headers: authHeaders(mentor1.token) });
+      assert.strictEqual(m8080.status, 200, `MENTOR :8080 ${p} expected 200, got ${m8080.status}`);
+      assert.strictEqual(m3000.status, 200, `MENTOR :3000 ${p} expected 200, got ${m3000.status}`);
+    }
+
+    // Anti-IDOR 404 on unassigned interviewRoundId=4 (owned by mentor2) vs missing 999999
+    const mentor1ForeignRound = await http.get(
+      `${BACKEND_BASE_URL}/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=4`,
+      { headers: authHeaders(mentor1.token) }
+    );
+    const mentor1MissingRound = await http.get(
+      `${BACKEND_BASE_URL}/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=999999`,
+      { headers: authHeaders(mentor1.token) }
+    );
+    assertErrorStatusAndCode(mentor1ForeignRound, 404, 'NOT_FOUND', 'mentor1->round4 summary');
+    assertErrorStatusAndCode(mentor1MissingRound, 404, 'NOT_FOUND', 'mentor1->round999999 summary');
+    assert.strictEqual(
+      mentor1ForeignRound.rawText,
+      mentor1MissingRound.rawText,
+      'Unassigned task candidate-summary 404 must be byte-identical to missing task 404'
+    );
+  });
 });

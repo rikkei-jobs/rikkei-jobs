@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 45-path / 48-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 47-path / 51-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,10 +32,12 @@ const EXPECTED_OPERATIONS = new Map([
   ['/api/v1/companies/{id}', ['get']],
   ['/api/v1/jobs/{jobId}', ['get']],
   ['/api/v1/evaluations', ['post']],
-  ['/api/v1/evaluations/{id}', ['put']],
+  ['/api/v1/evaluations/{id}', ['get', 'put']],
   ['/api/v1/evaluations/{id}/submit', ['post']],
   ['/api/v1/evaluation-templates', ['get']],
   ['/api/v1/profiles/{userId}/evaluations', ['get']],
+  ['/api/v1/mentor/evaluation-tasks', ['get']],
+  ['/api/v1/mentor/evaluation-tasks/candidate-summary', ['get']],
   ['/api/v1/profiles/me/skills', ['get']],
   ['/api/v1/profiles/me/skills/recompute', ['post']],
   ['/api/v1/profiles/{userId}/skills', ['get']],
@@ -227,7 +229,7 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
     }
   });
 
-  it('TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 45 paths / 48 operations across :8080 and :3000', async () => {
+  it('TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 47 paths / 51 operations across :8080 and :3000', async () => {
     assert.ok(backendOnline, 'Backend service must be reachable');
     assert.ok(frontendOnline, 'Frontend Nginx proxy must be reachable');
 
@@ -258,7 +260,7 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
     const paths = backendApiRes.body.paths || {};
     const actualPathKeys = Object.keys(paths).sort();
     const expectedPathKeys = [...EXPECTED_OPERATIONS.keys()].sort();
-    assert.deepStrictEqual(actualPathKeys, expectedPathKeys, 'OpenAPI paths must match all 45 merged module endpoints');
+    assert.deepStrictEqual(actualPathKeys, expectedPathKeys, 'OpenAPI paths must match all 47 merged module endpoints');
 
     let totalOperations = 0;
     const rootSecurity = backendApiRes.body.security || [];
@@ -285,7 +287,7 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
       }
     }
 
-    assert.strictEqual(totalOperations, 48, `Expected 48 OpenAPI operations, got ${totalOperations}`);
+    assert.strictEqual(totalOperations, 51, `Expected 51 OpenAPI operations, got ${totalOperations}`);
 
     const getCompanyByIdOp = paths['/api/v1/companies/{id}']?.get;
     assert.ok(getCompanyByIdOp, 'GET /api/v1/companies/{id} must exist in OpenAPI');
@@ -449,6 +451,28 @@ describe('Tier 1: OpenAPI /api/docs & Swagger UI Verification', () => {
         schemas.UpdateInterviewRoundRequest.required.includes('version'),
       'OpenAPI UpdateInterviewRoundRequest schema must require version'
     );
+
+    // DG-04 Mentor Evaluation endpoints & real error codes (no phantom INVALID_CONTEXT / BATCH_ID_NOT_ALLOWED)
+    const evalDetailGet = paths['/api/v1/evaluations/{id}']?.get;
+    assert.ok(evalDetailGet, 'GET /api/v1/evaluations/{id} must exist in OpenAPI');
+    for (const statusCode of ['200', '401', '403', '404']) {
+      assert.ok(evalDetailGet.responses?.[statusCode], `GET /api/v1/evaluations/{id} must document ${statusCode}`);
+    }
+    const evalDetail200 = evalDetailGet.responses?.['200']?.content?.['application/json'] ?? evalDetailGet.responses?.['200']?.content?.['*/*'];
+    assert.strictEqual(evalDetail200?.schema?.$ref, '#/components/schemas/EvaluationResponse');
+
+    const mentorTasksGet = paths['/api/v1/mentor/evaluation-tasks']?.get;
+    assertErrorResponsesAnd403(mentorTasksGet, 'GET /api/v1/mentor/evaluation-tasks', 'MENTOR', ['400', '401', '403']);
+    const mentorTasks200 = mentorTasksGet.responses?.['200']?.content?.['application/json'] ?? mentorTasksGet.responses?.['200']?.content?.['*/*'];
+    assert.strictEqual(mentorTasks200?.schema?.$ref, '#/components/schemas/MentorEvaluationTasksResponse');
+
+    const mentorSummaryGet = paths['/api/v1/mentor/evaluation-tasks/candidate-summary']?.get;
+    assertErrorResponsesAnd403(mentorSummaryGet, 'GET /api/v1/mentor/evaluation-tasks/candidate-summary', 'MENTOR', ['400', '401', '403', '404']);
+    const mentorSummary200 = mentorSummaryGet.responses?.['200']?.content?.['application/json'] ?? mentorSummaryGet.responses?.['200']?.content?.['*/*'];
+    assert.strictEqual(mentorSummary200?.schema?.$ref, '#/components/schemas/MentorCandidateSummaryResponse');
+
+    assert.ok(!backendApiRes.rawText.includes('INVALID_CONTEXT'), 'OpenAPI spec must not document phantom INVALID_CONTEXT');
+    assert.ok(!backendApiRes.rawText.includes('BATCH_ID_NOT_ALLOWED'), 'OpenAPI spec must not document phantom BATCH_ID_NOT_ALLOWED');
 
     // Legacy UT-02 PATCH status, unprefixed/stray routes, and out-of-scope HS-04 paths must stay absent
     assert.strictEqual(paths['/api/v1/hr/jobs/{jobId}/applications/{applicationId}/status'], undefined, 'Legacy UT-02 PATCH status endpoint must not be exposed');

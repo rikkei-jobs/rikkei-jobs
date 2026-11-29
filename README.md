@@ -239,7 +239,7 @@ Run all linting, static analysis, unit tests, and security path checks using the
 .\check.ps1
 ```
 
-Individual checks and verified baselines (`1074` backend tests across `76` test classes, `459` frontend tests across `38` files, `28` E2E suites / `334` cases / `2078` assertions, `120` contrast pairs, `26` active runtime quality gates):
+Individual checks and verified baselines (`1445` backend tests across `96` test classes, `624` frontend tests across `51` files, `31` E2E suites / `364` cases / `2475` assertions, `120` contrast pairs, `26` active runtime quality gates):
 
 - **Single Backend Permission Test Command (NT-02 RBAC & Policy Coverage, JDK 25)**: `cd backend && ./mvnw test -D "test=Rbac*IntegrationTest"` (PowerShell: `.\mvnw.cmd test -D "test=Rbac*IntegrationTest"`)
 - **Backend Full Gate (JDK 25)**: `cd backend && ./mvnw clean test spotless:check spotbugs:check`
@@ -295,3 +295,4 @@ For detailed architectural decisions and operational guides, consult the `docs/`
 - [Contributing Guidelines](CONTRIBUTING.md) — Git workflow and pull request process.
 - [AI Agent Configuration & Skills](docs/agent-config/README.md) *(Bilingual)* — Architecture, 16 enterprise rules, 29 task-triggered skills, validation tooling, and open-source attribution.
 - [ROUND PLATFORM-1 (`T022DB0`)](docs/platform1/README.md) *(Bilingual)* — Vendored `frontend-taste-anti-slop` skill, live UI/UX audit, whole-system & C1b load optimization, C2 security hardening, and operational configuration.
+- [DG-04 Mentor Evaluation Guide & PR Description](docs/dg04/README.md) *(Vietnamese)* — Task list, evaluation form, K17 live API walkthrough, and [DG-04 PR Description](docs/dg04/PR_DESCRIPTION.md).
