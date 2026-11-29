@@ -12,10 +12,10 @@
 
 Round `NT-05` (`T022C02`) connects the mock external systems (`LMS`, `Exam`, and `lms-pm`) into `candidate.external_records` as the verified evidence pipeline feeding HS-01 (`SkillRecomputeService#recomputeSkills`), adds STAFF operational oversight and manual override workflows (`/staff/data-sync`), and resolves three confirmed defects:
 
-- **H1 (Critical)**: Per-user PostgreSQL transaction-scoped advisory locking (`pg_advisory_xact_lock` via `CandidateSkillLockService`) before the first read/delete across all 5 skill write paths, plus Flyway `V25` partial unique index `uq_skill_evidences_external_record_skill` without constraining `MENTOR` or `SELF` rows.
+- **H1 (Critical)**: Per-user PostgreSQL transaction-scoped advisory locking (`pg_advisory_xact_lock` via `CandidateSkillLockService`) before the first read/delete across all 5 skill write paths, plus Flyway `V27` partial unique index `uq_skill_evidences_external_record_skill` without constraining `MENTOR` or `SELF` rows.
 - **H2 (Concurrency)**: Eliminated `409 CONFLICT` on concurrent first-time `GET /api/v1/profiles/me/internships` via per-user serialization and unified PM upsert (`ExternalRecordNormalizer`).
 - **H3 (Frontend)**: `SkillProfilePage.tsx` preserves loaded skills/evidences when recompute fails, displays an inline `role="alert"` banner with a retry button that re-runs recompute, and preserves initial-load error behavior.
-- **D1–D11**: Flyway `V25__nt05_external_sync.sql`, unified normalizer/upsert (`LMS`, `EXAM`, `PM`), `syncUser(userId)` (`5s` timeout + `2` network retries on all 3 NT-05 endpoints vs `2.5s` fast-fail preserved for TT-01 reads), `NIGHTLY` scheduled job, bounded non-blocking `ON_OPEN` sync (`rikkei-sync-`), append-only `manual_overrides`, 5 STAFF APIs (`/api/v1/staff/**`), and `/staff/data-sync` UI.
+- **D1–D11**: Flyway `V27__nt05_external_sync.sql`, unified normalizer/upsert (`LMS`, `EXAM`, `PM`), `syncUser(userId)` (`5s` timeout + `2` network retries on all 3 NT-05 endpoints vs `2.5s` fast-fail preserved for TT-01 reads), `NIGHTLY` scheduled job, bounded non-blocking `ON_OPEN` sync (`rikkei-sync-`), append-only `manual_overrides`, 5 STAFF APIs (`/api/v1/staff/**`), and `/staff/data-sync` UI.
 
 ### 2. How to Run
 
@@ -120,7 +120,7 @@ docker compose start mock
 ### 7. Out of Scope & Production Caveat (§7)
 
 - Real external partner systems, `DG-03` configurable weighting, candidate "report wrong evidence" workflow, removing manual overrides, and `sync_runs` retention policies are out of scope for `NT-05`.
-- **Production `skill_mappings` Note**: `skill_mappings` is seeded only in `V4__dev_skill_profile_seed.sql` (`dev` profile). Production migrations (`V1..V25`) intentionally contain no `skill_mappings` seed; therefore, production environments will sync `external_records` cleanly but will not produce verified skills until skill mapping administration or a production mapping seed is delivered.
+- **Production `skill_mappings` Note**: `skill_mappings` is seeded only in `V4__dev_skill_profile_seed.sql` (`dev` profile). Production migrations (`V1..V27`) intentionally contain no `skill_mappings` seed; therefore, production environments will sync `external_records` cleanly but will not produce verified skills until skill mapping administration or a production mapping seed is delivered.
 
 ---
 
@@ -130,10 +130,10 @@ docker compose start mock
 
 Vòng `NT-05` (`T022C02`) kết nối các hệ thống giả lập ngoài (`LMS`, `Exam`, `lms-pm`) vào bảng `candidate.external_records` làm nguồn bằng chứng xác thực cho HS-01 (`SkillRecomputeService#recomputeSkills`), bổ sung luồng vận hành và sửa tay cho `STAFF` (`/staff/data-sync`), đồng thời khắc phục triệt để 3 lỗi đã xác nhận:
 
-- **H1 (Nghiêm trọng)**: Khóa tư vấn PostgreSQL theo từng ứng viên ở phạm vi giao dịch (`pg_advisory_xact_lock` qua `CandidateSkillLockService`) trước thao tác đọc/xóa đầu tiên trên cả 5 luồng ghi kỹ năng, kết hợp chỉ mục duy nhất bán phần `uq_skill_evidences_external_record_skill` trong `V25` mà không ràng buộc bằng chứng `MENTOR` hay `SELF`.
+- **H1 (Nghiêm trọng)**: Khóa tư vấn PostgreSQL theo từng ứng viên ở phạm vi giao dịch (`pg_advisory_xact_lock` qua `CandidateSkillLockService`) trước thao tác đọc/xóa đầu tiên trên cả 5 luồng ghi kỹ năng, kết hợp chỉ mục duy nhất bán phần `uq_skill_evidences_external_record_skill` trong `V27` mà không ràng buộc bằng chứng `MENTOR` hay `SELF`.
 - **H2 (Đồng thời)**: Chấm dứt lỗi `409 CONFLICT` khi gọi song song lần đầu `GET /api/v1/profiles/me/internships` nhờ tuần tự hóa theo ứng viên và bộ chuẩn hóa/upsert PM thống nhất (`ExternalRecordNormalizer`).
 - **H3 (Frontend)**: `SkillProfilePage.tsx` giữ nguyên danh sách kỹ năng và bằng chứng đã tải khi tính lại điểm thất bại, hiển thị thông báo nội tuyến `role="alert"` kèm nút thử lại gọi trực tiếp `recomputeMySkills()`, và giữ nguyên hành vi lỗi khi tải trang lần đầu.
-- **D1–D11**: Flyway `V25__nt05_external_sync.sql`, bộ chuẩn hóa/upsert dùng chung (`LMS`, `EXAM`, `PM`), `syncUser(userId)` (timeout `5 giây` + `2` lần thử lại lỗi mạng trên cả 3 endpoint NT-05, giữ `2.5 giây` fast-fail riêng cho luồng đọc TT-01), job đêm `NIGHTLY`, đồng bộ nền khi mở hồ sơ `ON_OPEN` (`rikkei-sync-`), lịch sử sửa tay nối tiếp `manual_overrides`, 5 API `STAFF` (`/api/v1/staff/**`) và màn hình `/staff/data-sync`.
+- **D1–D11**: Flyway `V27__nt05_external_sync.sql`, bộ chuẩn hóa/upsert dùng chung (`LMS`, `EXAM`, `PM`), `syncUser(userId)` (timeout `5 giây` + `2` lần thử lại lỗi mạng trên cả 3 endpoint NT-05, giữ `2.5 giây` fast-fail riêng cho luồng đọc TT-01), job đêm `NIGHTLY`, đồng bộ nền khi mở hồ sơ `ON_OPEN` (`rikkei-sync-`), lịch sử sửa tay nối tiếp `manual_overrides`, 5 API `STAFF` (`/api/v1/staff/**`) và màn hình `/staff/data-sync`.
 
 ### 2. Hướng Dẫn Khởi Chạy
 
@@ -238,4 +238,4 @@ docker compose start mock
 ### 7. Ngoài Phạm Vi & Lưu Ý Môi Trường Production (§7)
 
 - Hệ thống ngoài thật, trọng số `DG-03`, luồng ứng viên báo sai bằng chứng, chức năng xóa sửa tay và chính sách dọn dẹp `sync_runs` nằm ngoài phạm vi vòng `NT-05`.
-- **Lưu ý bảng `skill_mappings` trên production**: Bảng `skill_mappings` hiện chỉ có dữ liệu seed trong `V4__dev_skill_profile_seed.sql` (profile `dev`). Các migration production (`V1..V25`) chủ đích không seed `skill_mappings`; vì vậy ở môi trường production, đồng bộ vẫn lưu `external_records` đầy đủ nhưng chưa tạo ra kỹ năng đã xác thực cho tới khi có màn quản trị mapping hoặc migration seed mapping production được phê duyệt.
+- **Lưu ý bảng `skill_mappings` trên production**: Bảng `skill_mappings` hiện chỉ có dữ liệu seed trong `V4__dev_skill_profile_seed.sql` (profile `dev`). Các migration production (`V1..V27`) chủ đích không seed `skill_mappings`; vì vậy ở môi trường production, đồng bộ vẫn lưu `external_records` đầy đủ nhưng chưa tạo ra kỹ năng đã xác thực cho tới khi có màn quản trị mapping hoặc migration seed mapping production được phê duyệt.

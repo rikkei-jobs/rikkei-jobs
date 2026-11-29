@@ -33,13 +33,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@DisplayName("V24 -> V25 Upgrade Migration, H1 Safety Net & Pre-V25 Duplicate PM Sync Tests")
-public class V25UpgradeMigrationIntegrationTest {
+@DisplayName("V26 -> V27 Upgrade Migration, H1 Safety Net & Pre-V27 Duplicate PM Sync Tests")
+public class V27UpgradeMigrationIntegrationTest {
 
     private static final String POSTGRES_IMAGE = "postgres:18.6-alpine";
 
     @Nested
-    @DisplayName("Pure Flyway V24 -> V25 SQL Upgrade & Idempotency Tests")
+    @DisplayName("Pure Flyway V26 -> V27 SQL Upgrade & Idempotency Tests")
     class SqlUpgradeTests {
 
         private DataSource createDataSource(PostgreSQLContainer db) {
@@ -65,8 +65,8 @@ public class V25UpgradeMigrationIntegrationTest {
 
         @Test
         @DisplayName(
-                "V25 preserves all external_records, assigns #h<id>, deduplicates external verified evidences, preserves MENTOR/SELF, and enforces partial unique index")
-        void v24ToV25UpgradePreservesExternalRecordsAndDeduplicatesExternalEvidences()
+                "V27 preserves all external_records, assigns #h<id>, deduplicates external verified evidences, preserves MENTOR/SELF, and enforces partial unique index")
+        void v26ToV27UpgradePreservesExternalRecordsAndDeduplicatesExternalEvidences()
                 throws SQLException {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -75,15 +75,15 @@ public class V25UpgradeMigrationIntegrationTest {
                 Flyway.configure()
                         .dataSource(dataSource)
                         .locations("classpath:db/migration", "classpath:db/migration-dev")
-                        .target("24")
+                        .target("26")
                         .validateOnMigrate(true)
                         .load()
                         .migrate();
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-                Integer preV25TotalExternal =
+                Integer preV27TotalExternal =
                         jdbc.queryForObject("SELECT count(*) FROM external_records", Integer.class);
-                assertNotNull(preV25TotalExternal);
+                assertNotNull(preV27TotalExternal);
 
                 Long canonicalPmId =
                         jdbc.queryForObject(
@@ -182,9 +182,9 @@ public class V25UpgradeMigrationIntegrationTest {
                 assertEquals(1, executed);
 
                 // 1. Zero external_records rows deleted
-                Integer postV25TotalExternal =
+                Integer postV27TotalExternal =
                         jdbc.queryForObject("SELECT count(*) FROM external_records", Integer.class);
-                assertEquals(preV25TotalExternal + 1, postV25TotalExternal);
+                assertEquals(preV27TotalExternal + 1, postV27TotalExternal);
 
                 // 2. Deterministic source_key backfill
                 assertEquals(
@@ -311,9 +311,9 @@ public class V25UpgradeMigrationIntegrationTest {
 
                 // 7. Direct SQL rerun idempotency
                 executeMigrationScriptDirectly(
-                        dataSource, "db/migration/V25__nt05_external_sync.sql");
+                        dataSource, "db/migration/V27__nt05_external_sync.sql");
                 assertEquals(
-                        postV25TotalExternal,
+                        postV27TotalExternal,
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM external_records", Integer.class));
             }
@@ -324,17 +324,17 @@ public class V25UpgradeMigrationIntegrationTest {
     @SpringBootTest
     @Testcontainers
     @ActiveProfiles("dev")
-    @DisplayName("Pre-V25 Duplicate PM Sync After Upgrade (Stop Gate (A))")
-    class PreV25DuplicatePmSyncTests {
+    @DisplayName("Pre-V27 Duplicate PM Sync After Upgrade (Stop Gate (A))")
+    class PreV27DuplicatePmSyncTests {
 
         @Container
         static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
-        private static volatile boolean preSeededAtV24 = false;
+        private static volatile boolean preSeededAtV26 = false;
 
         @DynamicPropertySource
         static void configureProperties(DynamicPropertyRegistry registry) {
-            if (!preSeededAtV24) {
+            if (!preSeededAtV26) {
                 DriverManagerDataSource ds =
                         new DriverManagerDataSource(
                                 postgres.getJdbcUrl(),
@@ -343,7 +343,7 @@ public class V25UpgradeMigrationIntegrationTest {
                 Flyway.configure()
                         .dataSource(ds)
                         .locations("classpath:db/migration", "classpath:db/migration-dev")
-                        .target("24")
+                        .target("26")
                         .validateOnMigrate(true)
                         .load()
                         .migrate();
@@ -351,9 +351,9 @@ public class V25UpgradeMigrationIntegrationTest {
                 jdbc.update(
                         """
                         INSERT INTO external_records (user_id, source, source_code, title, score, recorded_at)
-                        VALUES (1, 'PM', 'IOC-JB-2026-09', 'IOC Java Backend 09/2026 (trùng trước V25)', 72.00, NOW() - INTERVAL '45 days')
+                        VALUES (1, 'PM', 'IOC-JB-2026-09', 'IOC Java Backend 09/2026 (trùng trước V27)', 72.00, NOW() - INTERVAL '45 days')
                         """);
-                preSeededAtV24 = true;
+                preSeededAtV26 = true;
             }
             registry.add("spring.datasource.url", postgres::getJdbcUrl);
             registry.add("spring.datasource.username", postgres::getUsername);
@@ -365,8 +365,8 @@ public class V25UpgradeMigrationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Pre-V25 duplicate PM rows survive V25 untouched, and PM sync cleans excess rows leaving 1 canonical row with no FK error")
-        void preV25DuplicatePmRowsCleanedBySyncWithoutFkError() {
+                "Pre-V27 duplicate PM rows survive V27 untouched, and PM sync cleans excess rows leaving 1 canonical row with no FK error")
+        void preV27DuplicatePmRowsCleanedBySyncWithoutFkError() {
             Integer beforeSyncPmCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM external_records WHERE user_id = 1 AND source = 'PM' AND source_code = 'IOC-JB-2026-09'",
@@ -374,7 +374,7 @@ public class V25UpgradeMigrationIntegrationTest {
             assertEquals(
                     2,
                     beforeSyncPmCount,
-                    "V25 must preserve both pre-V25 PM rows (canonical + #h)");
+                    "V27 must preserve both pre-V27 PM rows (canonical + #h)");
 
             Boolean hasHistoricalSuffix =
                     jdbcTemplate.queryForObject(

@@ -1,8 +1,18 @@
 # PR Description — `[NT-05]` External Data Sync (`LMS`, `Exam`, `lms-pm`) & HS-01 Fixes (`T022C02`)
 
 **Task Code**: `T022C02` (`NT-05`)
-**Branch**: `feature/t022c02-ket-noi-du-lieu` (base `develop` `17b1ae8`)
+**Branch**: `feature/t022c02-ket-noi-du-lieu` (base `develop` `25c6214`, after pull request 25)
 **Proposed PR Title**: `[NT-05] T022C02: sync LMS, exam and lms-pm data as skill evidence`
+
+---
+
+## 0. Update after pull request 25 (`2026-11-29`)
+
+- `develop` took migration versions `V25` and `V26`, so the NT-05 migration is now `V27__nt05_external_sync.sql` and its upgrade test is `V27UpgradeMigrationIntegrationTest` (upgrade from the `V26` schema).
+- Combined history: `14` production migrations (`V1..V27`), `10` development seeds (`V2..V26`), `24` in the `dev` profile.
+- The NT-05 case in the RBAC matrix is now `TC-T2-RBAC-15`; `TC-T2-RBAC-14` belongs to DG-04.
+- The round sections below keep the version numbers, test case numbers and counts measured at that time.
+- Verification on the merged tree (`2026-11-29`): `check.ps1` and `check.sh` `26/26`; backend `1488` tests / `109` classes; frontend `659` tests / `52` files in `10` consecutive runs; E2E `32` suites / `371` cases / `2592` assertions on two fresh stacks with `159` password and `57` SSO sign-ins and no HTTP `429`; a seeded `develop` database upgraded to `V27` with mentor and self evidences unchanged.
 
 ---
 
@@ -10,10 +20,10 @@
 
 Round `NT-05` (`T022C02`) delivers the end-to-end external data synchronization pipeline from the mock service (`LMS`, `Exam`, and `lms-pm`) into `candidate.external_records` as the verified evidence source for `HS-01`, introduces STAFF data-sync oversight and manual override workflows (`/staff/data-sync` and 5 REST endpoints), and resolves confirmed defects `H1`, `H2`, and `H3`:
 
-- **H1 Fix (Per-User Serialization & DB Uniqueness Safety Net)**: Added `CandidateSkillLockService` (2-arg `pg_advisory_xact_lock` using constant namespace `0x524B534B` `"RKSK"` and folded 64-bit `userId` via `(int) (userId ^ (userId >>> 32))`), acquired inside the transaction before the first read/delete across all 5 skill write paths (`SkillRecomputeService#recomputeSkills`, `ExternalSyncService#syncUser`, `CandidatePublicServiceImpl#recordPmInternshipResults`, `StaffDataSyncService#applyOverride`, and `EvaluationServiceImpl#submitEvaluation`), with zero nested `REQUIRES_NEW` under lock. Flyway `V25` adds `skill_evidences.external_record_id` and partial unique index `uq_skill_evidences_external_record_skill` (`WHERE external_record_id IS NOT NULL`) without constraining `MENTOR` or `SELF` rows.
+- **H1 Fix (Per-User Serialization & DB Uniqueness Safety Net)**: Added `CandidateSkillLockService` (2-arg `pg_advisory_xact_lock` using constant namespace `0x524B534B` `"RKSK"` and folded 64-bit `userId` via `(int) (userId ^ (userId >>> 32))`), acquired inside the transaction before the first read/delete across all 5 skill write paths (`SkillRecomputeService#recomputeSkills`, `ExternalSyncService#syncUser`, `CandidatePublicServiceImpl#recordPmInternshipResults`, `StaffDataSyncService#applyOverride`, and `EvaluationServiceImpl#submitEvaluation`), with zero nested `REQUIRES_NEW` under lock. Flyway `V27` adds `skill_evidences.external_record_id` and partial unique index `uq_skill_evidences_external_record_skill` (`WHERE external_record_id IS NOT NULL`) without constraining `MENTOR` or `SELF` rows.
 - **H2 Fix (Concurrent First-Time TT-01 PM Sync)**: Eliminated `409 CONFLICT` (`uq_internships_user_batch`) on concurrent first-time `GET /api/v1/profiles/me/internships` via per-user serialization in `InternshipPersistenceServiceImpl` + `CandidatePublicServiceImpl` and unified PM normalization/upsert.
 - **H3 Fix (`SkillProfilePage.tsx`)**: Isolated recompute errors from initial-load errors so loaded 13 skills remain intact, rendering an inline `role="alert"` banner with a retry button that re-runs `recomputeMySkills()`, sensible focus movement, and preserved initial-load error behavior.
-- **D1–D11**: Flyway `V25__nt05_external_sync.sql` (`external_records` evolution + `manual_overrides` + `sync_runs`), unified `ExternalRecordNormalizer`, `ExternalApiClient` LMS/Exam/PM calls (`5s` timeout + `2` network retries for all 3 NT-05 endpoints vs `2.5s` fast-fail `0` retries kept for TT-01 read flow), `ExternalSyncService` (fetch outside tx, single locked tx, freshness guard, `FAILED` run persisted after rollback, `503 EXTERNAL_UNAVAILABLE`), `NightlySyncJob` (`APP_SYNC_NIGHTLY_CRON`, `APP_SYNC_NIGHTLY_ZONE`, cross-instance lock, injectable `Clock`), bounded non-blocking `OnOpenSyncService` (`rikkei-sync-`, > 1 hour staleness, `APP_SYNC_ON_OPEN_ENABLED`), append-only `manual_overrides` (override wins), 5 STAFF D10 endpoints, and `/staff/data-sync` UI.
+- **D1–D11**: Flyway `V27__nt05_external_sync.sql` (`external_records` evolution + `manual_overrides` + `sync_runs`), unified `ExternalRecordNormalizer`, `ExternalApiClient` LMS/Exam/PM calls (`5s` timeout + `2` network retries for all 3 NT-05 endpoints vs `2.5s` fast-fail `0` retries kept for TT-01 read flow), `ExternalSyncService` (fetch outside tx, single locked tx, freshness guard, `FAILED` run persisted after rollback, `503 EXTERNAL_UNAVAILABLE`), `NightlySyncJob` (`APP_SYNC_NIGHTLY_CRON`, `APP_SYNC_NIGHTLY_ZONE`, cross-instance lock, injectable `Clock`), bounded non-blocking `OnOpenSyncService` (`rikkei-sync-`, > 1 hour staleness, `APP_SYNC_ON_OPEN_ENABLED`), append-only `manual_overrides` (override wins), 5 STAFF D10 endpoints, and `/staff/data-sync` UI.
 
 ---
 
@@ -82,7 +92,7 @@ Source weights (`V4__dev_skill_profile_seed.sql`): `LMS JAVA01 -> JAVA (0.7), OO
 ### 5.1 For the HS-01 Owner
 
 - **H1 Per-User Lock & Order**: All 5 skill mutation paths (`SkillRecomputeService#recomputeSkills`, `ExternalSyncService#syncUser`, `CandidatePublicServiceImpl#recordPmInternshipResults`, `StaffDataSyncService#applyOverride`, and `EvaluationServiceImpl#submitEvaluation`) acquire `CandidateSkillLockService#acquireUserLock(userId)` (`pg_advisory_xact_lock`) at the start of the write transaction before any read or delete, with zero nested `REQUIRES_NEW` calls while holding the lock.
-- **`V25` Uniqueness Safety Net**: `skill_evidences.external_record_id` (`ON DELETE SET NULL`) + partial unique index `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` prevents duplicated external-derived verified rows without constraining `MENTOR` or `SELF` rows.
+- **`V27` Uniqueness Safety Net**: `skill_evidences.external_record_id` (`ON DELETE SET NULL`) + partial unique index `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` prevents duplicated external-derived verified rows without constraining `MENTOR` or `SELF` rows.
 - **H3 & D8**: `SkillProfilePage.tsx` separates `recomputeError` from initial `error` so loaded skills stay rendered behind an inline `role="alert"` + retry button; `GET /api/v1/profiles/me/skills` triggers bounded non-blocking `ON_OPEN` sync (`rikkei-sync-`) only when the candidate has a non-blank `lms_user_id` and either has no `sync_runs` row or the latest run started > 1 hour ago.
 
 ### 5.2 For the TT-01 Owner
@@ -120,7 +130,7 @@ All existing-test assertion adjustments strictly follow Team Lead Stop Gate Deci
 ## 7. Proposed Atomic Commit Sequence (`T022C02:`)
 
 ```text
-T022C02: feat(db): add V25 external sync schema, H1 uniqueness safety net, and upgrade migration test
+T022C02: feat(db): add V27 external sync schema, H1 uniqueness safety net, and upgrade migration test
 T022C02: fix(candidate,internship): serialize per-user skill writes to resolve H1 and H2 concurrency defects
 T022C02: feat(candidate): implement NT-05 unified external sync, nightly/on-open jobs, manual overrides, and STAFF APIs
 T022C02: feat(frontend): fix SkillProfilePage H3 error retention and add STAFF /staff/data-sync workflow

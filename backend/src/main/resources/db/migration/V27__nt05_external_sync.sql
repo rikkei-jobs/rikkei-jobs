@@ -1,4 +1,4 @@
--- Migration V25: NT-05 external sync schema evolution, manual_overrides, sync_runs, and H1 uniqueness safety net
+-- Migration V27: NT-05 external sync schema evolution, manual_overrides, sync_runs, and H1 uniqueness safety net
 -- Module Candidate: external_records (evolved), skill_evidences (external_record_id + partial unique index),
 --                   manual_overrides, sync_runs.
 -- Zero external_records rows are deleted; zero cross-module physical foreign keys.

@@ -2,7 +2,7 @@
 // Verifies candidate search, pagination bounds, LIKE wildcard escaping, consecutive manual sync
 // idempotency + HS-01 preservation, unknown/non-candidate 404, manual override validation (incl.
 // F9/G7 decimal/control-char/underflow rules) + persistence across re-sync, and F1 alternating
-// NT-05/TT-01 PM raw payload preservation (D10 401/403 RBAC matrix is covered in TC-T2-RBAC-14).
+// NT-05/TT-01 PM raw payload preservation (D10 401/403 RBAC matrix is covered in TC-T2-RBAC-15).
 
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';

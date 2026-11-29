@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/i18n/enumLabels';
 import { navigateWithTransition } from '../../../../shared/utils/motion';
 import { preloadRouteForPath } from '../../../../shared/utils/routeLazy';
+import { useUnsavedChanges } from '../../../../shared/context/useUnsavedChanges';
 import { SharedAppLayout } from '../../components/SharedAppLayout';
 import { useIsInsidePersistentShell } from '../../context/RoleShellContext';
 import { useAuth } from '../../context/useAuth';
@@ -47,6 +48,7 @@ export const RoleHomeLayout: React.FC<RoleHomeLayoutProps> = ({
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { requestNavigation } = useUnsavedChanges();
   const insidePersistentShell = useIsInsidePersistentShell();
   // LMS SSO accounts authenticate via LMS and do not carry a local password to change here.
   const canChangePassword = Boolean(user && !user.lmsUserId);
@@ -77,6 +79,7 @@ export const RoleHomeLayout: React.FC<RoleHomeLayoutProps> = ({
                 <Link
                   to="/change-password"
                   className="rj-btn rj-btn-secondary"
+                  data-unsaved-guard-handled="true"
                   onMouseEnter={() => {
                     void preloadRouteForPath('/change-password');
                   }}
@@ -95,10 +98,12 @@ export const RoleHomeLayout: React.FC<RoleHomeLayoutProps> = ({
                       return;
                     }
                     event.preventDefault();
-                    void navigateWithTransition(
-                      () => navigate('/change-password'),
-                      () => preloadRouteForPath('/change-password'),
-                    );
+                    requestNavigation(() => {
+                      void navigateWithTransition(
+                        () => navigate('/change-password'),
+                        () => preloadRouteForPath('/change-password'),
+                      );
+                    });
                   }}
                 >
                   <Icon name="key" size={16} />
@@ -128,9 +133,7 @@ export const RoleHomeLayout: React.FC<RoleHomeLayoutProps> = ({
               </tr>
               {user?.lmsUserId && (
                 <tr>
-                  <th>
-                    {user.role === 'CANDIDATE' ? 'Mã học viên LMS' : 'Mã tài khoản LMS'}
-                  </th>
+                  <th>{user.role === 'CANDIDATE' ? 'Mã học viên LMS' : 'Mã tài khoản LMS'}</th>
                   <td className="rj-tabular-nums">{user.lmsUserId}</td>
                 </tr>
               )}

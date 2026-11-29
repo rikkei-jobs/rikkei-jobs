@@ -202,6 +202,18 @@ describe('Tier 1: DG-01 Evaluation Features (Templates, Happy Path, OpenAPI)', (
       targetScoreByCriterion.set(criterion.id, chosenScore);
     }
 
+    // 1b. Sync candidate1 internships via API (no psql) so IOC-JB-2026-09 mentor1 assignment exists
+    const internshipsRes = await http.get(`${BACKEND_BASE_URL}/api/v1/profiles/me/internships`, {
+      headers: authHeaders(candidate1Auth.token)
+    });
+    assert.strictEqual(
+      internshipsRes.status,
+      200,
+      `Expected 200 OK from /profiles/me/internships, got ${internshipsRes.status}: ${internshipsRes.rawText}`
+    );
+    const assignedBatch = (internshipsRes.body || []).find((b) => b.batchId === 'IOC-JB-2026-09');
+    assert.ok(assignedBatch, 'candidate1 must have synced internship batch IOC-JB-2026-09');
+
     // 2. Create partial DRAFT (first 2 criteria)
     const runTag = crypto.randomUUID();
     const createRes = await http.post(
@@ -210,7 +222,7 @@ describe('Tier 1: DG-01 Evaluation Features (Templates, Happy Path, OpenAPI)', (
         templateId: internshipTemplate.id,
         userId: candidate1Auth.user.id,
         context: 'INTERNSHIP',
-        batchId: 1,
+        batchId: assignedBatch.batchId,
         overallComment: `Draft happy path ${runTag}`,
         scores: internshipTemplate.criteria.slice(0, 2).map((c) => ({
           criterionId: c.id,

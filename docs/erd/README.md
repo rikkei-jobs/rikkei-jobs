@@ -12,22 +12,22 @@ Core database boundary rules:
 
 1. **Strict Single-Module Table Ownership**: Every table is owned by exactly one module. Other modules never write to it or execute cross-module SQL `JOIN` queries against it.
 2. **Zero Cross-Module Physical Foreign Keys**: Physical `FOREIGN KEY` constraints are allowed **only** between tables owned by the same module. All cross-module references are stored as plain scalar IDs (`BIGINT`, `INT`, or `VARCHAR` business code such as `skills.code`).
-3. **Immutable Odd/Even Flyway Versioning (`V1`–`V25`)**:
-   - Production DDL scripts live in `backend/src/main/resources/db/migration/` using strictly **odd** version numbers (`V1`, `V3`, `V5`, `V7`, `V9`, `V11`, `V13`, `V15`, `V17`, `V19`, `V21`, `V23`, `V25`; next available `V27`).
+3. **Immutable Odd/Even Flyway Versioning (`V1`–`V27`)**:
+   - Production DDL scripts live in `backend/src/main/resources/db/migration/` using strictly **odd** version numbers (`V1`, `V3`, `V5`, `V7`, `V9`, `V11`, `V13`, `V15`, `V17`, `V19`, `V21`, `V23`, `V27`; next available `V27`).
    - Development seed DML scripts live in `backend/src/main/resources/db/migration-dev/` using strictly **even** version numbers (`V2`, `V4`, `V6`, `V8`, `V10`, `V12`, `V14`, `V22`, `V24`; next available `V26`).
-   - Version numbers are globally unique across both folders. Production (`prod` profile) loads only odd migrations (`13` files); development (`dev` profile) loads both odd and even migrations (`22` files combined).
+   - Version numbers are globally unique across both folders. Production (`prod` profile) loads only odd migrations (`14` files); development (`dev` profile) loads both odd and even migrations (`22` files combined).
 
 ---
 
 ### 2. Module Ownership Across All 9 Packages
 
-The backend contains **9 packages** under `com.rikkei.jobs`: **7 active database-owning modules** (`33` production tables across `V1..V25`), **1 planned business module** (`learning`, `package-info.java` only, `0` production tables yet), and **1 infrastructure module** (`common`, `0` tables).
+The backend contains **9 packages** under `com.rikkei.jobs`: **7 active database-owning modules** (`33` production tables across `V1..V27`), **1 planned business module** (`learning`, `package-info.java` only, `0` production tables yet), and **1 infrastructure module** (`common`, `0` tables).
 
-| # | Package (`com.rikkei.jobs.<pkg>`) | Status | Production Tables (`V1..V25`) | Table List |
+| # | Package (`com.rikkei.jobs.<pkg>`) | Status | Production Tables (`V1..V27`) | Table List |
 |---|---|---|---|---|
 | 1 | `identity` | Active DB owner | 4 (`V1, V5`) | `roles`, `users`, `used_sso_tickets`, `password_reset_tokens` |
 | 2 | `assessment` | Active DB owner | 5 (`V1, V3, V7`) | `skills`, `evaluation_templates`, `evaluation_criteria`, `evaluations`, `evaluation_scores` |
-| 3 | `candidate` | Active DB owner | 11 (`V3, V13, V25`) | `candidate_profiles`, `external_records`, `skill_mappings`, `skill_evidences`, `skill_scores`, `target_positions`, `position_skills`, `candidate_targets`, `gap_results`, `manual_overrides`, `sync_runs` |
+| 3 | `candidate` | Active DB owner | 11 (`V3, V13, V27`) | `candidate_profiles`, `external_records`, `skill_mappings`, `skill_evidences`, `skill_scores`, `target_positions`, `position_skills`, `candidate_targets`, `gap_results`, `manual_overrides`, `sync_runs` |
 | 4 | `company` | Active DB owner | 3 (`V9, V11`) | `companies`, `jobs`, `job_skills` |
 | 5 | `ai` | Active DB owner | 4 (`V11, V17`) | `job_recommendations`, `ai_config`, `ai_logs`, `ai_usage` |
 | 6 | `internship` | Active DB owner | 2 (`V15`) | `internships`, `internship_tasks` (planned future tables: `internship_batches`, `internship_members`) |
@@ -35,7 +35,7 @@ The backend contains **9 packages** under `com.rikkei.jobs`: **7 active database
 | 8 | `recruitment` | Active DB owner | 4 (`V19, V21, V23`) | `applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds` (planned future UT-07 tables: `interview_rooms`, `job_offers`) |
 | 9 | `common` | Shared infrastructure | 0 | Cross-cutting security, exceptions, external client, and validation only |
 
-**Total production tables**: `33` (`4` `identity` + `5` `assessment` + `11` `candidate` + `3` `company` + `4` `ai` + `2` `internship` + `4` `recruitment`) across `13` odd prod migrations (`V1..V25`) and `9` even dev seeds (`V2..V24`, `22` combined in `dev`).
+**Total production tables**: `33` (`4` `identity` + `5` `assessment` + `11` `candidate` + `3` `company` + `4` `ai` + `2` `internship` + `4` `recruitment`) across `14` odd prod migrations (`V1..V27`) and `10` even dev seeds (`V2..V26`, `24` combined in `dev`).
 
 ---
 
@@ -124,7 +124,7 @@ erDiagram
         bigint user_id "scalar to users.id"
         bigint mentor_id "scalar to users.id"
         varchar_20 context "INTERNSHIP or INTERVIEW"
-        bigint batch_id "planned internship scalar"
+        varchar_255 batch_id "internship scalar widened in V25"
         bigint interview_round_id "planned recruitment scalar"
         varchar_20 status "DRAFT or SUBMITTED"
         text overall_comment
@@ -144,7 +144,7 @@ erDiagram
         timestamptz updated_at
     }
 
-    %% Module: candidate (11 tables across V3, V13, V25)
+    %% Module: candidate (11 tables across V3, V13, V27)
     candidate_profiles {
         bigint user_id PK "scalar to users.id"
         boolean is_public
@@ -157,12 +157,12 @@ erDiagram
         bigint user_id "scalar to users.id"
         varchar_10 source "LMS EXAM or PM"
         varchar_100 source_code
-        varchar_160 source_key UK "V25 unique with source"
+        varchar_160 source_key UK "V27 unique with source"
         varchar_255 title
         numeric_5_2 score
-        jsonb payload "V25 source object"
+        jsonb payload "V27 source object"
         timestamptz recorded_at
-        timestamptz synced_at "V25"
+        timestamptz synced_at "V27"
         timestamptz created_at
     }
 
@@ -185,13 +185,13 @@ erDiagram
         numeric_4_3 weight
         timestamptz recorded_at
         boolean verified
-        bigint external_record_id FK "V25 optional FK on delete set null"
+        bigint external_record_id FK "V27 optional FK on delete set null"
         timestamptz created_at
     }
 
     manual_overrides {
         bigserial id PK
-        bigint record_id FK "V25 physical FK to external_records"
+        bigint record_id FK "V27 physical FK to external_records"
         varchar_50 field
         text value
         varchar_500 reason
@@ -421,8 +421,8 @@ erDiagram
     evaluation_templates ||--o{ evaluations : "physical FK template_id"
     evaluations ||--o{ evaluation_scores : "physical FK evaluation_id cascade"
     evaluation_criteria ||--o{ evaluation_scores : "physical FK criterion_id"
-    external_records |o--o{ skill_evidences : "V25 physical FK external_record_id set null"
-    external_records ||--o{ manual_overrides : "V25 physical FK record_id"
+    external_records |o--o{ skill_evidences : "V27 physical FK external_record_id set null"
+    external_records ||--o{ manual_overrides : "V27 physical FK record_id"
     internships ||--o{ internship_tasks : "V15 physical FK internship_id cascade"
     applications ||--o{ application_status_history : "V19 physical FK application_id cascade"
     applications ||--o| application_cv_snapshots : "V21 physical FK application_id cascade"
@@ -494,8 +494,8 @@ erDiagram
 | 9 | `application_status_history.application_id` | `applications(id)` | `recruitment` | `CASCADE` | `V19` |
 | 10 | `application_cv_snapshots.application_id` | `applications(id)` | `recruitment` | `CASCADE` | `V21` |
 | 11 | `interview_rounds.application_id` | `applications(id)` | `recruitment` | `CASCADE` | `V23` |
-| 12 | `skill_evidences.external_record_id` | `external_records(id)` | `candidate` | `SET NULL` | `V25` |
-| 13 | `manual_overrides.record_id` | `external_records(id)` | `candidate` | `NO ACTION` | `V25` |
+| 12 | `skill_evidences.external_record_id` | `external_records(id)` | `candidate` | `SET NULL` | `V27` |
+| 13 | `manual_overrides.record_id` | `external_records(id)` | `candidate` | `NO ACTION` | `V27` |
 
 #### 4.3 Intra-Module Scalar References Without Physical FKs (5 Cases)
 
@@ -515,12 +515,12 @@ erDiagram
 | `companies.created_by` (`company`) | `users.id` (`identity`) | `BIGINT` (nullable, indexed) | `V9` |
 | `evaluations.user_id` (`assessment`) | `users.id` (`identity`) / `candidate_profiles.user_id` (`candidate`) | `BIGINT NOT NULL` (indexed) | `V7` |
 | `evaluations.mentor_id` (`assessment`) | `users.id` (`identity`) | `BIGINT NOT NULL` (indexed) | `V7` |
-| `evaluations.batch_id` (`assessment`) | `internship_batches.id` (`internship`, planned) | `BIGINT` (nullable) | `V7` |
+| `evaluations.batch_id` (`assessment`) | `internship_batches.id` / `internships.batch_id` (`internship`) | `BIGINT` (`V7`), widened to `VARCHAR(255)` (`V25`) | `V7`, `V25` |
 | `evaluations.interview_round_id` (`assessment`) | `interview_rounds.id` (`recruitment`) | `BIGINT` (nullable) | `V7` |
 | `candidate_profiles.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT PRIMARY KEY` | `V3` |
 | `external_records.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (indexed) | `V3` |
-| `manual_overrides.staff_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (indexed) | `V25` |
-| `sync_runs.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT` (nullable, indexed) | `V25` |
+| `manual_overrides.staff_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (indexed) | `V27` |
+| `sync_runs.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT` (nullable, indexed) | `V27` |
 | `skill_mappings.skill_id` (`candidate`) | `skills.id` (`assessment`) | `INT NOT NULL` | `V3` |
 | `skill_evidences.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (indexed) | `V3` |
 | `skill_evidences.skill_id` (`candidate`) | `skills.id` (`assessment`) | `INT NOT NULL` (indexed) | `V3` |
@@ -564,7 +564,7 @@ erDiagram
 | `skills` (`V1`, `V3`) | `id SERIAL PK`, `code VARCHAR(50) NOT NULL UNIQUE`, `name_vi VARCHAR(100) NOT NULL`, `name_en VARCHAR(100) NOT NULL`, `level_bands JSONB`, `scale VARCHAR(50)`, `description TEXT`, `skill_group VARCHAR(50) NOT NULL DEFAULT 'GENERAL'` | `PRIMARY KEY (id)`, `UNIQUE (code)`, `idx_skills_code`, `idx_skills_skill_group` |
 | `evaluation_templates` (`V7`) | `id BIGSERIAL PK`, `name VARCHAR(150) NOT NULL`, `position VARCHAR(100) NOT NULL`, `context VARCHAR(20) NOT NULL`, `active BOOLEAN NOT NULL DEFAULT TRUE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `chk_evaluation_templates_context CHECK (context IN ('INTERNSHIP', 'INTERVIEW'))`, `uq_evaluation_templates_name_context (name, context)`, `idx_evaluation_templates_position`, `idx_evaluation_templates_context`, `idx_evaluation_templates_active` |
 | `evaluation_criteria` (`V7`) | `id BIGSERIAL PK`, `template_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `description VARCHAR(500) NOT NULL`, `weight NUMERIC(5, 2) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | FK `fk_evaluation_criteria_template` (`CASCADE`), FK `fk_evaluation_criteria_skill`, `chk_evaluation_criteria_weight CHECK (weight >= 0.01 AND weight <= 100.00)`, `uq_evaluation_criteria_template_skill (template_id, skill_id)`, `idx_evaluation_criteria_template_id`, `idx_evaluation_criteria_skill_id` |
-| `evaluations` (`V7`) | `id BIGSERIAL PK`, `template_id BIGINT NOT NULL`, `user_id BIGINT NOT NULL`, `mentor_id BIGINT NOT NULL`, `context VARCHAR(20) NOT NULL`, `batch_id BIGINT`, `interview_round_id BIGINT`, `status VARCHAR(20) NOT NULL DEFAULT 'DRAFT'`, `overall_comment TEXT`, `submitted_at TIMESTAMPTZ`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | FK `fk_evaluations_template`, `chk_evaluations_context CHECK (context IN ('INTERNSHIP', 'INTERVIEW'))`, `chk_evaluations_status CHECK (status IN ('DRAFT', 'SUBMITTED'))`, `idx_evaluations_user_id`, `idx_evaluations_mentor_id`, `idx_evaluations_template_id`, `idx_evaluations_status`, `idx_evaluations_user_status (user_id, status)` |
+| `evaluations` (`V7`, `V25`) | `id BIGSERIAL PK`, `template_id BIGINT NOT NULL`, `user_id BIGINT NOT NULL`, `mentor_id BIGINT NOT NULL`, `context VARCHAR(20) NOT NULL`, `batch_id VARCHAR(255)` (widened from `BIGINT` in `V25`), `interview_round_id BIGINT`, `status VARCHAR(20) NOT NULL DEFAULT 'DRAFT'`, `overall_comment TEXT`, `submitted_at TIMESTAMPTZ`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | FK `fk_evaluations_template`, `chk_evaluations_context CHECK (context IN ('INTERNSHIP', 'INTERVIEW'))`, `chk_evaluations_status CHECK (status IN ('DRAFT', 'SUBMITTED'))`, `idx_evaluations_user_id`, `idx_evaluations_mentor_id`, `idx_evaluations_mentor_id_status (mentor_id, status)` (`V25`), `idx_evaluations_template_id`, `idx_evaluations_status`, `idx_evaluations_user_status (user_id, status)` |
 | `evaluation_scores` (`V7`) | `id BIGSERIAL PK`, `evaluation_id BIGINT NOT NULL`, `criterion_id BIGINT NOT NULL`, `score INT`, `comment TEXT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | FK `fk_evaluation_scores_evaluation` (`CASCADE`), FK `fk_evaluation_scores_criterion`, `uq_evaluation_scores_evaluation_criterion (evaluation_id, criterion_id)`, `chk_evaluation_scores_score CHECK (score IS NULL OR (score >= 0 AND score <= 100))`, `idx_evaluation_scores_evaluation_id`, `idx_evaluation_scores_criterion_id` |
 
 #### 5.3 Module `candidate` (11 Tables)
@@ -572,16 +572,16 @@ erDiagram
 | Table (`Migrations`) | Key Columns & Exact SQL Types | Constraints & Indexes |
 |---|---|---|
 | `candidate_profiles` (`V3`) | `user_id BIGINT PK`, `is_public BOOLEAN NOT NULL DEFAULT FALSE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (user_id)` |
-| `external_records` (`V3`, `V25`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `source VARCHAR(10) NOT NULL`, `source_code VARCHAR(100) NOT NULL`, `source_key VARCHAR(160) NOT NULL`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `payload JSONB NOT NULL`, `recorded_at TIMESTAMPTZ NOT NULL`, `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'PM'))`, `CHECK (score BETWEEN 0 AND 100)`, `uq_external_records_source_key (source, source_key)`, `idx_external_records_user_id`, `idx_external_records_user_source_code (user_id, source, source_code)` |
+| `external_records` (`V3`, `V27`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `source VARCHAR(10) NOT NULL`, `source_code VARCHAR(100) NOT NULL`, `source_key VARCHAR(160) NOT NULL`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `payload JSONB NOT NULL`, `recorded_at TIMESTAMPTZ NOT NULL`, `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'PM'))`, `CHECK (score BETWEEN 0 AND 100)`, `uq_external_records_source_key (source, source_key)`, `idx_external_records_user_id`, `idx_external_records_user_source_code (user_id, source, source_code)` |
 | `skill_mappings` (`V3`) | `id BIGSERIAL PK`, `source VARCHAR(10) NOT NULL`, `source_code VARCHAR(100) NOT NULL`, `skill_id INT NOT NULL`, `weight NUMERIC(4, 3) NOT NULL` | `CHECK (source IN ('LMS', 'EXAM', 'PM'))`, `CHECK (weight > 0 AND weight <= 1)`, `uq_skill_mappings_source_skill (source, source_code, skill_id)`, `idx_skill_mappings_source_code (source, source_code)` |
-| `skill_evidences` (`V3`, `V25`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `source VARCHAR(20) NOT NULL`, `source_ref VARCHAR(100)`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `weight NUMERIC(4, 3) NOT NULL DEFAULT 1`, `recorded_at TIMESTAMPTZ NOT NULL`, `verified BOOLEAN NOT NULL DEFAULT FALSE`, `external_record_id BIGINT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'INTERNSHIP', 'MENTOR', 'SELF'))`, `CHECK (score BETWEEN 0 AND 100)`, `CHECK (weight > 0 AND weight <= 1)`, FK `external_record_id -> external_records(id) ON DELETE SET NULL`, `idx_skill_evidences_user_skill (user_id, skill_id)`, `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` |
+| `skill_evidences` (`V3`, `V27`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `source VARCHAR(20) NOT NULL`, `source_ref VARCHAR(100)`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `weight NUMERIC(4, 3) NOT NULL DEFAULT 1`, `recorded_at TIMESTAMPTZ NOT NULL`, `verified BOOLEAN NOT NULL DEFAULT FALSE`, `external_record_id BIGINT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'INTERNSHIP', 'MENTOR', 'SELF'))`, `CHECK (score BETWEEN 0 AND 100)`, `CHECK (weight > 0 AND weight <= 1)`, FK `external_record_id -> external_records(id) ON DELETE SET NULL`, `idx_skill_evidences_user_skill (user_id, skill_id)`, `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` |
 | `skill_scores` (`V3`) | `user_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `verified_score NUMERIC(5, 2)`, `self_score NUMERIC(5, 2)`, `level VARCHAR(20)`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (user_id, skill_id)`, `CHECK (verified_score BETWEEN 0 AND 100)`, `CHECK (self_score BETWEEN 0 AND 100)` |
 | `target_positions` (`V13`) | `id BIGSERIAL PK`, `code VARCHAR(50) NOT NULL UNIQUE`, `name VARCHAR(150) NOT NULL`, `description TEXT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (id)`, `UNIQUE (code)` |
 | `position_skills` (`V13`) | `id BIGSERIAL PK`, `position_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `min_score INT NOT NULL` | `CHECK (min_score BETWEEN 0 AND 100)`, `uq_position_skills_position_skill (position_id, skill_id)`, `idx_position_skills_position_id` |
 | `candidate_targets` (`V13`) | `user_id BIGINT PK`, `position_id BIGINT`, `job_id BIGINT`, `chosen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `chk_candidate_targets_single_target CHECK ((position_id IS NOT NULL AND job_id IS NULL) OR (position_id IS NULL AND job_id IS NOT NULL))` |
 | `gap_results` (`V13`) | `user_id BIGINT NOT NULL`, `target_type VARCHAR(10) NOT NULL`, `target_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `required NUMERIC(5, 2) NOT NULL`, `current NUMERIC(5, 2) NOT NULL`, `gap NUMERIC(5, 2) NOT NULL`, `computed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (user_id, target_type, target_id, skill_id)`, `CHECK (target_type IN ('POSITION', 'JOB'))`, `CHECK (required BETWEEN 0 AND 100)`, `CHECK (current BETWEEN 0 AND 100)`, `CHECK (gap > 0)`, `idx_gap_results_user_target (user_id, target_type, target_id)` |
-| `manual_overrides` (`V25`) | `id BIGSERIAL PK`, `record_id BIGINT NOT NULL`, `field VARCHAR(50) NOT NULL`, `value TEXT NOT NULL`, `reason VARCHAR(500) NOT NULL`, `staff_id BIGINT NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Intra-module FK `record_id -> external_records(id)`, `idx_manual_overrides_record_id_created_at (record_id, created_at DESC, id DESC)`, `idx_manual_overrides_staff_id` |
-| `sync_runs` (`V25`) | `id BIGSERIAL PK`, `trigger VARCHAR(20) NOT NULL`, `user_id BIGINT`, `status VARCHAR(20) NOT NULL`, `started_at TIMESTAMPTZ NOT NULL`, `finished_at TIMESTAMPTZ NOT NULL`, `error VARCHAR(500)`, `counts JSONB` | `CHECK (trigger IN ('NIGHTLY', 'ON_OPEN', 'MANUAL'))`, `CHECK (status IN ('SUCCESS', 'FAILED'))`, `idx_sync_runs_started_at_id`, `idx_sync_runs_user_id_started_at`, `idx_sync_runs_status_started_at` |
+| `manual_overrides` (`V27`) | `id BIGSERIAL PK`, `record_id BIGINT NOT NULL`, `field VARCHAR(50) NOT NULL`, `value TEXT NOT NULL`, `reason VARCHAR(500) NOT NULL`, `staff_id BIGINT NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Intra-module FK `record_id -> external_records(id)`, `idx_manual_overrides_record_id_created_at (record_id, created_at DESC, id DESC)`, `idx_manual_overrides_staff_id` |
+| `sync_runs` (`V27`) | `id BIGSERIAL PK`, `trigger VARCHAR(20) NOT NULL`, `user_id BIGINT`, `status VARCHAR(20) NOT NULL`, `started_at TIMESTAMPTZ NOT NULL`, `finished_at TIMESTAMPTZ NOT NULL`, `error VARCHAR(500)`, `counts JSONB` | `CHECK (trigger IN ('NIGHTLY', 'ON_OPEN', 'MANUAL'))`, `CHECK (status IN ('SUCCESS', 'FAILED'))`, `idx_sync_runs_started_at_id`, `idx_sync_runs_user_id_started_at`, `idx_sync_runs_status_started_at` |
 
 #### 5.4 Module `company` (3 Tables)
 
@@ -618,9 +618,9 @@ erDiagram
 
 ---
 
-### 6. Development Seed Overview (`V2`–`V24`)
+### 6. Development Seed Overview (`V2`–`V26`)
 
-When `SPRING_PROFILES_ACTIVE=dev` runs against an empty PostgreSQL 18.6 database, Flyway executes all `22` combined migrations (`13` odd production migrations `V1`–`V25` plus `9` even dev seeds `V2`, `V4`, `V6`, `V8`, `V10`, `V12`, `V14`, `V22`, `V24`) and provisions:
+When `SPRING_PROFILES_ACTIVE=dev` runs against an empty PostgreSQL 18.6 database, Flyway executes all `24` combined migrations (`14` odd production migrations `V1`–`V27` plus `10` even dev seeds `V2`, `V4`, `V6`, `V8`, `V10`, `V12`, `V14`, `V22`, `V24`) and provisions:
 
 - **5 Canonical Roles (`V2`)**: `1 = CANDIDATE`, `2 = HR`, `3 = MENTOR`, `4 = STAFF`, `5 = ADMIN`.
 - **9 Seeded Accounts Across All 5 Roles (`V2`, `V6`, `V8`)** (no passwords or hashes are recorded in documentation):
@@ -646,18 +646,27 @@ When `SPRING_PROFILES_ACTIVE=dev` runs against an empty PostgreSQL 18.6 database
 
 ### 7. Recruitment Module Migration Notes (`V19`, `V21`, `V23` & Dev `V22`, `V24`)
 
-Within the `33`-table production schema (`13` odd prod migrations `V1..V25`, `9` even dev seeds `V2..V24`, `22` combined in `dev`), `UT-01` and `UT-02` provision the `4` `recruitment` tables (`applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds`, all detailed in Section 5.7) with `3` intra-module cascade foreign keys and `V22`/`V24` dev seeds.
+Within the `33`-table production schema (`14` odd prod migrations `V1..V27`, `10` even dev seeds `V2..V26`, `24` combined in `dev`), `UT-01` and `UT-02` provision the `4` `recruitment` tables (`applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds`, all detailed in Section 5.7) with `3` intra-module cascade foreign keys and `V22`/`V24` dev seeds.
 
 ---
 
-### 8. NT-05 External Sync Addendum (`V25`)
+### 8. Assessment Module Addendum (`V25` & Dev `V26` — `DG-04`)
 
-Round `NT-05` (`T022C02`) brings `candidate` to **`11` production tables** and the platform to **`33` production tables** across `13` odd production migrations (`V1..V25`) and `9` even dev seeds (`V2..V24`, `22` combined in `dev`):
+Following `V1`–`V24`, `DG-04` (`T023B5F`) adds `1` production migration and `1` development seed (`13` total odd prod migrations `V1..V25`, `10` total even dev seeds `V2..V26`, `23` combined in `dev`) without modifying immutable migrations `V7`, `V8`, or `V24`:
 
-- `external_records` (`V3`, evolved in `V25`): adds `source_key VARCHAR(160) NOT NULL`, `payload JSONB NOT NULL`, and `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; replaces `uq_external_records_natural` with `uq_external_records_source_key UNIQUE (source, source_key)` and adds `idx_external_records_user_source_code (user_id, source, source_code)`. Historical rows are preserved with deterministic `#h<id>` suffix on `source_key` (zero row deletions in `V25`).
-- `skill_evidences` (`V3`, evolved in `V25`): adds `external_record_id BIGINT REFERENCES external_records (id) ON DELETE SET NULL` and partial unique index `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` as the H1 database safety net (without constraining `MENTOR` or `SELF` rows).
-- `manual_overrides` (`V25`, `candidate` module): append-only audit log of staff overrides with intra-module FK `record_id -> external_records(id)` (no cascade delete, scalar `staff_id`).
-- `sync_runs` (`V25`, `candidate` module): execution log for `NIGHTLY`, `ON_OPEN`, and `MANUAL` triggers (`SUCCESS`/`FAILED`, scalar `user_id`, sanitized `error`, per-source `counts` JSONB).
+- `V25__dg04_mentor_evaluation.sql`: widens `evaluations.batch_id` from `BIGINT` to `VARCHAR(255)` (`USING batch_id::TEXT`, matching `internships.batch_id`) while preserving existing numeric values and legacy duplicate rows, and adds `idx_evaluations_mentor_id_status ON evaluations (mentor_id, status)`.
+- `V26__dev_dg04_seed.sql`: guarded `UPDATE`-only dev seed alignment assigning `interview_rounds` `1..3` to `mentor1@rikkeijobs.test` and round `4` to `mentor2@rikkeijobs.test` (keeping `5..6` external), clearing the inconsistent `interview_round_id = 1` on `evaluation 2`, and aligning `evaluation 3` (`DRAFT`) `batch_id` to `'IOC-JB-2026-09'` while keeping `evaluation 1` at `'1'`.
+
+---
+
+### 9. NT-05 External Sync Addendum (`V27`)
+
+Round `NT-05` (`T022C02`) brings `candidate` to **`11` production tables** and the platform to **`33` production tables** across `14` odd production migrations (`V1..V27`) and `10` even dev seeds (`V2..V26`, `24` combined in `dev`):
+
+- `external_records` (`V3`, evolved in `V27`): adds `source_key VARCHAR(160) NOT NULL`, `payload JSONB NOT NULL`, and `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; replaces `uq_external_records_natural` with `uq_external_records_source_key UNIQUE (source, source_key)` and adds `idx_external_records_user_source_code (user_id, source, source_code)`. Historical rows are preserved with deterministic `#h<id>` suffix on `source_key` (zero row deletions in `V27`).
+- `skill_evidences` (`V3`, evolved in `V27`): adds `external_record_id BIGINT REFERENCES external_records (id) ON DELETE SET NULL` and partial unique index `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` as the H1 database safety net (without constraining `MENTOR` or `SELF` rows).
+- `manual_overrides` (`V27`, `candidate` module): append-only audit log of staff overrides with intra-module FK `record_id -> external_records(id)` (no cascade delete, scalar `staff_id`).
+- `sync_runs` (`V27`, `candidate` module): execution log for `NIGHTLY`, `ON_OPEN`, and `MANUAL` triggers (`SUCCESS`/`FAILED`, scalar `user_id`, sanitized `error`, per-source `counts` JSONB).
 
 ---
 
@@ -671,22 +680,22 @@ Các nguyên tắc bất biến về ranh giới dữ liệu:
 
 1. **Quyền sở hữu bảng đơn nhất theo module**: Mỗi bảng thuộc quyền sở hữu của duy nhất một module. Các module khác không được ghi trực tiếp và không được thực hiện truy vấn SQL `JOIN` chéo sang bảng của module khác.
 2. **Không có khóa ngoại vật lý liên module**: Ràng buộc `FOREIGN KEY` vật lý chỉ được phép khai báo giữa các bảng thuộc cùng một module. Mọi liên kết liên module chỉ lưu dưới dạng định danh vô hướng (`BIGINT`, `INT`, hoặc mã nghiệp vụ `VARCHAR` như `skills.code`).
-3. **Quy tắc đánh số Flyway lẻ/chẵn bất biến (`V1`–`V25`)**:
-   - Tập lệnh DDL production nằm tại `backend/src/main/resources/db/migration/` với số phiên bản **lẻ** (`V1`, `V3`, `V5`, `V7`, `V9`, `V11`, `V13`, `V15`, `V17`, `V19`, `V21`, `V23`, `V25`; phiên bản kế tiếp là `V27`).
-   - Tập lệnh DML dữ liệu mẫu dev nằm tại `backend/src/main/resources/db/migration-dev/` với số phiên bản **chẵn** (`V2`, `V4`, `V6`, `V8`, `V10`, `V12`, `V14`, `V22`, `V24`; phiên bản kế tiếp là `V26`).
-   - Số phiên bản là duy nhất trên toàn bộ cả hai thư mục. Môi trường production (`prod`) chỉ chạy các phiên bản lẻ (`13` tệp); môi trường phát triển (`dev`) chạy cả lẻ và chẵn (`22` tệp kết hợp).
+3. **Quy tắc đánh số Flyway lẻ/chẵn bất biến (`V1`–`V27`)**:
+   - Tập lệnh DDL production nằm tại `backend/src/main/resources/db/migration/` với số phiên bản **lẻ** (`V1`, `V3`, `V5`, `V7`, `V9`, `V11`, `V13`, `V15`, `V17`, `V19`, `V21`, `V23`, `V27`; phiên bản kế tiếp là `V29`).
+   - Tập lệnh DML dữ liệu mẫu dev nằm tại `backend/src/main/resources/db/migration-dev/` với số phiên bản **chẵn** (`V2`, `V4`, `V6`, `V8`, `V10`, `V12`, `V14`, `V22`, `V24`; phiên bản kế tiếp là `V28`).
+   - Số phiên bản là duy nhất trên toàn bộ cả hai thư mục. Môi trường production (`prod`) chỉ chạy các phiên bản lẻ (`14` tệp); môi trường phát triển (`dev`) chạy cả lẻ và chẵn (`24` tệp kết hợp).
 
 ---
 
 ### 2. Phân bổ Quyền sở hữu Bảng trên 9 Module
 
-Backend gồm **9 package** dưới `com.rikkei.jobs`: **7 module đang sở hữu bảng cơ sở dữ liệu** (`33` bảng production từ `V1..V25`), **1 module nghiệp vụ dự kiến** (`learning`, mới có tệp `package-info.java`, chưa có bảng production nào), và **1 module hạ tầng** (`common`, `0` bảng).
+Backend gồm **9 package** dưới `com.rikkei.jobs`: **7 module đang sở hữu bảng cơ sở dữ liệu** (`33` bảng production từ `V1..V27`), **1 module nghiệp vụ dự kiến** (`learning`, mới có tệp `package-info.java`, chưa có bảng production nào), và **1 module hạ tầng** (`common`, `0` bảng).
 
-| # | Package (`com.rikkei.jobs.<pkg>`) | Trạng thái | Số bảng production (`V1..V25`) | Danh sách bảng |
+| # | Package (`com.rikkei.jobs.<pkg>`) | Trạng thái | Số bảng production (`V1..V27`) | Danh sách bảng |
 |---|---|---|---|---|
 | 1 | `identity` | Đang sở hữu bảng | 4 (`V1, V5`) | `roles`, `users`, `used_sso_tickets`, `password_reset_tokens` |
 | 2 | `assessment` | Đang sở hữu bảng | 5 (`V1, V3, V7`) | `skills`, `evaluation_templates`, `evaluation_criteria`, `evaluations`, `evaluation_scores` |
-| 3 | `candidate` | Đang sở hữu bảng | 11 (`V3, V13, V25`) | `candidate_profiles`, `external_records`, `skill_mappings`, `skill_evidences`, `skill_scores`, `target_positions`, `position_skills`, `candidate_targets`, `gap_results`, `manual_overrides`, `sync_runs` |
+| 3 | `candidate` | Đang sở hữu bảng | 11 (`V3, V13, V27`) | `candidate_profiles`, `external_records`, `skill_mappings`, `skill_evidences`, `skill_scores`, `target_positions`, `position_skills`, `candidate_targets`, `gap_results`, `manual_overrides`, `sync_runs` |
 | 4 | `company` | Đang sở hữu bảng | 3 (`V9, V11`) | `companies`, `jobs`, `job_skills` |
 | 5 | `ai` | Đang sở hữu bảng | 4 (`V11, V17`) | `job_recommendations`, `ai_config`, `ai_logs`, `ai_usage` |
 | 6 | `internship` | Đang sở hữu bảng | 2 (`V15`) | `internships`, `internship_tasks` (dự kiến tương lai: `internship_batches`, `internship_members`) |
@@ -694,7 +703,7 @@ Backend gồm **9 package** dưới `com.rikkei.jobs`: **7 module đang sở h�
 | 8 | `recruitment` | Đang sở hữu bảng | 4 (`V19, V21, V23`) | `applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds` (dự kiến tương lai `UT-07`: `interview_rooms`, `job_offers`) |
 | 9 | `common` | Hạ tầng dùng chung | 0 | Chỉ chứa bảo mật, xử lý ngoại lệ, client gọi dịch vụ ngoài và kiểm tra cấu hình |
 
-**Tổng số bảng production**: `33` bảng (`4` `identity` + `5` `assessment` + `11` `candidate` + `3` `company` + `4` `ai` + `2` `internship` + `4` `recruitment`) trên `13` migration prod lẻ (`V1..V25`) và `9` seed dev chẵn (`V2..V24`, `22` migration kết hợp ở `dev`).
+**Tổng số bảng production**: `33` bảng (`4` `identity` + `5` `assessment` + `11` `candidate` + `3` `company` + `4` `ai` + `2` `internship` + `4` `recruitment`) trên `14` migration prod lẻ (`V1..V27`) và `10` seed dev chẵn (`V2..V26`, `24` migration kết hợp ở `dev`).
 
 ---
 
@@ -732,8 +741,8 @@ Sơ đồ Mermaid `erDiagram` chính thức cho toàn bộ `33` bảng productio
 | 9 | `application_status_history.application_id` | `applications(id)` | `recruitment` | `CASCADE` | `V19` |
 | 10 | `application_cv_snapshots.application_id` | `applications(id)` | `recruitment` | `CASCADE` | `V21` |
 | 11 | `interview_rounds.application_id` | `applications(id)` | `recruitment` | `CASCADE` | `V23` |
-| 12 | `skill_evidences.external_record_id` | `external_records(id)` | `candidate` | `SET NULL` | `V25` |
-| 13 | `manual_overrides.record_id` | `external_records(id)` | `candidate` | `NO ACTION` | `V25` |
+| 12 | `skill_evidences.external_record_id` | `external_records(id)` | `candidate` | `SET NULL` | `V27` |
+| 13 | `manual_overrides.record_id` | `external_records(id)` | `candidate` | `NO ACTION` | `V27` |
 
 #### 4.3 Các Tham chiếu Vô hướng Nội bộ Module Không có Khóa ngoại Vật lý (5 Trường hợp)
 
@@ -753,12 +762,12 @@ Sơ đồ Mermaid `erDiagram` chính thức cho toàn bộ `33` bảng productio
 | `companies.created_by` (`company`) | `users.id` (`identity`) | `BIGINT` (cho phép `NULL`, có chỉ mục) | `V9` |
 | `evaluations.user_id` (`assessment`) | `users.id` (`identity`) / `candidate_profiles.user_id` (`candidate`) | `BIGINT NOT NULL` (có chỉ mục) | `V7` |
 | `evaluations.mentor_id` (`assessment`) | `users.id` (`identity`) | `BIGINT NOT NULL` (có chỉ mục) | `V7` |
-| `evaluations.batch_id` (`assessment`) | `internship_batches.id` (`internship`, dự kiến) | `BIGINT` (cho phép `NULL`) | `V7` |
+| `evaluations.batch_id` (`assessment`) | `internship_batches.id` / `internships.batch_id` (`internship`) | `BIGINT` (`V7`), mở rộng thành `VARCHAR(255)` (`V25`) | `V7`, `V25` |
 | `evaluations.interview_round_id` (`assessment`) | `interview_rounds.id` (`recruitment`) | `BIGINT` (cho phép `NULL`) | `V7` |
 | `candidate_profiles.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT PRIMARY KEY` | `V3` |
 | `external_records.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (có chỉ mục) | `V3` |
-| `manual_overrides.staff_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (có chỉ mục) | `V25` |
-| `sync_runs.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT` (cho phép `NULL`, có chỉ mục) | `V25` |
+| `manual_overrides.staff_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (có chỉ mục) | `V27` |
+| `sync_runs.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT` (cho phép `NULL`, có chỉ mục) | `V27` |
 | `skill_mappings.skill_id` (`candidate`) | `skills.id` (`assessment`) | `INT NOT NULL` | `V3` |
 | `skill_evidences.user_id` (`candidate`) | `users.id` (`identity`) | `BIGINT NOT NULL` (có chỉ mục) | `V3` |
 | `skill_evidences.skill_id` (`candidate`) | `skills.id` (`assessment`) | `INT NOT NULL` (có chỉ mục) | `V3` |
@@ -802,7 +811,7 @@ Sơ đồ Mermaid `erDiagram` chính thức cho toàn bộ `33` bảng productio
 | `skills` (`V1`, `V3`) | `id SERIAL PK`, `code VARCHAR(50) NOT NULL UNIQUE`, `name_vi VARCHAR(100) NOT NULL`, `name_en VARCHAR(100) NOT NULL`, `level_bands JSONB`, `scale VARCHAR(50)`, `description TEXT`, `skill_group VARCHAR(50) NOT NULL DEFAULT 'GENERAL'` | `PRIMARY KEY (id)`, `UNIQUE (code)`, `idx_skills_code`, `idx_skills_skill_group` |
 | `evaluation_templates` (`V7`) | `id BIGSERIAL PK`, `name VARCHAR(150) NOT NULL`, `position VARCHAR(100) NOT NULL`, `context VARCHAR(20) NOT NULL`, `active BOOLEAN NOT NULL DEFAULT TRUE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `chk_evaluation_templates_context CHECK (context IN ('INTERNSHIP', 'INTERVIEW'))`, `uq_evaluation_templates_name_context (name, context)`, `idx_evaluation_templates_position`, `idx_evaluation_templates_context`, `idx_evaluation_templates_active` |
 | `evaluation_criteria` (`V7`) | `id BIGSERIAL PK`, `template_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `description VARCHAR(500) NOT NULL`, `weight NUMERIC(5, 2) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Khóa ngoại `fk_evaluation_criteria_template` (`CASCADE`), khóa ngoại `fk_evaluation_criteria_skill`, `chk_evaluation_criteria_weight CHECK (weight >= 0.01 AND weight <= 100.00)`, `uq_evaluation_criteria_template_skill (template_id, skill_id)`, `idx_evaluation_criteria_template_id`, `idx_evaluation_criteria_skill_id` |
-| `evaluations` (`V7`) | `id BIGSERIAL PK`, `template_id BIGINT NOT NULL`, `user_id BIGINT NOT NULL`, `mentor_id BIGINT NOT NULL`, `context VARCHAR(20) NOT NULL`, `batch_id BIGINT`, `interview_round_id BIGINT`, `status VARCHAR(20) NOT NULL DEFAULT 'DRAFT'`, `overall_comment TEXT`, `submitted_at TIMESTAMPTZ`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Khóa ngoại `fk_evaluations_template`, `chk_evaluations_context CHECK (context IN ('INTERNSHIP', 'INTERVIEW'))`, `chk_evaluations_status CHECK (status IN ('DRAFT', 'SUBMITTED'))`, `idx_evaluations_user_id`, `idx_evaluations_mentor_id`, `idx_evaluations_template_id`, `idx_evaluations_status`, `idx_evaluations_user_status (user_id, status)` |
+| `evaluations` (`V7`, `V25`) | `id BIGSERIAL PK`, `template_id BIGINT NOT NULL`, `user_id BIGINT NOT NULL`, `mentor_id BIGINT NOT NULL`, `context VARCHAR(20) NOT NULL`, `batch_id VARCHAR(255)` (mở rộng từ `BIGINT` ở `V25`), `interview_round_id BIGINT`, `status VARCHAR(20) NOT NULL DEFAULT 'DRAFT'`, `overall_comment TEXT`, `submitted_at TIMESTAMPTZ`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Khóa ngoại `fk_evaluations_template`, `chk_evaluations_context CHECK (context IN ('INTERNSHIP', 'INTERVIEW'))`, `chk_evaluations_status CHECK (status IN ('DRAFT', 'SUBMITTED'))`, `idx_evaluations_user_id`, `idx_evaluations_mentor_id`, `idx_evaluations_mentor_id_status (mentor_id, status)` (`V25`), `idx_evaluations_template_id`, `idx_evaluations_status`, `idx_evaluations_user_status (user_id, status)` |
 | `evaluation_scores` (`V7`) | `id BIGSERIAL PK`, `evaluation_id BIGINT NOT NULL`, `criterion_id BIGINT NOT NULL`, `score INT`, `comment TEXT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Khóa ngoại `fk_evaluation_scores_evaluation` (`CASCADE`), khóa ngoại `fk_evaluation_scores_criterion`, `uq_evaluation_scores_evaluation_criterion (evaluation_id, criterion_id)`, `chk_evaluation_scores_score CHECK (score IS NULL OR (score >= 0 AND score <= 100))`, `idx_evaluation_scores_evaluation_id`, `idx_evaluation_scores_criterion_id` |
 
 #### 5.3 Module `candidate` (11 Bảng — Hồ sơ năng lực, Đồng bộ Ngoài và Khoảng thiếu hụt kỹ năng)
@@ -810,16 +819,16 @@ Sơ đồ Mermaid `erDiagram` chính thức cho toàn bộ `33` bảng productio
 | Bảng (`Migration`) | Cột chính và Kiểu SQL | Ràng buộc và Chỉ mục |
 |---|---|---|
 | `candidate_profiles` (`V3`) | `user_id BIGINT PK`, `is_public BOOLEAN NOT NULL DEFAULT FALSE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (user_id)` |
-| `external_records` (`V3`, `V25`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `source VARCHAR(10) NOT NULL`, `source_code VARCHAR(100) NOT NULL`, `source_key VARCHAR(160) NOT NULL`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `payload JSONB NOT NULL`, `recorded_at TIMESTAMPTZ NOT NULL`, `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'PM'))`, `CHECK (score BETWEEN 0 AND 100)`, `uq_external_records_source_key (source, source_key)`, `idx_external_records_user_id`, `idx_external_records_user_source_code (user_id, source, source_code)` |
+| `external_records` (`V3`, `V27`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `source VARCHAR(10) NOT NULL`, `source_code VARCHAR(100) NOT NULL`, `source_key VARCHAR(160) NOT NULL`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `payload JSONB NOT NULL`, `recorded_at TIMESTAMPTZ NOT NULL`, `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'PM'))`, `CHECK (score BETWEEN 0 AND 100)`, `uq_external_records_source_key (source, source_key)`, `idx_external_records_user_id`, `idx_external_records_user_source_code (user_id, source, source_code)` |
 | `skill_mappings` (`V3`) | `id BIGSERIAL PK`, `source VARCHAR(10) NOT NULL`, `source_code VARCHAR(100) NOT NULL`, `skill_id INT NOT NULL`, `weight NUMERIC(4, 3) NOT NULL` | `CHECK (source IN ('LMS', 'EXAM', 'PM'))`, `CHECK (weight > 0 AND weight <= 1)`, `uq_skill_mappings_source_skill (source, source_code, skill_id)`, `idx_skill_mappings_source_code (source, source_code)` |
-| `skill_evidences` (`V3`, `V25`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `source VARCHAR(20) NOT NULL`, `source_ref VARCHAR(100)`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `weight NUMERIC(4, 3) NOT NULL DEFAULT 1`, `recorded_at TIMESTAMPTZ NOT NULL`, `verified BOOLEAN NOT NULL DEFAULT FALSE`, `external_record_id BIGINT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'INTERNSHIP', 'MENTOR', 'SELF'))`, `CHECK (score BETWEEN 0 AND 100)`, `CHECK (weight > 0 AND weight <= 1)`, FK `external_record_id -> external_records(id) ON DELETE SET NULL`, `idx_skill_evidences_user_skill (user_id, skill_id)`, `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` |
+| `skill_evidences` (`V3`, `V27`) | `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `source VARCHAR(20) NOT NULL`, `source_ref VARCHAR(100)`, `title VARCHAR(255) NOT NULL`, `score NUMERIC(5, 2) NOT NULL`, `weight NUMERIC(4, 3) NOT NULL DEFAULT 1`, `recorded_at TIMESTAMPTZ NOT NULL`, `verified BOOLEAN NOT NULL DEFAULT FALSE`, `external_record_id BIGINT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `CHECK (source IN ('LMS', 'EXAM', 'INTERNSHIP', 'MENTOR', 'SELF'))`, `CHECK (score BETWEEN 0 AND 100)`, `CHECK (weight > 0 AND weight <= 1)`, FK `external_record_id -> external_records(id) ON DELETE SET NULL`, `idx_skill_evidences_user_skill (user_id, skill_id)`, `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` |
 | `skill_scores` (`V3`) | `user_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `verified_score NUMERIC(5, 2)`, `self_score NUMERIC(5, 2)`, `level VARCHAR(20)`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (user_id, skill_id)`, `CHECK (verified_score BETWEEN 0 AND 100)`, `CHECK (self_score BETWEEN 0 AND 100)` |
 | `target_positions` (`V13`) | `id BIGSERIAL PK`, `code VARCHAR(50) NOT NULL UNIQUE`, `name VARCHAR(150) NOT NULL`, `description TEXT`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (id)`, `UNIQUE (code)` |
 | `position_skills` (`V13`) | `id BIGSERIAL PK`, `position_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `min_score INT NOT NULL` | `CHECK (min_score BETWEEN 0 AND 100)`, `uq_position_skills_position_skill (position_id, skill_id)`, `idx_position_skills_position_id` |
 | `candidate_targets` (`V13`) | `user_id BIGINT PK`, `position_id BIGINT`, `job_id BIGINT`, `chosen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `chk_candidate_targets_single_target CHECK ((position_id IS NOT NULL AND job_id IS NULL) OR (position_id IS NULL AND job_id IS NOT NULL))` |
 | `gap_results` (`V13`) | `user_id BIGINT NOT NULL`, `target_type VARCHAR(10) NOT NULL`, `target_id BIGINT NOT NULL`, `skill_id INT NOT NULL`, `required NUMERIC(5, 2) NOT NULL`, `current NUMERIC(5, 2) NOT NULL`, `gap NUMERIC(5, 2) NOT NULL`, `computed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `PRIMARY KEY (user_id, target_type, target_id, skill_id)`, `CHECK (target_type IN ('POSITION', 'JOB'))`, `CHECK (required BETWEEN 0 AND 100)`, `CHECK (current BETWEEN 0 AND 100)`, `CHECK (gap > 0)`, `idx_gap_results_user_target (user_id, target_type, target_id)` |
-| `manual_overrides` (`V25`) | `id BIGSERIAL PK`, `record_id BIGINT NOT NULL`, `field VARCHAR(50) NOT NULL`, `value TEXT NOT NULL`, `reason VARCHAR(500) NOT NULL`, `staff_id BIGINT NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Khóa ngoại nội bộ `record_id -> external_records(id)`, `idx_manual_overrides_record_id_created_at (record_id, created_at DESC, id DESC)`, `idx_manual_overrides_staff_id` |
-| `sync_runs` (`V25`) | `id BIGSERIAL PK`, `trigger VARCHAR(20) NOT NULL`, `user_id BIGINT`, `status VARCHAR(20) NOT NULL`, `started_at TIMESTAMPTZ NOT NULL`, `finished_at TIMESTAMPTZ NOT NULL`, `error VARCHAR(500)`, `counts JSONB` | `CHECK (trigger IN ('NIGHTLY', 'ON_OPEN', 'MANUAL'))`, `CHECK (status IN ('SUCCESS', 'FAILED'))`, `idx_sync_runs_started_at_id`, `idx_sync_runs_user_id_started_at`, `idx_sync_runs_status_started_at` |
+| `manual_overrides` (`V27`) | `id BIGSERIAL PK`, `record_id BIGINT NOT NULL`, `field VARCHAR(50) NOT NULL`, `value TEXT NOT NULL`, `reason VARCHAR(500) NOT NULL`, `staff_id BIGINT NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Khóa ngoại nội bộ `record_id -> external_records(id)`, `idx_manual_overrides_record_id_created_at (record_id, created_at DESC, id DESC)`, `idx_manual_overrides_staff_id` |
+| `sync_runs` (`V27`) | `id BIGSERIAL PK`, `trigger VARCHAR(20) NOT NULL`, `user_id BIGINT`, `status VARCHAR(20) NOT NULL`, `started_at TIMESTAMPTZ NOT NULL`, `finished_at TIMESTAMPTZ NOT NULL`, `error VARCHAR(500)`, `counts JSONB` | `CHECK (trigger IN ('NIGHTLY', 'ON_OPEN', 'MANUAL'))`, `CHECK (status IN ('SUCCESS', 'FAILED'))`, `idx_sync_runs_started_at_id`, `idx_sync_runs_user_id_started_at`, `idx_sync_runs_status_started_at` |
 
 #### 5.4 Module `company` (3 Bảng)
 
@@ -856,9 +865,9 @@ Sơ đồ Mermaid `erDiagram` chính thức cho toàn bộ `33` bảng productio
 
 ---
 
-### 6. Tổng quan Dữ liệu Mẫu Môi trường Phát triển (`V2`–`V24`)
+### 6. Tổng quan Dữ liệu Mẫu Môi trường Phát triển (`V2`–`V26`)
 
-Khi chạy với `SPRING_PROFILES_ACTIVE=dev` trên một cơ sở dữ liệu PostgreSQL 18.6 trống, Flyway thực thi đầy đủ `22` migration kết hợp (`13` migration production lẻ `V1`–`V25` cùng `9` seed dev chẵn `V2`, `V4`, `V6`, `V8`, `V10`, `V12`, `V14`, `V22`, `V24`) và khởi tạo:
+Khi chạy với `SPRING_PROFILES_ACTIVE=dev` trên một cơ sở dữ liệu PostgreSQL 18.6 trống, Flyway thực thi đầy đủ `24` migration kết hợp (`14` migration production lẻ `V1`–`V27` cùng `10` seed dev chẵn `V2`, `V4`, `V6`, `V8`, `V10`, `V12`, `V14`, `V22`, `V24`) và khởi tạo:
 
 - **5 Vai trò chuẩn (`V2`)**: `1 = CANDIDATE` (Ứng viên), `2 = HR` (Doanh nghiệp tuyển dụng), `3 = MENTOR` (Giảng viên / Người hướng dẫn), `4 = STAFF` (Cán bộ tuyển dụng / Điều phối), `5 = ADMIN` (Quản trị viên hệ thống).
 - **9 Tài khoản mẫu phủ đủ 5 vai trò (`V2`, `V6`, `V8`)** (tài liệu này không ghi nhận mật khẩu hay chuỗi băm mật khẩu):
@@ -884,15 +893,24 @@ Khi chạy với `SPRING_PROFILES_ACTIVE=dev` trên một cơ sở dữ liệu P
 
 ### 7. Ghi chú Migration Module Tuyển dụng (`V19`, `V21`, `V23` & Dev `V22`, `V24`)
 
-Trong tổng thể lược đồ production `33` bảng (`13` migration prod lẻ `V1..V25`, `9` seed dev chẵn `V2..V24`, `22` migration kết hợp ở môi trường `dev`), `UT-01` và `UT-02` cung cấp `4` bảng của module `recruitment` (`applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds`, đã đặc tả chi tiết ở Mục 5.7) kèm `3` khóa ngoại nội bộ module (`ON DELETE CASCADE`) và dữ liệu mẫu `V22`/`V24`.
+Trong tổng thể lược đồ production `33` bảng (`14` migration prod lẻ `V1..V27`, `10` seed dev chẵn `V2..V26`, `24` migration kết hợp ở môi trường `dev`), `UT-01` và `UT-02` cung cấp `4` bảng của module `recruitment` (`applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds`, đã đặc tả chi tiết ở Mục 5.7) kèm `3` khóa ngoại nội bộ module (`ON DELETE CASCADE`) và dữ liệu mẫu `V22`/`V24`.
 
 ---
 
-### 8. Phụ lục Đồng bộ Dữ liệu Ngoài NT-05 (`V25`)
+### 8. Phụ lục Module Đánh giá (`V25` & Dev `V26` — `DG-04`)
 
-Vòng `NT-05` (`T022C02`) nâng module `candidate` lên **`11` bảng production** và toàn hệ thống lên **`33` bảng production** trên `13` migration production lẻ (`V1..V25`) cùng `9` seed dev chẵn (`V2..V24`, `22` migration kết hợp ở `dev`):
+Tiếp nối `V1`–`V24`, `DG-04` (`T023B5F`) bổ sung `1` migration production và `1` seed dev (tổng `13` migration prod lẻ `V1..V25`, `10` seed dev chẵn `V2..V26`, `23` migration kết hợp ở môi trường `dev`) mà vẫn giữ nguyên bất biến `V7`, `V8` và `V24`:
 
-- `external_records` (`V3`, mở rộng tại `V25`): bổ sung `source_key VARCHAR(160) NOT NULL`, `payload JSONB NOT NULL` và `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; thay thế `uq_external_records_natural` bằng `uq_external_records_source_key UNIQUE (source, source_key)` và thêm `idx_external_records_user_source_code (user_id, source, source_code)`. Toàn bộ dòng lịch sử được bảo toàn với hậu tố tất định `#h<id>` trên `source_key` (không xóa bất kỳ dòng `external_records` nào trong `V25`).
-- `skill_evidences` (`V3`, mở rộng tại `V25`): bổ sung `external_record_id BIGINT REFERENCES external_records (id) ON DELETE SET NULL` và chỉ mục duy nhất bán phần `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` làm lưới an toàn CSDL cho lỗi H1 (không ràng buộc các dòng `MENTOR` hay `SELF`).
-- `manual_overrides` (`V25`, module `candidate`): bảng kiểm toán chỉ nối tiếp (append-only) lưu các lần cán bộ sửa tay với khóa ngoại nội bộ `record_id -> external_records(id)` (không cascade delete, `staff_id` vô hướng).
-- `sync_runs` (`V25`, module `candidate`): nhật ký chạy đồng bộ cho `NIGHTLY`, `ON_OPEN` và `MANUAL` (`SUCCESS`/`FAILED`, `user_id` vô hướng cho phép `NULL`, `error` đã làm sạch tối đa `500` ký tự và `counts` JSONB theo nguồn).
+- `V25__dg04_mentor_evaluation.sql`: mở rộng kiểu cột `evaluations.batch_id` từ `BIGINT` sang `VARCHAR(255)` (`USING batch_id::TEXT`, khớp `internships.batch_id`), bảo toàn mọi bản ghi cũ và bản ghi trùng kế thừa, đồng thời tạo chỉ mục `idx_evaluations_mentor_id_status ON evaluations (mentor_id, status)`.
+- `V26__dev_dg04_seed.sql`: chỉ thực thi `UPDATE` có điều kiện `WHERE` bảo vệ dữ liệu người dùng chỉnh tay, gán `interview_rounds` `1..3` cho `mentor1@rikkeijobs.test` và vòng `4` cho `mentor2@rikkeijobs.test` (giữ nguyên vòng `5..6`), gỡ `interview_round_id = 1` sai ứng viên trên `evaluation 2`, và đổi `batch_id` của `evaluation 3` (`DRAFT`) sang `'IOC-JB-2026-09'` trong khi giữ `evaluation 1` ở `'1'`.
+
+---
+
+### 9. Phụ lục Đồng bộ Dữ liệu Ngoài NT-05 (`V27`)
+
+Vòng `NT-05` (`T022C02`) nâng module `candidate` lên **`11` bảng production** và toàn hệ thống lên **`33` bảng production** trên `14` migration production lẻ (`V1..V27`) cùng `10` seed dev chẵn (`V2..V26`, `24` migration kết hợp ở `dev`):
+
+- `external_records` (`V3`, mở rộng tại `V27`): bổ sung `source_key VARCHAR(160) NOT NULL`, `payload JSONB NOT NULL` và `synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; thay thế `uq_external_records_natural` bằng `uq_external_records_source_key UNIQUE (source, source_key)` và thêm `idx_external_records_user_source_code (user_id, source, source_code)`. Toàn bộ dòng lịch sử được bảo toàn với hậu tố tất định `#h<id>` trên `source_key` (không xóa bất kỳ dòng `external_records` nào trong `V27`).
+- `skill_evidences` (`V3`, mở rộng tại `V27`): bổ sung `external_record_id BIGINT REFERENCES external_records (id) ON DELETE SET NULL` và chỉ mục duy nhất bán phần `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` làm lưới an toàn CSDL cho lỗi H1 (không ràng buộc các dòng `MENTOR` hay `SELF`).
+- `manual_overrides` (`V27`, module `candidate`): bảng kiểm toán chỉ nối tiếp (append-only) lưu các lần cán bộ sửa tay với khóa ngoại nội bộ `record_id -> external_records(id)` (không cascade delete, `staff_id` vô hướng).
+- `sync_runs` (`V27`, module `candidate`): nhật ký chạy đồng bộ cho `NIGHTLY`, `ON_OPEN` và `MANUAL` (`SUCCESS`/`FAILED`, `user_id` vô hướng cho phép `NULL`, `error` đã làm sạch tối đa `500` ký tự và `counts` JSONB theo nguồn).

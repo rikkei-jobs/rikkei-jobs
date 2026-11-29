@@ -1,6 +1,7 @@
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
+import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
 import java.time.OffsetDateTime;
@@ -41,4 +42,9 @@ public interface CandidatePublicService {
 
     /** Latest update timestamp of the candidate verified scores, or null when none exist. */
     OffsetDateTime getSkillsUpdatedAt(Long candidateUserId);
+
+    /**
+     * Full skill summary (verified score, self score, level) for mentor evaluation context (K14).
+     */
+    List<CandidateSkillSummaryDto> getCandidateSkillSummaries(Long candidateUserId);
 }
