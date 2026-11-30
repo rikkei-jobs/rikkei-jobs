@@ -1,3 +1,4 @@
+
 -- Migration V29: Self Assessment
 -- Module Assessment: self_assessments, self_assessment_scores
 -- Cross-module reference: user_id is a plain BIGINT scalar.
@@ -7,41 +8,17 @@
 
 CREATE TABLE IF NOT EXISTS self_assessments
 (
-    id
-    BIGSERIAL
-    PRIMARY
-    KEY,
-    user_id
-    BIGINT
-    NOT
-    NULL,
-    template_id
-    BIGINT
-    NOT
-    NULL,
-    submitted_at
-    TIMESTAMPTZ
-    NOT
-    NULL
-    DEFAULT
-    NOW
-(
-),
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT NOT NULL,
+    template_id BIGINT NOT NULL,
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
     CONSTRAINT fk_self_assessments_template
-    FOREIGN KEY
-(
-    template_id
-)
-    REFERENCES evaluation_templates
-(
-    id
-),
+    FOREIGN KEY (template_id)
+    REFERENCES evaluation_templates (id),
+
     CONSTRAINT uq_self_assessments_user_submitted
-    UNIQUE
-(
-    user_id,
-    submitted_at
-)
+    UNIQUE (user_id, submitted_at)
     );
 
 CREATE INDEX IF NOT EXISTS idx_self_assessments_user_id
@@ -56,63 +33,26 @@ CREATE INDEX IF NOT EXISTS idx_self_assessments_user_submitted
 
 CREATE TABLE IF NOT EXISTS self_assessment_scores
 (
-    id
-    BIGSERIAL
-    PRIMARY
-    KEY,
-    assessment_id
-    BIGINT
-    NOT
-    NULL,
-    skill_id
-    INTEGER
-    NOT
-    NULL,
-    score
-    INTEGER
-    NOT
-    NULL,
-    note
-    TEXT,
+    id            BIGSERIAL PRIMARY KEY,
+    assessment_id BIGINT NOT NULL,
+    skill_id      INTEGER NOT NULL,
+    score         INTEGER NOT NULL,
+    note          TEXT,
 
-    CONSTRAINT
-    fk_self_assessment_scores_assessment
-    FOREIGN
-    KEY
-(
-    assessment_id
-)
-    REFERENCES self_assessments
-(
-    id
-)
+    CONSTRAINT fk_self_assessment_scores_assessment
+    FOREIGN KEY (assessment_id)
+    REFERENCES self_assessments (id)
     ON DELETE CASCADE,
+
     CONSTRAINT fk_self_assessment_scores_skill
-    FOREIGN KEY
-(
-    skill_id
-)
-    REFERENCES skills
-(
-    id
-),
+    FOREIGN KEY (skill_id)
+    REFERENCES skills (id),
+
     CONSTRAINT uq_self_assessment_scores_assessment_skill
-    UNIQUE
-(
-    assessment_id,
-    skill_id
-),
+    UNIQUE (assessment_id, skill_id),
+
     CONSTRAINT chk_self_assessment_scores_score
-    CHECK
-(
-    score
-    >=
-    0
-    AND
-    score
-    <=
-    100
-)
+    CHECK (score >= 0 AND score <= 100)
     );
 
 CREATE INDEX IF NOT EXISTS idx_self_assessment_scores_assessment_id
