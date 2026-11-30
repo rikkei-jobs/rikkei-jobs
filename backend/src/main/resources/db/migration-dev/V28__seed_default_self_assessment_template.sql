@@ -1,5 +1,5 @@
 
--- Migration V16: Dev seed for default self-assessment template.
+-- Migration V28: Dev seed for default self-assessment template.
 -- Loaded only in the 'dev' profile.
 -- The default template is shared by all candidates when no position-specific
 -- self-assessment template is available.

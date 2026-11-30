@@ -3,23 +3,15 @@ package com.rikkei.jobs.assessment.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import lombok.*;
 
 @Entity
 @Table(
-    name = "self_assessment_scores",
-    uniqueConstraints = {
-        @UniqueConstraint(
-            name = "uk_self_assessment_skill",
-            columnNames = {"assessment_id", "skill_id"}
-        )
-    }
-)
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
+        name = "self_assessment_scores",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_self_assessment_skill",
+                    columnNames = {"assessment_id", "skill_id"})
+        })
 public class SelfAssessmentScore {
 
     @Id
@@ -40,4 +32,46 @@ public class SelfAssessmentScore {
 
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
+
+    public SelfAssessmentScore() {}
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public SelfAssessment getSelfAssessment() {
+        return selfAssessment;
+    }
+
+    public void setSelfAssessment(SelfAssessment selfAssessment) {
+        this.selfAssessment = selfAssessment;
+    }
+
+    public Long getSkillId() {
+        return skillId;
+    }
+
+    public void setSkillId(Long skillId) {
+        this.skillId = skillId;
+    }
+
+    public Integer getScore() {
+        return score;
+    }
+
+    public void setScore(Integer score) {
+        this.score = score;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public void setNote(String note) {
+        this.note = note;
+    }
 }

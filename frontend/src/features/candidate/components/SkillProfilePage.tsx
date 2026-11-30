@@ -15,6 +15,7 @@ import { SkillItem } from './SkillItem';
 import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
 import '../skillProfile.css';
+import { CandidateSkillAssessment } from './CandidateSkillAssessment';
 
 export interface SkillProfilePageProps {
   readonly onLogout?: () => void;
@@ -253,8 +254,8 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
           <div className="sp-main">
             {groups.length === 0 && (
               <p className="sp-status">
-                Chưa có kỹ năng nào. Nhấn &quot;Tính lại từ dữ liệu học tập&quot; để tổng hợp từ
-                kết quả học tập.
+                Chưa có kỹ năng nào. Nhấn &quot;Tính lại từ dữ liệu học tập&quot; để tổng hợp từ kết
+                quả học tập.
               </p>
             )}
             {groups.map(({ group, items: groupSkills }) => (
@@ -273,7 +274,10 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
                 </ul>
               </section>
             ))}
-
+            {/* Chỉ hiển thị đánh giá năng lực khi ứng viên xem hồ sơ của chính mình */}
+            {authContext?.user?.id != null && resolvedUserId === authContext.user.id && (
+              <CandidateSkillAssessment headingLevel={2} />
+            )}
             {showEvaluations && (
               <CandidateEvaluations
                 userId={resolvedUserId}

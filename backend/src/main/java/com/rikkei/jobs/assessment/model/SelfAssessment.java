@@ -2,17 +2,10 @@ package com.rikkei.jobs.assessment.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
-import lombok.*;
 
 @Entity
 @Table(name = "self_assessments")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class SelfAssessment {
 
     @Id
@@ -28,10 +21,48 @@ public class SelfAssessment {
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;
 
-    @OneToMany(
-        mappedBy = "selfAssessment",
-        cascade = CascadeType.ALL,
-        orphanRemoval = true
-    )
+    public SelfAssessment() {}
+
+    public List<SelfAssessmentScore> getScores() {
+        return scores;
+    }
+
+    public void setScores(List<SelfAssessmentScore> scores) {
+        this.scores = scores;
+    }
+
+    public LocalDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(LocalDateTime submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public Long getTemplateId() {
+        return templateId;
+    }
+
+    public void setTemplateId(Long templateId) {
+        this.templateId = templateId;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    @OneToMany(mappedBy = "selfAssessment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SelfAssessmentScore> scores;
 }
