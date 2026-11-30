@@ -88,6 +88,16 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/mentor/evaluations',
     allowedRoles: ['MENTOR'],
   },
+  mentorEvaluationNew: {
+    id: 'mentorEvaluationNew',
+    path: '/mentor/evaluations/new',
+    allowedRoles: ['MENTOR'],
+  },
+  mentorEvaluationDetail: {
+    id: 'mentorEvaluationDetail',
+    path: '/mentor/evaluations/:id',
+    allowedRoles: ['MENTOR'],
+  },
   staffHome: {
     id: 'staffHome',
     path: '/staff',
@@ -101,6 +111,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   staffApplicationDetail: {
     id: 'staffApplicationDetail',
     path: '/staff/applications/:id',
+    allowedRoles: ['STAFF'],
+  },
+  staffDataSync: {
+    id: 'staffDataSync',
+    path: '/staff/data-sync',
     allowedRoles: ['STAFF'],
   },
   adminHome: {

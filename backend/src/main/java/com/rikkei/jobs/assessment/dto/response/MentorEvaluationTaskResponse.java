@@ -8,4 +8,7 @@ public record MentorEvaluationTaskResponse(
         String status,
         String batchId,
         String batchName,
-        Long interviewRoundId) {}
+        Long interviewRoundId,
+        Integer roundNo,
+        String roundName,
+        String deadline) {}

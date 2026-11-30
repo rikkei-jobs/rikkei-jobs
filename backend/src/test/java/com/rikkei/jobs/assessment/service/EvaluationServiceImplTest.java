@@ -31,6 +31,8 @@ import com.rikkei.jobs.common.exception.EvaluationNotFoundException;
 import com.rikkei.jobs.common.exception.InvalidCandidateException;
 import com.rikkei.jobs.common.exception.TemplateInactiveException;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.internship.service.InternshipPublicService;
+import com.rikkei.jobs.recruitment.service.RecruitmentPublicService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -59,6 +61,10 @@ class EvaluationServiceImplTest {
 
     @Mock private IdentityPublicService identityPublicService;
 
+    @Mock private InternshipPublicService internshipPublicService;
+
+    @Mock private RecruitmentPublicService recruitmentPublicService;
+
     @Mock private EvaluationMapper evaluationMapper;
 
     private Clock fixedClock;
@@ -74,6 +80,8 @@ class EvaluationServiceImplTest {
                         criteriaRepository,
                         candidatePublicService,
                         identityPublicService,
+                        internshipPublicService,
+                        recruitmentPublicService,
                         evaluationMapper,
                         fixedClock);
     }
@@ -179,7 +187,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(ownerMentorId);
         evaluation.setStatus(EvaluationStatus.DRAFT);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         UpdateEvaluationRequest request = new UpdateEvaluationRequest("Comment", List.of());
 
@@ -205,7 +213,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(mentorId);
         evaluation.setStatus(EvaluationStatus.SUBMITTED);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         UpdateEvaluationRequest request = new UpdateEvaluationRequest("Comment", List.of());
 
@@ -228,7 +236,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(ownerMentorId);
         evaluation.setStatus(EvaluationStatus.DRAFT);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         EvaluationNotFoundException ex =
                 assertThrows(
@@ -251,7 +259,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(mentorId);
         evaluation.setStatus(EvaluationStatus.SUBMITTED);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         assertThrows(
                 EvaluationAlreadySubmittedException.class,
@@ -294,7 +302,7 @@ class EvaluationServiceImplTest {
 
         evaluation.setScores(List.of(s1, s2));
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
         when(criteriaRepository.findAllByTemplateIdWithSkill(templateId))
                 .thenReturn(List.of(c1, c2));
 
@@ -358,7 +366,7 @@ class EvaluationServiceImplTest {
 
         evaluation.setScores(List.of(s1, s2));
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
         when(criteriaRepository.findAllByTemplateIdWithSkill(templateId))
                 .thenReturn(List.of(c1, c2));
 

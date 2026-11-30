@@ -7,4 +7,5 @@ public record MentorEvaluationTasksResponse(
         EvaluationContext context,
         String batchId,
         int total,
+        long remainingCount,
         List<MentorEvaluationTaskResponse> items) {}
