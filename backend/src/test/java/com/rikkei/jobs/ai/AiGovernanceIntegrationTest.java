@@ -518,7 +518,7 @@ class AiGovernanceIntegrationTest {
                         latest
                                 ? List.of(
                                         "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21",
-                                        "23", "25", "27")
+                                        "23", "25", "27", "29")
                                 : List.of("1", "3", "5", "7", "9", "11", "13", "15");
                 assertEquals(
                         expected,
