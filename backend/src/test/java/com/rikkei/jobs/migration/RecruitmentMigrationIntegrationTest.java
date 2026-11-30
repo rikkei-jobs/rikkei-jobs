@@ -208,7 +208,7 @@ public class RecruitmentMigrationIntegrationTest {
 
                 JdbcTemplate devJdbc = new JdbcTemplate(devDataSource);
                 assertEquals(
-                        Integer.valueOf(24),
+                        Integer.valueOf(26),
                         devJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -301,7 +301,7 @@ public class RecruitmentMigrationIntegrationTest {
                                 .migrationsExecuted;
                 assertEquals(7, devExecuted);
                 assertEquals(
-                        Integer.valueOf(24),
+                        Integer.valueOf(26),
                         devJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
