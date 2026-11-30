@@ -1,4 +1,4 @@
--- Migration V17: Self Assessment
+-- Migration V25: Self Assessment
 -- Module Assessment: self_assessments, self_assessment_scores
 -- Cross-module reference: user_id is a plain BIGINT scalar.
 -- Template reference: template_id references evaluation_templates(id).
