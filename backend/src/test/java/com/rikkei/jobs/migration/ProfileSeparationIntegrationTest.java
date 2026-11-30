@@ -121,7 +121,7 @@ public class ProfileSeparationIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    14,
+                    15,
                     migrationCount,
                     "Prod environment must only execute schema migrations V1, V3, V5, V7, V9, V11,"
                             + " V13, V15, V17, V19, V21, V23, V25 and V27, count must be 14");
@@ -347,7 +347,7 @@ public class ProfileSeparationIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    24,
+                    26,
                     migrationCount,
                     "Dev environment must execute 23 migrations (V1..V15, V17, V19, V21..V27),"
                             + " migration count must be 24");

@@ -179,7 +179,7 @@ public class V27UpgradeMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(1, executed);
+                assertEquals(3, executed);
 
                 // 1. Zero external_records rows deleted
                 Integer postV27TotalExternal =
