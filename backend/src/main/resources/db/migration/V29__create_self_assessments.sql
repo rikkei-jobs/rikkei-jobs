@@ -1,4 +1,3 @@
-
 -- Migration V29: Self Assessment
 -- Module Assessment: self_assessments, self_assessment_scores
 -- Cross-module reference: user_id is a plain BIGINT scalar.
