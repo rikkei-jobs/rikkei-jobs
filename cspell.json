@@ -1,10 +1,30 @@
 {
   "version": "0.2",
-  "import": [
-    "@cspell/dict-vi-vn/cspell-ext.json"
-  ],
+  "import": ["@cspell/dict-vi-vn/cspell-ext.json"],
   "language": "en,vi",
   "words": [
+    "jsonwebtoken",
+    "dasharray",
+    "linecap",
+    "linejoin",
+    "keylines",
+    "fastcgi",
+    "uwsgi",
+    "scgi",
+    "referer",
+    "sendfile",
+    "nopush",
+    "nodelay",
+    "favicons",
+    "svgz",
+    "noninteractive",
+    "keyrings",
+    "dearmor",
+    "dpkg",
+    "mktemp",
+    "getenv",
+    "linefeeds",
+    "webclient",
     "chpass",
     "jjwt",
     "jwts",
@@ -332,14 +352,26 @@
     "formtop",
     "submitmodal",
     "leavemodal",
-    "formbottom"
+    "formbottom",
+    "hado"
   ],
   "ignorePaths": [
     "**/node_modules/**",
-    "**/target/**",
     "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
     "**/.git/**",
-    "**/.agents/**",
-    "**/package-lock.json"
+    "**/target/**",
+    "**/*.tsbuildinfo",
+    "**/*.svg",
+    "backend/mvnw",
+    "backend/mvnw.cmd",
+    "backend/Dockerfile",
+    "backend/pom.xml",
+    "frontend/Dockerfile",
+    "frontend/nginx.conf",
+    "frontend/nginx.conf.template",
+    "scripts/**/*.sh",
+    "scripts/**/*.Dockerfile"
   ]
 }

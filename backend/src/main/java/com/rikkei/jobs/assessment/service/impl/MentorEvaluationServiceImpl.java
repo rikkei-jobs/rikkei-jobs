@@ -78,8 +78,9 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
         }
 
         return switch (context) {
-            case INTERNSHIP -> getInternshipTasks(mentorId, mentorEmail, normalizedBatchId);
+            case INTERNSHIP -> getInternshipTasks(mentorId, mentorEmail, batchId);
             case INTERVIEW -> getInterviewTasks(mentorId, mentorEmail);
+            case SELF_ASSESSMENT -> null;
         };
     }
 
