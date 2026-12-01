@@ -65,7 +65,7 @@ public class InternshipMigrationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23) apply cleanly from empty DB")
+                "Prod migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27) apply cleanly from empty DB")
         void testProdMigrationsApplyCleanlyFromEmptyDatabase() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -82,7 +82,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(14), appliedCount);
+                assertEquals(Integer.valueOf(16), appliedCount);
 
                 Boolean hasV14 =
                         jdbc.queryForObject(
@@ -108,7 +108,7 @@ public class InternshipMigrationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev migrations V1..V15, V17, V19, V21..V28 apply cleanly from empty DB with one seeded IOC internship")
+                "Dev migrations V1..V15, V17, V19, V21..V34 apply cleanly from empty DB with one seeded IOC internship")
         void testDevMigrationsApplyCleanlyFromEmptyDatabase() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -125,7 +125,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(25), appliedCount);
+                assertEquals(Integer.valueOf(28), appliedCount);
 
                 Boolean hasV15 =
                         jdbc.queryForObject(
@@ -136,7 +136,7 @@ public class InternshipMigrationIntegrationTest {
                 assertEquals(
                         Integer.valueOf(9),
                         jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
-                // V28 seeds one verified IOC internship for candidate1 (HS-03 portfolio).
+                // V34 seeds one verified IOC internship for candidate1 (HS-03 portfolio).
                 assertEquals(
                         Integer.valueOf(1),
                         jdbc.queryForObject("SELECT count(*) FROM internships", Integer.class));

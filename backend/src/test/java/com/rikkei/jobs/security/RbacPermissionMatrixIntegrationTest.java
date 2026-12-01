@@ -51,7 +51,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"app.sync.on-open-enabled=false", "app.sync.nightly-cron=-"})
 @Testcontainers
 @ActiveProfiles("dev")
 @DisplayName("B4 5-Role RBAC Permission Matrix, Ownership & Clock Expiry Integration Tests")
@@ -344,6 +346,27 @@ class RbacPermissionMatrixIntegrationTest {
                                 "{}",
                                 403,
                                 "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/evaluations/1",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks?context=INTERNSHIP",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=1",
+                                null,
+                                403,
+                                "FORBIDDEN"),
 
                         // HR allowed
                         new RoleAccessCase(
@@ -500,6 +523,27 @@ class RbacPermissionMatrixIntegrationTest {
                         new RoleAccessCase(
                                 "hr2@rikkeijobs.test",
                                 HttpMethod.GET,
+                                "/api/v1/evaluations/1",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks?context=INTERNSHIP",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=1",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
                                 "/api/v1/profiles/me/skills",
                                 null,
                                 403,
@@ -538,6 +582,34 @@ class RbacPermissionMatrixIntegrationTest {
                                 "mentor1@rikkeijobs.test",
                                 HttpMethod.GET,
                                 "/api/v1/evaluation-templates",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/evaluations/1",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks?context=INTERNSHIP",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks?context=INTERVIEW",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=1",
                                 null,
                                 200,
                                 null),
@@ -838,6 +910,27 @@ class RbacPermissionMatrixIntegrationTest {
                         new RoleAccessCase(
                                 "staff1@rikkeijobs.test",
                                 HttpMethod.GET,
+                                "/api/v1/evaluations/1",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks?context=INTERNSHIP",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=1",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
                                 "/api/v1/profiles/me/skills",
                                 null,
                                 403,
@@ -975,6 +1068,27 @@ class RbacPermissionMatrixIntegrationTest {
                                 "admin1@rikkeijobs.test",
                                 HttpMethod.GET,
                                 "/api/v1/evaluation-templates",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "admin1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/evaluations/1",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "admin1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks?context=INTERNSHIP",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "admin1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=1",
                                 null,
                                 403,
                                 "FORBIDDEN"),
@@ -1169,8 +1283,13 @@ class RbacPermissionMatrixIntegrationTest {
                 Arguments.of(HttpMethod.POST, "/api/v1/staff/companies/1/hr-accounts"),
                 Arguments.of(HttpMethod.GET, "/api/v1/evaluation-templates"),
                 Arguments.of(HttpMethod.POST, "/api/v1/evaluations"),
+                Arguments.of(HttpMethod.GET, "/api/v1/evaluations/1"),
                 Arguments.of(HttpMethod.PUT, "/api/v1/evaluations/1"),
                 Arguments.of(HttpMethod.POST, "/api/v1/evaluations/1/submit"),
+                Arguments.of(HttpMethod.GET, "/api/v1/mentor/evaluation-tasks?context=INTERNSHIP"),
+                Arguments.of(
+                        HttpMethod.GET,
+                        "/api/v1/mentor/evaluation-tasks/candidate-summary?context=INTERVIEW&userId=1&interviewRoundId=1"),
                 Arguments.of(HttpMethod.POST, "/api/v1/jobs/7/apply"),
                 Arguments.of(HttpMethod.GET, "/api/v1/me/applications"),
                 Arguments.of(HttpMethod.GET, "/api/v1/me/applications/1"),

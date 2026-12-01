@@ -166,7 +166,7 @@ List endpoints returning multiple records must support 1-based pagination via qu
 ### 1.5 OpenAPI & Swagger UI Contract (NT-02)
 
 - **Dev Profile (`dev`)**: Swagger UI is exposed at `/api/docs` on both the direct backend (`http://127.0.0.1:8080/api/docs`) and the Nginx gateway (`http://127.0.0.1:3000/api/docs`, routed via `location ^~ /api/` in `frontend/nginx.conf`). Springdoc serves OpenAPI JSON at `/api/api-docs` (and legacy `/api-docs`), YAML at `/api/api-docs.yaml` (and `/api-docs.yaml`), and preserves legacy redirects at `/swagger-ui.html`.
-- **Contract Standard**: All merged business controllers declare `@Tag`, `@Operation`, `bearerAuth` HTTP Bearer JWT security where required, and unified `ErrorResponse` (`401`/`403`/`404`) schemas; dev-only `TestErrorController` is marked `@Hidden` and excluded from OpenAPI output. With `UT-02` integrated, the OpenAPI specification exposes `45` paths and `48` operations.
+- **Contract Standard**: All merged business controllers declare `@Tag`, `@Operation`, `bearerAuth` HTTP Bearer JWT security where required, and unified `ErrorResponse` (`401`/`403`/`404`) schemas; dev-only `TestErrorController` is marked `@Hidden` and excluded from OpenAPI output. With `UT-02` and `DG-04` integrated, the OpenAPI specification exposes `47` paths and `51` operations.
 - **Production Profile (`prod`)**: Springdoc (`swagger-ui` and `api-docs`) is completely disabled (`404 NOT_FOUND` on all OpenAPI/Swagger paths).
 
 ---

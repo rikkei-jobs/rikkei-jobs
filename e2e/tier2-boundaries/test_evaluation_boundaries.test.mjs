@@ -8,11 +8,32 @@
 // 6. Candidate POST /evaluations -> 403; anonymous calls across DG-01 endpoints -> 401
 // 7. Simultaneous HTTP submits -> exactly one 200 and one 409, evidences created once
 
-import { describe, it, before } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { BACKEND_BASE_URL, isReachable } from '../config.mjs';
 import { http } from '../helpers/http-client.mjs';
+
+const execFileAsync = promisify(execFile);
+
+async function execPostgres(sql) {
+  const { stdout } = await execFileAsync('docker', [
+    'exec',
+    'rikkei-postgres',
+    'psql',
+    '-U',
+    'rikkei_app',
+    '-d',
+    'rikkeijobs',
+    '-t',
+    '-A',
+    '-c',
+    sql
+  ]);
+  return stdout.trim();
+}
 
 const DEV_SEED_PASSWORD = ['Test', '@', '123'].join('');
 
@@ -54,10 +75,33 @@ describe('Tier 2: DG-01 Evaluation Boundaries, IDOR & Concurrency', () => {
   let candidate1Auth = null;
   let candidate2Auth = null;
   let internshipTemplate = null;
+  const insertedInternshipIds = [];
+  const suiteBatchPrefix = `E2E-DG04-B-${crypto.randomBytes(6).toString('hex')}`;
+
+  async function insertEphemeralInternship(userId, batchId, mentorEmail) {
+    assert.ok(batchId.startsWith('E2E-DG04-'), `Refusing non-ephemeral batchId ${batchId}`);
+    const sql = `
+      WITH ins AS (
+        INSERT INTO internships (user_id, batch_id, batch_name, mentor_email, start_date, end_date)
+        VALUES (${Number(userId)}, '${batchId.replace(/'/g, "''")}', 'Ephemeral DG-04 Boundary Batch', '${mentorEmail.replace(/'/g, "''")}', CURRENT_DATE - INTERVAL '14 days', CURRENT_DATE + INTERVAL '14 days')
+        RETURNING id
+      )
+      SELECT id FROM ins;
+    `;
+    const rawId = await execPostgres(sql);
+    const idLine = rawId.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^\d+$/.test(l)).pop();
+    const id = Number(idLine);
+    assert.ok(Number.isInteger(id) && id > 0, `Expected inserted internship id, got "${rawId}"`);
+    insertedInternshipIds.push(id);
+    return batchId;
+  }
 
   before(async () => {
     backendOnline = await isReachable(`${BACKEND_BASE_URL}/api/v1/health`);
     if (backendOnline) {
+      const probe = await execPostgres('SELECT 1;');
+      assert.strictEqual(probe, '1', 'rikkei-postgres must be reachable for ephemeral internship setup');
+
       mentor1Auth = await loginAs('mentor1@rikkeijobs.test');
       mentor2Auth = await loginAs('mentor2@rikkeijobs.test');
       candidate1Auth = await loginAs('candidate1@rikkeijobs.test');
@@ -72,6 +116,16 @@ describe('Tier 2: DG-01 Evaluation Boundaries, IDOR & Concurrency', () => {
     }
   });
 
+  after(async () => {
+    if (insertedInternshipIds.length > 0) {
+      await execPostgres(`DELETE FROM internships WHERE id IN (${insertedInternshipIds.join(', ')});`);
+    }
+    if (backendOnline) {
+      const remaining = await execPostgres("SELECT count(*) FROM internships WHERE batch_id LIKE 'E2E-DG04-%';");
+      assert.strictEqual(remaining, '0', `Expected 0 remaining E2E-DG04- internship rows, found ${remaining}`);
+    }
+  });
+
   // --------------------------------------------------------------------------
   // TC-T2-DG01-01: Incomplete submit 400 (no state/evidence change) & score range 101/-1 -> 400
   // --------------------------------------------------------------------------
@@ -79,12 +133,14 @@ describe('Tier 2: DG-01 Evaluation Boundaries, IDOR & Concurrency', () => {
     assert.ok(backendOnline, 'Backend service must be reachable');
 
     const tag = crypto.randomUUID();
+    const batchId = await insertEphemeralInternship(candidate1Auth.user.id, `${suiteBatchPrefix}-01`, 'mentor1@rikkeijobs.test');
     const createRes = await http.post(
       `${BACKEND_BASE_URL}/api/v1/evaluations`,
       {
         templateId: internshipTemplate.id,
         userId: candidate1Auth.user.id,
         context: 'INTERNSHIP',
+        batchId,
         overallComment: `Incomplete draft ${tag}`,
         scores: internshipTemplate.criteria.slice(0, 4).map((c) => ({
           criterionId: c.id,
@@ -164,12 +220,14 @@ describe('Tier 2: DG-01 Evaluation Boundaries, IDOR & Concurrency', () => {
     assert.ok(backendOnline, 'Backend service must be reachable');
 
     const tag = crypto.randomUUID();
+    const batchId = await insertEphemeralInternship(candidate1Auth.user.id, `${suiteBatchPrefix}-02`, 'mentor1@rikkeijobs.test');
     const createRes = await http.post(
       `${BACKEND_BASE_URL}/api/v1/evaluations`,
       {
         templateId: internshipTemplate.id,
         userId: candidate1Auth.user.id,
         context: 'INTERNSHIP',
+        batchId,
         overallComment: `Ownership test ${tag}`,
         scores: internshipTemplate.criteria.map((c) => ({
           criterionId: c.id,
@@ -307,12 +365,14 @@ describe('Tier 2: DG-01 Evaluation Boundaries, IDOR & Concurrency', () => {
     assert.ok(backendOnline, 'Backend service must be reachable');
 
     const tag = crypto.randomUUID();
+    const batchId = await insertEphemeralInternship(candidate1Auth.user.id, `${suiteBatchPrefix}-04`, 'mentor1@rikkeijobs.test');
     const createRes = await http.post(
       `${BACKEND_BASE_URL}/api/v1/evaluations`,
       {
         templateId: internshipTemplate.id,
         userId: candidate1Auth.user.id,
         context: 'INTERNSHIP',
+        batchId,
         overallComment: `Concurrent submit ${tag}`,
         scores: internshipTemplate.criteria.map((c) => ({
           criterionId: c.id,

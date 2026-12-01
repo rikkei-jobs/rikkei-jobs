@@ -32,6 +32,7 @@ import { isExcludedPostLoginPath } from './features/identity/utils/roleUtils';
 import { LoginPage } from './features/identity/pages/LoginPage';
 import { ForbiddenPage } from './features/identity/pages/ForbiddenPage';
 import { Icon } from './shared/components/Icon';
+import { UnsavedChangesProvider } from './shared/context/UnsavedChangesContext';
 import { cancelRouteTransition, navigateWithTransition } from './shared/utils/motion';
 import {
   lazyRoute,
@@ -88,24 +89,25 @@ const CompanyProfilePage = lazyRoute(async () => {
   const m = await import('./features/company/pages/CompanyProfilePage');
   return { default: m.CompanyProfilePage };
 });
-const HrRecruitmentPage = lazyRoute(
-  () => import('./features/recruitment/pages/HrRecruitmentPage'),
-);
+const HrRecruitmentPage = lazyRoute(() => import('./features/recruitment/pages/HrRecruitmentPage'));
 const StaffApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/StaffApplicationsPage'),
 );
+const StaffDataSyncPage = lazyRoute(() => import('./features/candidate/pages/StaffDataSyncPage'));
 const ApplicationDetailPage = lazyRoute(
   () => import('./features/recruitment/pages/ApplicationDetailPage'),
 );
 const MentorHomePage = lazyRoute(
   () => import('./features/identity/pages/role-homes/MentorHomePage'),
 );
-const StaffHomePage = lazyRoute(
-  () => import('./features/identity/pages/role-homes/StaffHomePage'),
+const MentorEvaluationsPage = lazyRoute(
+  () => import('./features/assessment/pages/MentorEvaluationsPage'),
 );
-const AdminHomePage = lazyRoute(
-  () => import('./features/identity/pages/role-homes/AdminHomePage'),
+const MentorEvaluationFormPage = lazyRoute(
+  () => import('./features/assessment/pages/MentorEvaluationFormPage'),
 );
+const StaffHomePage = lazyRoute(() => import('./features/identity/pages/role-homes/StaffHomePage'));
+const AdminHomePage = lazyRoute(() => import('./features/identity/pages/role-homes/AdminHomePage'));
 const AiConfigPage = lazyRoute(async () => {
   const m = await import('./features/ai');
   return { default: m.AiConfigPage };
@@ -119,7 +121,11 @@ registerRoutePreloader('/sso-callback', SsoCallbackPage.preload, SsoCallbackPage
 registerRoutePreloader('/change-password', ChangePasswordPage.preload, ChangePasswordPage.isLoaded);
 registerRoutePreloader('/forgot-password', ForgotPasswordPage.preload, ForgotPasswordPage.isLoaded);
 registerRoutePreloader('/reset-password', ResetPasswordPage.preload, ResetPasswordPage.isLoaded);
-registerPrefixRoutePreloader('/reset-password/', ResetPasswordPage.preload, ResetPasswordPage.isLoaded);
+registerPrefixRoutePreloader(
+  '/reset-password/',
+  ResetPasswordPage.preload,
+  ResetPasswordPage.isLoaded,
+);
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateHome.path,
   CandidateHomePage.preload,
@@ -190,11 +196,7 @@ registerRoutePreloader(
   HrRecruitmentPage.preload,
   HrRecruitmentPage.isLoaded,
 );
-registerPrefixRoutePreloader(
-  '/hr/jobs/',
-  HrRecruitmentPage.preload,
-  HrRecruitmentPage.isLoaded,
-);
+registerPrefixRoutePreloader('/hr/jobs/', HrRecruitmentPage.preload, HrRecruitmentPage.isLoaded);
 registerPrefixRoutePreloader(
   '/hr/applications/',
   ApplicationDetailPage.preload,
@@ -204,6 +206,21 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.mentorHome.path,
   MentorHomePage.preload,
   MentorHomePage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.mentorEvaluations.path,
+  MentorEvaluationsPage.preload,
+  MentorEvaluationsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.mentorEvaluationNew.path,
+  MentorEvaluationFormPage.preload,
+  MentorEvaluationFormPage.isLoaded,
+);
+registerPrefixRoutePreloader(
+  '/mentor/evaluations/',
+  MentorEvaluationFormPage.preload,
+  MentorEvaluationFormPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffHome.path,
@@ -221,6 +238,11 @@ registerPrefixRoutePreloader(
   ApplicationDetailPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffDataSync.path,
+  StaffDataSyncPage.preload,
+  StaffDataSyncPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
   AdminHomePage.preload,
   AdminHomePage.isLoaded,
@@ -236,9 +258,7 @@ export const HomeSkeleton: React.FC = () => {
   const { isAuthenticated, user, logout } = useAuth();
   const navigate = useNavigate();
   const [backendStatus, setBackendStatus] = useState<BackendHealthStatus>('CONNECTING...');
-  const [statusDetails, setStatusDetails] = useState<string>(
-    'Đang kiểm tra kết nối dịch vụ...',
-  );
+  const [statusDetails, setStatusDetails] = useState<string>('Đang kiểm tra kết nối dịch vụ...');
   const [isChecking, setIsChecking] = useState<boolean>(false);
   const [view, setView] = useState<'home' | 'skills'>('home');
 
@@ -417,7 +437,9 @@ export const HomeSkeleton: React.FC = () => {
                 <h3 className="rj-role-card-title">Trải nghiệm đang hoạt động</h3>
                 <ul className="rj-cand-list rj-stack-sm">
                   <li className="rj-cand-tile">
-                    <strong className="rj-cand-skill">Ứng viên (Học viên & thực tập sinh IOC)</strong>
+                    <strong className="rj-cand-skill">
+                      Ứng viên (Học viên & thực tập sinh IOC)
+                    </strong>
                     <p className="rj-cand-meta">
                       Theo dõi 20 kỹ năng theo điểm xác thực và tự khai, xem nhận xét mentor, phân
                       tích khoảng thiếu hụt và khám phá việc làm gợi ý.
@@ -586,236 +608,285 @@ export const AppRoutes: React.FC = () => {
   }, [logout, navigate]);
 
   return (
-    <Suspense fallback={<RouteFallback />}>
-      <Routes>
-        {/* Public landing */}
-        <Route path="/" element={<HomeSkeleton />} />
+    <UnsavedChangesProvider>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          {/* Public landing */}
+          <Route path="/" element={<HomeSkeleton />} />
 
-        {/* Public identity routes */}
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/sso-callback" element={<SsoCallbackPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
+          {/* Public identity routes */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/sso-callback" element={<SsoCallbackPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Change password route (forced first-login & voluntary enterprise accounts) */}
-        <Route
-          path="/change-password"
-          element={
-            <RequireChangePasswordAccess>
-              <ChangePasswordPage />
-            </RequireChangePasswordAccess>
-          }
-        />
-
-        {/* Protected role routes sharing one persistent shell (<header> & <aside> never unmount) */}
-        <Route element={<PersistentAppShell />}>
-          {/* Dedicated candidate skill profile and jobs routes */}
+          {/* Change password route (forced first-login & voluntary enterprise accounts) */}
           <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateSkills.path}
+            path="/change-password"
             element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateSkills.allowedRoles}>
-                <CandidateSkillsPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateProfile.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateProfile.allowedRoles}>
-                <CandidateProfilePage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidatePortfolio.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidatePortfolio.allowedRoles}>
-                <PortfolioPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateJobs.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateJobs.allowedRoles}>
-                <CandidateJobsPage />
-              </RequireRole>
+              <RequireChangePasswordAccess>
+                <ChangePasswordPage />
+              </RequireChangePasswordAccess>
             }
           />
 
-          {/* DT-01 gap analysis and JD detail routes */}
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateGapAnalysis.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateGapAnalysis.allowedRoles}>
-                <CandidateGapAnalysisPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateJobDetail.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateJobDetail.allowedRoles}>
-                <CandidateJobDetailPage />
-              </RequireRole>
-            }
-          />
+          {/* Protected role routes sharing one persistent shell (<header> & <aside> never unmount) */}
+          <Route element={<PersistentAppShell />}>
+            {/* Dedicated candidate skill profile and jobs routes */}
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateSkills.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateSkills.allowedRoles}>
+                  <CandidateSkillsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateProfile.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateProfile.allowedRoles}>
+                  <CandidateProfilePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidatePortfolio.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidatePortfolio.allowedRoles}>
+                  <PortfolioPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateJobs.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateJobs.allowedRoles}>
+                  <CandidateJobsPage />
+                </RequireRole>
+              }
+            />
 
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateEvaluations.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateEvaluations.allowedRoles}>
-                <CandidateEvaluationsPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateInternships.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInternships.allowedRoles}>
-                <CandidateInternshipsPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateApplications.path}
-            element={
-              <RequireRole
-                allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplications.allowedRoles}
-              >
-                <MyApplicationsPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateApplicationDetail.path}
-            element={
-              <RequireRole
-                allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplicationDetail.allowedRoles}
-              >
-                <CandidateApplicationDetailRedirect />
-              </RequireRole>
-            }
-          />
+            {/* DT-01 gap analysis and JD detail routes */}
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateGapAnalysis.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateGapAnalysis.allowedRoles}
+                >
+                  <CandidateGapAnalysisPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateJobDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateJobDetail.allowedRoles}
+                >
+                  <CandidateJobDetailPage />
+                </RequireRole>
+              }
+            />
 
-          {/* Protected role homes */}
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.candidateHome.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateHome.allowedRoles}>
-                <CandidateHomePage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.hrHome.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrHome.allowedRoles}>
-                <HrHomePage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.hrCompany.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrCompany.allowedRoles}>
-                <CompanyProfilePage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.hrRecruitment.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrRecruitment.allowedRoles}>
-                <HrRecruitmentPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.hrJobApplications.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobApplications.allowedRoles}>
-                <HrRecruitmentPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.allowedRoles}>
-                <ApplicationDetailPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.mentorHome.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.mentorHome.allowedRoles}>
-                <MentorHomePage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.staffHome.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffHome.allowedRoles}>
-                <StaffHomePage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.staffApplications.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplications.allowedRoles}>
-                <StaffApplicationsPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.staffApplicationDetail.path}
-            element={
-              <RequireRole
-                allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplicationDetail.allowedRoles}
-              >
-                <ApplicationDetailPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.adminHome.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.adminHome.allowedRoles}>
-                <AdminHomePage />
-              </RequireRole>
-            }
-          />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateEvaluations.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateEvaluations.allowedRoles}
+                >
+                  <CandidateEvaluationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInternships.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInternships.allowedRoles}
+                >
+                  <CandidateInternshipsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateApplications.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplications.allowedRoles}
+                >
+                  <MyApplicationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateApplicationDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplicationDetail.allowedRoles}
+                >
+                  <CandidateApplicationDetailRedirect />
+                </RequireRole>
+              }
+            />
 
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.adminAiConfig.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.adminAiConfig.allowedRoles}>
-                <AiConfigPage />
-              </RequireRole>
-            }
-          />
-          <Route
-            path={PROTECTED_ROUTE_POLICIES.adminAiLogs.path}
-            element={
-              <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.adminAiLogs.allowedRoles}>
-                <AiLogsPage />
-              </RequireRole>
-            }
-          />
+            {/* Protected role homes */}
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateHome.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateHome.allowedRoles}>
+                  <CandidateHomePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrHome.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrHome.allowedRoles}>
+                  <HrHomePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrCompany.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrCompany.allowedRoles}>
+                  <CompanyProfilePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrRecruitment.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrRecruitment.allowedRoles}>
+                  <HrRecruitmentPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobApplications.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobApplications.allowedRoles}>
+                  <HrRecruitmentPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.allowedRoles}
+                >
+                  <ApplicationDetailPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.mentorHome.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.mentorHome.allowedRoles}>
+                  <MentorHomePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.mentorEvaluations.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.mentorEvaluations.allowedRoles}>
+                  <MentorEvaluationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.mentorEvaluationNew.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.mentorEvaluationNew.allowedRoles}
+                >
+                  <MentorEvaluationFormPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.mentorEvaluationDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.mentorEvaluationDetail.allowedRoles}
+                >
+                  <MentorEvaluationFormPage />
+                </RequireRole>
+              }
+            />
 
-          {/* Explicit 403 forbidden route */}
-          <Route path={PROTECTED_ROUTE_POLICIES.forbidden.path} element={<ForbiddenPage />} />
-        </Route>
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffHome.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffHome.allowedRoles}>
+                  <StaffHomePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffApplications.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplications.allowedRoles}>
+                  <StaffApplicationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffApplicationDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplicationDetail.allowedRoles}
+                >
+                  <ApplicationDetailPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffDataSync.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffDataSync.allowedRoles}>
+                  <StaffDataSyncPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.adminHome.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.adminHome.allowedRoles}>
+                  <AdminHomePage />
+                </RequireRole>
+              }
+            />
 
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </Suspense>
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.adminAiConfig.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.adminAiConfig.allowedRoles}>
+                  <AiConfigPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.adminAiLogs.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.adminAiLogs.allowedRoles}>
+                  <AiLogsPage />
+                </RequireRole>
+              }
+            />
+
+            {/* Explicit 403 forbidden route */}
+            <Route path={PROTECTED_ROUTE_POLICIES.forbidden.path} element={<ForbiddenPage />} />
+          </Route>
+
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Suspense>
+    </UnsavedChangesProvider>
   );
 };
 

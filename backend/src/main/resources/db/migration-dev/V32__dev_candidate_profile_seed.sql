@@ -1,4 +1,4 @@
--- Dev seed V26: Candidate profile sample data (HS-02)
+-- Dev seed V32: Candidate profile sample data (HS-02)
 -- Development only. candidate1 (user 1) is PRIVATE, candidate2 (user 2) is PUBLIC.
 -- LMS-derived columns (program, class_code, course_name, full_name, email) are also filled here so
 -- the profile screen has data before a live LMS bootstrap call; the backend still refuses to let a

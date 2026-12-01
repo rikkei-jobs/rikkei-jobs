@@ -6,6 +6,7 @@ import com.rikkei.jobs.assessment.dto.request.UpdateEvaluationRequest;
 import com.rikkei.jobs.assessment.dto.response.EvaluationResponse;
 import com.rikkei.jobs.assessment.mapper.EvaluationMapper;
 import com.rikkei.jobs.assessment.model.Evaluation;
+import com.rikkei.jobs.assessment.model.EvaluationContext;
 import com.rikkei.jobs.assessment.model.EvaluationCriteria;
 import com.rikkei.jobs.assessment.model.EvaluationScore;
 import com.rikkei.jobs.assessment.model.EvaluationStatus;
@@ -16,6 +17,7 @@ import com.rikkei.jobs.assessment.repository.EvaluationTemplateRepository;
 import com.rikkei.jobs.assessment.service.EvaluationService;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
+import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.EvaluationAlreadySubmittedException;
 import com.rikkei.jobs.common.exception.EvaluationContextMismatchException;
 import com.rikkei.jobs.common.exception.EvaluationIncompleteException;
@@ -25,7 +27,10 @@ import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.TemplateInactiveException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.common.security.OwnershipGuard;
+import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.internship.service.InternshipPublicService;
+import com.rikkei.jobs.recruitment.service.RecruitmentPublicService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -47,11 +52,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class EvaluationServiceImpl implements EvaluationService {
 
+    private static final String TASK_NOT_FOUND_MESSAGE = "Không tìm thấy nhiệm vụ đánh giá";
+    private static final int MAX_BATCH_ID_LENGTH = 255;
+
     private final EvaluationRepository evaluationRepository;
     private final EvaluationTemplateRepository templateRepository;
     private final EvaluationCriteriaRepository criteriaRepository;
     private final CandidatePublicService candidatePublicService;
     private final IdentityPublicService identityPublicService;
+    private final InternshipPublicService internshipPublicService;
+    private final RecruitmentPublicService recruitmentPublicService;
     private final EvaluationMapper evaluationMapper;
     private final Clock clock;
 
@@ -61,6 +71,8 @@ public class EvaluationServiceImpl implements EvaluationService {
             EvaluationCriteriaRepository criteriaRepository,
             CandidatePublicService candidatePublicService,
             IdentityPublicService identityPublicService,
+            InternshipPublicService internshipPublicService,
+            RecruitmentPublicService recruitmentPublicService,
             EvaluationMapper evaluationMapper,
             Clock clock) {
         this.evaluationRepository = evaluationRepository;
@@ -68,6 +80,8 @@ public class EvaluationServiceImpl implements EvaluationService {
         this.criteriaRepository = criteriaRepository;
         this.candidatePublicService = candidatePublicService;
         this.identityPublicService = identityPublicService;
+        this.internshipPublicService = internshipPublicService;
+        this.recruitmentPublicService = recruitmentPublicService;
         this.evaluationMapper = evaluationMapper;
         this.clock = clock;
     }
@@ -102,24 +116,97 @@ public class EvaluationServiceImpl implements EvaluationService {
             throw new InvalidCandidateException();
         }
 
-        // 5. Kiểm tra mentor tồn tại qua IdentityPublicService
-        if (!identityPublicService.existsById(mentorId)) {
+        // 5. Kiểm tra tính hợp lệ của trường nhiệm vụ theo context (K8/D2, K9)
+        String normalizedBatchId = null;
+        Long interviewRoundId = null;
+        if (request.context() == EvaluationContext.INTERNSHIP) {
+            if (request.batchId() == null
+                    || request.batchId().isBlank()
+                    || request.interviewRoundId() != null) {
+                throw new ValidationException(
+                        "Đánh giá thực tập yêu cầu mã đợt thực tập và không được có vòng phỏng vấn");
+            }
+            normalizedBatchId = request.batchId().trim();
+            if (normalizedBatchId.length() > MAX_BATCH_ID_LENGTH) {
+                throw new ValidationException("Mã đợt thực tập không được vượt quá 255 ký tự");
+            }
+        } else {
+            if (request.interviewRoundId() == null
+                    || request.interviewRoundId() <= 0
+                    || (request.batchId() != null && !request.batchId().isBlank())) {
+                throw new ValidationException(
+                        "Đánh giá phỏng vấn yêu cầu mã vòng phỏng vấn hợp lệ và không được có mã đợt thực tập");
+            }
+            interviewRoundId = request.interviewRoundId();
+        }
+
+        // 6. Lấy thông tin mentor qua IdentityPublicService
+        UserSummaryDto mentor = identityPublicService.getUserById(mentorId);
+        if (mentor == null) {
             throw new ResourceNotFoundException("Người đánh giá không tồn tại");
         }
 
-        // 6. Lấy toàn bộ tiêu chí thuộc template
+        // 7. Kiểm tra phân công nhiệm vụ ở phía server (anti-IDOR 404 đồng nhất, K8/D2)
+        boolean assigned =
+                request.context() == EvaluationContext.INTERNSHIP
+                        ? internshipPublicService.isMentorAssignedToBatch(
+                                request.userId(), normalizedBatchId, mentor.email())
+                        : recruitmentPublicService.isInterviewerAssignedToRound(
+                                interviewRoundId, request.userId(), mentor.email());
+        if (!assigned) {
+            throw new ResourceNotFoundException(TASK_NOT_FOUND_MESSAGE);
+        }
+
+        // 8. Khóa phạm vi giao dịch theo (mentor, task) và chặn trùng lặp (K10/D3)
+        String lockKey =
+                request.context() == EvaluationContext.INTERNSHIP
+                        ? "eval-create:"
+                                + mentorId
+                                + ":INTERNSHIP:"
+                                + request.userId()
+                                + ":"
+                                + normalizedBatchId
+                        : "eval-create:"
+                                + mentorId
+                                + ":INTERVIEW:"
+                                + request.userId()
+                                + ":"
+                                + interviewRoundId;
+        evaluationRepository.acquireCreateLock(lockKey);
+
+        boolean duplicate =
+                request.context() == EvaluationContext.INTERNSHIP
+                        ? evaluationRepository.existsByMentorIdAndContextAndUserIdAndBatchId(
+                                mentorId,
+                                EvaluationContext.INTERNSHIP,
+                                request.userId(),
+                                normalizedBatchId)
+                        : evaluationRepository
+                                .existsByMentorIdAndContextAndUserIdAndInterviewRoundId(
+                                        mentorId,
+                                        EvaluationContext.INTERVIEW,
+                                        request.userId(),
+                                        interviewRoundId);
+        if (duplicate) {
+            throw new ConflictException("CONFLICT", "Đã tồn tại phiếu đánh giá cho nhiệm vụ này");
+        }
+
+        // 9. Lấy toàn bộ tiêu chí thuộc template kèm skill
         List<EvaluationCriteria> templateCriteria =
-                criteriaRepository.findAllByTemplateId(template.getId());
+                criteriaRepository.findAllByTemplateIdWithSkill(template.getId());
+        if (templateCriteria.isEmpty()) {
+            templateCriteria = criteriaRepository.findAllByTemplateId(template.getId());
+        }
 
         if (templateCriteria.isEmpty()) {
             throw new ValidationException("Mẫu phiếu đánh giá chưa có tiêu chí nào");
         }
 
-        // 7. Lấy danh sách điểm frontend gửi lên
+        // 10. Lấy danh sách điểm frontend gửi lên
         List<EvaluationScoreRequest> requestScores =
                 request.scores() == null ? List.of() : request.scores();
 
-        // 8. Kiểm tra criterionId bị trùng
+        // 11. Kiểm tra criterionId bị trùng
         List<Long> criterionIds =
                 requestScores.stream().map(EvaluationScoreRequest::criterionId).toList();
 
@@ -127,14 +214,14 @@ public class EvaluationServiceImpl implements EvaluationService {
             throw new ValidationException("Tiêu chí đánh giá bị trùng lặp");
         }
 
-        // 9. Tạo map điểm được gửi lên, key = criterionId
+        // 12. Tạo map điểm được gửi lên, key = criterionId
         Map<Long, EvaluationScoreRequest> scoreRequestMap =
                 requestScores.stream()
                         .collect(
                                 Collectors.toMap(
                                         EvaluationScoreRequest::criterionId, Function.identity()));
 
-        // 10. Kiểm tra tất cả criterionId gửi lên có thuộc template không
+        // 13. Kiểm tra tất cả criterionId gửi lên có thuộc template không
         Set<Long> templateCriterionIds =
                 templateCriteria.stream()
                         .map(EvaluationCriteria::getId)
@@ -147,19 +234,19 @@ public class EvaluationServiceImpl implements EvaluationService {
             }
         }
 
-        // 11. Khởi tạo Evaluation ở trạng thái DRAFT
+        // 14. Khởi tạo Evaluation ở trạng thái DRAFT
         Evaluation evaluation = new Evaluation();
         evaluation.setTemplate(template);
         evaluation.setUserId(request.userId());
         evaluation.setMentorId(mentorId);
         evaluation.setContext(request.context());
-        evaluation.setBatchId(request.batchId());
-        evaluation.setInterviewRoundId(request.interviewRoundId());
+        evaluation.setBatchId(normalizedBatchId);
+        evaluation.setInterviewRoundId(interviewRoundId);
         evaluation.setStatus(EvaluationStatus.DRAFT);
         evaluation.setOverallComment(request.overallComment());
         evaluation.setScores(new ArrayList<>());
 
-        // 12. Tạo EvaluationScore cho tất cả tiêu chí của template
+        // 15. Tạo EvaluationScore cho tất cả tiêu chí của template
         List<EvaluationScore> scores =
                 templateCriteria.stream()
                         .map(
@@ -179,11 +266,11 @@ public class EvaluationServiceImpl implements EvaluationService {
 
         evaluation.setScores(new ArrayList<>(scores));
 
-        // 13. Lưu Evaluation và cascade scores
+        // 16. Lưu Evaluation và cascade scores
         Evaluation savedEvaluation = evaluationRepository.save(evaluation);
 
-        // 14. Chuyển Entity thành Response record
-        return evaluationMapper.toResponse(savedEvaluation);
+        // 17. Chuyển Entity thành Response record
+        return evaluationMapper.toResponse(savedEvaluation, templateCriteria);
     }
 
     @Override
@@ -191,10 +278,10 @@ public class EvaluationServiceImpl implements EvaluationService {
     public void updateEvaluation(
             Long evaluationId, Long mentorId, UpdateEvaluationRequest request) {
 
-        // 1. Tìm evaluation
+        // 1. Khóa bản ghi đánh giá trước khi kiểm tra trạng thái để tránh đua với submit (K11)
         Evaluation evaluation =
                 evaluationRepository
-                        .findById(evaluationId)
+                        .findByIdForUpdate(evaluationId)
                         .orElseThrow(EvaluationNotFoundException::new);
 
         // 2. IDOR check: Only the owning mentor may update (404 NOT_FOUND avoids disclosure)
@@ -240,9 +327,8 @@ public class EvaluationServiceImpl implements EvaluationService {
                         "Không thể thêm tiêu chí mới vào phiếu: " + criterionId);
             }
 
-            if (item.score() != null) {
-                score.setScore(item.score());
-            }
+            // Decision D6: present item's score (integer or null/absent) replaces the stored score
+            score.setScore(item.score());
 
             if (item.comment() != null) {
                 score.setComment(item.comment());
@@ -261,10 +347,10 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void submitEvaluation(Long evaluationId, Long mentorId) {
-        // 1. Tìm phiếu đánh giá
+        // 1. Khóa bản ghi đánh giá ở mức hàng (K11)
         Evaluation evaluation =
                 evaluationRepository
-                        .findById(evaluationId)
+                        .findByIdForUpdate(evaluationId)
                         .orElseThrow(EvaluationNotFoundException::new);
 
         // 2. IDOR check: Only the owning mentor may submit (404 NOT_FOUND avoids disclosure)
@@ -341,7 +427,8 @@ public class EvaluationServiceImpl implements EvaluationService {
                             evaluatedAt));
         }
 
-        // 7. Ghi nhận bằng chứng kỹ năng qua CandidatePublicService
+        // 7. Acquire per-user skill lock, then record mentor evidences and recompute skills
+        candidatePublicService.acquireCandidateSkillLock(evaluation.getUserId());
         candidatePublicService.recordMentorEvidences(evaluation.getUserId(), evidences);
 
         // 8. Kích hoạt tính toán lại điểm kỹ năng ứng viên
@@ -353,5 +440,34 @@ public class EvaluationServiceImpl implements EvaluationService {
 
         // 10. Lưu và flush để Hibernate kích hoạt @Version optimistic locking check
         evaluationRepository.saveAndFlush(evaluation);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EvaluationResponse getEvaluation(Long evaluationId, Long mentorId) {
+        // 1. Tìm phiếu kèm template, scores và criterion
+        Evaluation evaluation =
+                evaluationRepository
+                        .findByIdWithDetails(evaluationId)
+                        .orElseThrow(EvaluationNotFoundException::new);
+
+        // 2. Chỉ mentor sở hữu phiếu mới được xem
+        OwnershipGuard.requireSelf(
+                mentorId, evaluation.getMentorId(), EvaluationNotFoundException::new);
+
+        // 3. Tải tiêu chí của template (hỗ trợ cả template đã deactivated - K16)
+        List<EvaluationCriteria> templateCriteria = List.of();
+        if (evaluation.getTemplate() != null && evaluation.getTemplate().getId() != null) {
+            templateCriteria =
+                    criteriaRepository.findAllByTemplateIdWithSkill(
+                            evaluation.getTemplate().getId());
+            if (templateCriteria.isEmpty()) {
+                templateCriteria =
+                        criteriaRepository.findAllByTemplateId(evaluation.getTemplate().getId());
+            }
+        }
+
+        // 4. Chuyển Entity thành Response
+        return evaluationMapper.toResponse(evaluation, templateCriteria);
     }
 }

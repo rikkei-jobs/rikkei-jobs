@@ -1,4 +1,4 @@
--- Migration V27: Portfolio projects and media (HS-03)
+-- Migration V33: Portfolio projects and media (HS-03)
 -- Module Candidate: portfolio_projects, portfolio_media
 -- Cross-module references: user_id and internship_id are plain BIGINT scalars (no physical FK).
 -- Intra-module reference: media.project_id references portfolio_projects(id) with ON DELETE CASCADE.

@@ -95,8 +95,7 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       id: 'mentor-evaluations',
       label: 'Cần đánh giá',
       icon: 'badge-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
+      path: '/mentor/evaluations',
     },
   ],
   STAFF: [
@@ -105,6 +104,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       label: 'Hồ sơ ứng tuyển',
       path: '/staff/applications',
       icon: 'file-text',
+    },
+    {
+      id: 'staff-data-sync',
+      label: 'Đồng bộ dữ liệu',
+      path: '/staff/data-sync',
+      icon: 'refresh',
     },
     {
       id: 'staff-profiles',

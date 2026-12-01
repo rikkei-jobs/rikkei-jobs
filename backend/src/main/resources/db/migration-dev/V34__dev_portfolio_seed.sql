@@ -1,4 +1,4 @@
--- Dev seed V28: Portfolio sample data (HS-03)
+-- Dev seed V34: Portfolio sample data (HS-03)
 -- Development only. There is no internship dev seed yet, so this file creates one verified IOC
 -- internship for candidate1 first and then references it from the IOC portfolio project.
 
