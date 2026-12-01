@@ -1,4 +1,4 @@
--- Migration V25: Candidate profile, education and certificates (HS-02)
+-- Migration V31: Candidate profile, education and certificates (HS-02)
 -- Module Candidate: candidate_profiles (extended), educations, certificates
 -- Cross-module references: user_id is a plain BIGINT scalar (no physical FK to identity.users).
 -- candidate_profiles already exists from V3 (user_id, is_public, created_at, updated_at).
