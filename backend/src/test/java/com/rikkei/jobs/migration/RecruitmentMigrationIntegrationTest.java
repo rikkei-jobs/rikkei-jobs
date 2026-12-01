@@ -204,7 +204,7 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(11, devExecuted);
+                assertEquals(12, devExecuted);
 
                 JdbcTemplate devJdbc = new JdbcTemplate(devDataSource);
                 assertEquals(
@@ -299,7 +299,7 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(8, devExecuted);
+                assertEquals(9, devExecuted);
                 assertEquals(
                         Integer.valueOf(28),
                         devJdbc.queryForObject(
