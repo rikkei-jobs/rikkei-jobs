@@ -175,6 +175,7 @@ public class V27UpgradeMigrationIntegrationTest {
                         Flyway.configure()
                                 .dataSource(dataSource)
                                 .locations("classpath:db/migration", "classpath:db/migration-dev")
+                                .target("27")
                                 .validateOnMigrate(true)
                                 .load()
                                 .migrate()
