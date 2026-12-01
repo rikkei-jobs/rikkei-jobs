@@ -1,0 +1,31 @@
+package com.rikkei.jobs.candidate.repository;
+
+import com.rikkei.jobs.candidate.model.PortfolioProject;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface PortfolioProjectRepository extends JpaRepository<PortfolioProject, Long> {
+
+    @EntityGraph(attributePaths = "media")
+    List<PortfolioProject> findByUserIdOrderBySortOrderAscIdAsc(Long userId);
+
+    @EntityGraph(attributePaths = "media")
+    List<PortfolioProject> findByUserIdAndVisibleTrueOrderBySortOrderAscIdAsc(Long userId);
+
+    @EntityGraph(attributePaths = "media")
+    Optional<PortfolioProject> findWithMediaByIdAndUserId(Long id, Long userId);
+
+    Optional<PortfolioProject> findByIdAndUserId(Long id, Long userId);
+
+    @EntityGraph(attributePaths = "media")
+    List<PortfolioProject> findByUserIdAndIdIn(Long userId, Collection<Long> ids);
+
+    Optional<PortfolioProject> findByUserIdAndInternshipId(Long userId, Long internshipId);
+
+    long countByUserId(Long userId);
+}

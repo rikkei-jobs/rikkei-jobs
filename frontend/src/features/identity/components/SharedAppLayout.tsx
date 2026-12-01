@@ -4,6 +4,7 @@ import { BrandMark } from '../../../shared/components/BrandMark';
 import { Icon, type IconName } from '../../../shared/components/Icon';
 import { ThemeSwitch } from '../../../shared/components/ThemeSwitch';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
+import { useUnsavedChanges } from '../../../shared/context/useUnsavedChanges';
 import { getRoleLabel } from '../../../shared/i18n/enumLabels';
 import {
   cancelRouteTransition,
@@ -118,6 +119,7 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { requestNavigation } = useUnsavedChanges();
   const locationRouteKey = `${location.key ?? ''}|${location.pathname}${location.search}${location.hash}`;
   const sidebarId = useId();
   const tooltipIdPrefix = useId();
@@ -294,23 +296,28 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
       return;
     }
     event.preventDefault();
-    afterNavigate?.();
     if (location.pathname === targetPath) {
+      afterNavigate?.();
       return;
     }
-    void navigateWithTransition(
-      () => {
-        navigate(targetPath);
-      },
-      () => preloadRouteForPath(targetPath),
-    );
+    requestNavigation(() => {
+      afterNavigate?.();
+      void navigateWithTransition(
+        () => {
+          navigate(targetPath);
+        },
+        () => preloadRouteForPath(targetPath),
+      );
+    });
   };
 
   // Bypass startViewTransition on logout so the persistent shell unmounts synchronously without flashing over /login.
   const handleLogout = () => {
-    cancelRouteTransition();
-    logout();
-    navigate('/login', { replace: true, state: null });
+    requestNavigation(() => {
+      cancelRouteTransition();
+      logout();
+      navigate('/login', { replace: true, state: null });
+    });
   };
 
   const handleToggleDesktopSidebar = () => {
@@ -456,6 +463,7 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
             <Link
               to={homePath}
               className="rj-nav-brand rj-nav-brand-link"
+              data-unsaved-guard-handled="true"
               onMouseEnter={() => {
                 void preloadRouteForPath(homePath);
               }}
@@ -550,16 +558,10 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
                       });
                     }}
                     onBlur={() => {
-                      setTooltipState((prev) =>
-                        prev?.itemId === 'sidebar-toggle' ? null : prev,
-                      );
+                      setTooltipState((prev) => (prev?.itemId === 'sidebar-toggle' ? null : prev));
                     }}
                   >
-                    <Icon
-                      name="panel-left-close"
-                      size={20}
-                      className="rj-sidebar-toggle-icon"
-                    />
+                    <Icon name="panel-left-close" size={20} className="rj-sidebar-toggle-icon" />
                   </button>
                   {isSidebarToggleTooltipVisible && (
                     <span
@@ -647,6 +649,8 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
                         (item.path === '/hr/recruitment' &&
                           (location.pathname.startsWith('/hr/jobs/') ||
                             location.pathname.startsWith('/hr/applications/'))) ||
+                        (item.path === '/mentor/evaluations' &&
+                          location.pathname.startsWith('/mentor/evaluations/')) ||
                         (item.path === '/staff/applications' &&
                           location.pathname.startsWith('/staff/applications/'));
 
@@ -655,6 +659,7 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
                       <Link
                         to={item.path}
                         className={`rj-role-nav-link${isActive ? ' is-active' : ''}`}
+                        data-unsaved-guard-handled="true"
                         aria-current={isActive ? 'page' : undefined}
                         aria-describedby={isTooltipVisible ? tooltipId : undefined}
                         onClick={(event) =>

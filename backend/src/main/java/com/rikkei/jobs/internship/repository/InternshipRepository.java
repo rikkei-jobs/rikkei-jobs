@@ -12,6 +12,13 @@ public interface InternshipRepository extends JpaRepository<Internship, Long> {
 
     Optional<Internship> findByUserIdAndBatchId(Long userId, String batchId);
 
+    boolean existsByUserIdAndBatchIdAndMentorEmailIgnoreCase(
+            Long userId, String batchId, String mentorEmail);
+
+    List<Internship> findAllByMentorEmailIgnoreCase(String mentorEmail);
+
+    List<Internship> findAllByMentorEmailIgnoreCaseAndBatchId(String mentorEmail, String batchId);
+
     @EntityGraph(attributePaths = "tasks")
     List<Internship> findAllByUserIdOrderBySyncedAtDesc(Long userId);
 }

@@ -35,14 +35,14 @@ mandatory reason.
 
 Any transition outside the machine returns `409 INVALID_VISIBILITY_TRANSITION`.
 Optimistic locking protects both visibility transitions and normal profile edits; a stale write
-returns 409 and rolls back its audit row. Legacy public profiles start PRIVATE after V29 because
+returns 409 and rolls back its audit row. Legacy public profiles start PRIVATE after V35 because
 an old checkbox is not staff approval. HS-02 edits ignore the deprecated `publicProfile` input;
 consent can change only through publish/withdraw.
 
 ### Run
 
 Use the repository's existing development setup in
-[local development](../02-local-development-troubleshooting.md). Flyway applies V29; V30 is a dev
+[local development](../02-local-development-troubleshooting.md). Flyway applies V35; V36 is a dev
 seed that sets candidate2 to `PUBLIC`, candidate3 to `REJECTED` (with a reason) and writes the
 matching review history.
 
@@ -122,7 +122,7 @@ Mọi chuyển trạng thái sai luật trả `409 INVALID_VISIBILITY_TRANSITION
 
 ### Dữ liệu mẫu
 
-V30 đặt candidate2 ở `PUBLIC`, candidate3 ở `REJECTED` kèm lý do, và ghi lịch sử duyệt tương ứng.
+V36 đặt candidate2 ở `PUBLIC`, candidate3 ở `REJECTED` kèm lý do, và ghi lịch sử duyệt tương ứng.
 
 Hồ sơ cũ được đưa về PRIVATE vì cờ công khai trước đây chưa phải lượt duyệt của cán bộ.
 Form thông tin HS-02 không còn thay đổi consent. Version chống ghi đè trạng thái khi các request

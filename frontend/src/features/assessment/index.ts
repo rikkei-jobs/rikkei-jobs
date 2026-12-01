@@ -25,3 +25,9 @@ export {
   type EvaluationTemplateCriterion,
   type EvaluationTemplateItem,
 } from './api/evaluationTemplates';
+export type {
+  EvaluationContext,
+  MentorEvaluationTask,
+  MentorEvaluationTasksResponse,
+  MentorCandidateSummaryResponse,
+} from './types';

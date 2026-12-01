@@ -1,4 +1,4 @@
--- Dev seed V30: Profile visibility sample data (HS-05)
+-- Dev seed V36: Profile visibility sample data (HS-05)
 -- Development only. candidate2 is public (see V26) and is already approved, so a recruiter sees
 -- that profile. candidate1 stays PRIVATE, and candidate3 has a REJECTED review so the UI can show
 -- the rejection reason and the resubmit path.

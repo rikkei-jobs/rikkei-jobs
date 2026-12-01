@@ -344,6 +344,49 @@ public class RoutePolicyRegistry {
                             "HS-05: staff rejects a pending profile with a reason",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/portfolio",
+                            true,
+                            "HS-03: candidate reads own portfolio including hidden projects",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/portfolio",
+                            true,
+                            "HS-03: candidate adds a personal portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/order",
+                            true,
+                            "HS-03: candidate reorders own portfolio projects",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/{id}",
+                            true,
+                            "HS-03: candidate updates an owned portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/profiles/me/portfolio/{id}",
+                            true,
+                            "HS-03: candidate deletes an owned PERSONAL portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/portfolio/{id}/media",
+                            true,
+                            "HS-03: candidate uploads a project image (max 6 per project)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/{userId}/portfolio",
+                            true,
+                            "HS-03: CANDIDATE (own only -> else 404) and HR (public, visible only)",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
                             HttpMethod.POST,
                             "/api/v1/files",
                             true,
@@ -427,6 +470,12 @@ public class RoutePolicyRegistry {
                             "Mentor creates candidate evaluation draft",
                             OwnershipGuard.ROLE_MENTOR),
                     RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/evaluations/{id}",
+                            true,
+                            "Mentor retrieves own evaluation details (OwnershipGuard 404)",
+                            OwnershipGuard.ROLE_MENTOR),
+                    RoutePolicy.roles(
                             HttpMethod.PUT,
                             "/api/v1/evaluations/{id}",
                             true,
@@ -443,6 +492,18 @@ public class RoutePolicyRegistry {
                             "/api/v1/evaluation-templates",
                             true,
                             "Mentor queries active evaluation templates",
+                            OwnershipGuard.ROLE_MENTOR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/mentor/evaluation-tasks",
+                            true,
+                            "Mentor retrieves internship and interview evaluation tasks",
+                            OwnershipGuard.ROLE_MENTOR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/mentor/evaluation-tasks/candidate-summary",
+                            true,
+                            "Mentor retrieves assigned candidate skill summary and internship tasks",
                             OwnershipGuard.ROLE_MENTOR),
 
                     // 7. Staff & Company (literal /me and /me/logo BEFORE parameterized /{id})
@@ -579,6 +640,38 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/applications",
                             true,
                             "STAFF monitors paginated recruitment applications across companies",
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 10. NT-05 Staff External Data Sync & Manual Overrides
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/sync/{userId}",
+                            true,
+                            "STAFF triggers manual external sync for one candidate",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/sync-runs",
+                            true,
+                            "STAFF lists external sync runs with filters and pagination",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/staff/external-records/{id}/override",
+                            true,
+                            "STAFF applies a manual override on an external record",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/external-records",
+                            true,
+                            "STAFF lists synced external records and manual override history",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/sync/candidates",
+                            true,
+                            "STAFF searches candidates eligible for external sync",
                             OwnershipGuard.ROLE_STAFF));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

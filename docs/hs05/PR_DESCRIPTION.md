@@ -17,7 +17,7 @@ The candidate UI provides publication status, consent, publish/withdraw controls
 
 See [run instructions, sample data and acceptance coverage](https://github.com/rikkei-jobs/rikkei-jobs/blob/feature/t022e95-profile-visibility/docs/hs05/README.md) and [verification evidence](https://github.com/rikkei-jobs/rikkei-jobs/blob/feature/t022e95-profile-visibility/docs/hs05/VERIFICATION.md).
 
-Use the existing local development setup. V29 adds visibility, consent timestamps, versioning and review history; V30 supplies development examples: candidate1 PRIVATE, candidate2 PUBLIC, candidate3 REJECTED. STAFF user 7 performs review actions. OpenAPI is available at `/api/docs` in dev.
+Use the existing local development setup. V35 adds visibility, consent timestamps, versioning and review history; V36 supplies development examples: candidate1 PRIVATE, candidate2 PUBLIC, candidate3 REJECTED. STAFF user 7 performs review actions. OpenAPI is available at `/api/docs` in dev.
 
 ## Screenshots
 
@@ -40,7 +40,7 @@ These screenshots were supplied with the initial implementation; the revised HS-
 ## Notes for merge
 
 - Depends on HS-02 #30, which is still open. This branch includes its commits; merge #30 first, then review the remaining HS-05 diff into `develop`.
-- V29/V30 are new, unmerged migrations; confirm version availability before merge.
+- V35/V36 are new, unmerged migrations; confirm version availability before merge.
 - Ordinary profile edits preserve current consent; changes to that consent use the publish/withdraw operations.
 
 ## Review status

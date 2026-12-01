@@ -1,4 +1,4 @@
--- Migration V29: Candidate profile visibility workflow (HS-05)
+-- Migration V35: Candidate profile visibility workflow (HS-05)
 -- Module Candidate: candidate_profiles (extended), profile_reviews (new)
 -- Cross-module references: actor_id and user_id are plain BIGINT scalars (no physical FK).
 --
