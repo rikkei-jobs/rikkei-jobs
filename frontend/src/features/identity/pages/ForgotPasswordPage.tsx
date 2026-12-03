@@ -48,7 +48,12 @@ export const ForgotPasswordPage: React.FC = () => {
         </header>
 
         {errorMsg && (
-          <div id="forgot-email-error" className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
+          <div
+            id="forgot-email-error"
+            className="rj-alert rj-alert-danger"
+            role="alert"
+            aria-live="assertive"
+          >
             <Icon name="alert-circle" size={20} />
             <span>{errorMsg}</span>
           </div>
@@ -61,7 +66,8 @@ export const ForgotPasswordPage: React.FC = () => {
               <div>
                 <strong>Yêu cầu đã được ghi nhận!</strong>
                 <p style={{ margin: '4px 0 0 0' }}>
-                  Nếu email tồn tại trong hệ thống, liên kết khôi phục (hiệu lực 30 phút) đã được gửi đến hòm thư của bạn.
+                  Nếu email tồn tại trong hệ thống, liên kết khôi phục (hiệu lực 30 phút) đã được
+                  gửi đến hòm thư của bạn.
                 </p>
               </div>
             </div>
@@ -73,7 +79,13 @@ export const ForgotPasswordPage: React.FC = () => {
                   <Icon name="mail" size={16} />
                   Môi trường phát triển (Dev)
                 </div>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--rj-color-text-secondary)', margin: '4px 0' }}>
+                <p
+                  style={{
+                    fontSize: '0.8125rem',
+                    color: 'var(--rj-color-text-secondary)',
+                    margin: '4px 0',
+                  }}
+                >
                   Kiểm tra email reset mật khẩu tại Mailpit UI:{' '}
                   <a
                     href="http://127.0.0.1:8025"
@@ -111,7 +123,9 @@ export const ForgotPasswordPage: React.FC = () => {
                   placeholder="hr@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  aria-describedby={['forgot-email-hint', errorMsg ? 'forgot-email-error' : null].filter(Boolean).join(' ')}
+                  aria-describedby={['forgot-email-hint', errorMsg ? 'forgot-email-error' : null]
+                    .filter(Boolean)
+                    .join(' ')}
                   aria-invalid={Boolean(errorMsg)}
                   required
                   autoComplete="email"
@@ -141,7 +155,11 @@ export const ForgotPasswordPage: React.FC = () => {
             </button>
 
             <div style={{ textAlign: 'center', marginTop: '8px' }}>
-              <Link to="/login" className="rj-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Link
+                to="/login"
+                className="rj-link"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              >
                 <Icon name="arrow-left" size={16} />
                 <span>Quay lại Đăng nhập</span>
               </Link>

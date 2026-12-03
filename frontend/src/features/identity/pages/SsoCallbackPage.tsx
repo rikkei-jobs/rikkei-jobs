@@ -1,16 +1,19 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { Icon } from '../../../shared/components/Icon';
 import { getRoleLabel } from '../../../shared/i18n/enumLabels';
 import { useAuth } from '../context/useAuth';
 import { type UserDto } from '../types';
+import { extractFromPathname, resolvePostLoginPath } from '../utils/roleUtils';
 import { AuthEditorialLayout } from '../components/AuthEditorialLayout';
 
 export const SsoCallbackPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const ticket = searchParams.get('ticket');
+  const location = useLocation();
+  const fromPathname = extractFromPathname(location.state);
   const navigate = useNavigate();
-  const { ssoLogin, getRoleHomePath } = useAuth();
+  const { ssoLogin } = useAuth();
 
   const mockState = import.meta.env.DEV ? searchParams.get('mockState') : null;
 
@@ -50,6 +53,15 @@ export const SsoCallbackPage: React.FC = () => {
 
   // Prevent double invocation in React StrictMode
   const hasExecutedRef = useRef(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (mockState || !ticket || hasExecutedRef.current) {
@@ -63,9 +75,11 @@ export const SsoCallbackPage: React.FC = () => {
         setAuthedUser(response.user);
         setStatus('success');
 
-        // Automatically navigate to user's role home after 1 second
-        setTimeout(() => {
-          navigate(getRoleHomePath(response.user.role), { replace: true });
+        const targetPath = resolvePostLoginPath(fromPathname, response.user.role);
+
+        // Automatically navigate to safe post-login target or role home after 1 second
+        redirectTimerRef.current = setTimeout(() => {
+          navigate(targetPath, { replace: true });
         }, 1000);
       } catch (err: unknown) {
         setStatus('error');
@@ -75,7 +89,7 @@ export const SsoCallbackPage: React.FC = () => {
     };
 
     void verifyTicket();
-  }, [ticket, mockState, ssoLogin, getRoleHomePath, navigate]);
+  }, [ticket, mockState, ssoLogin, navigate, fromPathname]);
 
   return (
     <AuthEditorialLayout
@@ -95,7 +109,8 @@ export const SsoCallbackPage: React.FC = () => {
             />
             <h2 className="rj-auth-title">Đang xác thực vé SSO từ LMS...</h2>
             <p className="rj-auth-subtitle">
-              Hệ thống đang kiểm tra tính hợp lệ và thời hạn vé (60 giây). Vui lòng đợi trong giây lát.
+              Hệ thống đang kiểm tra tính hợp lệ và thời hạn vé (60 giây). Vui lòng đợi trong giây
+              lát.
             </p>
 
             {/* 3-Step Visual Progress Timeline */}
@@ -116,7 +131,9 @@ export const SsoCallbackPage: React.FC = () => {
                 </div>
                 <div className="rj-sso-step-content">
                   <span className="rj-sso-step-title">2. Kiểm tra chữ ký số LMS</span>
-                  <span className="rj-sso-step-desc">Thẩm định chữ ký số & thời hạn vé (60 giây)</span>
+                  <span className="rj-sso-step-desc">
+                    Thẩm định chữ ký số & thời hạn vé (60 giây)
+                  </span>
                 </div>
               </div>
 
@@ -153,7 +170,11 @@ export const SsoCallbackPage: React.FC = () => {
             <h2 className="rj-auth-title" style={{ color: 'var(--rj-primitive-danger-text)' }}>
               Xác Thực Thất Bại
             </h2>
-            <div id="sso-callback-error" className="rj-alert rj-alert-danger" style={{ textAlign: 'left', marginTop: '16px' }}>
+            <div
+              id="sso-callback-error"
+              className="rj-alert rj-alert-danger"
+              style={{ textAlign: 'left', marginTop: '16px' }}
+            >
               <Icon name="alert-circle" size={20} />
               <span>{errorMessage || 'Vé SSO không hợp lệ, đã hết hạn hoặc đã được sử dụng.'}</span>
             </div>
@@ -166,7 +187,9 @@ export const SsoCallbackPage: React.FC = () => {
                 </div>
                 <div className="rj-sso-step-content">
                   <span className="rj-sso-step-title">1. Đọc vé xác thực SSO</span>
-                  <span className="rj-sso-step-desc">{ticket ? 'Đã nhận tham số vé' : 'Không tìm thấy vé trong URL'}</span>
+                  <span className="rj-sso-step-desc">
+                    {ticket ? 'Đã nhận tham số vé' : 'Không tìm thấy vé trong URL'}
+                  </span>
                 </div>
               </div>
 
@@ -176,7 +199,9 @@ export const SsoCallbackPage: React.FC = () => {
                 </div>
                 <div className="rj-sso-step-content">
                   <span className="rj-sso-step-title">2. Kiểm tra chữ ký số LMS</span>
-                  <span className="rj-sso-step-desc">Chữ ký không hợp lệ, hết hạn hoặc đã qua sử dụng</span>
+                  <span className="rj-sso-step-desc">
+                    Chữ ký không hợp lệ, hết hạn hoặc đã qua sử dụng
+                  </span>
                 </div>
               </div>
 
@@ -192,7 +217,11 @@ export const SsoCallbackPage: React.FC = () => {
             </div>
 
             <div style={{ marginTop: '24px' }}>
-              <Link to="/login" className="rj-btn rj-btn-primary rj-btn-block">
+              <Link
+                to="/login"
+                state={location.state}
+                className="rj-btn rj-btn-primary rj-btn-block"
+              >
                 <Icon name="arrow-left" size={18} />
                 Quay lại Trang Đăng Nhập
               </Link>
@@ -221,7 +250,8 @@ export const SsoCallbackPage: React.FC = () => {
               Đăng Nhập Thành Công!
             </h2>
             <p className="rj-auth-subtitle">
-              Chào mừng <strong>{authedUser.fullName}</strong> ({getRoleLabel(authedUser.role)}). Đang chuyển hướng về trang chủ...
+              Chào mừng <strong>{authedUser.fullName}</strong> ({getRoleLabel(authedUser.role)}).
+              Đang chuyển hướng về trang chủ...
             </p>
 
             {/* Timeline for Success State */}

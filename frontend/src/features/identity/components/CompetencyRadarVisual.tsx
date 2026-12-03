@@ -73,27 +73,63 @@ export const CompetencyRadarVisual: React.FC<CompetencyRadarVisualProps> = ({
           {/* Layer 4: Verification Nodes (Pulse Nodes) */}
           <g className="rj-radar-nodes">
             {/* Node 1 - System Architecture */}
-            <circle cx="240" cy="58.4" r="4.5" className="rj-radar-node" filter="url(#rj-radar-glow)" />
+            <circle
+              cx="240"
+              cy="58.4"
+              r="4.5"
+              className="rj-radar-node"
+              filter="url(#rj-radar-glow)"
+            />
             <circle cx="240" cy="58.4" r="8" className="rj-radar-pulse" />
 
             {/* Node 2 - Core Engineering */}
-            <circle cx="320.0" cy="108.8" r="4.5" className="rj-radar-node" filter="url(#rj-radar-glow)" />
+            <circle
+              cx="320.0"
+              cy="108.8"
+              r="4.5"
+              className="rj-radar-node"
+              filter="url(#rj-radar-glow)"
+            />
             <circle cx="320.0" cy="108.8" r="8" className="rj-radar-pulse" />
 
             {/* Node 3 - Algorithms */}
-            <circle cx="326.4" cy="204.9" r="4.5" className="rj-radar-node" filter="url(#rj-radar-glow)" />
+            <circle
+              cx="326.4"
+              cy="204.9"
+              r="4.5"
+              className="rj-radar-node"
+              filter="url(#rj-radar-glow)"
+            />
             <circle cx="326.4" cy="204.9" r="8" className="rj-radar-pulse" />
 
             {/* Node 4 - CI/CD DevOps */}
-            <circle cx="240" cy="244.2" r="4.5" className="rj-radar-node" filter="url(#rj-radar-glow)" />
+            <circle
+              cx="240"
+              cy="244.2"
+              r="4.5"
+              className="rj-radar-node"
+              filter="url(#rj-radar-glow)"
+            />
             <circle cx="240" cy="244.2" r="8" className="rj-radar-pulse" />
 
             {/* Node 5 - Production Readiness */}
-            <circle cx="158.1" cy="202.2" r="4.5" className="rj-radar-node" filter="url(#rj-radar-glow)" />
+            <circle
+              cx="158.1"
+              cy="202.2"
+              r="4.5"
+              className="rj-radar-node"
+              filter="url(#rj-radar-glow)"
+            />
             <circle cx="158.1" cy="202.2" r="8" className="rj-radar-pulse" />
 
             {/* Node 6 - Quality & Security */}
-            <circle cx="160.9" cy="109.3" r="4.5" className="rj-radar-node" filter="url(#rj-radar-glow)" />
+            <circle
+              cx="160.9"
+              cy="109.3"
+              r="4.5"
+              className="rj-radar-node"
+              filter="url(#rj-radar-glow)"
+            />
             <circle cx="160.9" cy="109.3" r="8" className="rj-radar-pulse" />
           </g>
 

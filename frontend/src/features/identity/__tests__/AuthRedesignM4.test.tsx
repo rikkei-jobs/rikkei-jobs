@@ -61,7 +61,9 @@ describe('Milestone 4 — Auth Redesign & Motion Suite Verification', () => {
       );
 
       expect(screen.getByText('Rikkei Jobs')).toBeInTheDocument();
-      expect(screen.getByText(/Hệ Thống Đánh Giá & Tuyển Dụng Xác Thực Năng Lực/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Hệ Thống Đánh Giá & Tuyển Dụng Xác Thực Năng Lực/i),
+      ).toBeInTheDocument();
       expect(screen.getByText(/Chuẩn bảo mật định danh ASVS V2\/V4/i)).toBeInTheDocument();
       expect(screen.getByTestId('test-form')).toBeInTheDocument();
     });

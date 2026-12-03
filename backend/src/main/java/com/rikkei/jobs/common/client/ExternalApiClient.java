@@ -1,6 +1,7 @@
 package com.rikkei.jobs.common.client;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
@@ -15,6 +16,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.TreeMap;
 import org.slf4j.Logger;
@@ -74,6 +76,31 @@ public class ExternalApiClient {
             path = "/lms/courses?skill=" + encodedSkill;
         }
         return executeRequest("GET", path, null, null);
+    }
+
+    /**
+     * Creates an online Rikkei Meet interview room via mock POST /meet/rooms and returns roomUrl.
+     */
+    public String createMeetRoom(String title, OffsetDateTime startAt, OffsetDateTime endAt) {
+        try {
+            String jsonPayload =
+                    objectMapper.writeValueAsString(
+                            Map.of(
+                                    "title", title,
+                                    "startAt", startAt.toString(),
+                                    "endAt", endAt.toString()));
+            String responseBody = executeRequest("POST", "/meet/rooms", jsonPayload, null);
+            JsonNode root = objectMapper.readTree(responseBody);
+            String roomUrl = root.path("roomUrl").asText("");
+            if (roomUrl.isBlank()) {
+                throw new ExternalUnavailableException(
+                        "Không nhận được đường dẫn phòng họp từ hệ thống Rikkei Meet");
+            }
+            return roomUrl;
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to serialize/parse Rikkei Meet room payload: {}", e.getMessage());
+            throw new ExternalUnavailableException("Lỗi xử lý dữ liệu phòng họp Rikkei Meet", e);
+        }
     }
 
     /**

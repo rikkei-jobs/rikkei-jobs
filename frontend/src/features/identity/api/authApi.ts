@@ -31,10 +31,7 @@ export const authApi = {
       skipAuth: true,
     }),
 
-  changePassword: (
-    data: ChangePasswordRequest,
-    token?: string,
-  ): Promise<MessageResponse> => {
+  changePassword: (data: ChangePasswordRequest, token?: string): Promise<MessageResponse> => {
     if (token) {
       setAuthToken(token);
     }

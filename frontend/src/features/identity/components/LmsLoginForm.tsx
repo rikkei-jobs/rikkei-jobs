@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../../../shared/components/Icon';
 import { requestDevLmsTicket } from '../api/mockLmsApi';
 
@@ -22,6 +22,7 @@ export const LmsLoginForm: React.FC = () => {
   const [loadingUser, setLoadingUser] = useState<string | null>(null);
   const [devError, setDevError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +30,9 @@ export const LmsLoginForm: React.FC = () => {
     if (!cleanTicket) {
       return;
     }
-    navigate(`/sso-callback?ticket=${encodeURIComponent(cleanTicket)}`);
+    navigate(`/sso-callback?ticket=${encodeURIComponent(cleanTicket)}`, {
+      state: location.state,
+    });
   };
 
   const handleQuickDevTicket = async (userId: string) => {
@@ -37,7 +40,9 @@ export const LmsLoginForm: React.FC = () => {
     setDevError(null);
     try {
       const ticket = await requestDevLmsTicket(userId);
-      navigate(`/sso-callback?ticket=${encodeURIComponent(ticket)}`);
+      navigate(`/sso-callback?ticket=${encodeURIComponent(ticket)}`, {
+        state: location.state,
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể lấy vé từ Mock LMS';
       setDevError(msg);
@@ -64,15 +69,23 @@ export const LmsLoginForm: React.FC = () => {
               placeholder="Dán mã vé SSO (ví dụ: ticket-sv-001-...)"
               value={ticketInput}
               onChange={(e) => setTicketInput(e.target.value)}
-              aria-describedby={['sso-ticket-hint', devError ? 'sso-ticket-error' : null].filter(Boolean).join(' ')}
+              aria-describedby={['sso-ticket-hint', devError ? 'sso-ticket-error' : null]
+                .filter(Boolean)
+                .join(' ')}
               aria-invalid={Boolean(devError)}
               required
             />
           </div>
-          <span id="sso-ticket-hint" className="rj-form-hint">Vé SSO có thời hạn sử dụng 60 giây và chỉ dùng một lần.</span>
+          <span id="sso-ticket-hint" className="rj-form-hint">
+            Vé SSO có thời hạn sử dụng 60 giây và chỉ dùng một lần.
+          </span>
         </div>
 
-        <button type="submit" className="rj-btn rj-btn-primary rj-btn-block" disabled={!ticketInput.trim()}>
+        <button
+          type="submit"
+          className="rj-btn rj-btn-primary rj-btn-block"
+          disabled={!ticketInput.trim()}
+        >
           <Icon name="graduation-cap" size={20} />
           Xác Thực & Đăng Nhập
         </button>
@@ -100,13 +113,21 @@ export const LmsLoginForm: React.FC = () => {
                 ) : (
                   <Icon name="user" size={14} />
                 )}
-                <span>{u.name} ({u.role})</span>
+                <span>
+                  {u.name} ({u.role})
+                </span>
               </button>
             ))}
           </div>
 
           {devError && (
-            <div id="sso-ticket-error" className="rj-alert rj-alert-danger" style={{ marginTop: '8px', padding: '8px' }} role="alert" aria-live="assertive">
+            <div
+              id="sso-ticket-error"
+              className="rj-alert rj-alert-danger"
+              style={{ marginTop: '8px', padding: '8px' }}
+              role="alert"
+              aria-live="assertive"
+            >
               <Icon name="alert-circle" size={16} />
               <span>{devError}</span>
             </div>

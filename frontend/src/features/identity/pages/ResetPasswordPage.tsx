@@ -23,7 +23,8 @@ export const ResetPasswordPage: React.FC = () => {
   const isLetterValid = /[A-Za-z]/.test(newPassword);
   const isDigitValid = /\d/.test(newPassword);
   const isMatchValid = Boolean(newPassword && newPassword === confirmPassword);
-  const isFormValid = Boolean(token) && isLengthValid && isLetterValid && isDigitValid && isMatchValid;
+  const isFormValid =
+    Boolean(token) && isLengthValid && isLetterValid && isDigitValid && isMatchValid;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,20 +58,26 @@ export const ResetPasswordPage: React.FC = () => {
             <span>Thiết Lập Mật Khẩu</span>
           </div>
           <h1 className="rj-auth-title">Đặt Lại Mật Khẩu</h1>
-          <p className="rj-auth-subtitle">
-            Nhập mật khẩu mới an toàn cho tài khoản của bạn
-          </p>
+          <p className="rj-auth-subtitle">Nhập mật khẩu mới an toàn cho tài khoản của bạn</p>
         </header>
 
         {!token && (
           <div className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
             <Icon name="alert-circle" size={20} />
-            <span>Mã token xác thực không tìm thấy trên đường dẫn. Vui lòng kiểm tra lại liên kết trong email.</span>
+            <span>
+              Mã token xác thực không tìm thấy trên đường dẫn. Vui lòng kiểm tra lại liên kết trong
+              email.
+            </span>
           </div>
         )}
 
         {errorMsg && (
-          <div id="reset-password-error" className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
+          <div
+            id="reset-password-error"
+            className="rj-alert rj-alert-danger"
+            role="alert"
+            aria-live="assertive"
+          >
             <Icon name="alert-circle" size={20} />
             <span>{errorMsg}</span>
           </div>
@@ -137,7 +144,9 @@ export const ResetPasswordPage: React.FC = () => {
               placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              aria-describedby={['reset-password-rules', errorMsg ? 'reset-password-error' : null].filter(Boolean).join(' ')}
+              aria-describedby={['reset-password-rules', errorMsg ? 'reset-password-error' : null]
+                .filter(Boolean)
+                .join(' ')}
               aria-invalid={Boolean(errorMsg)}
               required
               autoComplete="new-password"
@@ -179,7 +188,11 @@ export const ResetPasswordPage: React.FC = () => {
             </button>
 
             <div style={{ textAlign: 'center', marginTop: '8px' }}>
-              <Link to="/login" className="rj-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Link
+                to="/login"
+                className="rj-link"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              >
                 <Icon name="arrow-left" size={16} />
                 <span>Quay lại Đăng nhập</span>
               </Link>

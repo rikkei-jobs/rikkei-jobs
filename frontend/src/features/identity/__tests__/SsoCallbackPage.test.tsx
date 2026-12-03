@@ -101,7 +101,11 @@ describe('SsoCallbackPage', () => {
 
   it('displays error message when ticket is expired or invalid', async () => {
     vi.mocked(authApi.ssoLogin).mockRejectedValueOnce(
-      new AuthApiError('TICKET_EXPIRED', 'Vé SSO đã hết hạn (quá 60 giây). Vui lòng đăng nhập lại từ LMS.', 401),
+      new AuthApiError(
+        'TICKET_EXPIRED',
+        'Vé SSO đã hết hạn (quá 60 giây). Vui lòng đăng nhập lại từ LMS.',
+        401,
+      ),
     );
 
     render(
