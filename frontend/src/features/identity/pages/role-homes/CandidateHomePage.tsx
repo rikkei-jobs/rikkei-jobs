@@ -18,13 +18,55 @@ export const CandidateHomePage: React.FC = () => {
           gap: '16px',
         }}
       >
-        <div className="rj-auth-card" style={{ maxWidth: '100%' }}>
-          <h3 style={{ margin: '0 0 8px 0', fontSize: '1rem', fontWeight: 600 }}>
-            Hồ Sơ Tuyển Dụng
-          </h3>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--rj-color-text-secondary)' }}>
-            Quản lý CV, danh sách vị trí đã nộp và lịch phỏng vấn với các đối tác doanh nghiệp.
-          </p>
+        <div
+          className="rj-auth-card"
+          style={{
+            maxWidth: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div>
+            <h3 style={{ margin: '0 0 8px 0', fontSize: '1rem', fontWeight: 600 }}>
+              Hồ Sơ Tuyển Dụng
+            </h3>
+            <p
+              style={{
+                margin: '0 0 16px 0',
+                fontSize: '0.875rem',
+                color: 'var(--rj-color-text-secondary)',
+              }}
+            >
+              Quản lý danh sách vị trí đã ứng tuyển, theo dõi vòng phỏng vấn và phản hồi Offer.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link
+              to="/candidate/offers"
+              className="rj-btn rj-btn-primary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="mail" size={16} />
+              <span>Offer Của Tôi</span>
+            </Link>
+            <Link
+              to="/candidate/applications"
+              className="rj-btn rj-btn-secondary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="file-check" size={16} />
+              <span>Đơn Ứng Tuyển</span>
+            </Link>
+          </div>
         </div>
         <div className="rj-auth-card" style={{ maxWidth: '100%' }}>
           <h3 style={{ margin: '0 0 8px 0', fontSize: '1rem', fontWeight: 600 }}>

@@ -96,7 +96,8 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       expect(getRoleMenuItems('CANDIDATE').map((i) => ({ label: i.label, path: i.path, disabled: Boolean(i.disabled) }))).toEqual([
         { label: 'Hồ sơ', path: '/candidate/skills', disabled: false },
         { label: 'Việc làm', path: '/candidate/jobs', disabled: false },
-        { label: 'Ứng tuyển', path: undefined, disabled: true },
+        { label: 'Ứng tuyển', path: '/candidate/applications', disabled: false },
+        { label: 'Offer', path: '/candidate/offers', disabled: false },
         { label: 'Lộ trình', path: '/candidate/gap-analysis', disabled: false },
         { label: 'Trợ lý AI', path: undefined, disabled: true },
       ]);
@@ -104,7 +105,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       expect(getRoleMenuItems('HR').map((i) => ({ label: i.label, path: i.path, disabled: Boolean(i.disabled) }))).toEqual([
         { label: 'Công ty', path: '/hr/company', disabled: false },
         { label: 'JD', path: undefined, disabled: true },
-        { label: 'Tuyển dụng', path: undefined, disabled: true },
+        { label: 'Tuyển dụng', path: '/hr/recruitment', disabled: false },
         { label: 'Thực tập sinh', path: undefined, disabled: true },
       ]);
 
@@ -113,6 +114,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       ]);
 
       expect(getRoleMenuItems('STAFF').map((i) => ({ label: i.label, disabled: Boolean(i.disabled) }))).toEqual([
+        { label: 'Đơn ứng tuyển', disabled: false },
         { label: 'Duyệt hồ sơ', disabled: true },
         { label: 'Duyệt JD', disabled: true },
         { label: 'Doanh nghiệp', disabled: true },
@@ -231,7 +233,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           </AuthProvider>,
         );
 
-        const disabledItem = screen.getByText('Ứng tuyển').closest('[aria-disabled="true"]');
+        const disabledItem = screen.getByText('Trợ lý AI').closest('[aria-disabled="true"]');
         expect(disabledItem).toBeInTheDocument();
         expect(disabledItem).toHaveAttribute('tabindex', '-1');
         expect(disabledItem?.tagName).not.toBe('A');
@@ -538,9 +540,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       fireEvent.mouseLeave(profileLink);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
-      const disabledItem = screen.getByText('Ứng tuyển').closest('[aria-disabled="true"]')!;
+      const disabledItem = screen.getByText('Trợ lý AI').closest('[aria-disabled="true"]')!;
       fireEvent.mouseEnter(disabledItem);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Ứng tuyển — Sắp ra mắt');
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Trợ lý AI — Sắp ra mắt');
       fireEvent.mouseLeave(disabledItem);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });

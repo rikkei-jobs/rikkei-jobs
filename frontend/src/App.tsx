@@ -43,6 +43,13 @@ import { AdminHomePage } from './features/identity/pages/role-homes/AdminHomePag
 import { Icon } from './shared/components/Icon';
 import { CandidateEvaluationsPage } from './features/candidate/pages/CandidateEvaluationsPage';
 import { CompanyProfilePage } from './features/company';
+import {
+  ApplicationDetailPage,
+  CandidateApplicationsPage,
+  CandidateOffersPage,
+  HrApplicationsPage,
+  StaffApplicationsPage,
+} from './features/recruitment';
 
 export const APP_NAME = 'Rikkei Jobs - Nền tảng kết nối việc làm theo năng lực đã xác thực';
 export const APP_VERSION = 'v1.0.0-sprint1';
@@ -322,6 +329,22 @@ export const AppRoutes: React.FC = () => {
           </RequireRole>
         }
       />
+      <Route
+        path={PROTECTED_ROUTE_POLICIES.candidateApplications.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplications.allowedRoles}>
+            <CandidateApplicationsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path={PROTECTED_ROUTE_POLICIES.candidateOffers.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateOffers.allowedRoles}>
+            <CandidateOffersPage />
+          </RequireRole>
+        }
+      />
 
       {/* Protected role homes */}
       <Route
@@ -349,6 +372,22 @@ export const AppRoutes: React.FC = () => {
         }
       />
       <Route
+        path={PROTECTED_ROUTE_POLICIES.hrRecruitment.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrRecruitment.allowedRoles}>
+            <HrApplicationsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.allowedRoles}>
+            <ApplicationDetailPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path={PROTECTED_ROUTE_POLICIES.mentorHome.path}
         element={
           <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.mentorHome.allowedRoles}>
@@ -361,6 +400,22 @@ export const AppRoutes: React.FC = () => {
         element={
           <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffHome.allowedRoles}>
             <StaffHomePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path={PROTECTED_ROUTE_POLICIES.staffApplications.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplications.allowedRoles}>
+            <StaffApplicationsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path={PROTECTED_ROUTE_POLICIES.staffApplicationDetail.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplicationDetail.allowedRoles}>
+            <ApplicationDetailPage />
           </RequireRole>
         }
       />

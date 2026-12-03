@@ -27,9 +27,14 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'candidate-applications',
       label: 'Ứng tuyển',
+      path: '/candidate/applications',
       icon: 'file-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
+    },
+    {
+      id: 'candidate-offers',
+      label: 'Offer',
+      path: '/candidate/offers',
+      icon: 'mail',
     },
     {
       id: 'candidate-gap',
@@ -62,9 +67,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'hr-recruitment',
       label: 'Tuyển dụng',
+      path: '/hr/recruitment',
       icon: 'user-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'hr-interns',
@@ -84,6 +88,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     },
   ],
   STAFF: [
+    {
+      id: 'staff-applications',
+      label: 'Đơn ứng tuyển',
+      path: '/staff/applications',
+      icon: 'file-check',
+    },
     {
       id: 'staff-profiles',
       label: 'Duyệt hồ sơ',

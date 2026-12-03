@@ -323,7 +323,95 @@ public class RoutePolicyRegistry {
                             false,
                             "HR reads own company (404 on mismatch), STAFF reads any (methodScoped=false preserves 405 on PUT)",
                             OwnershipGuard.ROLE_HR,
-                            OwnershipGuard.ROLE_STAFF));
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 8. Recruitment Process & Offers (UT-02 & UT-07; literal /me BEFORE
+                    // parameterized)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/offers",
+                            true,
+                            "Candidate lists personal job offers (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/offers/{id}",
+                            true,
+                            "Candidate reads own offer detail (404 on mismatch) (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/offers/{id}/accept",
+                            true,
+                            "Candidate accepts own valid offer (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/offers/{id}/decline",
+                            true,
+                            "Candidate declines own offer with mandatory reason (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/employment-records",
+                            true,
+                            "Candidate reads employment records from accepted offers (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/applications",
+                            true,
+                            "Candidate lists personal applications",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/hr/applications",
+                            true,
+                            "HR lists applications for own company (UT-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/applications",
+                            true,
+                            "Staff monitors all applications read-only (UT-02)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/applications/{id}",
+                            true,
+                            "HR (owning company) or Staff views application detail (UT-02)",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/applications/{id}/transition",
+                            true,
+                            "HR transitions application status strictly (UT-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/applications/{id}/rounds",
+                            true,
+                            "HR adds interview round (UT-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/applications/{id}/rounds/{roundId}",
+                            true,
+                            "HR updates interview round result/score/note (UT-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/applications/{id}/offer",
+                            true,
+                            "HR sends offer when INTERVIEW and last round PASS (UT-07)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/applications/{id}/offer/confirm-onboard",
+                            true,
+                            "HR confirms candidate onboarded after HIRED (UT-07)",
+                            OwnershipGuard.ROLE_HR));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 
