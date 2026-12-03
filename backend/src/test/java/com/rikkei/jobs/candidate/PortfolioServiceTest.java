@@ -11,6 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rikkei.jobs.candidate.dto.PortfolioProjectRequest;
+import com.rikkei.jobs.candidate.model.PortfolioMedia;
+import com.rikkei.jobs.candidate.model.PortfolioMediaType;
 import com.rikkei.jobs.candidate.model.PortfolioProject;
 import com.rikkei.jobs.candidate.model.PortfolioSource;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
@@ -96,7 +98,7 @@ class PortfolioServiceTest {
     }
 
     @Test
-    @DisplayName("Deleting a personal project succeeds")
+    @DisplayName("Deleting a personal project succeeds and removes its uploaded files")
     void deletePersonalSucceeds() {
         PortfolioProject project = personalProject();
         when(projectRepository.findWithMediaByIdAndUserId(6L, 1L)).thenReturn(Optional.of(project));
@@ -104,6 +106,114 @@ class PortfolioServiceTest {
         service().delete(1L, 6L);
 
         verify(projectRepository).delete(project);
+        verify(fileService).deleteOwned(1L, List.of());
+    }
+
+    @Test
+    @DisplayName("Deleting a personal project deletes only its own uploaded file ids")
+    void deletePersonalRemovesUploadedMediaFiles() {
+        PortfolioProject project = personalProject();
+        project.getMedia()
+                .add(
+                        new PortfolioMedia(
+                                project,
+                                PortfolioMediaType.IMAGE,
+                                "/api/v1/files/41",
+                                null,
+                                0,
+                                OffsetDateTime.now(FIXED_CLOCK)));
+        project.getMedia()
+                .add(
+                        new PortfolioMedia(
+                                project,
+                                PortfolioMediaType.IMAGE,
+                                "https://cdn.example.com/external.png",
+                                null,
+                                1,
+                                OffsetDateTime.now(FIXED_CLOCK)));
+        when(projectRepository.findWithMediaByIdAndUserId(6L, 1L)).thenReturn(Optional.of(project));
+
+        service().delete(1L, 6L);
+
+        verify(fileService).deleteOwned(1L, List.of(41L));
+    }
+
+    @Test
+    @DisplayName("A new project takes MAX(sort_order) + 1 so deletes never create duplicates")
+    void createUsesMaxSortOrderPlusOne() {
+        when(projectRepository.findMaxSortOrderByUserId(1L)).thenReturn(4);
+        when(projectRepository.save(any(PortfolioProject.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response =
+                service()
+                        .create(
+                                1L,
+                                new PortfolioProjectRequest(
+                                        "Dự án mới",
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        true));
+
+        assertEquals(5, response.sortOrder());
+        verify(projectRepository, never()).countByUserId(anyLong());
+    }
+
+    @Test
+    @DisplayName("An IOC update ignores invalid dates because IOC dates are verified and locked")
+    void updateIocIgnoresInvalidDates() {
+        PortfolioProject project = iocProject();
+        when(projectRepository.findWithMediaByIdAndUserId(5L, 1L)).thenReturn(Optional.of(project));
+        when(projectRepository.save(any(PortfolioProject.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response =
+                service()
+                        .update(
+                                1L,
+                                5L,
+                                new PortfolioProjectRequest(
+                                        "IOC Java Backend",
+                                        "Backend Developer",
+                                        "Mô tả",
+                                        null,
+                                        null,
+                                        null,
+                                        java.time.LocalDate.parse("2026-12-31"),
+                                        java.time.LocalDate.parse("2026-01-01"),
+                                        true));
+
+        assertEquals("IOC Java Backend", response.name());
+    }
+
+    @Test
+    @DisplayName("A personal update still rejects an end date before the start date")
+    void updatePersonalRejectsInvalidDates() {
+        PortfolioProject project = personalProject();
+        when(projectRepository.findWithMediaByIdAndUserId(6L, 1L)).thenReturn(Optional.of(project));
+
+        assertThrows(
+                ValidationException.class,
+                () ->
+                        service()
+                                .update(
+                                        1L,
+                                        6L,
+                                        new PortfolioProjectRequest(
+                                                "Dự án cá nhân",
+                                                null,
+                                                null,
+                                                null,
+                                                null,
+                                                null,
+                                                java.time.LocalDate.parse("2026-12-31"),
+                                                java.time.LocalDate.parse("2026-01-01"),
+                                                true)));
     }
 
     @Test

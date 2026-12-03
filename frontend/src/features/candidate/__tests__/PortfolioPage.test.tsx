@@ -217,6 +217,62 @@ describe('PortfolioPage (HS-03)', () => {
     });
   });
 
+  it('writes the dragged index into dataTransfer so the drop moves the right project', async () => {
+    const fetchMock = stubFetch();
+    const { container } = render(<PortfolioPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText('Ứng dụng quản lý chi tiêu')).toBeInTheDocument(),
+    );
+    const cards = container.querySelectorAll('li.hs03-card');
+    expect(cards).toHaveLength(2);
+    const dragSetData = vi.fn();
+    const dataTransfer = {
+      setData: dragSetData,
+      getData: (format: string) => (format === 'text/plain' ? '1' : ''),
+      effectAllowed: 'all',
+      dropEffect: 'move',
+    };
+
+    fireEvent.dragStart(cards[1], { dataTransfer });
+    expect(dragSetData).toHaveBeenCalledWith('text/plain', '1');
+
+    fireEvent.dragOver(cards[0], { dataTransfer });
+    fireEvent.drop(cards[0], { dataTransfer });
+
+    await waitFor(() => {
+      const putCall = (fetchMock.mock.calls as readonly FetchCall[]).find(
+        (call) => String(call[0]).includes('/order'),
+      );
+      expect(putCall).toBeDefined();
+      expect(JSON.parse(String(putCall?.[1]?.body))).toEqual([2, 1]);
+    });
+  });
+
+  it('shows a labeled placeholder instead of a blank frame when an image fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/api/v1/profiles/me/portfolio')) {
+          return Promise.resolve(jsonResponse([IOC_PROJECT, PERSONAL_PROJECT]));
+        }
+        if (url.includes('/api/v1/files/')) {
+          return Promise.resolve(jsonResponse({ code: 'NOT_FOUND', message: 'missing' }, 404));
+        }
+        return Promise.resolve(jsonResponse({}));
+      }),
+    );
+    render(<PortfolioPage />);
+
+    expect(await screen.findAllByText('Ảnh không tải được')).toHaveLength(2);
+    expect(
+      screen.getByRole('img', {
+        name: 'Ảnh bìa dự án IOC Java Backend 09/2026 (không tải được)',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the empty state when there are no projects', async () => {
     stubFetch([]);
     render(<PortfolioPage />);
