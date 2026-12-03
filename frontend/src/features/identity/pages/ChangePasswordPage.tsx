@@ -31,7 +31,8 @@ export const ChangePasswordPage: React.FC = () => {
   const isLetterValid = /[A-Za-z]/.test(newPassword);
   const isDigitValid = /\d/.test(newPassword);
   const isMatchValid = Boolean(newPassword && newPassword === confirmPassword);
-  const isFormValid = isLengthValid && isLetterValid && isDigitValid && isMatchValid && Boolean(oldPassword);
+  const isFormValid =
+    isLengthValid && isLetterValid && isDigitValid && isMatchValid && Boolean(oldPassword);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,10 +47,7 @@ export const ChangePasswordPage: React.FC = () => {
       const res = await changePassword({ oldPassword, newPassword });
       setErrorMsg(null);
       setSuccessMsg(res.message || 'Đổi mật khẩu thành công!');
-      const targetPath = resolvePostLoginPath(
-        extractFromPathname(location.state),
-        user?.role,
-      );
+      const targetPath = resolvePostLoginPath(extractFromPathname(location.state), user?.role);
       if (redirectTimerRef.current !== null) {
         clearTimeout(redirectTimerRef.current);
       }
@@ -81,26 +79,36 @@ export const ChangePasswordPage: React.FC = () => {
     >
       <div className="rj-auth-card">
         <header className="rj-auth-header">
-          <div className="rj-brand-badge" style={{ background: 'var(--rj-color-status-warning-bg)', color: 'var(--rj-color-status-warning-text)' }}>
+          <div
+            className="rj-brand-badge"
+            style={{
+              background: 'var(--rj-color-status-warning-bg)',
+              color: 'var(--rj-color-status-warning-text)',
+            }}
+          >
             <Icon name="lock" size={16} />
             <span>Bảo Mật Tài Khoản</span>
           </div>
           <h1 className="rj-auth-title">Đổi Mật Khẩu</h1>
-          <p className="rj-auth-subtitle">
-            Thiết lập mật khẩu mới an toàn cho tài khoản của bạn
-          </p>
+          <p className="rj-auth-subtitle">Thiết lập mật khẩu mới an toàn cho tài khoản của bạn</p>
         </header>
 
         {/* Amber forced warning banner */}
         <div className="rj-alert rj-alert-warning" role="alert">
           <Icon name="alert-circle" size={20} />
           <div>
-            <strong>Yêu Cầu Đổi Mật Khẩu:</strong> Bạn phải đổi mật khẩu trước khi có thể truy cập các tính năng khác của hệ thống.
+            <strong>Yêu Cầu Đổi Mật Khẩu:</strong> Bạn phải đổi mật khẩu trước khi có thể truy cập
+            các tính năng khác của hệ thống.
           </div>
         </div>
 
         {errorMsg && (
-          <div id="change-password-error" className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
+          <div
+            id="change-password-error"
+            className="rj-alert rj-alert-danger"
+            role="alert"
+            aria-live="assertive"
+          >
             <Icon name="alert-circle" size={20} />
             <span>{errorMsg}</span>
           </div>
@@ -130,7 +138,9 @@ export const ChangePasswordPage: React.FC = () => {
             placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            aria-describedby={['change-password-rules', errorMsg ? 'change-password-error' : null].filter(Boolean).join(' ')}
+            aria-describedby={['change-password-rules', errorMsg ? 'change-password-error' : null]
+              .filter(Boolean)
+              .join(' ')}
             aria-invalid={Boolean(errorMsg)}
             required
             autoComplete="new-password"

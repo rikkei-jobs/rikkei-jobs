@@ -319,6 +319,12 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
+                            "/api/v1/companies/me/interviews",
+                            true,
+                            "HR queries weekly company interview schedule (UT-06)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
                             "/api/v1/companies/{id}",
                             false,
                             "HR reads own company (404 on mismatch), STAFF reads any (methodScoped=false preserves 405 on PUT)",
@@ -411,6 +417,32 @@ public class RoutePolicyRegistry {
                             "/api/v1/applications/{id}/offer/confirm-onboard",
                             true,
                             "HR confirms candidate onboarded after HIRED (UT-07)",
+                            OwnershipGuard.ROLE_HR),
+
+                    // 9. Interview Scheduling (UT-06; literal /me before parameterized)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/interviews",
+                            true,
+                            "Candidate lists personal interview invitations and slots (UT-06)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/interviews/{roundId}/pick",
+                            true,
+                            "Candidate picks an OPEN interview slot and creates Rikkei Meet room (UT-06)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/rounds/{roundId}/slots",
+                            true,
+                            "HR proposes 1-5 future interview slots >= 30 mins (UT-06)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/rounds/{roundId}/reschedule",
+                            true,
+                            "HR cancels existing interview schedule/slots and proposes new slots (UT-06)",
                             OwnershipGuard.ROLE_HR));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

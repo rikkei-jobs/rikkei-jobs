@@ -18,9 +18,7 @@ export const RequireRole: React.FC<RequireRoleProps> = ({ allowedRoles, children
       <Navigate
         to="/login"
         state={
-          isExplicitLogout || isExcludedPostLoginPath(location.pathname)
-            ? null
-            : { from: location }
+          isExplicitLogout || isExcludedPostLoginPath(location.pathname) ? null : { from: location }
         }
         replace
       />

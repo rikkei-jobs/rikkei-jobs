@@ -22,12 +22,18 @@ import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusHistory;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusTransitionMatrix;
 import com.rikkei.jobs.recruitment.model.EmploymentRecord;
+import com.rikkei.jobs.recruitment.model.InterviewResult;
 import com.rikkei.jobs.recruitment.model.InterviewRound;
+import com.rikkei.jobs.recruitment.model.InterviewSchedule;
+import com.rikkei.jobs.recruitment.model.InterviewScheduleStatus;
+import com.rikkei.jobs.recruitment.model.InterviewSlot;
 import com.rikkei.jobs.recruitment.model.Offer;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
 import com.rikkei.jobs.recruitment.repository.EmploymentRecordRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
+import com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository;
+import com.rikkei.jobs.recruitment.repository.InterviewSlotRepository;
 import com.rikkei.jobs.recruitment.repository.OfferRepository;
 import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import java.time.OffsetDateTime;
@@ -36,7 +42,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -51,6 +59,8 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
 
     private final ApplicationRepository applicationRepository;
     private final InterviewRoundRepository interviewRoundRepository;
+    private final InterviewSlotRepository interviewSlotRepository;
+    private final InterviewScheduleRepository interviewScheduleRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final OfferRepository offerRepository;
     private final EmploymentRecordRepository employmentRecordRepository;
@@ -67,8 +77,35 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
             JobRecruitmentQueryService jobRecruitmentQueryService,
             IdentityPublicService identityPublicService,
             RecruitmentMailService recruitmentMailService) {
+        this(
+                applicationRepository,
+                interviewRoundRepository,
+                null,
+                null,
+                historyRepository,
+                offerRepository,
+                employmentRecordRepository,
+                jobRecruitmentQueryService,
+                identityPublicService,
+                recruitmentMailService);
+    }
+
+    @Autowired
+    public RecruitmentProcessServiceImpl(
+            ApplicationRepository applicationRepository,
+            InterviewRoundRepository interviewRoundRepository,
+            InterviewSlotRepository interviewSlotRepository,
+            InterviewScheduleRepository interviewScheduleRepository,
+            ApplicationStatusHistoryRepository historyRepository,
+            OfferRepository offerRepository,
+            EmploymentRecordRepository employmentRecordRepository,
+            JobRecruitmentQueryService jobRecruitmentQueryService,
+            IdentityPublicService identityPublicService,
+            RecruitmentMailService recruitmentMailService) {
         this.applicationRepository = applicationRepository;
         this.interviewRoundRepository = interviewRoundRepository;
+        this.interviewSlotRepository = interviewSlotRepository;
+        this.interviewScheduleRepository = interviewScheduleRepository;
         this.historyRepository = historyRepository;
         this.offerRepository = offerRepository;
         this.employmentRecordRepository = employmentRecordRepository;
@@ -215,7 +252,50 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
         round.setScore(request.score());
         round.setNote(request.note() != null ? request.note().trim() : null);
 
-        return RecruitmentMapper.toRoundResponse(interviewRoundRepository.save(round));
+        InterviewRound saved = interviewRoundRepository.save(round);
+        if (request.result() != InterviewResult.PENDING && interviewScheduleRepository != null) {
+            interviewScheduleRepository
+                    .findByRoundIdAndStatus(saved.getId(), InterviewScheduleStatus.SCHEDULED)
+                    .ifPresent(
+                            schedule -> {
+                                schedule.setStatus(InterviewScheduleStatus.DONE);
+                                interviewScheduleRepository.save(schedule);
+                            });
+        }
+        return toEnrichedRoundResponses(List.of(saved)).getFirst();
+    }
+
+    private List<InterviewRoundResponse> toEnrichedRoundResponses(
+            List<InterviewRound> roundEntities) {
+        if (roundEntities.isEmpty()) {
+            return List.of();
+        }
+        if (interviewSlotRepository == null || interviewScheduleRepository == null) {
+            return roundEntities.stream().map(RecruitmentMapper::toRoundResponse).toList();
+        }
+        List<Long> roundIds = roundEntities.stream().map(InterviewRound::getId).toList();
+        List<InterviewSlot> allSlots =
+                interviewSlotRepository.findByRoundIdInOrderByStartAtAsc(roundIds);
+        Map<Long, List<InterviewSlot>> slotsByRound =
+                allSlots.stream().collect(Collectors.groupingBy(InterviewSlot::getRoundId));
+        Map<Long, InterviewSlot> slotsById =
+                allSlots.stream()
+                        .collect(Collectors.toMap(InterviewSlot::getId, Function.identity()));
+        Map<Long, List<InterviewSchedule>> schedulesByRound =
+                interviewScheduleRepository
+                        .findByRoundIdInOrderByCreatedAtDescIdDesc(roundIds)
+                        .stream()
+                        .collect(Collectors.groupingBy(InterviewSchedule::getRoundId));
+
+        return roundEntities.stream()
+                .map(
+                        r ->
+                                RecruitmentMapper.toRoundResponse(
+                                        r,
+                                        slotsByRound.getOrDefault(r.getId(), List.of()),
+                                        schedulesByRound.getOrDefault(r.getId(), List.of()),
+                                        slotsById))
+                .toList();
     }
 
     private Application findApplication(Long applicationId) {
@@ -237,8 +317,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
 
         List<InterviewRound> roundEntities =
                 interviewRoundRepository.findByApplicationIdOrderByRoundNoAsc(app.getId());
-        List<InterviewRoundResponse> roundResponses =
-                roundEntities.stream().map(RecruitmentMapper::toRoundResponse).toList();
+        List<InterviewRoundResponse> roundResponses = toEnrichedRoundResponses(roundEntities);
 
         List<ApplicationStatusHistoryResponse> historyResponses =
                 historyRepository.findByApplicationIdOrderByCreatedAtAscIdAsc(app.getId()).stream()

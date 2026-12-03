@@ -13,8 +13,8 @@ export const EnterpriseLoginForm: React.FC = () => {
   const [isLocked, setIsLocked] = useState(
     Boolean(
       import.meta.env.DEV &&
-        typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).get('locked') === 'true',
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('locked') === 'true',
     ),
   );
   const [lockoutSeconds, setLockoutSeconds] = useState(900);
@@ -22,7 +22,9 @@ export const EnterpriseLoginForm: React.FC = () => {
     if (import.meta.env.DEV && typeof window !== 'undefined') {
       const q = new URLSearchParams(window.location.search);
       if (q.get('mockError') === 'true' || q.get('error')) {
-        return q.get('error') || 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin.';
+        return (
+          q.get('error') || 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin.'
+        );
       }
     }
     return null;
@@ -79,7 +81,9 @@ export const EnterpriseLoginForm: React.FC = () => {
       <div className="rj-locked-container">
         <LockoutCountdown
           initialSeconds={lockoutSeconds}
-          message={errorMessage || 'Tài khoản của bạn đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.'}
+          message={
+            errorMessage || 'Tài khoản của bạn đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.'
+          }
           onComplete={() => {
             setIsLocked(false);
             setErrorMessage(null);
@@ -105,7 +109,12 @@ export const EnterpriseLoginForm: React.FC = () => {
   return (
     <form onSubmit={handleSubmit} className="rj-form">
       {errorMessage && (
-        <div id="enterprise-login-error" className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
+        <div
+          id="enterprise-login-error"
+          className="rj-alert rj-alert-danger"
+          role="alert"
+          aria-live="assertive"
+        >
           <Icon name="alert-circle" size={20} />
           <span>{errorMessage}</span>
         </div>
@@ -150,7 +159,11 @@ export const EnterpriseLoginForm: React.FC = () => {
         aria-describedby={errorMessage ? 'enterprise-login-error' : undefined}
       />
 
-      <button type="submit" className="rj-btn rj-btn-primary rj-btn-block" disabled={isLoading || mockLoading}>
+      <button
+        type="submit"
+        className="rj-btn rj-btn-primary rj-btn-block"
+        disabled={isLoading || mockLoading}
+      >
         {isLoading || mockLoading ? (
           <>
             <Icon name="spinner" size={20} className="rj-spin" />

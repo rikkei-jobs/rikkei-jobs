@@ -55,6 +55,18 @@ export const CandidateHomePage: React.FC = () => {
               <span>Offer Của Tôi</span>
             </Link>
             <Link
+              to="/candidate/interviews"
+              className="rj-btn rj-btn-secondary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="calendar" size={16} />
+              <span>Lịch Phỏng Vấn</span>
+            </Link>
+            <Link
               to="/candidate/applications"
               className="rj-btn rj-btn-secondary"
               style={{

@@ -40,7 +40,9 @@ export const AuthEditorialLayout: React.FC<AuthEditorialLayoutProps> = ({
               <BrandMark size={32} />
               <div className="rj-brand-text">
                 <span className="rj-brand-title">Rikkei Jobs</span>
-                <span className="rj-brand-subline">Hệ Thống Đánh Giá & Tuyển Dụng Xác Thực Năng Lực</span>
+                <span className="rj-brand-subline">
+                  Hệ Thống Đánh Giá & Tuyển Dụng Xác Thực Năng Lực
+                </span>
               </div>
             </div>
             {badgeLabel && (
@@ -76,9 +78,7 @@ export const AuthEditorialLayout: React.FC<AuthEditorialLayoutProps> = ({
 
       {/* Form Panel: Right 35-40% on Desktop, Dedicated Single Column on Mobile */}
       <main className="rj-auth-form-panel">
-        <div className="rj-auth-form-container">
-          {children}
-        </div>
+        <div className="rj-auth-form-container">{children}</div>
       </main>
     </div>
   );

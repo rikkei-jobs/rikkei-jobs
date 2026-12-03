@@ -511,11 +511,233 @@
   padding-top: var(--rj-primitive-space-4);
 }
 
+/* UT-06: Rounds, Slot Proposals, Weekly Calendar & Candidate Interview Cards */
+.rj-rec-modal-wide {
+  max-width: 680px;
+}
+
+.rj-rec-round-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-4);
+}
+
+.rj-rec-round-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-3);
+  padding: var(--rj-primitive-space-4);
+  background: var(--rj-color-surface-panel);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-lg);
+}
+
+.rj-rec-round-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--rj-primitive-space-3);
+}
+
+.rj-rec-round-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--rj-color-text-primary);
+}
+
+.rj-rec-slot-draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-3);
+}
+
+.rj-rec-slot-draft-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-3);
+  padding: var(--rj-primitive-space-3);
+  background: var(--rj-color-surface-panel);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-lg);
+}
+
+.rj-rec-slot-draft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rj-primitive-space-2);
+}
+
+.rj-rec-slot-list-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-2);
+  padding: var(--rj-primitive-space-3);
+  background: var(--rj-color-surface-card);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-md);
+}
+
+.rj-rec-slot-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--rj-primitive-space-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rj-color-text-secondary);
+}
+
+.rj-rec-slot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-2);
+}
+
+.rj-rec-slot-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rj-primitive-space-3);
+  padding: var(--rj-primitive-space-2) var(--rj-primitive-space-3);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-md);
+  background: var(--rj-color-surface-panel);
+}
+
+/* Weekly Calendar Grid for HR */
+.rj-rec-week-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rj-primitive-space-3);
+}
+
+.rj-rec-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(150px, 1fr));
+  gap: var(--rj-primitive-space-3);
+  overflow-x: auto;
+}
+
+@media (max-width: 1120px) {
+  .rj-rec-week-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .rj-rec-week-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rj-rec-week-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-3);
+  min-height: 220px;
+  padding: var(--rj-primitive-space-3);
+  background: var(--rj-color-surface-card);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-lg);
+}
+
+.rj-rec-week-day-today {
+  border-color: var(--rj-color-brand-primary);
+  box-shadow: var(--rj-shadow-1);
+}
+
+.rj-rec-week-day-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--rj-primitive-space-2);
+  border-bottom: 1px solid var(--rj-color-border-subtle);
+}
+
+.rj-rec-week-day-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rj-color-text-secondary);
+}
+
+.rj-rec-week-day-date {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--rj-color-text-primary);
+}
+
+.rj-rec-week-empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--rj-color-text-muted);
+}
+
+.rj-rec-week-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-1);
+  padding: var(--rj-primitive-space-3);
+  border-radius: var(--rj-radius-md);
+  border: 1px solid var(--rj-color-border-interactive);
+  background: var(--rj-color-surface-panel);
+  cursor: pointer;
+  color: var(--rj-color-text-primary);
+  transition:
+    background-color var(--rj-duration-fast) ease-out,
+    border-color var(--rj-duration-fast) ease-out;
+}
+
+.rj-rec-week-item:hover {
+  background: var(--rj-color-surface-subtle);
+  border-color: var(--rj-color-brand-primary);
+}
+
+.rj-rec-week-item-cancelled {
+  opacity: 0.68;
+  border-style: dashed;
+}
+
+/* Candidate Interview Slot Options */
+.rj-rec-slot-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rj-primitive-space-3);
+  padding: var(--rj-primitive-space-3) var(--rj-primitive-space-4);
+  background: var(--rj-color-surface-panel);
+  border: 1px solid var(--rj-color-border-interactive);
+  border-radius: var(--rj-radius-lg);
+}
+
+.rj-rec-slot-option-picked {
+  background: var(--rj-color-status-success-bg);
+  border-color: var(--rj-color-status-success-border);
+}
+
+.rj-rec-slot-option-cancelled {
+  opacity: 0.65;
+  background: var(--rj-color-surface-subtle);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rj-rec-input,
   .rj-rec-select,
   .rj-rec-textarea,
-  .rj-rec-btn {
+  .rj-rec-btn,
+  .rj-rec-week-item {
     transition-duration: 0.001ms;
   }
 }

@@ -132,7 +132,9 @@ describe('Route Guards', () => {
         </AuthProvider>,
       );
 
-      expect(JSON.parse(screen.getByTestId('login-location-state').textContent || 'null')).toMatchObject({
+      expect(
+        JSON.parse(screen.getByTestId('login-location-state').textContent || 'null'),
+      ).toMatchObject({
         from: { pathname: '/protected' },
       });
       unmount();
@@ -180,7 +182,9 @@ describe('Route Guards', () => {
       );
 
       expect(screen.getByText('Trang Dang Nhap')).toBeInTheDocument();
-      expect(JSON.parse(screen.getByTestId('login-location-state').textContent || 'null')).toMatchObject({
+      expect(
+        JSON.parse(screen.getByTestId('login-location-state').textContent || 'null'),
+      ).toMatchObject({
         from: { pathname: '/403', search: '?mockRole=HR' },
       });
       unmount();

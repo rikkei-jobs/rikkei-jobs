@@ -88,19 +88,32 @@ export const HrHomePage: React.FC = () => {
               Duyệt hồ sơ, cập nhật vòng phỏng vấn, gửi Offer và xác nhận ứng viên nhận việc.
             </p>
           </div>
-          <Link
-            to="/hr/recruitment"
-            className="rj-btn rj-btn-primary"
-            style={{
-              alignSelf: 'flex-start',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            <Icon name="user-check" size={16} />
-            <span>Quản lý tuyển dụng &amp; Offer</span>
-          </Link>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link
+              to="/hr/recruitment"
+              className="rj-btn rj-btn-primary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="user-check" size={16} />
+              <span>Quản lý tuyển dụng &amp; Offer</span>
+            </Link>
+            <Link
+              to="/hr/interviews"
+              className="rj-btn rj-btn-secondary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="calendar" size={16} />
+              <span>Lịch phỏng vấn</span>
+            </Link>
+          </div>
         </div>
       </div>
     </RoleHomeLayout>

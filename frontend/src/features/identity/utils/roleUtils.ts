@@ -40,10 +40,7 @@ export const isExcludedPostLoginPath = (pathname: string): boolean => {
   const collapsed = pathname.replace(/\/{2,}/g, '/');
   const trimmed = collapsed === '/' ? '/' : collapsed.replace(/\/+$/, '');
   const normalized = (trimmed || '/').toLowerCase();
-  return (
-    EXCLUDED_POST_LOGIN_PATHS.has(normalized) ||
-    normalized.startsWith('/reset-password/')
-  );
+  return EXCLUDED_POST_LOGIN_PATHS.has(normalized) || normalized.startsWith('/reset-password/');
 };
 
 const hasControlCharacter = (value: string): boolean => {

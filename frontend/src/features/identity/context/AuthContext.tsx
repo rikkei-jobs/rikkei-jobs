@@ -11,7 +11,11 @@ import {
 import { authApi } from '../api/authApi';
 import { getRoleHomePath } from '../utils/roleUtils';
 import { AuthContext, type AuthContextValue, type LogoutOptions } from './authContextDef';
-import { setAuthToken, setAuthSessionHandlers, getAuthSessionHandlers } from '../../../shared/api/httpClient';
+import {
+  setAuthToken,
+  setAuthSessionHandlers,
+  getAuthSessionHandlers,
+} from '../../../shared/api/httpClient';
 
 export interface AuthProviderProps {
   children: React.ReactNode;
@@ -191,22 +195,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     [],
   );
 
-  const resetPassword = useCallback(
-    async (req: ResetPasswordRequest): Promise<MessageResponse> => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        return await authApi.resetPassword(req);
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Đặt lại mật khẩu thất bại';
-        setError(message);
-        throw err;
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [],
-  );
+  const resetPassword = useCallback(async (req: ResetPasswordRequest): Promise<MessageResponse> => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      return await authApi.resetPassword(req);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Đặt lại mật khẩu thất bại';
+      setError(message);
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   const fetchCurrentUser = useCallback(async (): Promise<UserDto> => {
     if (!accessToken) {

@@ -10,6 +10,7 @@ import { ApplicationStatusBadge } from '../components/ApplicationStatusBadge';
 import { ApplicationTimeline } from '../components/ApplicationTimeline';
 import { HrOfferSection } from '../components/HrOfferSection';
 import { InterviewRoundsSection } from '../components/InterviewRoundsSection';
+import { ProposeSlotsModal } from '../components/ProposeSlotsModal';
 import { SendOfferModal } from '../components/SendOfferModal';
 import { StatusTransitionModal } from '../components/StatusTransitionModal';
 import { UpdateRoundModal } from '../components/UpdateRoundModal';
@@ -30,6 +31,10 @@ export const ApplicationDetailPage: React.FC = () => {
 
   const [isAddRoundOpen, setIsAddRoundOpen] = useState(false);
   const [roundToUpdate, setRoundToUpdate] = useState<InterviewRound | null>(null);
+  const [slotModalState, setSlotModalState] = useState<{
+    readonly round: InterviewRound;
+    readonly mode: 'propose' | 'reschedule';
+  } | null>(null);
   const [isTransitionOpen, setIsTransitionOpen] = useState(false);
   const [isSendOfferOpen, setIsSendOfferOpen] = useState(false);
 
@@ -194,8 +199,12 @@ export const ApplicationDetailPage: React.FC = () => {
                   rounds={detail.rounds}
                   applicationStatus={detail.status}
                   canManage={canManage}
+                  candidateName={detail.candidateName}
+                  candidateEmail={detail.candidateEmail}
                   onAddRound={() => setIsAddRoundOpen(true)}
                   onUpdateRound={(r) => setRoundToUpdate(r)}
+                  onProposeSlots={(r) => setSlotModalState({ round: r, mode: 'propose' })}
+                  onRescheduleRound={(r) => setSlotModalState({ round: r, mode: 'reschedule' })}
                 />
 
                 <HrOfferSection
@@ -230,6 +239,20 @@ export const ApplicationDetailPage: React.FC = () => {
                   onClose={() => setRoundToUpdate(null)}
                   onSuccess={() => {
                     setRoundToUpdate(null);
+                    void loadDetail();
+                  }}
+                />
+                <ProposeSlotsModal
+                  key={
+                    slotModalState
+                      ? `${slotModalState.round.id}-${slotModalState.mode}`
+                      : 'propose-closed'
+                  }
+                  round={slotModalState?.round ?? null}
+                  mode={slotModalState?.mode ?? 'propose'}
+                  onClose={() => setSlotModalState(null)}
+                  onSuccess={() => {
+                    setSlotModalState(null);
                     void loadDetail();
                   }}
                 />

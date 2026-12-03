@@ -1,10 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
-import {
-  extractFromPathname,
-  resolvePostLoginPath,
-} from '../utils/roleUtils';
+import { extractFromPathname, resolvePostLoginPath } from '../utils/roleUtils';
 
 export interface RequireMustChangePasswordProps {
   children: React.ReactElement;
@@ -23,12 +20,7 @@ export const RequireMustChangePassword: React.FC<RequireMustChangePasswordProps>
   // If user does not need to change password, redirect to safe post-login target or role home
   if (!user.mustChangePassword) {
     const fromPathname = extractFromPathname(location.state);
-    return (
-      <Navigate
-        to={resolvePostLoginPath(fromPathname, user.role)}
-        replace
-      />
-    );
+    return <Navigate to={resolvePostLoginPath(fromPathname, user.role)} replace />;
   }
 
   return children;

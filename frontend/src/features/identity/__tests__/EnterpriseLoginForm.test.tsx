@@ -110,7 +110,9 @@ describe('EnterpriseLoginForm', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đăng Nhập/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần/i),
+      ).toBeInTheDocument();
       expect(screen.getByText('15:00')).toBeInTheDocument();
     });
   });

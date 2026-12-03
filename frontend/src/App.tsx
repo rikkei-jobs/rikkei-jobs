@@ -46,8 +46,10 @@ import { CompanyProfilePage } from './features/company';
 import {
   ApplicationDetailPage,
   CandidateApplicationsPage,
+  CandidateInterviewsPage,
   CandidateOffersPage,
   HrApplicationsPage,
+  HrInterviewCalendarPage,
   StaffApplicationsPage,
 } from './features/recruitment';
 
@@ -338,6 +340,14 @@ export const AppRoutes: React.FC = () => {
         }
       />
       <Route
+        path={PROTECTED_ROUTE_POLICIES.candidateInterviews.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInterviews.allowedRoles}>
+            <CandidateInterviewsPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path={PROTECTED_ROUTE_POLICIES.candidateOffers.path}
         element={
           <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateOffers.allowedRoles}>
@@ -376,6 +386,14 @@ export const AppRoutes: React.FC = () => {
         element={
           <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrRecruitment.allowedRoles}>
             <HrApplicationsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path={PROTECTED_ROUTE_POLICIES.hrInterviews.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrInterviews.allowedRoles}>
+            <HrInterviewCalendarPage />
           </RequireRole>
         }
       />

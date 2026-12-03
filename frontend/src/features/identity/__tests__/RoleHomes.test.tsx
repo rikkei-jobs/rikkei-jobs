@@ -218,7 +218,15 @@ describe('Role Home Pages', () => {
 
     it.each(matrix)(
       'renders localized role "$expectedLabel" and status "$expectedStatusLabel" for $role ($label) without raw enums or N/A',
-      ({ role, expectedLabel, fullName, Component, status, mustChangePassword, expectedStatusLabel }) => {
+      ({
+        role,
+        expectedLabel,
+        fullName,
+        Component,
+        status,
+        mustChangePassword,
+        expectedStatusLabel,
+      }) => {
         const user: UserDto = {
           id: 200,
           email: `nguoi.dung.${role.toLowerCase()}@rikkei.vn`,

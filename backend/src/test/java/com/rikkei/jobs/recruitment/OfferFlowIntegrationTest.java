@@ -38,6 +38,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -85,6 +86,7 @@ class OfferFlowIntegrationTest {
     @Autowired private EmploymentRecordRepository employmentRecordRepository;
     @Autowired private OfferService offerService;
     @Autowired private Clock clock;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private MockMvc mockMvc;
 
@@ -92,6 +94,16 @@ class OfferFlowIntegrationTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         ((MutableClock) clock).setInstant(BASE_INSTANT);
+        jdbcTemplate.update(
+                """
+                INSERT INTO jobs (id, title, company_id, company_name, location, salary_range, status, deadline, description)
+                VALUES
+                  (9001, 'UT-07 Test Pending Offer Job', 2, 'FPT Software', 'Đà Nẵng', '15M', 'APPROVED', '2027-12-31 23:59:59+07', 'Test job 9001'),
+                  (9002, 'UT-07 Test Decline Offer Job', 2, 'FPT Software', 'Hà Nội', '16M', 'APPROVED', '2027-12-31 23:59:59+07', 'Test job 9002'),
+                  (9003, 'UT-07 Test Expire Offer Job', 2, 'FPT Software', 'Đà Nẵng', '12M', 'APPROVED', '2027-12-31 23:59:59+07', 'Test job 9003'),
+                  (9004, 'UT-07 Test Accept Offer Job', 2, 'FPT Software', 'Đà Nẵng', '24M', 'APPROVED', '2027-12-31 23:59:59+07', 'Test job 9004')
+                ON CONFLICT (id) DO NOTHING
+                """);
     }
 
     @AfterEach
@@ -112,11 +124,11 @@ class OfferFlowIntegrationTest {
     @DisplayName(
             "Full UT-07 lifecycle: 409 gate, send offer, accept -> HIRED & employment_records, other apps untouched, confirm onboard")
     void fullAcceptAndOnboardLifecycle() throws Exception {
-        // Seed App A (candidate2 -> job 8 owned by company 2 / hr2) in INTERVIEW with PASS round
+        // Seed App A (candidate2 -> job 9004 owned by company 2 / hr2) in INTERVIEW with PASS round
         Application appA =
                 applicationRepository.save(
                         new Application(
-                                8L,
+                                9004L,
                                 2L,
                                 501L,
                                 "cv-2.pdf",
@@ -138,7 +150,7 @@ class OfferFlowIntegrationTest {
         Application appPending =
                 applicationRepository.save(
                         new Application(
-                                2L, 1L, 503L, "cv-1.pdf", null, ApplicationStatus.INTERVIEW));
+                                9001L, 1L, 503L, "cv-1.pdf", null, ApplicationStatus.INTERVIEW));
         InterviewRound pendingRound =
                 new InterviewRound(
                         appPending.getId(),
@@ -255,7 +267,12 @@ class OfferFlowIntegrationTest {
         Application declineApp =
                 applicationRepository.save(
                         new Application(
-                                8L, 1L, 601L, "cv-decline.pdf", null, ApplicationStatus.INTERVIEW));
+                                9002L,
+                                1L,
+                                601L,
+                                "cv-decline.pdf",
+                                null,
+                                ApplicationStatus.INTERVIEW));
         InterviewRound r1 =
                 new InterviewRound(
                         declineApp.getId(), 1, "R1", "qa@company2.test", OffsetDateTime.now(clock));
@@ -308,7 +325,7 @@ class OfferFlowIntegrationTest {
         Application expireApp =
                 applicationRepository.save(
                         new Application(
-                                2L, 1L, 602L, "cv-exp.pdf", null, ApplicationStatus.INTERVIEW));
+                                9003L, 1L, 602L, "cv-exp.pdf", null, ApplicationStatus.INTERVIEW));
         InterviewRound r2 =
                 new InterviewRound(
                         expireApp.getId(), 1, "R1", "qa@company2.test", OffsetDateTime.now(clock));

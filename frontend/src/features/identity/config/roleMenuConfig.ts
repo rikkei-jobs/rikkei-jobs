@@ -31,6 +31,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'file-check',
     },
     {
+      id: 'candidate-interviews',
+      label: 'Lịch phỏng vấn',
+      path: '/candidate/interviews',
+      icon: 'calendar',
+    },
+    {
       id: 'candidate-offers',
       label: 'Offer',
       path: '/candidate/offers',
@@ -69,6 +75,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       label: 'Tuyển dụng',
       path: '/hr/recruitment',
       icon: 'user-check',
+    },
+    {
+      id: 'hr-interviews',
+      label: 'Lịch phỏng vấn',
+      path: '/hr/interviews',
+      icon: 'calendar',
     },
     {
       id: 'hr-interns',

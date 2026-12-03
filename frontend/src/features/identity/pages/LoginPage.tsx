@@ -73,12 +73,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         {/* Tab Panels */}
-        <div
-          id="panel-lms"
-          role="tabpanel"
-          aria-labelledby="tab-lms"
-          hidden={activeTab !== 'lms'}
-        >
+        <div id="panel-lms" role="tabpanel" aria-labelledby="tab-lms" hidden={activeTab !== 'lms'}>
           {activeTab === 'lms' && <LmsLoginForm />}
         </div>
 

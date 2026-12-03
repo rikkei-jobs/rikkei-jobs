@@ -2,12 +2,18 @@ import { request } from '../../../shared/api/httpClient';
 import type {
   ApplicationProcessDetail,
   ApplicationStatus,
+  CandidateInterviewInvitation,
   CreateInterviewRoundPayload,
   CreateOfferPayload,
   DeclineOfferPayload,
   EmploymentRecord,
+  HrInterviewCalendarItem,
   InterviewRound,
+  InterviewSchedule,
+  InterviewSlot,
   OfferInfo,
+  PickInterviewSlotPayload,
+  ProposeInterviewSlotsPayload,
   RecruitmentPageResponse,
   StaffApplicationSummary,
   TransitionApplicationPayload,
@@ -149,4 +155,55 @@ export async function getMyEmploymentRecords(
   signal?: AbortSignal,
 ): Promise<readonly EmploymentRecord[]> {
   return request<readonly EmploymentRecord[]>('/api/v1/me/employment-records', { signal });
+}
+
+export async function proposeInterviewSlots(
+  roundId: number,
+  payload: ProposeInterviewSlotsPayload,
+): Promise<readonly InterviewSlot[]> {
+  return request<readonly InterviewSlot[]>(`/api/v1/rounds/${roundId}/slots`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function rescheduleInterviewRound(
+  roundId: number,
+  payload: ProposeInterviewSlotsPayload,
+): Promise<readonly InterviewSlot[]> {
+  return request<readonly InterviewSlot[]>(`/api/v1/rounds/${roundId}/reschedule`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getHrCompanyInterviews(
+  fromIso: string,
+  toIso: string,
+  signal?: AbortSignal,
+): Promise<readonly HrInterviewCalendarItem[]> {
+  const qs = new URLSearchParams({
+    from: fromIso,
+    to: toIso,
+  });
+  return request<readonly HrInterviewCalendarItem[]>(
+    `/api/v1/companies/me/interviews?${qs.toString()}`,
+    { signal },
+  );
+}
+
+export async function getMyInterviews(
+  signal?: AbortSignal,
+): Promise<readonly CandidateInterviewInvitation[]> {
+  return request<readonly CandidateInterviewInvitation[]>('/api/v1/me/interviews', { signal });
+}
+
+export async function pickInterviewSlot(
+  roundId: number,
+  payload: PickInterviewSlotPayload,
+): Promise<InterviewSchedule> {
+  return request<InterviewSchedule>(`/api/v1/me/interviews/${roundId}/pick`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }

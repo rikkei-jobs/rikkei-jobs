@@ -138,7 +138,10 @@ describe('ForbiddenPage & Route Guard 403 Behavior (F2 + D8)', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Bạn không có quyền truy cập trang này/i }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Bạn không có quyền truy cập trang này/i,
+      }),
     ).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getByText('Ứng viên')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Quay lại trang chủ/i })).toHaveAttribute(
@@ -157,7 +160,10 @@ describe('ForbiddenPage & Route Guard 403 Behavior (F2 + D8)', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Bạn không có quyền truy cập trang này/i }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Bạn không có quyền truy cập trang này/i,
+      }),
     ).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getByText('HR')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Quay lại trang chủ/i })).toHaveAttribute(
@@ -177,7 +183,10 @@ describe('ForbiddenPage & Route Guard 403 Behavior (F2 + D8)', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Bạn không có quyền truy cập trang này/i }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Bạn không có quyền truy cập trang này/i,
+      }),
     ).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getByText('Mentor')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Quay lại trang chủ/i })).toHaveAttribute(
@@ -194,7 +203,9 @@ describe('ForbiddenPage & Route Guard 403 Behavior (F2 + D8)', () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByRole('heading', { level: 1, name: /Cổng Đăng Nhập/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Cổng Đăng Nhập/i }),
+    ).toBeInTheDocument();
   });
 
   it('renders 403 inside SharedAppLayout with user sidebar and clears state.from on explicit logout', () => {
