@@ -292,7 +292,8 @@ describe('CandidateProfilePage (HS-02)', () => {
         fileType: 'PDF',
       },
     ];
-    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      void init;
       const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/profiles/me/educations')) {
         return Promise.resolve(jsonResponse(EDUCATIONS));
