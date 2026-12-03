@@ -99,7 +99,9 @@ public class CandidateFileController {
 
     @Operation(
             summary = "Tải tệp đã lưu",
-            description = "Chỉ chủ sở hữu tệp tải được; tệp của người khác trả 404 NOT_FOUND.",
+            description =
+                    "Chủ sở hữu tệp luôn tải được. HR chỉ tải được tệp của ứng viên đang công khai"
+                            + " hồ sơ; mọi trường hợp không được phép trả 404 NOT_FOUND.",
             responses = {
                 @ApiResponse(responseCode = "200", description = "Nội dung tệp"),
                 @ApiResponse(
@@ -109,7 +111,7 @@ public class CandidateFileController {
                 @ApiResponse(
                         responseCode = "403",
                         description =
-                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                "Không có quyền CANDIDATE/HR hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
                                         + " MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
@@ -118,11 +120,12 @@ public class CandidateFileController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @SecurityRequirement(name = "bearerAuth")
-    @PreAuthorize("hasRole('CANDIDATE')")
+    @PreAuthorize("hasAnyRole('CANDIDATE','HR')")
     @GetMapping("/{id}")
     public ResponseEntity<byte[]> download(
             @AuthenticationPrincipal UserPrincipal user, @PathVariable Long id) {
-        CandidateFileService.DownloadableFile file = fileService.load(user.getId(), id);
+        CandidateFileService.DownloadableFile file =
+                fileService.load(user.getId(), user.getRoleName(), id);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(file.contentType()))
                 .header(

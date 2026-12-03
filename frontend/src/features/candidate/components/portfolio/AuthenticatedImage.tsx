@@ -41,7 +41,13 @@ export const AuthenticatedImage: React.FC<AuthenticatedImageProps> = ({ src, alt
   }, [src]);
 
   if (failed) {
-    return null;
+    // Stay visible with the same footprint instead of collapsing to an empty frame; HR reading a
+    // public profile needs to know the image exists but could not be loaded.
+    return (
+      <span className="hs03-cover-unavailable" role="img" aria-label={`${alt} (không tải được)`}>
+        <span aria-hidden>Ảnh không tải được</span>
+      </span>
+    );
   }
   if (!objectUrl) {
     return <span className="hs03-cover-loading" aria-hidden />;

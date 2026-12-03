@@ -153,6 +153,19 @@
   color: var(--rj-color-text-muted);
 }
 
+.hs03-cover-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--rj-primitive-space-2);
+  border: 1px dashed var(--rj-color-border-subtle);
+  color: var(--rj-color-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
 .hs03-drag {
   position: absolute;
   top: var(--rj-primitive-space-2);

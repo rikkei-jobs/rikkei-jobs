@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,7 +95,8 @@ public class PortfolioService {
         PortfolioProject project =
                 new PortfolioProject(
                         userId, PortfolioSource.PERSONAL, null, OffsetDateTime.now(clock));
-        project.setSortOrder((int) projectRepository.countByUserId(userId));
+        // MAX(sort_order) + 1 keeps positions unique even after earlier projects were deleted.
+        project.setSortOrder(projectRepository.findMaxSortOrderByUserId(userId) + 1);
         project.updateDetails(
                 request.name().trim(),
                 trimToNull(request.role()),
@@ -112,11 +114,10 @@ public class PortfolioService {
     @Transactional(rollbackFor = Exception.class)
     public PortfolioProjectResponse update(Long userId, Long id, PortfolioProjectRequest request) {
         PortfolioProject project = requireOwned(userId, id);
-        validateDates(request.startDate(), request.endDate());
 
         if (project.isIoc()) {
-            // IOC projects keep their verified identity: only role, description and visibility
-            // change.
+            // IOC projects keep their verified identity (including dates): only role, description
+            // and visibility change.
             project.updateDetails(
                     project.getName(),
                     trimToNull(request.role()),
@@ -129,6 +130,7 @@ public class PortfolioService {
                     request.visible(),
                     OffsetDateTime.now(clock));
         } else {
+            validateDates(request.startDate(), request.endDate());
             project.updateDetails(
                     request.name().trim(),
                     trimToNull(request.role()),
@@ -150,25 +152,34 @@ public class PortfolioService {
         if (project.isIoc()) {
             throw new ValidationException(IOC_DELETE_MESSAGE);
         }
+        // Uploaded images live in candidate_files; remove the blobs together with the project.
+        List<Long> mediaFileIds =
+                project.getMedia().stream()
+                        .map(media -> parseFileId(media.getUrl()))
+                        .filter(java.util.Objects::nonNull)
+                        .toList();
         projectRepository.delete(project);
+        fileService.deleteOwned(userId, mediaFileIds);
     }
 
     /** Reorders the candidate's projects. The payload must list exactly their own project ids. */
     @Transactional(rollbackFor = Exception.class)
     public List<PortfolioProjectResponse> reorder(Long userId, List<Long> ids) {
         List<Long> order = ids == null ? List.of() : ids;
-        Set<Long> owned =
+        // One fetch (media included) instead of a per-id ownership query.
+        Map<Long, PortfolioProject> ownedById =
                 projectRepository.findByUserIdOrderBySortOrderAscIdAsc(userId).stream()
-                        .map(PortfolioProject::getId)
-                        .collect(java.util.stream.Collectors.toSet());
-        if (order.size() != owned.size() || !new HashSet<>(order).equals(owned)) {
+                        .collect(
+                                java.util.stream.Collectors.toMap(
+                                        PortfolioProject::getId, project -> project));
+        if (order.size() != ownedById.size() || !new HashSet<>(order).equals(ownedById.keySet())) {
             throw new ValidationException(
                     "Danh sách thứ tự phải bao gồm đúng toàn bộ dự án của bạn");
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         for (int index = 0; index < order.size(); index++) {
-            PortfolioProject project = requireOwned(userId, order.get(index));
+            PortfolioProject project = ownedById.get(order.get(index));
             project.setSortOrder(index);
             project.touch(now);
             projectRepository.save(project);
@@ -202,10 +213,30 @@ public class PortfolioService {
                                 PortfolioMediaType.IMAGE,
                                 stored.url(),
                                 trimToNull(caption),
-                                project.getMedia().size(),
+                                (int) imageCount,
                                 now));
         project.touch(now);
         return toResponse(projectRepository.save(project));
+    }
+
+    /** Extracts the id from an upload URL ({@code /api/v1/files/{id}}); null for external URLs. */
+    private static Long parseFileId(String url) {
+        if (url == null) {
+            return null;
+        }
+        String prefix = "/api/v1/files/";
+        if (!url.startsWith(prefix)) {
+            return null;
+        }
+        String idPart = url.substring(prefix.length());
+        if (idPart.isEmpty() || !idPart.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(idPart);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private PortfolioProject requireOwned(Long userId, Long id) {

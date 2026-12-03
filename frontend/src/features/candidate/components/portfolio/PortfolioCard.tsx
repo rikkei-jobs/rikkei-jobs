@@ -45,7 +45,13 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
     <li
       className={`hs03-card${dragging ? ' hs03-card-dragging' : ''}`}
       draggable={draggable && !busy}
-      onDragStart={() => setDragging(true)}
+      onDragStart={(event) => {
+        // Chrome reports an empty dataTransfer as "0", which would silently move the first
+        // project. Always write the source index (Firefox stays a no-op without payload).
+        event.dataTransfer.setData('text/plain', String(index));
+        event.dataTransfer.effectAllowed = 'move';
+        setDragging(true);
+      }}
       onDragEnd={() => setDragging(false)}
       onDragOver={(event) => {
         if (draggable && !busy) {

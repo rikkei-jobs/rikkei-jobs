@@ -16,12 +16,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,6 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /** HS-03 portfolio endpoints. */
 @Tag(name = "Candidate Portfolio", description = "Portfolio: dự án thực tập IOC và dự án cá nhân")
+@Validated
 @RestController
 @RequestMapping("/api/v1/profiles")
 public class PortfolioController {
@@ -331,7 +334,8 @@ public class PortfolioController {
                                             schema = @Schema(type = "string", format = "binary")))
                     @RequestPart("file")
                     MultipartFile file,
-            @RequestParam(required = false) String caption) {
+            @RequestParam(required = false) @Size(max = 255, message = "Chú thích tối đa 255 ký tự")
+                    String caption) {
         ValidatedFile validated = fileValidator.validate(file);
         String originalFilename =
                 file.getOriginalFilename() == null ? "portfolio-image" : file.getOriginalFilename();

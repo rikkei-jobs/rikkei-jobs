@@ -18,7 +18,11 @@ FROM (
         (1, 'IOC-JB-2026-09', 'IOC Java Backend 09/2026', 'Nhóm Java 01', 'Hệ thống quản lý đơn hàng', 'mentor1@rikkeijobs.test', DATE '2026-09-01', DATE '2026-12-15', 8.5)
 ) AS seed (user_id, batch_id, batch_name, group_name, topic_name, mentor_email, start_date, end_date, final_score)
 WHERE
-    NOT EXISTS (SELECT 1 FROM internships);
+    NOT EXISTS (
+        SELECT 1
+        FROM internships
+        WHERE user_id = 1 AND batch_id = 'IOC-JB-2026-09'
+    );
 
 INSERT INTO portfolio_projects (user_id, source, internship_id, name, role, description, tech_stack, repo_url, demo_url, start_date, end_date, visible, sort_order)
 SELECT
@@ -46,7 +50,14 @@ LEFT JOIN internships AS ioc
     AND seed.source = 'IOC'
     AND ioc.batch_id = 'IOC-JB-2026-09'
 WHERE
-    NOT EXISTS (SELECT 1 FROM portfolio_projects);
+    -- IOC rows need the verified internship; without it internship_id would be NULL and the
+    -- chk_portfolio_projects_internship check would abort the migration.
+    (seed.source <> 'IOC' OR ioc.id IS NOT NULL)
+    AND NOT EXISTS (
+        SELECT 1
+        FROM portfolio_projects AS existing
+        WHERE existing.user_id = seed.user_id AND existing.name = seed.name
+    );
 
 INSERT INTO portfolio_media (project_id, type, url, caption, sort_order)
 SELECT
@@ -57,4 +68,9 @@ SELECT
     0 AS sort_order
 FROM portfolio_projects AS project
 WHERE
-    NOT EXISTS (SELECT 1 FROM portfolio_media);
+    project.user_id IN (1, 2)
+    AND NOT EXISTS (
+        SELECT 1
+        FROM portfolio_media AS existing
+        WHERE existing.project_id = project.id
+    );

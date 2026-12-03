@@ -109,6 +109,34 @@ class CandidateProfileHs02Test {
     }
 
     @Test
+    @DisplayName("Bootstrap still creates a local profile when the LMS has no student record")
+    void bootstrapFallsBackWhenLmsStudentMissing() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        CandidateProfileService service =
+                new CandidateProfileService(
+                        profileRepository,
+                        identityPublicService,
+                        externalApiClient,
+                        objectMapper,
+                        FIXED_CLOCK);
+
+        when(profileRepository.findById(4L)).thenReturn(Optional.empty());
+        when(identityPublicService.findLmsUserIdByUserId(4L)).thenReturn(Optional.of("lms-sv-404"));
+        when(externalApiClient.getStudentProfile("lms-sv-404"))
+                .thenThrow(
+                        new com.rikkei.jobs.common.exception.ExternalResourceNotFoundException(
+                                "not found"));
+        when(profileRepository.save(any(CandidateProfile.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.getOrBootstrap(4L);
+
+        assertEquals(4L, response.userId());
+        assertEquals(null, response.fullName());
+        assertTrue(!response.publicProfile());
+    }
+
+    @Test
     @DisplayName("Update never calls the LMS and never writes LMS-owned fields")
     void updateDoesNotTouchLmsFields() {
         ObjectMapper objectMapper = new ObjectMapper();
