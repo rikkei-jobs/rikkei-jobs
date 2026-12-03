@@ -192,6 +192,35 @@
   color: var(--rj-color-text-secondary);
 }
 
+.hs02-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rj-primitive-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rj-color-brand-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: color var(--rj-duration-fast) var(--rj-ease-out);
+}
+
+.hs02-file-link:hover:not(:disabled) {
+  color: var(--rj-color-brand-primary-hover);
+}
+
+.hs02-file-link:disabled {
+  color: var(--rj-color-text-muted);
+  cursor: progress;
+}
+
+.hs02-file-link:focus-visible {
+  outline: 2px solid var(--rj-color-focus-ring);
+  outline-offset: 2px;
+}
+
 .hs02-item-actions {
   display: flex;
   gap: var(--rj-primitive-space-2);

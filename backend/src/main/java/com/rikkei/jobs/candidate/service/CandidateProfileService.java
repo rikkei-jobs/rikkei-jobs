@@ -8,6 +8,7 @@ import com.rikkei.jobs.candidate.dto.UpdateProfileRequest;
 import com.rikkei.jobs.candidate.model.CandidateProfile;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.common.client.ExternalApiClient;
+import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ExternalUnavailableException;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.time.Clock;
@@ -54,8 +55,10 @@ public class CandidateProfileService {
      *
      * <p>When the LMS is unreachable a minimal local profile is still created so the candidate can
      * keep using the screen; the LMS-owned fields simply stay empty.
+     *
+     * <p>Intentionally NOT transactional: the external LMS lookup happens before any database
+     * write, so no connection is held while waiting on the upstream service.
      */
-    @Transactional(rollbackFor = Exception.class)
     public CandidateProfileResponse getOrBootstrap(Long userId) {
         Optional<CandidateProfile> existing = profileRepository.findById(userId);
         if (existing.isPresent()) {
@@ -127,6 +130,9 @@ public class CandidateProfileService {
             log.warn(
                     "LMS student lookup unavailable during profile bootstrap for userId={}",
                     userId);
+            return Optional.empty();
+        } catch (ExternalResourceNotFoundException ex) {
+            log.warn("LMS has no student record for userId={}", userId);
             return Optional.empty();
         } catch (JsonProcessingException ex) {
             log.warn("LMS student response was not valid JSON for userId={}", userId);
