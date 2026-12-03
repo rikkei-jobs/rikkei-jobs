@@ -20,3 +20,11 @@ export const recruitmentModuleConfig = {
   roleTarget: formatRoleList(['CANDIDATE', 'HR', 'STAFF']),
   badge: 'Module 6',
 };
+
+export { ApplicationDetailPage } from './pages/ApplicationDetailPage';
+export { CandidateApplicationsPage } from './pages/CandidateApplicationsPage';
+export { CandidateOffersPage } from './pages/CandidateOffersPage';
+export { HrApplicationsPage } from './pages/HrApplicationsPage';
+export { StaffApplicationsPage } from './pages/StaffApplicationsPage';
+export { CandidateWorkExperienceSection } from './components/CandidateWorkExperienceSection';
+export * from './types';

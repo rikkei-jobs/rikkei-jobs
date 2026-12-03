@@ -6,6 +6,7 @@ import { GROUP_LABELS, GROUP_ORDER, LEVEL_LABELS, LEVEL_RANGES } from '../skillL
 import { SkillItem } from './SkillItem';
 import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
+import { CandidateWorkExperienceSection } from '../../recruitment';
 import '../skillProfile.css';
 
 export interface SkillProfilePageProps {
@@ -110,7 +111,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
           </p>
         </div>
         {showLogout && (
-          <button type="button" className="sp-btn sp-btn-quiet" onClick={handleLogout}>
+          <button type="button" className="sp-btn sp-btn-quiet" onClick={() => handleLogout()}>
             <Icon name="log-out" size={18} />
             Đăng xuất
           </button>
@@ -157,6 +158,10 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
                 candidateName={resolvedCandidateName}
               />
             )}
+
+            {authContext?.isAuthenticated &&
+              authContext.user?.role === 'CANDIDATE' &&
+              (!userId || userId === authContext.user.id) && <CandidateWorkExperienceSection />}
           </div>
 
           <aside className="sp-aside" aria-label="Tóm tắt hồ sơ">
