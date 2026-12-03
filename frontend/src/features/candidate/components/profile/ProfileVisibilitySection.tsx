@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../../../shared/components/Icon';
+import { ApiError } from '../../../../shared/api/auth';
 import {
   fetchReviewHistory,
   fetchVisibilityState,
@@ -93,9 +94,17 @@ export const ProfileVisibilitySection: React.FC = () => {
     try {
       await action();
       setConsent(false);
-      await refresh();
+      // Keep the reviewer's current history page instead of snapping back to page 1.
+      const page = load.kind === 'ready' ? load.history.page : 1;
+      await refresh(undefined, page);
     } catch (err: unknown) {
-      setError(mapVisibilityError(err) || 'Thao tác không thành công. Vui lòng thử lại.');
+      setError(mapVisibilityError(err));
+      // A conflicting action means this tab's snapshot is stale: resync from the server so the
+      // badge and the available buttons stop contradicting each other.
+      if (err instanceof ApiError && err.status === 409) {
+        const page = load.kind === 'ready' ? load.history.page : 1;
+        await refresh(undefined, page);
+      }
     } finally {
       setBusy(false);
     }

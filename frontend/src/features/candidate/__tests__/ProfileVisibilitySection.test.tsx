@@ -193,8 +193,8 @@ describe('ProfileVisibilitySection (HS-05)', () => {
     expect(screen.getByText(/2026/)).toBeInTheDocument();
   });
 
-  it('shows a calm 409 message when the state changed elsewhere', async () => {
-    stubFetch({
+  it('shows a calm 409 message and resyncs the state from the server', async () => {
+    const fetchMock = stubFetch({
       publishResponse: {
         status: 409,
         body: { code: 'INVALID_VISIBILITY_TRANSITION', message: 'conflict' },
@@ -208,8 +208,31 @@ describe('ProfileVisibilitySection (HS-05)', () => {
 
     expect(
       await screen.findByText(
-        'Trạng thái hồ sơ hiện tại không cho phép thao tác này. Vui lòng tải lại trang.',
+        'Trạng thái hồ sơ hiện tại không cho phép thao tác này. Hệ thống đã cập nhật lại trạng thái mới nhất.',
       ),
+    ).toBeInTheDocument();
+    // A stale tab must refetch /visibility after the conflict, not keep the old badge.
+    const visibilityCalls = (fetchMock.mock.calls as readonly FetchCall[]).filter(([url]) =>
+      String(url).endsWith('/api/v1/profiles/me/visibility'),
+    );
+    expect(visibilityCalls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('does not blame the consent checkbox for an unrelated 400', async () => {
+    stubFetch({
+      publishResponse: {
+        status: 400,
+        body: { code: 'VALIDATION_ERROR', message: 'Tham số phân trang không hợp lệ' },
+      },
+    });
+    render(<ProfileVisibilitySection />);
+
+    await screen.findByRole('button', { name: 'Gửi duyệt công khai' });
+    fireEvent.click(screen.getByLabelText(/Tôi đồng ý công khai hồ sơ/));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi duyệt công khai' }));
+
+    expect(
+      await screen.findByText('Yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại rồi thử lại.'),
     ).toBeInTheDocument();
   });
 

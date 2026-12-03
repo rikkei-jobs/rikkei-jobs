@@ -26,10 +26,14 @@ export const withdrawProfile = (): Promise<ProfileVisibilityState> =>
 export function mapVisibilityError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 400) {
-      return 'Bạn cần đồng ý điều khoản công khai hồ sơ trước khi gửi duyệt.';
+      // 400 also covers invalid pagination/sort on the history endpoint, so only show the
+      // consent copy when the server explicitly rejected the consent payload.
+      return err.code === 'VALIDATION_ERROR' && err.message.includes('đồng ý')
+        ? 'Bạn cần đồng ý điều khoản công khai hồ sơ trước khi gửi duyệt.'
+        : 'Yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại rồi thử lại.';
     }
     if (err.status === 409) {
-      return 'Trạng thái hồ sơ hiện tại không cho phép thao tác này. Vui lòng tải lại trang.';
+      return 'Trạng thái hồ sơ hiện tại không cho phép thao tác này. Hệ thống đã cập nhật lại trạng thái mới nhất.';
     }
     if (err.status === 401) {
       return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
