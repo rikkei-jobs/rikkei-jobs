@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Icon } from '../../../../shared/components/Icon';
+import { requestBlob } from '../../../../shared/api/httpClient';
 import type { Certificate, CertificatePayload, UploadedFile } from '../../api/profileTypes';
 
 export interface CertificateSectionProps {
@@ -43,6 +44,8 @@ export const CertificateSection: React.FC<CertificateSectionProps> = ({
   const [editingId, setEditingId] = useState<number | 'new' | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -100,8 +103,30 @@ export const CertificateSection: React.FC<CertificateSectionProps> = ({
     }
   };
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
+  // The files endpoint requires the in-memory Bearer token, so a plain <a href> would 401.
+  // Fetch the bytes through httpClient and open a short-lived object URL instead.
+  const openAttachment = async (item: Certificate) => {
+    if (!item.fileUrl || openingId !== null) {
+      return;
+    }
+    setOpeningId(item.id);
+    setAttachmentError(null);
+    try {
+      const { blob } = await requestBlob(item.fileUrl, { method: 'GET' });
+      const objectUrl = URL.createObjectURL(blob);
+      const opened = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      if (!opened) {
+        setAttachmentError('Trình duyệt đã chặn thẻ mới. Vui lòng cho phép cửa sổ bật lên.');
+      }
+    } catch {
+      setAttachmentError('Không thể mở tệp đính kèm. Vui lòng thử lại sau.');
+    } finally {
+      setOpeningId(null);
+    }
+  };
+
+  const submit = (event: React.FormEvent) => {    event.preventDefault();
     if (!form.name.trim()) {
       setFormError('Tên chứng chỉ không được để trống');
       return;
@@ -156,9 +181,17 @@ export const CertificateSection: React.FC<CertificateSectionProps> = ({
               </p>
               {item.fileUrl ? (
                 <p className="hs02-item-note">
-                  <a href={item.fileUrl} target="_blank" rel="noreferrer">
-                    Xem tệp đính kèm{item.fileType ? ` (${item.fileType})` : ''}
-                  </a>
+                  <button
+                    type="button"
+                    className="hs02-file-link"
+                    onClick={() => void openAttachment(item)}
+                    disabled={openingId !== null}
+                    aria-busy={openingId === item.id}
+                  >
+                    <Icon name="file-text" size={16} aria-hidden />
+                    {openingId === item.id ? 'Đang mở tệp...' : 'Xem tệp đính kèm'}
+                    {item.fileType ? ` (${item.fileType})` : ''}
+                  </button>
                 </p>
               ) : null}
             </div>
@@ -256,6 +289,12 @@ export const CertificateSection: React.FC<CertificateSectionProps> = ({
             </button>
           </div>
         </form>
+      ) : null}
+
+      {attachmentError ? (
+        <p className="hs02-alert" role="alert">
+          {attachmentError}
+        </p>
       ) : null}
 
       {error ? (

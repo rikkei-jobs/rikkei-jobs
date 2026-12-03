@@ -246,4 +246,105 @@ describe('CandidateProfilePage (HS-02)', () => {
 
     expect(await screen.findByText('Tên trường không được để trống')).toBeInTheDocument();
   });
+
+  it('opens a certificate attachment through httpClient.requestBlob with the Bearer token', async () => {
+    const withAttachment: Certificate[] = [
+      {
+        ...CERTIFICATES[0],
+        fileUrl: '/api/v1/files/7',
+        fileType: 'PDF',
+      },
+    ];
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/profiles/me/educations')) {
+        return Promise.resolve(jsonResponse(EDUCATIONS));
+      }
+      if (url.endsWith('/api/v1/profiles/me/certificates')) {
+        return Promise.resolve(jsonResponse(withAttachment));
+      }
+      if (url.endsWith('/api/v1/profiles/me/skills')) {
+        return Promise.resolve(jsonResponse(SKILLS));
+      }
+      if (url.endsWith('/api/v1/files/7')) {
+        return Promise.resolve(
+          new Response(new Blob(['%PDF-1.4'], { type: 'application/pdf' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/pdf' },
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const createObjectURL = vi.fn(() => 'blob:certificate-7');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURL,
+    });
+    const openMock = vi.fn(() => ({}) as Window);
+    vi.stubGlobal('open', openMock);
+
+    render(<CandidateProfilePage />);
+
+    const link = await screen.findByRole('button', { name: /Xem tệp đính kèm \(PDF\)/ });
+    fireEvent.click(link);
+
+    await waitFor(() => expect(openMock).toHaveBeenCalledWith('blob:certificate-7', '_blank', 'noopener,noreferrer'));
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const fileCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/api/v1/files/7'));
+    expect(fileCall).toBeDefined();
+    const init = fileCall?.[1] as RequestInit | undefined;
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-token');
+  });
+
+  it('shows an inline error when the certificate attachment cannot be loaded', async () => {
+    const withAttachment: Certificate[] = [
+      {
+        ...CERTIFICATES[0],
+        fileUrl: '/api/v1/files/9',
+        fileType: 'PNG',
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/api/v1/profiles/me/educations')) {
+          return Promise.resolve(jsonResponse(EDUCATIONS));
+        }
+        if (url.endsWith('/api/v1/profiles/me/certificates')) {
+          return Promise.resolve(jsonResponse(withAttachment));
+        }
+        if (url.endsWith('/api/v1/profiles/me/skills')) {
+          return Promise.resolve(jsonResponse(SKILLS));
+        }
+        if (url.endsWith('/api/v1/files/9')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ code: 'NOT_FOUND', message: 'missing' }), {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
+      }),
+    );
+
+    render(<CandidateProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Xem tệp đính kèm \(PNG\)/ }));
+
+    expect(
+      await screen.findByText('Không thể mở tệp đính kèm. Vui lòng thử lại sau.'),
+    ).toBeInTheDocument();
+  });
 });

@@ -354,8 +354,9 @@ public class RoutePolicyRegistry {
                             HttpMethod.GET,
                             "/api/v1/files/{id}",
                             true,
-                            "HS-02: candidate downloads an owned uploaded file",
-                            OwnershipGuard.ROLE_CANDIDATE),
+                            "HS-02: owner downloads own file; HR only for public profiles (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
                             "/api/v1/profiles/me/skills",
