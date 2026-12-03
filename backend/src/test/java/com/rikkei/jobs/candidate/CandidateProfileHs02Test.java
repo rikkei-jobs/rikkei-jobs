@@ -172,7 +172,7 @@ class CandidateProfileHs02Test {
                                 null,
                                 null,
                                 null,
-                                true));
+                                false));
 
         verify(externalApiClient, never()).getStudentProfile(anyString());
         assertEquals("KS25-CNTT1", response.classCode(), "class_code is LMS-owned and unchanged");
@@ -195,7 +195,6 @@ class CandidateProfileHs02Test {
                 null,
                 null,
                 null,
-                false,
                 java.time.OffsetDateTime.now(FIXED_CLOCK));
 
         assertTrue(existing.isPublicProfile(), "A stale HS-02 form must not revoke HS-05 consent");
@@ -315,5 +314,35 @@ class CandidateProfileHs02Test {
         assertEquals(null, response.address());
         assertEquals(null, response.headline());
         assertNotNull(response.updatedAt());
+    }
+
+    @Test
+    @DisplayName("Update rejects a legacy publicProfile=true instead of silently dropping it")
+    void updateRejectsLegacyPublicFlag() {
+        CandidateProfileService service =
+                new CandidateProfileService(
+                        profileRepository,
+                        identityPublicService,
+                        externalApiClient,
+                        new ObjectMapper(),
+                        FIXED_CLOCK);
+
+        assertThrows(
+                ValidationException.class,
+                () ->
+                        service.update(
+                                1L,
+                                new com.rikkei.jobs.candidate.dto.UpdateProfileRequest(
+                                        "Nguyễn Văn An",
+                                        null,
+                                        null,
+                                        "0901234567",
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        true)));
+        verify(profileRepository, never()).save(any(CandidateProfile.class));
     }
 }

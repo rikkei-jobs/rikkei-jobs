@@ -204,8 +204,8 @@ class ProfileVisibilityIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         "{\"fullName\":\"Updated Candidate\",\"publicProfile\":true}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.publicProfile").value(false));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         assertEquals("PRIVATE", visibility.currentState(1L).visibility());
     }
 

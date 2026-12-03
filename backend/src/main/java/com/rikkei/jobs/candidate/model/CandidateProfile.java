@@ -88,7 +88,7 @@ public class CandidateProfile {
         this.updatedAt = OffsetDateTime.now();
     }
 
-    /** Applies HS-02 fields. The legacy public flag is ignored; only HS-05 changes consent. */
+    /** Applies HS-02 fields. Publication consent is owned by HS-05 and never changed here. */
     public void updateEditableFields(
             String fullName,
             LocalDate dob,
@@ -99,7 +99,6 @@ public class CandidateProfile {
             String avatarUrl,
             String headline,
             String summary,
-            boolean ignoredPublicProfile,
             OffsetDateTime updatedAt) {
         this.fullName = fullName;
         this.dob = dob;

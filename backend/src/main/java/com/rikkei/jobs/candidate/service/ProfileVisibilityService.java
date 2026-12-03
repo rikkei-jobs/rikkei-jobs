@@ -63,13 +63,31 @@ public class ProfileVisibilityService {
 
     @Transactional(readOnly = true)
     public ProfileVisibilityResponse currentState(Long userId) {
-        CandidateProfile profile = requireProfile(userId);
+        return profileRepository
+                .findById(userId)
+                .map(this::toState)
+                // A candidate who has never opened their profile is PRIVATE, not missing.
+                .orElseGet(
+                        () ->
+                                new ProfileVisibilityResponse(
+                                        ProfileVisibility.PRIVATE.name(),
+                                        false,
+                                        false,
+                                        null,
+                                        null,
+                                        null));
+    }
+
+    /** Builds the state payload; the rejection reason only surfaces while REJECTED. */
+    private ProfileVisibilityResponse toState(CandidateProfile profile) {
         String lastRejection =
-                reviewRepository
-                        .findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
-                                userId, ProfileReviewAction.REJECT)
-                        .map(ProfileReview::getReason)
-                        .orElse(null);
+                profile.getVisibility() == ProfileVisibility.REJECTED
+                        ? reviewRepository
+                                .findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
+                                        profile.getUserId(), ProfileReviewAction.REJECT)
+                                .map(ProfileReview::getReason)
+                                .orElse(null)
+                        : null;
         return new ProfileVisibilityResponse(
                 profile.getVisibility().name(),
                 profile.isPublicProfile(),
@@ -110,7 +128,9 @@ public class ProfileVisibilityService {
             throw new ValidationException(
                     "Bạn cần đồng ý điều khoản công khai hồ sơ trước khi gửi duyệt");
         }
-        CandidateProfile profile = requireProfile(userId);
+        // A fresh candidate has no row yet; build it in memory and persist once below.
+        CandidateProfile profile =
+                profileRepository.findById(userId).orElseGet(() -> new CandidateProfile(userId));
         if (profile.getVisibility() == ProfileVisibility.PENDING
                 || profile.getVisibility() == ProfileVisibility.PUBLIC) {
             throw new ConflictException(
@@ -121,15 +141,16 @@ public class ProfileVisibilityService {
         profile.submitForReview(now);
         profileRepository.save(profile);
         recordReview(userId, ProfileReviewAction.SUBMIT, null, userId, now);
-        return currentState(userId);
+        return toState(profile);
     }
 
     /** Candidate withdraws. Takes effect immediately; only PENDING and PUBLIC can be withdrawn. */
     @Transactional(rollbackFor = Exception.class)
     public ProfileVisibilityResponse withdraw(Long userId) {
-        CandidateProfile profile = requireProfile(userId);
-        if (profile.getVisibility() != ProfileVisibility.PENDING
-                && profile.getVisibility() != ProfileVisibility.PUBLIC) {
+        CandidateProfile profile = profileRepository.findById(userId).orElse(null);
+        if (profile == null
+                || (profile.getVisibility() != ProfileVisibility.PENDING
+                        && profile.getVisibility() != ProfileVisibility.PUBLIC)) {
             throw new ConflictException(
                     "INVALID_VISIBILITY_TRANSITION", INVALID_TRANSITION_MESSAGE);
         }
@@ -138,7 +159,7 @@ public class ProfileVisibilityService {
         profile.withdrawFromReview(now);
         profileRepository.save(profile);
         recordReview(userId, ProfileReviewAction.WITHDRAW, null, userId, now);
-        return currentState(userId);
+        return toState(profile);
     }
 
     /** Staff approves. Only PENDING can be approved. */
@@ -149,7 +170,7 @@ public class ProfileVisibilityService {
         profile.approve(now);
         profileRepository.save(profile);
         recordReview(userId, ProfileReviewAction.APPROVE, null, actorId, now);
-        return currentState(userId);
+        return toState(profile);
     }
 
     /** Staff rejects with a mandatory reason. Only PENDING can be rejected. */
@@ -163,7 +184,7 @@ public class ProfileVisibilityService {
         profile.reject(now);
         profileRepository.save(profile);
         recordReview(userId, ProfileReviewAction.REJECT, reason.trim(), actorId, now);
-        return currentState(userId);
+        return toState(profile);
     }
 
     private CandidateProfile requireProfile(Long userId) {

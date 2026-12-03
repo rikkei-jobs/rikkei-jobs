@@ -29,5 +29,10 @@ public record UpdateProfileRequest(
         @Size(max = 500, message = "Đường dẫn ảnh đại diện tối đa 500 ký tự") String avatarUrl,
         @Size(max = 200, message = "Tiêu đề nghề nghiệp tối đa 200 ký tự") String headline,
         @Size(max = 2000, message = "Giới thiệu tối đa 2000 ký tự") String summary,
-        @Schema(deprecated = true, description = "Ignored; use HS-05 publish/withdraw endpoints")
+        @Schema(
+                        deprecated = true,
+                        description =
+                                "Legacy field. Any value other than false is rejected with 400"
+                                        + " VALIDATION_ERROR; use the HS-05 publish/withdraw"
+                                        + " endpoints instead.")
                 boolean publicProfile) {}

@@ -3,6 +3,7 @@ package com.rikkei.jobs.candidate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,7 +61,7 @@ class ProfileVisibilityServiceTest {
         "REJECTED,withdraw"
     })
     void everyInvalidTransitionConflictsWithoutAudit(ProfileVisibility state, String action) {
-        when(profileRepository.findById(1L)).thenReturn(Optional.of(profile(state, false)));
+        when(profileRepository.findById(1L)).thenReturn(Optional.of(profile(state)));
         assertThrows(
                 ConflictException.class,
                 () -> {
@@ -87,8 +88,8 @@ class ProfileVisibilityServiceTest {
                 () -> service().history(1L, 1, 20, "createdAt,desc,extra"));
     }
 
-    /** A profile in the given state, with the candidate's own intent flag set consistently. */
-    private static CandidateProfile profile(ProfileVisibility visibility, boolean publicIntent) {
+    /** A profile in the given state; the publication intent flag follows that state. */
+    private static CandidateProfile profile(ProfileVisibility visibility) {
         CandidateProfile profile = new CandidateProfile(1L);
         profile.updateEditableFields(
                 "Nguyễn Văn An",
@@ -100,7 +101,6 @@ class ProfileVisibilityServiceTest {
                 null,
                 null,
                 null,
-                publicIntent,
                 java.time.OffsetDateTime.now(FIXED_CLOCK));
         switch (visibility) {
             case PENDING -> profile.submitForReview(java.time.OffsetDateTime.now(FIXED_CLOCK));
@@ -128,13 +128,10 @@ class ProfileVisibilityServiceTest {
     @Test
     @DisplayName("PRIVATE becomes PENDING and records a SUBMIT row with the candidate as actor")
     void privateBecomesPending() {
-        CandidateProfile profile = profile(ProfileVisibility.PRIVATE, false);
+        CandidateProfile profile = profile(ProfileVisibility.PRIVATE);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
         when(profileRepository.save(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(reviewRepository.findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
-                        1L, ProfileReviewAction.REJECT))
-                .thenReturn(Optional.empty());
 
         var response = service().submit(1L, true);
 
@@ -149,13 +146,10 @@ class ProfileVisibilityServiceTest {
     @Test
     @DisplayName("REJECTED can be resubmitted, matching the 'fix and resend' rule")
     void rejectedCanResubmit() {
-        CandidateProfile profile = profile(ProfileVisibility.REJECTED, true);
+        CandidateProfile profile = profile(ProfileVisibility.REJECTED);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
         when(profileRepository.save(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(reviewRepository.findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
-                        1L, ProfileReviewAction.REJECT))
-                .thenReturn(Optional.empty());
 
         assertEquals("PENDING", service().submit(1L, true).visibility());
     }
@@ -164,7 +158,7 @@ class ProfileVisibilityServiceTest {
     @DisplayName("Submitting an already PENDING or PUBLIC profile returns 409")
     void submitRejectsAlreadySubmitted() {
         when(profileRepository.findById(1L))
-                .thenReturn(Optional.of(profile(ProfileVisibility.PENDING, true)));
+                .thenReturn(Optional.of(profile(ProfileVisibility.PENDING)));
 
         assertThrows(ConflictException.class, () -> service().submit(1L, true));
     }
@@ -172,13 +166,10 @@ class ProfileVisibilityServiceTest {
     @Test
     @DisplayName("Withdrawing a PUBLIC profile takes effect immediately")
     void withdrawPublicBecomesPrivate() {
-        CandidateProfile profile = profile(ProfileVisibility.PUBLIC, true);
+        CandidateProfile profile = profile(ProfileVisibility.PUBLIC);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
         when(profileRepository.save(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(reviewRepository.findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
-                        1L, ProfileReviewAction.REJECT))
-                .thenReturn(Optional.empty());
 
         var response = service().withdraw(1L);
 
@@ -191,7 +182,7 @@ class ProfileVisibilityServiceTest {
     @DisplayName("Withdrawing a PRIVATE profile returns 409")
     void withdrawPrivateConflicts() {
         when(profileRepository.findById(1L))
-                .thenReturn(Optional.of(profile(ProfileVisibility.PRIVATE, false)));
+                .thenReturn(Optional.of(profile(ProfileVisibility.PRIVATE)));
 
         assertThrows(ConflictException.class, () -> service().withdraw(1L));
     }
@@ -200,7 +191,7 @@ class ProfileVisibilityServiceTest {
     @DisplayName("Approving a PRIVATE profile returns 409 and writes no audit row")
     void approvePrivateConflicts() {
         when(profileRepository.findById(1L))
-                .thenReturn(Optional.of(profile(ProfileVisibility.PRIVATE, false)));
+                .thenReturn(Optional.of(profile(ProfileVisibility.PRIVATE)));
 
         assertThrows(ConflictException.class, () -> service().approve(9L, 1L));
         verify(reviewRepository, never()).save(any(ProfileReview.class));
@@ -209,13 +200,10 @@ class ProfileVisibilityServiceTest {
     @Test
     @DisplayName("Approving a PENDING profile makes it visible to recruiters")
     void approvePendingBecomesPublic() {
-        CandidateProfile profile = profile(ProfileVisibility.PENDING, true);
+        CandidateProfile profile = profile(ProfileVisibility.PENDING);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
         when(profileRepository.save(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(reviewRepository.findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
-                        1L, ProfileReviewAction.REJECT))
-                .thenReturn(Optional.empty());
 
         var response = service().approve(9L, 1L);
 
@@ -238,7 +226,7 @@ class ProfileVisibilityServiceTest {
     @Test
     @DisplayName("A rejection stores the trimmed reason and the candidate sees it")
     void rejectStoresReason() {
-        CandidateProfile profile = profile(ProfileVisibility.PENDING, true);
+        CandidateProfile profile = profile(ProfileVisibility.PENDING);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
         when(profileRepository.save(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -264,6 +252,72 @@ class ProfileVisibilityServiceTest {
         ArgumentCaptor<ProfileReview> captor = ArgumentCaptor.forClass(ProfileReview.class);
         verify(reviewRepository).save(captor.capture());
         assertEquals("Bổ sung vai trò dự án", captor.getValue().getReason());
+    }
+
+    @Test
+    @DisplayName("A candidate without a profile row still sees a PRIVATE state instead of 404")
+    void currentStateBootstrapsFreshCandidate() {
+        when(profileRepository.findById(1L)).thenReturn(Optional.empty());
+
+        var response = service().currentState(1L);
+
+        assertEquals("PRIVATE", response.visibility());
+        assertFalse(response.publicProfile());
+        assertFalse(response.visibleToRecruiters());
+        assertNull(response.lastRejectionReason());
+    }
+
+    @Test
+    @DisplayName("A fresh candidate can submit for review without a pre-existing profile row")
+    void freshCandidateCanSubmit() {
+        when(profileRepository.findById(1L)).thenReturn(Optional.empty());
+        when(profileRepository.save(any(CandidateProfile.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service().submit(1L, true);
+
+        assertEquals("PENDING", response.visibility());
+        assertTrue(response.publicProfile());
+        verify(profileRepository).save(any(CandidateProfile.class));
+        verify(reviewRepository).save(any(ProfileReview.class));
+    }
+
+    @Test
+    @DisplayName("Withdrawing without any profile row is a 409, not a 404")
+    void freshCandidateWithdrawConflicts() {
+        when(profileRepository.findById(1L)).thenReturn(Optional.empty());
+
+        assertThrows(ConflictException.class, () -> service().withdraw(1L));
+    }
+
+    @Test
+    @DisplayName("A rejection reason is only exposed while the profile is REJECTED")
+    void rejectionReasonHiddenOutsideRejectedState() {
+        when(profileRepository.findById(1L))
+                .thenReturn(Optional.of(profile(ProfileVisibility.PENDING)));
+
+        assertNull(service().currentState(1L).lastRejectionReason());
+        verify(reviewRepository, never())
+                .findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(any(), any());
+    }
+
+    @Test
+    @DisplayName("A REJECTED profile still exposes its latest rejection reason")
+    void rejectionReasonVisibleWhenRejected() {
+        when(profileRepository.findById(1L))
+                .thenReturn(Optional.of(profile(ProfileVisibility.REJECTED)));
+        when(reviewRepository.findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
+                        1L, ProfileReviewAction.REJECT))
+                .thenReturn(
+                        Optional.of(
+                                new ProfileReview(
+                                        1L,
+                                        ProfileReviewAction.REJECT,
+                                        "Bổ sung minh chứng",
+                                        9L,
+                                        java.time.OffsetDateTime.now(FIXED_CLOCK))));
+
+        assertEquals("Bổ sung minh chứng", service().currentState(1L).lastRejectionReason());
     }
 
     @Test

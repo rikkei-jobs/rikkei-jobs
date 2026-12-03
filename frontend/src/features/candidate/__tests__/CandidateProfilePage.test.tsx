@@ -293,7 +293,7 @@ describe('CandidateProfilePage (HS-02)', () => {
       },
     ];
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/profiles/me/educations')) {
         return Promise.resolve(jsonResponse(EDUCATIONS));
       }
@@ -302,6 +302,23 @@ describe('CandidateProfilePage (HS-02)', () => {
       }
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(SKILLS));
+      }
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
       }
       if (url.endsWith('/api/v1/files/7')) {
         return Promise.resolve(
@@ -354,7 +371,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        const url = String(input);
+        const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me/educations')) {
           return Promise.resolve(jsonResponse(EDUCATIONS));
         }
@@ -363,6 +380,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         }
         if (url.endsWith('/api/v1/profiles/me/skills')) {
           return Promise.resolve(jsonResponse(SKILLS));
+        }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
         }
         if (url.endsWith('/api/v1/files/9')) {
           return Promise.resolve(
