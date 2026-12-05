@@ -28,6 +28,10 @@ public interface CandidatePublicService {
 
     void recomputeCandidateSkills(Long candidateUserId);
 
+    /**
+     * Shared recruiter-visibility rule (HS-05) for DN-03, DN-06 and UT-03: the candidate opted into
+     * being public AND a reviewer approved the profile.
+     */
     boolean isProfilePublic(Long candidateUserId);
 
     /** Verified skill scores (HS-01 skill_scores) keyed by skill code, 0-100 scale. */

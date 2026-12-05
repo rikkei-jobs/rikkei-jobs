@@ -10,6 +10,7 @@ import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ExternalUnavailableException;
+import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -82,6 +83,13 @@ public class CandidateProfileService {
     /** Applies editable fields only; LMS-owned program/class/course are never touched. */
     @Transactional(rollbackFor = Exception.class)
     public CandidateProfileResponse update(Long userId, UpdateProfileRequest request) {
+        if (request.publicProfile()) {
+            // Publication consent is owned by HS-05; failing loudly beats silently dropping the
+            // flag and leaving the caller to believe the profile became public.
+            throw new ValidationException(
+                    "Trạng thái công khai hồ sơ chỉ thay đổi qua thao tác công khai/ngừng công khai"
+                            + " (HS-05)");
+        }
         CandidateProfile profile =
                 profileRepository
                         .findById(userId)
@@ -97,15 +105,19 @@ public class CandidateProfileService {
                 trimToNull(request.avatarUrl()),
                 trimToNull(request.headline()),
                 trimToNull(request.summary()),
-                request.publicProfile(),
                 OffsetDateTime.now(clock));
         profileRepository.save(profile);
         return toResponse(profile);
     }
 
+    /**
+     * Recruiter visibility (HS-05): the candidate opted in AND a reviewer approved the profile.
+     * Shares the rule with {@link CandidatePublicService#isProfilePublic(Long)}.
+     */
     @Transactional(readOnly = true)
     public boolean isProfilePublic(Long userId) {
-        return profileRepository.existsByUserIdAndPublicProfileTrue(userId);
+        return profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                userId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC);
     }
 
     private Optional<LmsStudent> fetchLmsStudent(Long userId) {

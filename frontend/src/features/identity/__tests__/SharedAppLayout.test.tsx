@@ -176,6 +176,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         })),
       ).toEqual([
         { label: 'Hồ sơ của tôi', path: '/candidate/profile', disabled: false },
+        { label: 'Portfolio', path: '/candidate/portfolio', disabled: false },
         { label: 'Hồ sơ', path: '/candidate/skills', disabled: false },
         { label: 'Việc làm', path: '/candidate/jobs', disabled: false },
         { label: 'Ứng tuyển', path: '/candidate/applications', disabled: false },
