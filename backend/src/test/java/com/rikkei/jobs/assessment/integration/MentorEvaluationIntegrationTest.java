@@ -245,15 +245,17 @@ class MentorEvaluationIntegrationTest {
                     .andExpect(jsonPath("$.total").value(3))
                     .andExpect(jsonPath("$.remainingCount").value(2));
 
-            // Verify INTERNSHIP list for mentor1: DRAFT + NOT_STARTED, deadline YYYY-MM-DD and null
+            // Verify INTERNSHIP list for mentor1: DRAFT + NOT_STARTED, deadline YYYY-MM-DD and
+            // null.
+            // V34 (HS-03) seeds a third mentor1 internship (IOC-JB-2026-09) for the IOC portfolio.
             MvcResult m1InternAll =
                     mockMvc.perform(
                                     get("/api/v1/mentor/evaluation-tasks")
                                             .param("context", "INTERNSHIP")
                                             .with(asUser(mentor1)))
                             .andExpect(status().isOk())
-                            .andExpect(jsonPath("$.total").value(2))
-                            .andExpect(jsonPath("$.remainingCount").value(2))
+                            .andExpect(jsonPath("$.total").value(3))
+                            .andExpect(jsonPath("$.remainingCount").value(3))
                             .andReturn();
             JsonNode internItems =
                     objectMapper

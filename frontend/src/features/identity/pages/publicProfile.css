@@ -1,0 +1,169 @@
+.hs04-public {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-5);
+  align-items: center;
+  min-height: 100vh;
+  padding: var(--rj-primitive-space-6) var(--rj-primitive-space-4);
+  background: var(--rj-color-surface-page);
+}
+
+.hs04-public-brand {
+  display: inline-flex;
+  gap: var(--rj-primitive-space-2);
+  align-items: center;
+}
+
+.hs04-public-brand-name {
+  font-family: var(--rj-font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--rj-color-text-primary);
+}
+
+.hs04-public-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-3);
+  width: 100%;
+  max-width: 520px;
+  padding: var(--rj-primitive-space-6);
+  color: var(--rj-color-text-primary);
+  background: var(--rj-color-surface-card);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-lg);
+  box-shadow: var(--rj-shadow-1);
+}
+
+.hs04-public-card-wide {
+  max-width: 760px;
+}
+
+.hs04-public-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rj-primitive-space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: var(--rj-primitive-space-4);
+  border-bottom: 2px solid var(--rj-color-brand-primary);
+}
+
+.hs04-public-title {
+  margin: 0;
+  font-family: var(--rj-font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.hs04-public-headline {
+  margin: var(--rj-primitive-space-1) 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rj-color-brand-primary);
+}
+
+.hs04-public-verified {
+  display: inline-flex;
+  gap: var(--rj-primitive-space-1);
+  align-items: center;
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--rj-color-status-success-text);
+  background: var(--rj-color-status-success-bg);
+  border: 1px solid var(--rj-color-status-success-border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.hs04-public-text,
+.hs04-public-empty {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--rj-color-text-secondary);
+}
+
+.hs04-public-empty {
+  color: var(--rj-color-text-muted);
+}
+
+.hs04-public-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-2);
+}
+
+.hs04-public-section-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rj-color-brand-primary);
+}
+
+.hs04-public-skills,
+.hs04-public-internships {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hs04-public-skill {
+  display: flex;
+  gap: var(--rj-primitive-space-2);
+  align-items: baseline;
+  padding: var(--rj-primitive-space-2) 0;
+  border-bottom: 1px solid var(--rj-color-border-subtle);
+}
+
+.hs04-public-skill-name {
+  font-weight: 600;
+}
+
+.hs04-public-skill-code {
+  font-family: var(--rj-font-mono);
+  font-size: 0.75rem;
+  color: var(--rj-color-text-muted);
+}
+
+.hs04-public-skill-score {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--rj-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hs04-public-internship {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hs04-public-internship-name {
+  font-weight: 600;
+}
+
+.hs04-public-internship-meta {
+  font-size: 0.875rem;
+  color: var(--rj-color-text-muted);
+}
+
+.hs04-public-foot {
+  max-width: 760px;
+  font-size: 0.75rem;
+  color: var(--rj-color-text-muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs04-public,
+  .hs04-public-card {
+    transition-duration: 0.001ms;
+  }
+}

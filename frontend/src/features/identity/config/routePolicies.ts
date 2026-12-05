@@ -23,6 +23,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/profile',
     allowedRoles: ['CANDIDATE'],
   },
+  candidatePortfolio: {
+    id: 'candidatePortfolio',
+    path: '/candidate/portfolio',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateJobs: {
     id: 'candidateJobs',
     path: '/candidate/jobs',
@@ -51,6 +56,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   candidateApplications: {
     id: 'candidateApplications',
     path: '/candidate/applications',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidateCvs: {
+    id: 'candidateCvs',
+    path: '/candidate/cvs',
     allowedRoles: ['CANDIDATE'],
   },
   candidateApplicationDetail: {

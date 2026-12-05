@@ -138,7 +138,8 @@ class ProfileEvaluationServiceTest {
         Long hrViewerId = 99L;
         String role = "HR";
 
-        when(candidateProfileRepository.existsByUserIdAndPublicProfileTrue(candidateUserId))
+        when(candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        candidateUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC))
                 .thenReturn(false);
 
         ResourceNotFoundException ex2 =
@@ -159,7 +160,8 @@ class ProfileEvaluationServiceTest {
         Long hrViewerId = 99L;
         String role = "HR";
 
-        when(candidateProfileRepository.existsByUserIdAndPublicProfileTrue(candidateUserId))
+        when(candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        candidateUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC))
                 .thenReturn(true);
 
         ProfileEvaluationDto eval1 =
@@ -200,7 +202,8 @@ class ProfileEvaluationServiceTest {
         Long hrViewerId = 99L;
         String role = "HR";
 
-        when(candidateProfileRepository.existsByUserIdAndPublicProfileTrue(candidateUserId))
+        when(candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        candidateUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC))
                 .thenReturn(true);
         when(evaluationPublicService.getSubmittedEvaluationsForProfile(candidateUserId))
                 .thenReturn(List.of());

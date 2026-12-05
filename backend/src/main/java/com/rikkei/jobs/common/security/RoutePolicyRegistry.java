@@ -64,6 +64,13 @@ public class RoutePolicyRegistry {
                             true,
                             "Public minimal Actuator health endpoint"),
                     RoutePolicy.publicWildcard("/error", false, "Spring Boot error dispatch"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/profiles/{publicToken}",
+                            false,
+                            true,
+                            false,
+                            "HS-04 QR landing page: public, verified data only"),
 
                     // 2. OpenAPI & Swagger UI (dev serves docs; prod disables springdoc so paths
                     // fall through to DispatcherServlet -> 404 NOT_FOUND)
@@ -301,6 +308,91 @@ public class RoutePolicyRegistry {
                             true,
                             "HS-02: candidate replaces own self-declared skills",
                             OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/visibility",
+                            true,
+                            "HS-05: candidate reads own publication state",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/publish",
+                            true,
+                            "HS-05: candidate submits own profile for review (requires consent)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/withdraw",
+                            true,
+                            "HS-05: candidate withdraws own publication immediately",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/review-history",
+                            true,
+                            "HS-05: candidate reads own review history",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/profile-reviews",
+                            true,
+                            "HS-05: staff reads the pending review queue",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/profiles/{userId}/approve",
+                            true,
+                            "HS-05: staff approves a pending profile",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/profiles/{userId}/reject",
+                            true,
+                            "HS-05: staff rejects a pending profile with a reason",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/portfolio",
+                            true,
+                            "HS-03: candidate reads own portfolio including hidden projects",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/portfolio",
+                            true,
+                            "HS-03: candidate adds a personal portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/order",
+                            true,
+                            "HS-03: candidate reorders own portfolio projects",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/{id}",
+                            true,
+                            "HS-03: candidate updates an owned portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/profiles/me/portfolio/{id}",
+                            true,
+                            "HS-03: candidate deletes an owned PERSONAL portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/portfolio/{id}/media",
+                            true,
+                            "HS-03: candidate uploads a project image (max 6 per project)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/{userId}/portfolio",
+                            true,
+                            "HS-03: CANDIDATE (own only -> else 404) and HR (public, visible only)",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.POST,
                             "/api/v1/files",
@@ -588,7 +680,63 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/sync/candidates",
                             true,
                             "STAFF searches candidates eligible for external sync",
-                            OwnershipGuard.ROLE_STAFF));
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 11. HS-04 Candidate CV Builder (owner-scoped; foreign ids -> 404)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs",
+                            true,
+                            "HS-04: candidate lists own CVs (max 5)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/cvs",
+                            true,
+                            "HS-04: candidate creates a CV for a target position",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}",
+                            true,
+                            "HS-04: candidate reads own CV selection (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/cvs/{id}",
+                            true,
+                            "HS-04: candidate renames or retargets own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/cvs/{id}",
+                            true,
+                            "HS-04: candidate deletes own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/cvs/{id}/sections",
+                            true,
+                            "HS-04: candidate replaces own CV section selection (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/catalog",
+                            true,
+                            "HS-04: candidate loads the profile item catalogue for the builder",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/preview",
+                            true,
+                            "HS-04: candidate previews own CV assembled from the live profile",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/pdf",
+                            true,
+                            "HS-04: candidate downloads own CV PDF with QR (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

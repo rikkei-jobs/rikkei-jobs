@@ -95,8 +95,9 @@ public class SkillProfileController {
             summary = "Danh sách kỹ năng của một ứng viên",
             description =
                     "Ứng viên (CANDIDATE) chỉ xem được hồ sơ của chính mình; nhà tuyển dụng (HR)"
-                            + " xem được hồ sơ đã công khai (is_public = true). Trường hợp khác trả"
-                            + " về 404 NOT_FOUND; vai trò khác nhận 403 FORBIDDEN.",
+                            + " xem được hồ sơ đã công khai (is_public = true và visibility ="
+                            + " PUBLIC). Trường hợp khác trả về 404 NOT_FOUND; vai trò khác nhận"
+                            + " 403 FORBIDDEN.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",

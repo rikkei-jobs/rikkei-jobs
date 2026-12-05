@@ -19,6 +19,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'user',
     },
     {
+      id: 'candidate-portfolio',
+      label: 'Portfolio',
+      path: '/candidate/portfolio',
+      icon: 'briefcase',
+    },
+    {
       id: 'candidate-skills',
       label: 'Hồ sơ',
       path: '/candidate/skills',
@@ -35,6 +41,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       label: 'Ứng tuyển',
       path: '/candidate/applications',
       icon: 'file-check',
+    },
+    {
+      id: 'candidate-cvs',
+      label: 'CV của tôi',
+      path: '/candidate/cvs',
+      icon: 'file-text',
     },
     {
       id: 'candidate-gap',

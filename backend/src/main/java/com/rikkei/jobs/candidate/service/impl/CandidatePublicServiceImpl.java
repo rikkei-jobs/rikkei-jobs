@@ -149,7 +149,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     @Override
     @Transactional(readOnly = true)
     public boolean isProfilePublic(Long candidateUserId) {
-        return candidateProfileRepository.existsByUserIdAndPublicProfileTrue(candidateUserId);
+        return candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                candidateUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC);
     }
 
     @Override
