@@ -19,6 +19,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'user',
     },
     {
+      id: 'candidate-portfolio',
+      label: 'Portfolio',
+      path: '/candidate/portfolio',
+      icon: 'briefcase',
+    },
+    {
       id: 'candidate-skills',
       label: 'Hồ sơ',
       path: '/candidate/skills',

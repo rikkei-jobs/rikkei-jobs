@@ -52,6 +52,11 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/profiles/me/self-skills", ["put"]],
   ["/api/v1/files", ["post"]],
   ["/api/v1/files/{id}", ["get"]],
+  ["/api/v1/profiles/me/portfolio", ["get", "post"]],
+  ["/api/v1/profiles/me/portfolio/order", ["put"]],
+  ["/api/v1/profiles/me/portfolio/{id}", ["put", "delete"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media", ["post"]],
+  ["/api/v1/profiles/{userId}/portfolio", ["get"]],
   ["/api/v1/profiles/{userId}/skills", ["get"]],
   ["/api/v1/target-positions", ["get"]],
   ["/api/v1/me/target", ["get", "put"]],
@@ -395,7 +400,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.deepStrictEqual(
       actualPathKeys,
       expectedPathKeys,
-      "OpenAPI paths must match all 60 merged module endpoints",
+      "OpenAPI paths must match all 65 merged module endpoints",
     );
 
     let totalOperations = 0;
@@ -446,8 +451,8 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
 
     assert.strictEqual(
       totalOperations,
-      69,
-      `Expected 69 OpenAPI operations, got ${totalOperations}`,
+      76,
+      `Expected 76 OpenAPI operations, got ${totalOperations}`,
     );
 
     const getCompanyByIdOp = paths["/api/v1/companies/{id}"]?.get;
