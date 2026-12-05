@@ -43,6 +43,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'file-check',
     },
     {
+      id: 'candidate-cvs',
+      label: 'CV của tôi',
+      path: '/candidate/cvs',
+      icon: 'file-text',
+    },
+    {
       id: 'candidate-gap',
       label: 'Lộ trình',
       path: '/candidate/gap-analysis',

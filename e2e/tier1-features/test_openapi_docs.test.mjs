@@ -91,6 +91,13 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/external-records/{id}/override", ["put"]],
   ["/api/v1/staff/external-records", ["get"]],
   ["/api/v1/staff/sync/candidates", ["get"]],
+  ["/api/v1/cvs", ["get", "post"]],
+  ["/api/v1/cvs/{id}", ["get", "put", "delete"]],
+  ["/api/v1/cvs/{id}/sections", ["put"]],
+  ["/api/v1/cvs/{id}/preview", ["get"]],
+  ["/api/v1/cvs/{id}/catalog", ["get"]],
+  ["/api/v1/cvs/{id}/pdf", ["get"]],
+  ["/api/v1/public/profiles/{publicToken}", ["get"]],
 ]);
 
 const PUBLIC_OPERATIONS = new Set([
@@ -99,6 +106,7 @@ const PUBLIC_OPERATIONS = new Set([
   "post /api/v1/auth/forgot-password",
   "post /api/v1/auth/reset-password",
   "get /api/v1/health",
+  "get /api/v1/public/profiles/{publicToken}",
 ]);
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"];
@@ -351,7 +359,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 52 paths / 56 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 79 paths / 93 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -407,7 +415,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.deepStrictEqual(
       actualPathKeys,
       expectedPathKeys,
-      "OpenAPI paths must match all 72 merged module endpoints",
+      "OpenAPI paths must match all 79 merged module endpoints",
     );
 
     let totalOperations = 0;

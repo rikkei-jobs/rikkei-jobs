@@ -58,6 +58,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/applications',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateCvs: {
+    id: 'candidateCvs',
+    path: '/candidate/cvs',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateApplicationDetail: {
     id: 'candidateApplicationDetail',
     path: '/candidate/applications/:id',

@@ -84,6 +84,14 @@ const CandidateInternshipsPage = lazyRoute(
 const MyApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/MyApplicationsPage'),
 );
+const MyCvsPage = lazyRoute(async () => {
+  const m = await import('./features/candidate/pages/MyCvsPage');
+  return { default: m.MyCvsPage };
+});
+const PublicProfilePage = lazyRoute(async () => {
+  const m = await import('./features/identity/pages/PublicProfilePage');
+  return { default: m.PublicProfilePage };
+});
 const HrHomePage = lazyRoute(() => import('./features/identity/pages/role-homes/HrHomePage'));
 const CompanyProfilePage = lazyRoute(async () => {
   const m = await import('./features/company/pages/CompanyProfilePage');
@@ -180,6 +188,11 @@ registerPrefixRoutePreloader(
   '/candidate/applications/',
   MyApplicationsPage.preload,
   MyApplicationsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateCvs.path,
+  MyCvsPage.preload,
+  MyCvsPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrHome.path,
@@ -621,6 +634,9 @@ export const AppRoutes: React.FC = () => {
           <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
 
+          {/* HS-04 public profile reached by scanning the QR on an exported CV */}
+          <Route path="/p/:publicToken" element={<PublicProfilePage />} />
+
           {/* Change password route (forced first-login & voluntary enterprise accounts) */}
           <Route
             path="/change-password"
@@ -716,6 +732,14 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplications.allowedRoles}
                 >
                   <MyApplicationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateCvs.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateCvs.allowedRoles}>
+                  <MyCvsPage />
                 </RequireRole>
               }
             />

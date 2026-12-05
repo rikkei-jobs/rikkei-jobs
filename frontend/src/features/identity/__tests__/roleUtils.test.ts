@@ -55,9 +55,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 28 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 29 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(28);
+      expect(policies).toHaveLength(29);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -69,6 +69,7 @@ describe('roleUtils', () => {
         ['/candidate/evaluations', ['CANDIDATE']],
         ['/candidate/internships', ['CANDIDATE']],
         ['/candidate/applications', ['CANDIDATE']],
+        ['/candidate/cvs', ['CANDIDATE']],
         ['/candidate/applications/:id', ['CANDIDATE']],
         ['/hr', ['HR']],
         ['/hr/company', ['HR']],

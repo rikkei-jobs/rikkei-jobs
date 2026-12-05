@@ -334,7 +334,19 @@
     "formtop",
     "submitmodal",
     "leavemodal",
-    "formbottom"
+    "formbottom",
+    "pdfbox",
+    "zxing",
+    "pdftotext",
+    "zbarimg",
+    "pdfimages",
+    "qrcode",
+    "qr",
+    "retargets",
+    "neighbours",
+    "rasterised",
+    "binarizer",
+    "unstub"
   ],
   "ignorePaths": [
     "**/node_modules/**",
