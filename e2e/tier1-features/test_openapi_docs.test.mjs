@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 52-path / 56-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 67-path / 78-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -52,6 +52,13 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/profiles/me/self-skills", ["put"]],
   ["/api/v1/files", ["post"]],
   ["/api/v1/files/{id}", ["get"]],
+  ["/api/v1/profiles/me/portfolio", ["get", "post"]],
+  ["/api/v1/profiles/me/portfolio/order", ["put"]],
+  ["/api/v1/profiles/me/portfolio/{id}", ["put", "delete"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media", ["post"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media/order", ["put"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media/{mediaId}", ["delete"]],
+  ["/api/v1/profiles/{userId}/portfolio", ["get"]],
   ["/api/v1/profiles/{userId}/skills", ["get"]],
   ["/api/v1/target-positions", ["get"]],
   ["/api/v1/me/target", ["get", "put"]],
@@ -339,7 +346,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 52 paths / 56 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 67 paths / 78 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -395,7 +402,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.deepStrictEqual(
       actualPathKeys,
       expectedPathKeys,
-      "OpenAPI paths must match all 60 merged module endpoints",
+      "OpenAPI paths must match all 67 merged module endpoints",
     );
 
     let totalOperations = 0;
@@ -446,8 +453,8 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
 
     assert.strictEqual(
       totalOperations,
-      69,
-      `Expected 69 OpenAPI operations, got ${totalOperations}`,
+      78,
+      `Expected 78 OpenAPI operations, got ${totalOperations}`,
     );
 
     const getCompanyByIdOp = paths["/api/v1/companies/{id}"]?.get;

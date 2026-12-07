@@ -355,9 +355,9 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    15,
+                    16,
                     migrationCount,
-                    "Only schema migrations V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27 and V31 must be applied");
+                    "Only schema migrations V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31 and V33 must be applied");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -407,7 +407,7 @@ public class SecurityHardeningIntegrationTest {
 
         @Test
         @DisplayName(
-                "Default profile strictly isolates seed data (0 users, only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27 and V31 migrations)")
+                "Default profile strictly isolates seed data (0 users, only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31 and V33 migrations)")
         void testDefaultProfileDatabaseState() {
             assertEquals(0L, userRepository.count(), "Default profile must have 0 users");
 
@@ -416,9 +416,9 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    15,
+                    16,
                     totalMigrations,
-                    "Default profile must have exactly 15 schema migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31)");
+                    "Default profile must have exactly 16 schema migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33)");
 
             Integer v2Count =
                     jdbcTemplate.queryForObject(
