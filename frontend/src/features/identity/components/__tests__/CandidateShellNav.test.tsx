@@ -207,6 +207,8 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         .filter((el) => el.getAttribute('aria-disabled') !== 'true');
       expect(enabledLinks.map((el) => el.textContent)).toEqual([
         'Trang chủ',
+        'Hồ sơ của tôi',
+        'Portfolio',
         'Hồ sơ',
         'Việc làm',
         'Ứng tuyển',

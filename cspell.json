@@ -42,6 +42,8 @@
     "xlint",
     "werror",
     "csdl",
+    "thpt",
+    "toeic",
     "timestamptz",
     "reactjs",
     "eaddrinuse",

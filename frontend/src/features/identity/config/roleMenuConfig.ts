@@ -13,10 +13,22 @@ export interface RoleMenuItem {
 export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]>> = {
   CANDIDATE: [
     {
+      id: 'candidate-profile',
+      label: 'Hồ sơ của tôi',
+      path: '/candidate/profile',
+      icon: 'user',
+    },
+    {
+      id: 'candidate-portfolio',
+      label: 'Portfolio',
+      path: '/candidate/portfolio',
+      icon: 'briefcase',
+    },
+    {
       id: 'candidate-skills',
       label: 'Hồ sơ',
       path: '/candidate/skills',
-      icon: 'user',
+      icon: 'shield-check',
     },
     {
       id: 'candidate-jobs',

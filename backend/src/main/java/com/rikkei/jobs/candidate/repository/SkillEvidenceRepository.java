@@ -24,4 +24,9 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
                     + " AND e.source IN :sources")
     int deleteVerifiedBySources(
             @Param("userId") Long userId, @Param("sources") Collection<EvidenceSource> sources);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM SkillEvidence e WHERE e.userId = :userId AND e.source = :source")
+    int deleteByUserIdAndSource(
+            @Param("userId") Long userId, @Param("source") EvidenceSource source);
 }

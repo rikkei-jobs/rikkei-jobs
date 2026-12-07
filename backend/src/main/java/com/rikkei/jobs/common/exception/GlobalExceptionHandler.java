@@ -194,7 +194,7 @@ public class GlobalExceptionHandler {
                 .body(
                         new ErrorResponse(
                                 "PAYLOAD_TOO_LARGE",
-                                "Dung lượng tệp tải lên vượt quá giới hạn tối đa 2 MB"));
+                                "Dung lượng tệp tải lên vượt quá giới hạn tối đa 5 MB"));
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)

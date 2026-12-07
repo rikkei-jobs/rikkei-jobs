@@ -50,6 +50,12 @@ const CandidateHomePage = lazyRoute(
 const CandidateSkillsPage = lazyRoute(
   () => import('./features/identity/pages/role-homes/CandidateSkillsPage'),
 );
+const CandidateProfilePage = lazyRoute(
+  () => import('./features/candidate/pages/CandidateProfilePage'),
+);
+const PortfolioPage = lazyRoute(
+  () => import('./features/candidate/pages/PortfolioPage'),
+);
 const CandidateJobsPage = lazyRoute(
   () => import('./features/identity/pages/role-homes/CandidateJobsPage'),
 );
@@ -119,6 +125,16 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateSkills.path,
   CandidateSkillsPage.preload,
   CandidateSkillsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateProfile.path,
+  CandidateProfilePage.preload,
+  CandidateProfilePage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidatePortfolio.path,
+  PortfolioPage.preload,
+  PortfolioPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateJobs.path,
@@ -359,6 +375,22 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateSkills.allowedRoles}>
                   <CandidateSkillsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateProfile.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateProfile.allowedRoles}>
+                  <CandidateProfilePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidatePortfolio.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidatePortfolio.allowedRoles}>
+                  <PortfolioPage />
                 </RequireRole>
               }
             />
