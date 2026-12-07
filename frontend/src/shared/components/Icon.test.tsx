@@ -45,6 +45,17 @@ describe('Icon Component', () => {
     'send',
     'file-text',
     'search',
+    'pause',
+    'play',
+    'chevron-left',
+    'chevron-right',
+    'more-horizontal',
+    'map-pin',
+    'sliders',
+    'info',
+    'trash',
+    'award',
+    'banknote',
   ];
 
   it('renders all icons without crashing', () => {

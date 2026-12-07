@@ -10,11 +10,7 @@ import {
   mapRecruitmentError,
   recruitmentApi,
 } from '../api/recruitmentApi';
-import type {
-  ApplicationDetailResponse,
-  CandidateCvItem,
-  JobApplyTarget,
-} from '../types';
+import type { ApplicationDetailResponse, CandidateCvItem, JobApplyTarget } from '../types';
 import { getFocusableElements, handleDialogTabTrap } from './dialogFocusUtils';
 import '../styles/recruitment.css';
 
@@ -153,7 +149,8 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
   }, [onClose]);
 
   const isCoverLetterTooLong = coverLetter.length > MAX_COVER_LETTER_LENGTH;
-  const canSubmit = cvState === 'ready' && cvItems.length > 0 && !isCoverLetterTooLong && !submitting;
+  const canSubmit =
+    cvState === 'ready' && cvItems.length > 0 && !isCoverLetterTooLong && !submitting;
 
   const handleRetryLoadCvs = () => {
     setCvState('loading');
@@ -222,7 +219,7 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
 
   const dialogTree = (
     <div
-      className="rec-dialog-backdrop"
+      className="rj-dialog-backdrop rec-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget && !submitting) {
           onClose();
@@ -231,25 +228,25 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
     >
       <div
         ref={dialogRef}
-        className="rec-dialog"
+        className="rj-dialog rec-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="rec-dialog-header">
-          <div>
-            <h2 id={titleId} className="rec-dialog-title">
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
               Nộp hồ sơ ứng tuyển
             </h2>
-            <p id={descId} className="rec-dialog-subtitle">
+            <p id={descId} className="rj-dialog-subtitle">
               {job.title} — {job.companyName}
             </p>
           </div>
 
           <button
             type="button"
-            className="rj-btn rj-btn-ghost rec-dialog-close"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
             onClick={onClose}
             disabled={submitting}
             aria-label="Đóng hộp thoại ứng tuyển"
@@ -265,13 +262,13 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
               <div className="rj-stack-xs">
                 <strong>Nộp hồ sơ thành công</strong>
                 <p>
-                  Hồ sơ của bạn đã được gửi tới {job.companyName}. Bạn có thể theo dõi tiến độ xử
-                  lý trong mục Ứng tuyển.
+                  Hồ sơ của bạn đã được gửi tới {job.companyName}. Bạn có thể theo dõi tiến độ xử lý
+                  trong mục Ứng tuyển.
                 </p>
               </div>
             </div>
 
-            <div className="rec-dialog-actions">
+            <div className="rj-dialog-actions">
               <button type="button" className="rj-btn rj-btn-secondary" onClick={onClose}>
                 Đóng
               </button>
@@ -336,12 +333,12 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
 
             {cvState === 'ready' && cvItems.length > 0 && (
               <fieldset
-                className="rec-cv-fieldset"
+                className="rj-stack-2 rec-cv-fieldset"
                 aria-invalid={cvError ? 'true' : undefined}
                 aria-describedby={cvError ? cvErrorId : undefined}
               >
                 <legend className="rec-cv-legend">Chọn CV để nộp hồ sơ *</legend>
-                <div className="rec-cv-list">
+                <div className="rj-stack-2">
                   {cvItems.map((cv) => {
                     const checked = selectedCvId === cv.id;
                     return (
@@ -368,7 +365,9 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
                             <span className="rec-cv-option-meta">
                               {[
                                 cv.fileName,
-                                cv.updatedAt ? `Cập nhật ${formatApplicationDate(cv.updatedAt)}` : null,
+                                cv.updatedAt
+                                  ? `Cập nhật ${formatApplicationDate(cv.updatedAt)}`
+                                  : null,
                               ]
                                 .filter(Boolean)
                                 .join(' • ')}
@@ -390,7 +389,7 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
             )}
 
             <div className="rj-stack-xs">
-              <div className="rec-field-header">
+              <div className="rj-row-between">
                 <label htmlFor={coverLetterId} className="rj-label">
                   Thư giới thiệu
                 </label>
@@ -418,7 +417,9 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
                 disabled={submitting}
                 aria-invalid={coverLetterError ? 'true' : undefined}
                 aria-describedby={
-                  coverLetterError ? `${coverLetterHintId} ${coverLetterErrorId}` : coverLetterHintId
+                  coverLetterError
+                    ? `${coverLetterHintId} ${coverLetterErrorId}`
+                    : coverLetterHintId
                 }
               />
 
@@ -434,7 +435,7 @@ const ApplyDialogContent: React.FC<ApplyDialogContentProps> = ({ job, onClose, o
               )}
             </div>
 
-            <div className="rec-dialog-actions">
+            <div className="rj-dialog-actions">
               <button
                 type="button"
                 className="rj-btn rj-btn-secondary"
@@ -476,12 +477,5 @@ export const ApplyDialog: React.FC<ApplyDialogProps> = ({ isOpen, job, onClose, 
     return null;
   }
 
-  return (
-    <ApplyDialogContent
-      key={job.jobId}
-      job={job}
-      onClose={onClose}
-      onSuccess={onSuccess}
-    />
-  );
+  return <ApplyDialogContent key={job.jobId} job={job} onClose={onClose} onSuccess={onSuccess} />;
 };

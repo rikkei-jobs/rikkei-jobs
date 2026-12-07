@@ -22,3 +22,6 @@ export const aiModuleConfig = {
 
 export { AiConfigPage } from './admin/AiConfigPage';
 export { AiLogsPage } from './admin/AiLogsPage';
+export { getAiConfig, getAiUsage } from './admin/api';
+export { FEATURE_LABELS } from './admin/types';
+export type { AiConfig, AiFeature, AiProvider, AiUsageSummary, UsageBucket } from './admin/types';

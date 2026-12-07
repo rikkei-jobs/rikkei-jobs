@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { UserAvatar } from '../../../shared/components/Avatar';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { MatchScoreBadge } from '../../../shared/components/MatchScoreBadge';
 import { useAuth } from '../../identity/context/useAuth';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
@@ -11,6 +14,7 @@ import {
   recruitmentApi,
 } from '../api/recruitmentApi';
 import { AddInterviewRoundModal } from '../components/AddInterviewRoundModal';
+import { ApplicationProgressStepper } from '../components/ApplicationProgressStepper';
 import { ApplicationStatusBadge } from '../components/ApplicationStatusBadge';
 import { ApplicationTimeline } from '../components/ApplicationTimeline';
 import { InterviewRoundsSection } from '../components/InterviewRoundsSection';
@@ -429,79 +433,77 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
 
   if (!isValidId) {
     pageBody = (
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-process-heading">
+      <section className="rj-stack-lg rj-page" aria-labelledby="rec-process-heading">
         {renderBackAction()}
-        <div className="rj-alert rj-alert-danger" role="alert">
-          <Icon name="alert-circle" size={20} />
-          <div className="rj-stack-xs">
-            <h1 id="rec-process-heading" className="rec-detail-title rec-alert-heading">
-              Mã hồ sơ không hợp lệ
-            </h1>
-            <p>Không thể mở chi tiết hồ sơ ứng tuyển với mã định danh hiện tại.</p>
+        <div className="rj-error-state" role="alert">
+          <div className="rj-error-state-body">
+            <Icon name="alert-circle" size={20} className="rj-error-state-icon" />
+            <div className="rj-error-state-content rj-stack-xs">
+              <h1 id="rec-process-heading" className="rj-error-state-title">
+                Mã hồ sơ không hợp lệ
+              </h1>
+              <p className="rj-error-state-message">
+                <span className="rj-error-state-prefix">Lỗi:</span> Không thể mở chi tiết hồ sơ ứng
+                tuyển với mã định danh hiện tại.
+              </p>
+            </div>
           </div>
         </div>
       </section>
     );
   } else if (loading && !detail) {
     pageBody = (
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-process-heading">
+      <section className="rj-stack-lg rj-page" aria-labelledby="rec-process-heading">
         {renderBackAction()}
         <h1 id="rec-process-heading" className="rec-detail-title">
           Chi tiết hồ sơ ứng tuyển
         </h1>
-        <div
-          className="rj-stack-md"
-          role="status"
-          aria-live="polite"
-          aria-label="Đang tải chi tiết hồ sơ ứng tuyển"
-        >
-          <span className="rj-sr-only">Đang tải chi tiết hồ sơ ứng tuyển...</span>
-          <div className="rj-surface-card rj-stack-md" aria-hidden="true">
-            <div className="rj-skeleton rj-skeleton-title" />
-            <div className="rj-skeleton rj-skeleton-text" />
-            <div className="rj-skeleton rj-skeleton-card" />
-          </div>
-        </div>
+        <ListSkeleton variant="card" count={2} label="Đang tải chi tiết hồ sơ ứng tuyển" />
       </section>
     );
   } else if (error || !detail) {
     pageBody = (
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-process-heading">
+      <section className="rj-stack-lg rj-page" aria-labelledby="rec-process-heading">
         {renderBackAction()}
-        <div className="rj-alert rj-alert-danger" role="alert">
-          <Icon name="alert-circle" size={20} />
-          <div className="rj-stack-xs">
-            <h1
-              id="rec-process-heading"
-              ref={mainHeadingRef}
-              className="rec-detail-title rec-alert-heading"
-              tabIndex={-1}
-            >
-              Không thể tải chi tiết hồ sơ ứng tuyển
-            </h1>
-            <p>{error || 'Không tìm thấy hồ sơ ứng tuyển yêu cầu.'}</p>
-            <div className="rec-filter-actions">
-              <button
-                type="button"
-                className="rj-btn rj-btn-primary"
-                onClick={() => setReloadCount((count) => count + 1)}
+        <div className="rj-error-state" role="alert">
+          <div className="rj-error-state-body">
+            <Icon name="alert-circle" size={20} className="rj-error-state-icon" />
+            <div className="rj-error-state-content rj-stack-xs">
+              <h1
+                id="rec-process-heading"
+                ref={mainHeadingRef}
+                className="rj-error-state-title"
+                tabIndex={-1}
               >
-                <Icon name="refresh" size={16} />
-                <span>Thử lại</span>
-              </button>
-              <button
-                type="button"
-                className="rj-btn rj-btn-secondary"
-                onClick={() => {
-                  if (onBack) {
-                    onBack();
-                  } else {
-                    navigate(resolvedBackTo);
-                  }
-                }}
-              >
-                <span>Về danh sách</span>
-              </button>
+                Không thể tải chi tiết hồ sơ ứng tuyển
+              </h1>
+              <p className="rj-error-state-message">
+                <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+                <span>{error || 'Không tìm thấy hồ sơ ứng tuyển yêu cầu.'}</span>
+              </p>
+              <div className="rj-row rec-filter-actions">
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-primary"
+                  onClick={() => setReloadCount((count) => count + 1)}
+                >
+                  <Icon name="refresh" size={16} />
+                  <span>Thử lại</span>
+                </button>
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-secondary"
+                  onClick={() => {
+                    if (onBack) {
+                      onBack();
+                    } else {
+                      navigate(resolvedBackTo);
+                    }
+                  }}
+                >
+                  <span>Về danh sách</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -512,17 +514,62 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
       detail.candidateName && detail.candidateName.trim().length > 0
         ? detail.candidateName
         : `Ứng viên #${detail.candidateUserId}`;
+    const sortedHistories = [...detail.histories].sort((a, b) => {
+      const timeDiff = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+      return Number.isNaN(timeDiff) || timeDiff === 0 ? a.id - b.id : timeDiff;
+    });
+    const clampedScore = Math.min(Math.max(detail.matchScore, 0), 100);
 
     pageBody = (
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-process-heading">
-        <div className="rec-process-top-bar">
-          {renderBackAction()}
+      <section className="rj-stack-md rj-page" aria-labelledby="rec-process-heading">
+        <header className="rj-cmd-header rec-detail-cmd-header">
+          <div className="rj-row-start rj-flex-1 rec-detail-cmd-left">
+            <UserAvatar name={candidateDisplayName} size="lg" />
+            <div className="rj-cmd-header-main">
+              <div className="rj-cmd-kicker">
+                Hồ sơ ứng tuyển #{detail.id} • {detail.jobTitle}
+              </div>
+              <h1
+                id="rec-process-heading"
+                ref={mainHeadingRef}
+                className="rj-cmd-title rec-detail-title"
+                tabIndex={-1}
+              >
+                {candidateDisplayName}
+              </h1>
+              <p className="rj-cmd-sub rec-card-company">
+                <Icon name="briefcase" size={15} />
+                <span>{detail.companyName}</span>
+              </p>
+            </div>
+          </div>
 
-          <div className="rec-process-top-bar-actions">
+          <div className="rj-cmd-actions">
             <span className={`rj-role-badge ${canManage ? 'rj-role-hr' : 'rj-role-staff'}`}>
               <Icon name={canManage ? 'user-check' : 'file-text'} size={14} />
               <span>{canManage ? 'Quản lý tuyển dụng' : 'Chế độ theo dõi chỉ đọc'}</span>
             </span>
+
+            {renderBackAction()}
+
+            <button
+              type="button"
+              className="rj-btn rj-btn-secondary"
+              onClick={handleDownloadCv}
+              disabled={downloadingCv}
+            >
+              {downloadingCv ? (
+                <>
+                  <Icon name="spinner" size={16} className="rj-spin" />
+                  <span>Đang tải tệp...</span>
+                </>
+              ) : (
+                <>
+                  <Icon name="download" size={16} />
+                  <span>Tải bản CV đã nộp</span>
+                </>
+              )}
+            </button>
 
             {canManage && detail.allowedTransitions.length > 0 && (
               <button
@@ -540,7 +587,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
               </button>
             )}
           </div>
-        </div>
+        </header>
 
         {actionNotice && (
           <div
@@ -568,102 +615,28 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
           </div>
         )}
 
-        <article className="rj-surface-card rj-stack-md">
-          <div className="rec-card-header">
-            <div className="rec-card-title-group">
-              <h1 id="rec-process-heading" ref={mainHeadingRef} className="rec-detail-title" tabIndex={-1}>
-                {candidateDisplayName}
-              </h1>
-              <p className="rec-card-company">
-                <Icon name="briefcase" size={16} />
-                <span>
-                  {detail.jobTitle} • {detail.companyName}
-                </span>
-              </p>
-            </div>
-
-            <div className="rec-detail-header-badges">
-              <div className="rec-match-card">
-                <span className="rec-match-card-label">Độ phù hợp</span>
-                <strong className="rec-match-card-value rj-tabular-nums">
-                  {detail.matchScore}%
-                </strong>
-              </div>
-              <ApplicationStatusBadge status={detail.status} />
-            </div>
+        {downloadError && (
+          <div className="rj-alert rj-alert-danger" role="alert">
+            <Icon name="alert-circle" size={18} />
+            <span>
+              <span className="rj-error-state-prefix">Lỗi:</span> <span>{downloadError}</span>
+            </span>
           </div>
+        )}
 
-          <dl className="rec-summary-meta-grid">
-            <div className="rec-detail-kv-row">
-              <dt>Email ứng viên</dt>
-              <dd>{detail.candidateEmail || 'Chưa cập nhật'}</dd>
-            </div>
-            <div className="rec-detail-kv-row">
-              <dt>Mã hồ sơ</dt>
-              <dd className="rj-tabular-nums">#{detail.id}</dd>
-            </div>
-            <div className="rec-detail-kv-row">
-              <dt>Trạng thái hiện tại</dt>
-              <dd>{getStatusMeta(detail.status).label}</dd>
-            </div>
-            <div className="rec-detail-kv-row">
-              <dt>Ngày nộp đơn</dt>
-              <dd className="rj-tabular-nums">{formatApplicationDateTime(detail.createdAt)}</dd>
-            </div>
-            <div className="rec-detail-kv-row">
-              <dt>Cập nhật gần nhất</dt>
-              <dd className="rj-tabular-nums">{formatApplicationDateTime(detail.updatedAt)}</dd>
-            </div>
-          </dl>
+        <section
+          className="rj-docked-panel rj-docked-panel-body rec-detail-stage-band"
+          aria-label="Tiến trình xử lý hồ sơ"
+        >
+          <ApplicationProgressStepper
+            applicationId={detail.id}
+            status={detail.status}
+            histories={sortedHistories}
+          />
+        </section>
 
-          <div className="rec-cv-action-row">
-            <button
-              type="button"
-              className="rj-btn rj-btn-secondary"
-              onClick={handleDownloadCv}
-              disabled={downloadingCv}
-            >
-              {downloadingCv ? (
-                <>
-                  <Icon name="spinner" size={16} className="rj-spin" />
-                  <span>Đang tải tệp...</span>
-                </>
-              ) : (
-                <>
-                  <Icon name="download" size={16} />
-                  <span>Tải bản CV đã nộp</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {downloadError && (
-            <div className="rj-alert rj-alert-danger" role="alert">
-              <Icon name="alert-circle" size={18} />
-              <span>{downloadError}</span>
-            </div>
-          )}
-
-          <div className="rj-stack-xs">
-            <h2 className="rec-section-heading">Thư giới thiệu</h2>
-            <p className="rec-cover-letter-box">
-              {detail.coverLetter && detail.coverLetter.trim().length > 0
-                ? detail.coverLetter
-                : 'Không có thư giới thiệu kèm theo hồ sơ này.'}
-            </p>
-          </div>
-        </article>
-
-        <div className="rec-process-grid">
-          <div className="rec-detail-primary">
-            <ApplicationTimeline
-              applicationId={detail.id}
-              currentStatus={detail.status}
-              histories={detail.histories}
-            />
-          </div>
-
-          <div className="rec-detail-aside rj-stack-lg">
+        <div className="rj-split-console rj-split-inspector-right rec-inspector-workspace">
+          <div className="rj-stack-md rj-min-w-0 rec-detail-primary">
             <InterviewRoundsSection
               rounds={detail.rounds}
               canManage={canManage}
@@ -682,7 +655,85 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
                 setEditingRoundId(round.id);
               }}
             />
+
+            <article className="rj-docked-panel" aria-labelledby="rec-cover-letter-heading">
+              <div className="rj-docked-panel-head">
+                <h2 id="rec-cover-letter-heading" className="rj-docked-panel-title">
+                  Thư giới thiệu
+                </h2>
+                <span className="rj-badge rj-badge-neutral rj-mono rj-tabular-nums">
+                  CV #{detail.cvId}
+                </span>
+              </div>
+              <div className="rj-docked-panel-body">
+                <p className="rj-surface-card--inset rec-cover-letter-box">
+                  {detail.coverLetter && detail.coverLetter.trim().length > 0
+                    ? detail.coverLetter
+                    : 'Không có thư giới thiệu kèm theo hồ sơ này.'}
+                </p>
+              </div>
+            </article>
+
+            <ApplicationTimeline
+              applicationId={detail.id}
+              currentStatus={detail.status}
+              histories={detail.histories}
+              showStepper={false}
+            />
           </div>
+
+          <aside
+            className="rj-inspector-rail rj-sticky-pane rec-detail-inspector"
+            aria-label="Thông số hồ sơ"
+          >
+            <div className="rj-row-between">
+              <h2 className="rj-docked-panel-title">Thông số hồ sơ</h2>
+              <ApplicationStatusBadge status={detail.status} />
+            </div>
+
+            <div className="rj-stack-xs">
+              <span className="rj-kpi-label">Độ phù hợp năng lực</span>
+              <div className="rj-row-between">
+                <MatchScoreBadge score={detail.matchScore} />
+              </div>
+              <div className="rec-progress-track" aria-hidden="true">
+                <div className="rec-progress-fill" style={{ width: `${clampedScore}%` }} />
+              </div>
+            </div>
+
+            <dl className="rj-spec-dl rec-inspector-dl">
+              <div className="rj-spec-row">
+                <dt>Mã hồ sơ</dt>
+                <dd className="rj-mono rj-tabular-nums">#{detail.id}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Vị trí</dt>
+                <dd>{detail.jobTitle}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Doanh nghiệp</dt>
+                <dd>{detail.companyName}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Email ứng viên</dt>
+                <dd className="rj-mono rec-inspector-email">
+                  {detail.candidateEmail || 'Chưa cập nhật'}
+                </dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Trạng thái hiện tại</dt>
+                <dd>{getStatusMeta(detail.status).label}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Ngày nộp đơn</dt>
+                <dd className="rj-tabular-nums">{formatApplicationDateTime(detail.createdAt)}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Cập nhật gần nhất</dt>
+                <dd className="rj-tabular-nums">{formatApplicationDateTime(detail.updatedAt)}</dd>
+              </div>
+            </dl>
+          </aside>
         </div>
 
         {canManage && (

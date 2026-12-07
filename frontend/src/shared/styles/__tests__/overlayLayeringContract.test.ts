@@ -173,9 +173,10 @@ describe('Overlay Layering & Root Scroll-Lock Contract (UT-01-modal)', () => {
     for (let i = 1; i < expectedOrder.length; i += 1) {
       const prev = expectedOrder[i - 1];
       const curr = expectedOrder[i];
-      expect(scale[curr], `${curr} (${scale[curr]}) must be > ${prev} (${scale[prev]})`).toBeGreaterThan(
-        scale[prev],
-      );
+      expect(
+        scale[curr],
+        `${curr} (${scale[curr]}) must be > ${prev} (${scale[prev]})`,
+      ).toBeGreaterThan(scale[prev]);
     }
   });
 
@@ -324,7 +325,9 @@ describe('Overlay Layering & Root Scroll-Lock Contract (UT-01-modal)', () => {
     expect(mobileBackdrop!.declarations).toMatch(/display\s*:\s*block/);
     expect(mobileBackdrop!.declarations).toMatch(/position\s*:\s*fixed/);
     expect(mobileBackdrop!.declarations).toMatch(/z-index\s*:\s*var\(--rj-z-drawer-backdrop\)/);
-    expect(mobileBackdrop!.declarations).toMatch(/background\s*:\s*var\(--rj-color-surface-overlay\)/);
+    expect(mobileBackdrop!.declarations).toMatch(
+      /background\s*:\s*var\(--rj-color-surface-overlay\)/,
+    );
 
     for (const rule of exactSidebarRules) {
       expect(rule.declarations).not.toMatch(/background\s*:\s*transparent/i);
@@ -374,10 +377,7 @@ describe('Overlay Layering & Root Scroll-Lock Contract (UT-01-modal)', () => {
       },
       {
         name: 'identity.css mobile .rj-sidebar',
-        block: extractRuleBlock(
-          identityCss,
-          /\.rj-sidebar\s*\{\s*position:\s*fixed;[^}]*\}/,
-        ),
+        block: extractRuleBlock(identityCss, /\.rj-sidebar\s*\{\s*position:\s*fixed;[^}]*\}/),
         expectedToken: 'var(--rj-z-drawer)',
       },
       {
@@ -421,7 +421,10 @@ describe('Overlay Layering & Root Scroll-Lock Contract (UT-01-modal)', () => {
       identityCss,
       /\.rj-sidebar-backdrop\s*\{\s*display:\s*block;[^}]*\}/,
     );
-    const drawerPanel = extractRuleBlock(identityCss, /\.rj-sidebar\s*\{\s*position:\s*fixed;[^}]*\}/);
+    const drawerPanel = extractRuleBlock(
+      identityCss,
+      /\.rj-sidebar\s*\{\s*position:\s*fixed;[^}]*\}/,
+    );
     const modalBackdrop = extractRuleBlock(recruitmentCss, /\.rec-dialog-backdrop\s*\{[^}]*\}/);
     const modalPanel = extractRuleBlock(recruitmentCss, /\.rec-dialog\s*\{[^}]*\}/);
 
@@ -448,5 +451,33 @@ describe('Overlay Layering & Root Scroll-Lock Contract (UT-01-modal)', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('keeps dialog backdrop and dialog panel immediately visible (opacity: 1 at 0ms) on open', () => {
+    const componentsCss = readCss(path.join(SRC_ROOT, 'shared/styles/components.css'));
+    const dialogEnterKeyframe = extractRuleBlock(
+      componentsCss,
+      /@keyframes\s+rj-dialog-enter\s*\{[\s\S]*?\n\}/,
+    );
+    expect(dialogEnterKeyframe).not.toBe('');
+    expect(dialogEnterKeyframe).not.toMatch(/opacity\s*:\s*0\b/);
+
+    const dialogBackdropRule = extractRuleBlock(componentsCss, /\.rj-dialog-backdrop\s*\{[^}]*\}/);
+    expect(dialogBackdropRule).not.toBe('');
+    expect(dialogBackdropRule).not.toMatch(/rj-fade-in/);
+  });
+
+  it('sets pointer-events: none on html.rj-theme-transition::view-transition so clicks during reveal reach live DOM', () => {
+    const tokenRules = parseLeafCssRules(readCss(DESIGN_TOKENS_PATH));
+    const themeVtRule = tokenRules.find(
+      (rule) =>
+        rule.atContext.length === 0 &&
+        rule.selector
+          .split(',')
+          .map((part) => part.trim())
+          .includes('html.rj-theme-transition::view-transition'),
+    );
+    expect(themeVtRule).toBeDefined();
+    expect(themeVtRule!.declarations).toMatch(/(?:^|[;\s])pointer-events\s*:\s*none\s*;/);
   });
 });

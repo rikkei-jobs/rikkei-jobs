@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/auth';
+import { readFrontendSrcFile } from '../../../shared/styles/__tests__/cssRuleParser';
 import { resetMotionRegistry } from '../../../shared/utils/motion';
 import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 import { AuthProvider } from '../../identity/context/AuthContext';
@@ -215,7 +216,7 @@ describe('ApplicationDetailPage', () => {
         await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' }),
       ).toBeInTheDocument();
       expect(screen.getByText('an@rikkeijobs.test')).toBeInTheDocument();
-      expect(screen.getByText('92%')).toBeInTheDocument();
+      expect(screen.getByText('92% · Phù hợp cao')).toBeInTheDocument();
       expect(screen.getByText(/Đủ điều kiện đề nghị nhận việc/i)).toBeInTheDocument();
       expect(container.textContent).not.toMatch(/\b(INTERVIEW|SCREENING|SUBMITTED|PASS)\b/);
 
@@ -583,14 +584,22 @@ describe('ApplicationDetailPage', () => {
       target: { value: 'Thử lại chuyển phỏng vấn' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận chuyển trạng thái/i }));
-    const reloadBtn = await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
+    const reloadBtn = await within(dialog).findByRole('button', {
+      name: 'Tải lại dữ liệu mới nhất',
+    });
     fireEvent.click(reloadBtn);
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i }),
+      ).not.toBeInTheDocument();
       const alerts = screen.getAllByRole('alert');
-      expect(alerts.some((el) => /không còn bước chuyển trạng thái nào khả dụng/i.test(el.textContent ?? ''))).toBe(true);
+      expect(
+        alerts.some((el) =>
+          /không còn bước chuyển trạng thái nào khả dụng/i.test(el.textContent ?? ''),
+        ),
+      ).toBe(true);
       expect(document.activeElement).toHaveAttribute('role', 'alert');
     });
   });
@@ -631,7 +640,9 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(await dialogScope.findByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
     const backBtn = await dialogScope.findByRole('button', { name: 'Về danh sách' });
-    expect(dialogScope.getByLabelText(/Ghi chú chuyển trạng thái/i)).toHaveValue('Giữ nguyên ghi chú');
+    expect(dialogScope.getByLabelText(/Ghi chú chuyển trạng thái/i)).toHaveValue(
+      'Giữ nguyên ghi chú',
+    );
 
     fireEvent.click(dialogScope.getByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
     await waitFor(() => {
@@ -705,7 +716,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.click(dialogScope.getByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
     await waitFor(() => {
       expect(getSpy).toHaveBeenCalledTimes(3);
-      expect(dialogScope.queryByRole('button', { name: 'Tải lại dữ liệu mới nhất' })).not.toBeInTheDocument();
+      expect(
+        dialogScope.queryByRole('button', { name: 'Tải lại dữ liệu mới nhất' }),
+      ).not.toBeInTheDocument();
     });
     expect(dialogScope.getByLabelText(/Tên vòng phỏng vấn/i)).toHaveValue('Vòng 1 System');
 
@@ -761,7 +774,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Tạo vòng phỏng vấn/i }));
     await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng hộp thoại thêm vòng phỏng vấn' }));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Đóng hộp thoại thêm vòng phỏng vấn' }),
+    );
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(getSpy).toHaveBeenCalledTimes(2);
@@ -777,13 +792,17 @@ describe('ApplicationDetailPage', () => {
       target: { value: 'lead@company.vn' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: /Tạo vòng phỏng vấn/i }));
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' }),
+    );
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Thêm vòng phỏng vấn/i })).toBeDisabled();
       const alerts = screen.getAllByRole('alert');
-      expect(alerts.some((el) => /không còn cho phép thêm vòng phỏng vấn/i.test(el.textContent ?? ''))).toBe(true);
+      expect(
+        alerts.some((el) => /không còn cho phép thêm vòng phỏng vấn/i.test(el.textContent ?? '')),
+      ).toBe(true);
     });
   });
 
@@ -794,7 +813,9 @@ describe('ApplicationDetailPage', () => {
     });
     const freshDetail = makeDetail({
       status: 'INTERVIEW',
-      rounds: [{ ...sampleRound, result: 'PASS', score: 82.5, note: 'Phiên khác đã chấm', version: 1 }],
+      rounds: [
+        { ...sampleRound, result: 'PASS', score: 82.5, note: 'Phiên khác đã chấm', version: 1 },
+      ],
     });
     const savedRound: InterviewRoundResponse = {
       ...sampleRound,
@@ -928,7 +949,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.click(editBtn);
     dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu kết quả' }));
-    const reloadBtn = await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
+    const reloadBtn = await within(dialog).findByRole('button', {
+      name: 'Tải lại dữ liệu mới nhất',
+    });
     fireEvent.click(reloadBtn);
 
     expect(await within(dialog).findByRole('button', { name: 'Về danh sách' })).toBeInTheDocument();
@@ -975,11 +998,16 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy bỏ' }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Không thể tải chi tiết hồ sơ ứng tuyển' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Không thể tải chi tiết hồ sơ ứng tuyển',
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Về danh sách' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' }),
+    ).toBeInTheDocument();
   });
 
   it('StatusTransitionModal close after 409 moves focus to main heading when async refetch resolves to REJECTED', async () => {
@@ -1037,7 +1065,9 @@ describe('ApplicationDetailPage', () => {
 
     resolveRefresh(rejectedDetail);
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i }),
+      ).not.toBeInTheDocument();
       const heading = screen.getByRole('heading', { level: 1, name: 'Nguyễn Văn An' });
       expect(document.activeElement).not.toBe(document.body);
       expect(heading).toHaveFocus();
@@ -1289,7 +1319,9 @@ describe('ApplicationDetailPage', () => {
 
     // Clicking retry reloads cleanly without popping the 2nd modal back open
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -1831,7 +1863,9 @@ describe('ApplicationDetailPage', () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ứng viên 10' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ứng viên 10' }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Chuyển trạng thái đơn/i }));
     const transDialog = await screen.findByRole('dialog');
@@ -1851,7 +1885,9 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Sang hồ sơ 11' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ứng viên 11' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ứng viên 11' }),
+    ).toBeInTheDocument();
     expect(signalRefresh10?.aborted).toBe(true);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -1923,9 +1959,7 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(transScope.getByRole('button', { name: /Xác nhận chuyển trạng thái/i }));
 
-    expect(
-      await transScope.findByText('Vui lòng chọn trạng thái tiếp theo.'),
-    ).toBeInTheDocument();
+    expect(await transScope.findByText('Vui lòng chọn trạng thái tiếp theo.')).toBeInTheDocument();
     expect(transSpy).not.toHaveBeenCalled();
   });
 
@@ -2249,7 +2283,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.change(within(transDialog).getByLabelText(/Ghi chú chuyển trạng thái/i), {
       target: { value: 'Kiểm tra nền' },
     });
-    fireEvent.click(within(transDialog).getByRole('button', { name: /Xác nhận chuyển trạng thái/i }));
+    fireEvent.click(
+      within(transDialog).getByRole('button', { name: /Xác nhận chuyển trạng thái/i }),
+    );
     await within(transDialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
     fireEvent.click(within(transDialog).getByRole('button', { name: 'Hủy bỏ' }));
     await waitFor(() => {
@@ -2375,5 +2411,143 @@ describe('ApplicationDetailPage', () => {
       );
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('renders InterviewRoundsSection scheduledAt as two-line rec-date-cell and fallback Chưa lên lịch when null', async () => {
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(
+      makeDetail({
+        rounds: [
+          sampleRound,
+          {
+            ...sampleRound,
+            id: 92,
+            roundNo: 2,
+            name: 'Vòng 2 Văn hóa',
+            scheduledAt: null,
+            result: 'PENDING',
+            score: null,
+            note: null,
+          },
+        ],
+      }),
+    );
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Phỏng vấn kỹ thuật Java')).toBeInTheDocument();
+    const dateCells = container.querySelectorAll('.rec-dense-table .rec-date-cell');
+    expect(dateCells).toHaveLength(1);
+    expect(dateCells[0]?.textContent).toBe('16:00 26/11/2026');
+    expect(dateCells[0]?.firstElementChild).toHaveClass('rec-date-cell-time');
+    expect(dateCells[0]?.lastElementChild).toHaveClass('rec-date-cell-date');
+    expect(dateCells[0]?.querySelector('.rec-date-cell-time')).toHaveTextContent('16:00');
+    expect(dateCells[0]?.querySelector('.rec-date-cell-date')).toHaveTextContent('26/11/2026');
+    expect(screen.getByText('Chưa lên lịch')).toBeInTheDocument();
+
+    const roundsTable = container.querySelector('table.rec-rounds-table');
+    expect(roundsTable).toBeInTheDocument();
+    expect(roundsTable?.closest('.rec-process-grid')).toBeNull();
+    expect(container.querySelector('.rj-avatar')).toBeInTheDocument();
+  });
+
+  it('F10: renders TruncatedCellText tooltips on InterviewRoundsSection name, interviewerEmail, and note via hover and keyboard focus with Escape dismissal', async () => {
+    const longRoundName =
+      'Vòng phỏng vấn Chuyên sâu Kiến trúc Hệ thống Phân tán và Bảo mật Doanh nghiệp';
+    const longEmail =
+      'truong.nhom.kien.truc.he.thong.doanh.nghiep.rikkeisoft@enterprise-partner.vn';
+    const longNote =
+      'Ứng viên nắm vững mô hình phân tán, tối ưu truy vấn PostgreSQL và xử lý giao dịch phân tán trong môi trường tải cao.';
+
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(
+      makeDetail({
+        rounds: [
+          {
+            ...sampleRound,
+            id: 93,
+            name: longRoundName,
+            interviewerEmail: longEmail,
+            note: longNote,
+          },
+          {
+            ...sampleRound,
+            id: 94,
+            roundNo: 2,
+            name: 'Vòng 2 Văn hóa',
+            interviewerEmail: 'hr@rikkeisoft.vn',
+            note: null,
+          },
+        ],
+      }),
+    );
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const main = container.querySelector('main') as HTMLElement;
+    const roundNameCell = await within(main).findByText(longRoundName);
+    const emailCell = within(main).getByText(longEmail);
+    const noteCell = within(main).getByText(longNote);
+    const emptyNotePlaceholder = within(main).getByText('—');
+
+    expect(roundNameCell).toHaveAttribute('tabindex', '0');
+    expect(emailCell).toHaveAttribute('tabindex', '0');
+    expect(noteCell).toHaveAttribute('tabindex', '0');
+    expect(emptyNotePlaceholder).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Keyboard focus reveals tooltip outside <main> and Escape dismisses it
+    fireEvent.focus(roundNameCell);
+    const nameTooltip = await screen.findByRole('tooltip');
+    expect(nameTooltip).toHaveTextContent(longRoundName);
+    expect(main.contains(nameTooltip)).toBe(false);
+    expect(roundNameCell).toHaveAttribute('aria-describedby', nameTooltip.id);
+    fireEvent.keyDown(roundNameCell, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.blur(roundNameCell);
+
+    fireEvent.focus(emailCell);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longEmail);
+    fireEvent.keyDown(emailCell, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.blur(emailCell);
+
+    // Hover reveals note tooltip without focusing it, and window capture Escape dismisses it even if focus is elsewhere
+    fireEvent.mouseEnter(noteCell);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longNote);
+    const stopPropChild = document.createElement('button');
+    stopPropChild.type = 'button';
+    stopPropChild.addEventListener('keydown', (e) => e.stopPropagation());
+    document.body.appendChild(stopPropChild);
+    stopPropChild.focus();
+    fireEvent.keyDown(stopPropChild, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    stopPropChild.remove();
+    fireEvent.mouseLeave(noteCell);
+
+    // Re-hover still works cleanly and mouseLeave hides tooltip
+    fireEvent.mouseEnter(noteCell);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longNote);
+    fireEvent.mouseLeave(noteCell);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Defect #4: .rec-inspector-dl wraps rows and keeps normal emails from breaking mid-TLD while still wrapping unbroken 200-char values
+    const recruitmentCss = readFrontendSrcFile('features/recruitment/styles/recruitment.css');
+    expect(recruitmentCss).toMatch(
+      /\.rec-inspector-dl\s+\.rj-spec-row\s*\{[^}]*flex-wrap\s*:\s*wrap/,
+    );
+    expect(recruitmentCss).toMatch(
+      /\.rec-inspector-email\s*\{[^}]*overflow-wrap\s*:\s*break-word[^}]*word-break\s*:\s*normal/,
+    );
   });
 });
