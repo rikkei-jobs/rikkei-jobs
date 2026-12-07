@@ -3,6 +3,7 @@ package com.rikkei.jobs.company.controller;
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.company.dto.request.CreateCompanyRequest;
 import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
+import com.rikkei.jobs.company.dto.response.CompanyJobSummaryResponse;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
 import com.rikkei.jobs.company.service.CompanyService;
@@ -16,10 +17,12 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,6 +48,45 @@ public class StaffCompanyController {
 
     public StaffCompanyController(CompanyService companyService) {
         this.companyService = companyService;
+    }
+
+    @Operation(
+            summary = "Danh sách doanh nghiệp cho cán bộ chọn xem bảng tuyển dụng (UT-04)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", description = "Danh sách doanh nghiệp")
+    @ApiResponse(
+            responseCode = "401",
+            description = "Chưa xác thực: UNAUTHORIZED",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "Không có quyền cán bộ: FORBIDDEN",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping
+    public ResponseEntity<List<CompanyResponse>> listCompanies() {
+        return ResponseEntity.ok(companyService.listAllCompaniesForStaff());
+    }
+
+    @Operation(
+            summary = "Danh sách tin tuyển dụng (JD) của doanh nghiệp (UT-04)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", description = "Danh sách JD của doanh nghiệp")
+    @ApiResponse(
+            responseCode = "401",
+            description = "Chưa xác thực: UNAUTHORIZED",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "Không có quyền cán bộ: FORBIDDEN",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Doanh nghiệp không tồn tại: NOT_FOUND",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping("/{id}/jobs")
+    public ResponseEntity<List<CompanyJobSummaryResponse>> listCompanyJobs(
+            @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(companyService.listJobsByCompany(id, principal));
     }
 
     @Operation(

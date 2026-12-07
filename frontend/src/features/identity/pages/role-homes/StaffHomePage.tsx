@@ -42,19 +42,32 @@ export const StaffHomePage: React.FC = () => {
               toàn sàn.
             </p>
           </div>
-          <Link
-            to="/staff/applications"
-            className="rj-btn rj-btn-primary"
-            style={{
-              alignSelf: 'flex-start',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            <Icon name="file-check" size={16} />
-            <span>Theo dõi đơn ứng tuyển</span>
-          </Link>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link
+              to="/staff/applications"
+              className="rj-btn rj-btn-primary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="file-check" size={16} />
+              <span>Theo dõi đơn ứng tuyển</span>
+            </Link>
+            <Link
+              to="/staff/board"
+              className="rj-btn rj-btn-secondary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="briefcase" size={16} />
+              <span>Bảng Kanban (Chỉ xem)</span>
+            </Link>
+          </div>
         </div>
         <div className="rj-auth-card" style={{ maxWidth: '100%' }}>
           <h3 style={{ margin: '0 0 8px 0', fontSize: '1rem', fontWeight: 600 }}>

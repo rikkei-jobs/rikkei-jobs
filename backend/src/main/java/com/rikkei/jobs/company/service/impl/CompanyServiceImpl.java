@@ -7,12 +7,15 @@ import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.request.CreateCompanyRequest;
 import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
 import com.rikkei.jobs.company.dto.request.UpdateCompanyRequest;
+import com.rikkei.jobs.company.dto.response.CompanyJobSummaryResponse;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
 import com.rikkei.jobs.company.mapper.CompanyMapper;
 import com.rikkei.jobs.company.model.Company;
 import com.rikkei.jobs.company.model.CompanyStatus;
+import com.rikkei.jobs.company.model.Job;
 import com.rikkei.jobs.company.repository.CompanyRepository;
+import com.rikkei.jobs.company.repository.JobRepository;
 import com.rikkei.jobs.company.service.CompanyLogoValidator;
 import com.rikkei.jobs.company.service.CompanyLogoValidator.ValidatedLogo;
 import com.rikkei.jobs.company.service.CompanyService;
@@ -25,9 +28,11 @@ import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -42,6 +47,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class CompanyServiceImpl implements CompanyService {
 
     private final CompanyRepository companyRepository;
+    private final JobRepository jobRepository;
     private final CompanyMapper companyMapper;
     private final IdentityPublicService identityPublicService;
     private final CompanyLogoValidator logoValidator;
@@ -57,13 +63,43 @@ public class CompanyServiceImpl implements CompanyService {
             LogoStorage logoStorage,
             PlatformTransactionManager transactionManager,
             Clock clock) {
+        this(
+                companyRepository,
+                null,
+                companyMapper,
+                identityPublicService,
+                logoValidator,
+                logoStorage,
+                transactionManager,
+                clock);
+    }
+
+    @Autowired
+    public CompanyServiceImpl(
+            CompanyRepository companyRepository,
+            JobRepository jobRepository,
+            CompanyMapper companyMapper,
+            IdentityPublicService identityPublicService,
+            CompanyLogoValidator logoValidator,
+            LogoStorage logoStorage,
+            PlatformTransactionManager transactionManager,
+            Clock clock) {
         this.companyRepository = companyRepository;
+        this.jobRepository = jobRepository;
         this.companyMapper = companyMapper;
         this.identityPublicService = identityPublicService;
         this.logoValidator = logoValidator;
         this.logoStorage = logoStorage;
         this.writeTxTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CompanyResponse> listAllCompaniesForStaff() {
+        return companyRepository.findAllByOrderByNameAsc().stream()
+                .map(companyMapper::toResponse)
+                .toList();
     }
 
     @Override
@@ -168,6 +204,40 @@ public class CompanyServiceImpl implements CompanyService {
                         .findById(companyId)
                         .orElseThrow(() -> new ResourceNotFoundException(notFoundMessage));
         return companyMapper.toResponse(company);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CompanyJobSummaryResponse> listJobsByCompany(
+            Long companyId, UserPrincipal principal) {
+        String notFoundMessage = "Không tìm thấy doanh nghiệp";
+        OwnershipGuard.requireCompanyAccess(principal, companyId, notFoundMessage);
+        Company company =
+                companyRepository
+                        .findById(companyId)
+                        .orElseThrow(() -> new ResourceNotFoundException(notFoundMessage));
+        if (jobRepository == null) {
+            return List.of();
+        }
+        return jobRepository.findByCompanyIdOrderByIdDesc(companyId).stream()
+                .map(job -> toJobSummary(job, company.getName()))
+                .toList();
+    }
+
+    private static CompanyJobSummaryResponse toJobSummary(Job job, String companyName) {
+        String resolvedCompanyName =
+                companyName != null && !companyName.isBlank()
+                        ? companyName
+                        : (job.getCompanyName() != null ? job.getCompanyName() : "");
+        return new CompanyJobSummaryResponse(
+                job.getId(),
+                job.getCompanyId(),
+                resolvedCompanyName,
+                job.getTitle(),
+                job.getLocation(),
+                job.getSalaryRange(),
+                job.getStatus(),
+                job.getDeadline());
     }
 
     @Override

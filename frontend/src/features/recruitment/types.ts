@@ -221,3 +221,46 @@ export interface ProposeInterviewSlotsPayload {
 export interface PickInterviewSlotPayload {
   readonly slotId: number;
 }
+
+export interface BoardCardItem {
+  readonly applicationId: number;
+  readonly candidateUserId: number;
+  readonly candidateName: string;
+  readonly candidateEmail: string;
+  readonly matchScore: number;
+  readonly appliedAt: string;
+  readonly nextInterviewAt: string | null;
+}
+
+export interface BoardColumn {
+  readonly status: ApplicationStatus;
+  readonly count: number;
+  readonly items: readonly BoardCardItem[];
+}
+
+export interface JobBoardData {
+  readonly jobId: number;
+  readonly jobTitle: string;
+  readonly companyId: number;
+  readonly companyName: string;
+  readonly readOnly: boolean;
+  readonly columns: readonly BoardColumn[];
+}
+
+export interface CompanySummaryOption {
+  readonly id: number;
+  readonly name: string;
+  readonly taxCode: string;
+  readonly status: string;
+}
+
+export interface CompanyJobOption {
+  readonly id: number;
+  readonly companyId: number;
+  readonly companyName: string;
+  readonly title: string;
+  readonly location: string | null;
+  readonly salaryRange: string | null;
+  readonly status: string;
+  readonly deadline: string;
+}

@@ -2,6 +2,7 @@ package com.rikkei.jobs.company.controller;
 
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.company.dto.request.UpdateCompanyRequest;
+import com.rikkei.jobs.company.dto.response.CompanyJobSummaryResponse;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
 import com.rikkei.jobs.company.service.CompanyService;
 import com.rikkei.jobs.identity.UserPrincipal;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -165,6 +167,30 @@ public class CompanyProfileController {
                     @RequestPart("file")
                     MultipartFile file) {
         return ResponseEntity.ok(companyService.uploadMyLogo(principal.getCompanyId(), file));
+    }
+
+    @Operation(
+            summary = "Danh sách tin tuyển dụng (JD) thuộc công ty của HR hiện tại (UT-04)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", description = "Danh sách JD thuộc công ty")
+    @ApiResponse(
+            responseCode = "401",
+            description = "Chưa xác thực: UNAUTHORIZED",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "Không có quyền HR: FORBIDDEN",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Không tìm thấy doanh nghiệp: NOT_FOUND",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping("/me/jobs")
+    @PreAuthorize("hasRole('HR')")
+    public ResponseEntity<List<CompanyJobSummaryResponse>> listMyCompanyJobs(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(
+                companyService.listJobsByCompany(principal.getCompanyId(), principal));
     }
 
     @Operation(

@@ -34,11 +34,13 @@ export const CandidateInterviewsPage: React.FC = () => {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [pendingPick, setPendingPick] = useState<PendingSlotConfirmation | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const reloadInvitations = useCallback(async () => {
     try {
       const data = await getMyInterviews();
       setInvitations(data);
+      setNowMs(Date.now());
       setError(null);
     } catch (err: unknown) {
       setError(
@@ -184,7 +186,6 @@ export const CandidateInterviewsPage: React.FC = () => {
               const cancelledOrPast = inv.scheduleHistory.filter(
                 (item) => item.id !== inv.activeSchedule?.id,
               );
-              const nowMs = Date.now();
 
               return (
                 <article

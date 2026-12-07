@@ -288,10 +288,22 @@ public class RoutePolicyRegistry {
 
                     // 7. Staff & Company (literal /me and /me/logo BEFORE parameterized /{id})
                     RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/companies",
+                            true,
+                            "Staff lists all companies to open read-only Kanban boards (UT-04)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
                             HttpMethod.POST,
                             "/api/v1/staff/companies",
                             true,
                             "Staff creates a new company",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/companies/{id}/jobs",
+                            true,
+                            "Staff lists jobs of a company for read-only Kanban board (UT-04)",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.POST,
@@ -316,6 +328,12 @@ public class RoutePolicyRegistry {
                             "/api/v1/companies/me/logo",
                             false,
                             "HR uploads own company logo (methodScoped=false preserves 405 on GET)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/companies/me/jobs",
+                            true,
+                            "HR lists own company job descriptions for Kanban board (UT-04)",
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
@@ -443,7 +461,17 @@ public class RoutePolicyRegistry {
                             "/api/v1/rounds/{roundId}/reschedule",
                             true,
                             "HR cancels existing interview schedule/slots and proposes new slots (UT-06)",
-                            OwnershipGuard.ROLE_HR));
+                            OwnershipGuard.ROLE_HR),
+
+                    // 10. Recruitment Kanban Board (UT-04)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/board",
+                            true,
+                            "HR (company-scoped 404) & STAFF (read-only) inspect 6-column Kanban"
+                                    + " board for a job (UT-04)",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

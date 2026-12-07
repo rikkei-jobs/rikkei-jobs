@@ -21,6 +21,7 @@ import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -83,11 +84,8 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
             return Map.of();
         }
 
-        return userRepository.findAllById(userIds).stream()
-                .collect(
-                        Collectors.toMap(
-                                User::getId,
-                                u -> new UserSummaryDto(u.getId(), u.getFullName(), u.getEmail())));
+        return userRepository.findSummariesByIdIn(userIds).stream()
+                .collect(Collectors.toMap(UserSummaryDto::id, Function.identity()));
     }
 
     @Override

@@ -157,4 +157,12 @@ final class RecruitmentMapper {
                 record.getConfirmedAt(),
                 record.getCreatedAt());
     }
+
+    static int calculateDeterministicMatchScore(Long jobId, Long userId) {
+        if (jobId == null || userId == null) {
+            return 75;
+        }
+        long seed = Math.abs((jobId * 31L + userId * 17L) % 21L);
+        return (int) (75 + seed);
+    }
 }

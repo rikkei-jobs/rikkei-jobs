@@ -27,6 +27,7 @@ export { CandidateInterviewsPage } from './pages/CandidateInterviewsPage';
 export { CandidateOffersPage } from './pages/CandidateOffersPage';
 export { HrApplicationsPage } from './pages/HrApplicationsPage';
 export { HrInterviewCalendarPage } from './pages/HrInterviewCalendarPage';
+export { RecruitmentBoardPage } from './pages/RecruitmentBoardPage';
 export { StaffApplicationsPage } from './pages/StaffApplicationsPage';
 export { CandidateWorkExperienceSection } from './components/CandidateWorkExperienceSection';
 export * from './types';

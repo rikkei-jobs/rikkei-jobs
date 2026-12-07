@@ -77,6 +77,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'user-check',
     },
     {
+      id: 'hr-board',
+      label: 'Bảng Kanban',
+      path: '/hr/board',
+      icon: 'briefcase',
+    },
+    {
       id: 'hr-interviews',
       label: 'Lịch phỏng vấn',
       path: '/hr/interviews',
@@ -105,6 +111,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       label: 'Đơn ứng tuyển',
       path: '/staff/applications',
       icon: 'file-check',
+    },
+    {
+      id: 'staff-board',
+      label: 'Bảng Kanban',
+      path: '/staff/board',
+      icon: 'briefcase',
     },
     {
       id: 'staff-profiles',

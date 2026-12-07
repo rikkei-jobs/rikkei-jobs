@@ -113,6 +113,18 @@ export const HrHomePage: React.FC = () => {
               <Icon name="calendar" size={16} />
               <span>Lịch phỏng vấn</span>
             </Link>
+            <Link
+              to="/hr/board"
+              className="rj-btn rj-btn-secondary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Icon name="briefcase" size={16} />
+              <span>Bảng Kanban</span>
+            </Link>
           </div>
         </div>
       </div>

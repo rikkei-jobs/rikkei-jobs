@@ -97,10 +97,16 @@ export const StaffApplicationsPage: React.FC = () => {
               Chế độ chỉ xem dành cho Cán bộ vận hành theo dõi tiến trình tuyển dụng và Offer.
             </p>
           </div>
-          <Link to="/staff" className="rj-rec-btn rj-rec-btn-secondary">
-            <Icon name="arrow-left" size={16} />
-            <span>Trang chủ Staff</span>
-          </Link>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link to="/staff/board" className="rj-rec-btn rj-rec-btn-primary">
+              <Icon name="briefcase" size={16} />
+              <span>Bảng Kanban (Chỉ xem)</span>
+            </Link>
+            <Link to="/staff" className="rj-rec-btn rj-rec-btn-secondary">
+              <Icon name="arrow-left" size={16} />
+              <span>Trang chủ Staff</span>
+            </Link>
+          </div>
         </div>
 
         <section className="rj-rec-card" aria-label="Bộ lọc giám sát Staff">

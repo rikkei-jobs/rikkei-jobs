@@ -41,4 +41,33 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
             @Param("jobId") Long jobId,
             @Param("status") ApplicationStatus status,
             Pageable pageable);
+
+    @Query(
+            value =
+                    """
+                    SELECT a.id AS applicationId,
+                           a.user_id AS candidateUserId,
+                           a.status AS status,
+                           a.created_at AS appliedAt,
+                           COALESCE(
+                                   (SELECT MIN(sl.start_at)
+                                    FROM interview_rounds ir
+                                    JOIN interview_schedules isch ON isch.round_id = ir.id
+                                        AND isch.status = 'SCHEDULED'
+                                    JOIN interview_slots sl ON sl.id = isch.slot_id
+                                    WHERE ir.application_id = a.id
+                                      AND sl.start_at > CURRENT_TIMESTAMP),
+                                   (SELECT MIN(ir2.scheduled_at)
+                                    FROM interview_rounds ir2
+                                    WHERE ir2.application_id = a.id
+                                      AND ir2.scheduled_at > CURRENT_TIMESTAMP
+                                      AND ir2.result = 'PENDING')
+                           ) AS nextInterviewAt
+                    FROM applications a
+                    WHERE a.job_id = :jobId
+                      AND a.status IN ('SUBMITTED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED')
+                    ORDER BY a.status ASC, a.created_at DESC, a.id DESC
+                    """,
+            nativeQuery = true)
+    List<BoardApplicationProjection> findBoardRowsByJobId(@Param("jobId") Long jobId);
 }

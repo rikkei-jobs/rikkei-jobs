@@ -17,6 +17,8 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     @Query("SELECT j.id FROM Job j WHERE j.companyId = :companyId")
     List<Long> findIdsByCompanyId(@Param("companyId") Long companyId);
 
+    List<Job> findByCompanyIdOrderByIdDesc(Long companyId);
+
     @Query("SELECT MAX(j.updatedAt) FROM Job j")
     Optional<OffsetDateTime> findLatestUpdatedAt();
 }

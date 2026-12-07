@@ -50,6 +50,7 @@ import {
   CandidateOffersPage,
   HrApplicationsPage,
   HrInterviewCalendarPage,
+  RecruitmentBoardPage,
   StaffApplicationsPage,
 } from './features/recruitment';
 
@@ -398,6 +399,14 @@ export const AppRoutes: React.FC = () => {
         }
       />
       <Route
+        path={PROTECTED_ROUTE_POLICIES.hrBoard.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrBoard.allowedRoles}>
+            <RecruitmentBoardPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.path}
         element={
           <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrApplicationDetail.allowedRoles}>
@@ -426,6 +435,14 @@ export const AppRoutes: React.FC = () => {
         element={
           <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplications.allowedRoles}>
             <StaffApplicationsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path={PROTECTED_ROUTE_POLICIES.staffBoard.path}
+        element={
+          <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffBoard.allowedRoles}>
+            <RecruitmentBoardPage />
           </RequireRole>
         }
       />

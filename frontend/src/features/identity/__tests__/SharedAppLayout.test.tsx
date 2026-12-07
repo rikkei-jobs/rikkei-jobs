@@ -116,6 +116,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Công ty', path: '/hr/company', disabled: false },
         { label: 'JD', path: undefined, disabled: true },
         { label: 'Tuyển dụng', path: '/hr/recruitment', disabled: false },
+        { label: 'Bảng Kanban', path: '/hr/board', disabled: false },
         { label: 'Lịch phỏng vấn', path: '/hr/interviews', disabled: false },
         { label: 'Thực tập sinh', path: undefined, disabled: true },
       ]);
@@ -128,6 +129,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         getRoleMenuItems('STAFF').map((i) => ({ label: i.label, disabled: Boolean(i.disabled) })),
       ).toEqual([
         { label: 'Đơn ứng tuyển', disabled: false },
+        { label: 'Bảng Kanban', disabled: false },
         { label: 'Duyệt hồ sơ', disabled: true },
         { label: 'Duyệt JD', disabled: true },
         { label: 'Doanh nghiệp', disabled: true },

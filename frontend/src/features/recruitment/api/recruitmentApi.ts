@@ -2,7 +2,10 @@ import { request } from '../../../shared/api/httpClient';
 import type {
   ApplicationProcessDetail,
   ApplicationStatus,
+  BoardCardItem,
   CandidateInterviewInvitation,
+  CompanyJobOption,
+  CompanySummaryOption,
   CreateInterviewRoundPayload,
   CreateOfferPayload,
   DeclineOfferPayload,
@@ -11,6 +14,7 @@ import type {
   InterviewRound,
   InterviewSchedule,
   InterviewSlot,
+  JobBoardData,
   OfferInfo,
   PickInterviewSlotPayload,
   ProposeInterviewSlotsPayload,
@@ -207,3 +211,28 @@ export async function pickInterviewSlot(
     body: JSON.stringify(payload),
   });
 }
+
+export async function getJobBoard(jobId: number, signal?: AbortSignal): Promise<JobBoardData> {
+  return request<JobBoardData>(`/api/v1/jobs/${jobId}/board`, { signal });
+}
+
+export async function getMyCompanyJobs(signal?: AbortSignal): Promise<readonly CompanyJobOption[]> {
+  return request<readonly CompanyJobOption[]>('/api/v1/companies/me/jobs', { signal });
+}
+
+export async function getStaffCompanies(
+  signal?: AbortSignal,
+): Promise<readonly CompanySummaryOption[]> {
+  return request<readonly CompanySummaryOption[]>('/api/v1/staff/companies', { signal });
+}
+
+export async function getStaffCompanyJobs(
+  companyId: number,
+  signal?: AbortSignal,
+): Promise<readonly CompanyJobOption[]> {
+  return request<readonly CompanyJobOption[]>(`/api/v1/staff/companies/${companyId}/jobs`, {
+    signal,
+  });
+}
+
+export type { BoardCardItem };

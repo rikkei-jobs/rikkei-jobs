@@ -109,17 +109,17 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17 and V19 migrations in flyway_schema_history")
+                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19 and V21 migrations in flyway_schema_history")
         void testProdProfileAppliesOnlyV1Schema() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    10,
+                    11,
                     migrationCount,
                     "Prod environment must only execute schema migrations V1, V3, V5, V7, V9, V11,"
-                            + " V13, V15, V17 and V19, count must be 10");
+                            + " V13, V15, V17, V19 and V21, count must be 11");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -278,16 +278,16 @@ public class ProfileSeparationIntegrationTest {
         }
 
         @Test
-        @DisplayName("Dev profile must apply V1 through V20 in flyway_schema_history")
+        @DisplayName("Dev profile must apply V1 through V22 in flyway_schema_history")
         void testDevProfileAppliesV1AndV2() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    19,
+                    21,
                     migrationCount,
-                    "Dev environment must execute all 19 configured migrations through V20");
+                    "Dev environment must execute all 21 configured migrations through V22");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -376,7 +376,7 @@ public class ProfileSeparationIntegrationTest {
                     Boolean.TRUE.equals(hasV14),
                     "V14 dev seed migration must be applied in dev profile");
 
-            for (String version : new String[] {"15", "17", "18", "19", "20"}) {
+            for (String version : new String[] {"15", "17", "18", "19", "20", "21", "22"}) {
                 Boolean migrationApplied =
                         jdbcTemplate.queryForObject(
                                 "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = ?)",

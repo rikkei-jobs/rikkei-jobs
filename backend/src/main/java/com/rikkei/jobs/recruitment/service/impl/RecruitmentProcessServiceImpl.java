@@ -356,7 +356,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                 app.getCvSnapshotUrl(),
                 app.getCoverLetter(),
                 app.getStatus(),
-                calculateDeterministicMatchScore(app.getJobId(), app.getUserId()),
+                RecruitmentMapper.calculateDeterministicMatchScore(app.getJobId(), app.getUserId()),
                 app.getStatus().canWithdraw(),
                 canSendOffer,
                 allowedTransitions,
@@ -424,7 +424,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                                     user != null ? user.email() : "",
                                     app.getStatus(),
                                     roundCounts.getOrDefault(app.getId(), 0),
-                                    calculateDeterministicMatchScore(
+                                    RecruitmentMapper.calculateDeterministicMatchScore(
                                             app.getJobId(), app.getUserId()),
                                     offeredAppIds.contains(app.getId()),
                                     app.getCreatedAt(),
@@ -446,10 +446,5 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
             }
         }
         return job.companyName() != null ? job.companyName() : "";
-    }
-
-    private static int calculateDeterministicMatchScore(Long jobId, Long userId) {
-        long seed = Math.abs((jobId * 31L + userId * 17L) % 21L);
-        return (int) (75 + seed);
     }
 }

@@ -92,10 +92,16 @@ export const HrApplicationsPage: React.FC = () => {
               Theo dõi hồ sơ ứng tuyển, cập nhật vòng phỏng vấn, gửi Offer và xác nhận nhận việc.
             </p>
           </div>
-          <Link to="/hr" className="rj-rec-btn rj-rec-btn-secondary">
-            <Icon name="arrow-left" size={16} />
-            <span>Trang chủ HR</span>
-          </Link>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link to="/hr/board" className="rj-rec-btn rj-rec-btn-primary">
+              <Icon name="briefcase" size={16} />
+              <span>Bảng Kanban (UT-04)</span>
+            </Link>
+            <Link to="/hr" className="rj-rec-btn rj-rec-btn-secondary">
+              <Icon name="arrow-left" size={16} />
+              <span>Trang chủ HR</span>
+            </Link>
+          </div>
         </div>
 
         <section className="rj-rec-card" aria-label="Bộ lọc đơn ứng tuyển">
