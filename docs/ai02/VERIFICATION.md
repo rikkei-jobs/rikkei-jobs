@@ -163,7 +163,7 @@ node e2e/run-all.mjs
 
 ```text
 32/32 suites, Total Cases: 371, Total Asserts: 2592
-✅ ALL E2E TEST SUITES PASSED CLEANLY!
+ALL E2E TEST SUITES PASSED CLEANLY!
 ```
 
 (`test_openapi_docs.test.mjs` runs against the live stack with 83 paths / 97 operations.)

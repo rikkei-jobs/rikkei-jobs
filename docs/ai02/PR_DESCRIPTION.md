@@ -130,4 +130,4 @@ All four carry `@PreAuthorize("hasRole('CANDIDATE')")` and sit in `RoutePolicyRe
 - `ai.mock.cv-draft` lives in `application.yml`; the default is safe (no PII) and is what the mock
   acceptance path exercises.
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+<!-- The pull request body adds the standard "Generated with Claude Code" footer when posted. -->
