@@ -122,8 +122,11 @@ All four carry `@PreAuthorize("hasRole('CANDIDATE')")` and sit in `RoutePolicyRe
 
 ## Notes for merge
 
-- Branch cut from `develop` after HS-04 (`cfb4cad`). `V39` / `V40` are new; if another branch merges
-  a migration first, renumber to the next free odd/even pair.
+- **Merge order matters.** This branch is stacked on HS-04 (`cfb4cad`, PR #36) and the HS-05
+  visibility work (PR #32), neither of which is in `develop` yet — merge those first, or merge this
+  branch after them. `V39` / `V40` are the next free pair after their `V35`/`V36`; if any other
+  branch lands a migration first, renumber to the next free odd/even pair and re-run the baseline
+  tests.
 - Module boundaries: `ai_drafts` is ai-owned; all candidate reads/writes go through
   `CandidateCvAiService`; the JD lookup uses the existing `JobQueryService` contract. No cross-module
   FK/JOIN.
