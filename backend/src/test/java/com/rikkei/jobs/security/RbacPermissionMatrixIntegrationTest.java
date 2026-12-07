@@ -1578,4 +1578,26 @@ class RbacPermissionMatrixIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
+
+    @Test
+    @DisplayName(
+            "Round A2 /api/v1/public/jobs* allows anonymous callers and all 5 authenticated roles (200 OK)")
+    void shouldAllowAnonymousAndAllFiveRolesOnPublicJobEndpoints() throws Exception {
+        for (String publicPath :
+                new String[] {
+                    "/api/v1/public/jobs", "/api/v1/public/jobs/facets", "/api/v1/public/jobs/1"
+                }) {
+            mockMvc.perform(get(publicPath)).andExpect(status().isOk());
+            for (String email :
+                    new String[] {
+                        "candidate1@rikkeijobs.test",
+                        "hr2@rikkeijobs.test",
+                        "mentor1@rikkeijobs.test",
+                        "staff1@rikkeijobs.test",
+                        "admin1@rikkeijobs.test"
+                    }) {
+                mockMvc.perform(get(publicPath).with(asEmail(email))).andExpect(status().isOk());
+            }
+        }
+    }
 }

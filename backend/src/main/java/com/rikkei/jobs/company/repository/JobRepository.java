@@ -3,18 +3,20 @@ package com.rikkei.jobs.company.repository;
 import com.rikkei.jobs.company.dto.JobApplicationInfoDto;
 import com.rikkei.jobs.company.model.Job;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface JobRepository extends JpaRepository<Job, Long> {
+public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificationExecutor<Job> {
 
     List<Job> findByStatusAndDeadlineAfter(String status, OffsetDateTime now);
 
@@ -31,4 +33,79 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                     + "j.id, j.title, j.companyId, j.companyName, j.status, j.deadline) "
                     + "FROM Job j WHERE j.id IN :jobIds")
     List<JobApplicationInfoDto> findApplicationInfoByIds(@Param("jobIds") Set<Long> jobIds);
+
+    @Query(
+            "SELECT j FROM Job j "
+                    + "WHERE j.id = :jobId "
+                    + "AND j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED))")
+    Optional<Job> findOpenPublicJobById(
+            @Param("jobId") Long jobId, @Param("now") OffsetDateTime now);
+
+    @Query(
+            "SELECT COUNT(j) FROM Job j "
+                    + "WHERE j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED))")
+    long countOpenPublicJobs(@Param("now") OffsetDateTime now);
+
+    @Query(
+            "SELECT COUNT(j) FROM Job j "
+                    + "WHERE j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND j.deadline <= :soonCutoff "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED))")
+    long countClosingSoonPublicJobs(
+            @Param("now") OffsetDateTime now, @Param("soonCutoff") OffsetDateTime soonCutoff);
+
+    @Query(
+            "SELECT TRIM(j.location), COUNT(j) FROM Job j "
+                    + "WHERE j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND j.location IS NOT NULL AND TRIM(j.location) <> '' "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED)) "
+                    + "GROUP BY TRIM(j.location) "
+                    + "ORDER BY COUNT(j) DESC, TRIM(j.location) ASC")
+    List<Object[]> findPublicLocationFacets(@Param("now") OffsetDateTime now);
+
+    @Query(
+            "SELECT js.skillCode, COUNT(DISTINCT j.id) FROM JobSkill js, Job j "
+                    + "WHERE js.jobId = j.id "
+                    + "AND j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED)) "
+                    + "GROUP BY js.skillCode "
+                    + "ORDER BY COUNT(DISTINCT j.id) DESC, js.skillCode ASC")
+    List<Object[]> findPublicSkillFacets(@Param("now") OffsetDateTime now);
+
+    @Query(
+            "SELECT j FROM Job j "
+                    + "WHERE j.id <> :jobId "
+                    + "AND j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED)) "
+                    + "AND ((:hasLocation = true AND j.location IS NOT NULL AND LOWER(TRIM(j.location)) = LOWER(:location)) "
+                    + "OR (:hasSkills = true AND EXISTS (SELECT 1 FROM JobSkill js WHERE js.jobId = j.id AND js.skillCode IN :skillCodes))) "
+                    + "ORDER BY j.createdAt DESC, j.id DESC")
+    List<Job> findRelatedPublicJobs(
+            @Param("jobId") Long jobId,
+            @Param("now") OffsetDateTime now,
+            @Param("hasLocation") boolean hasLocation,
+            @Param("location") String location,
+            @Param("hasSkills") boolean hasSkills,
+            @Param("skillCodes") Collection<String> skillCodes,
+            Pageable pageable);
 }
