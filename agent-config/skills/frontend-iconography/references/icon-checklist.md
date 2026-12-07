@@ -45,8 +45,8 @@ Use this 10-step mechanical verification checklist before adding any icon to the
 
 ## 9. TypeScript Type Safety
 
-- [ ] Icon key registered in `IconName` string literal union type in `Icon.types.ts`.
-- [ ] SVG path dictionary registered in `iconRegistry.ts`.
+- [ ] Icon key registered in `IconName` string literal union type in `frontend/src/shared/components/Icon.tsx`.
+- [ ] SVG path dictionary registered in `iconPaths` inside `frontend/src/shared/components/Icon.tsx`.
 
 ## 10. Accessibility Compliance
 
