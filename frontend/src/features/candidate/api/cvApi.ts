@@ -1,6 +1,9 @@
 import { ApiError } from '../../../shared/api/auth';
 import { request, requestBlob, type BlobResponse } from '../../../shared/api/httpClient';
 import type {
+  AiDraft,
+  AiDraftHistory,
+  CreateAiDraftPayload,
   CreateCvPayload,
   Cv,
   CvContent,
@@ -10,6 +13,7 @@ import type {
 } from './cvTypes';
 
 const CVS = '/api/v1/cvs';
+const AI_DRAFTS = '/api/v1/ai-drafts';
 
 export const fetchMyCvs = (signal?: AbortSignal): Promise<Cv[]> =>
   request<Cv[]>(CVS, { method: 'GET', signal });
@@ -41,6 +45,35 @@ export const fetchCvPreview = (id: number, signal?: AbortSignal): Promise<CvCont
 export const downloadCvPdf = (id: number, signal?: AbortSignal): Promise<BlobResponse> =>
   requestBlob(`${CVS}/${id}/pdf`, { method: 'GET', signal });
 
+/** AI-02: generates one draft; the CV is untouched until the draft is accepted. */
+export const createAiDraft = (
+  cvId: number,
+  payload: CreateAiDraftPayload,
+  signal?: AbortSignal,
+): Promise<AiDraft> =>
+  request<AiDraft>(`${CVS}/${cvId}/ai-write`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+export const fetchAiDrafts = (
+  cvId: number,
+  page = 1,
+  size = 20,
+  signal?: AbortSignal,
+): Promise<AiDraftHistory> =>
+  request<AiDraftHistory>(`${CVS}/${cvId}/ai-drafts?page=${page}&size=${size}`, {
+    method: 'GET',
+    signal,
+  });
+
+export const acceptAiDraft = (draftId: number, signal?: AbortSignal): Promise<AiDraft> =>
+  request<AiDraft>(`${AI_DRAFTS}/${draftId}/accept`, { method: 'POST', signal });
+
+export const discardAiDraft = (draftId: number, signal?: AbortSignal): Promise<AiDraft> =>
+  request<AiDraft>(`${AI_DRAFTS}/${draftId}/discard`, { method: 'POST', signal });
+
 export const fetchPublicProfile = (token: string, signal?: AbortSignal): Promise<PublicProfile> =>
   request<PublicProfile>(`/api/v1/public/profiles/${encodeURIComponent(token)}`, {
     method: 'GET',
@@ -55,6 +88,14 @@ export function mapCvError(err: unknown): string {
         return 'Mỗi ứng viên chỉ được tạo tối đa 5 CV. Hãy xoá một CV trước khi tạo CV mới.';
       case 'MUST_CHANGE_PASSWORD':
         return 'Bạn cần đổi mật khẩu trước khi tiếp tục.';
+      case 'AI_DISABLED':
+        return 'AI đang tạm tắt nên chưa viết được bản nháp. Vui lòng thử lại sau.';
+      case 'AI_EMPTY_DRAFT':
+        return 'AI chưa trả về nội dung. Hãy thử viết lại.';
+      case 'AI_DRAFT_ALREADY_RESOLVED':
+        return 'Bản nháp này đã được dùng hoặc đã bỏ. Hãy viết lại bản mới.';
+      case 'RATE_LIMITED':
+        return 'Bạn đã đạt hạn mức AI trong ngày. Vui lòng thử lại ngày mai.';
       default:
         break;
     }
@@ -67,6 +108,8 @@ export function mapCvError(err: unknown): string {
         return 'Bạn không có quyền thực hiện thao tác này.';
       case 404:
         return 'Không tìm thấy CV yêu cầu.';
+      case 429:
+        return 'Bạn đã đạt hạn mức AI trong ngày. Vui lòng thử lại ngày mai.';
       default:
         break;
     }
@@ -87,6 +130,10 @@ export const cvApi = {
   fetchCvCatalog,
   fetchCvPreview,
   downloadCvPdf,
+  createAiDraft,
+  fetchAiDrafts,
+  acceptAiDraft,
+  discardAiDraft,
   fetchPublicProfile,
   mapCvError,
 };

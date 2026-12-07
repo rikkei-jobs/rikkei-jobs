@@ -221,4 +221,52 @@ describe('MyCvsPage (HS-04)', () => {
       await screen.findByText(/Mỗi ứng viên chỉ được tạo tối đa 5 CV/),
     ).toBeInTheDocument();
   });
+
+  it('opens the AI compare dialog from the SUMMARY card and requests an AI draft', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/v1/cvs/1/ai-write') && method === 'POST') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              id: 7,
+              cvId: 1,
+              section: 'SUMMARY',
+              projectId: null,
+              targetJobId: null,
+              output: 'Lập trình viên Backend với nền tảng Java, Spring Boot và Kubernetes.',
+              warnings: [{ kind: 'UNSUPPORTED_CLAIM', value: 'Kubernetes' }],
+              status: 'DRAFT',
+              createdAt: '2026-12-07T09:00:00Z',
+              currentText: 'Sinh viên kỹ sư phần mềm.',
+            },
+            201,
+          ),
+        );
+      }
+      if (url.includes('/api/v1/cvs/1/ai-drafts')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 5, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse(CATALOG));
+      }
+      return Promise.resolve(jsonResponse(CVS));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /AI viết giúp/i }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByText('Kubernetes', { selector: 'mark' })).toBeInTheDocument();
+    const writeCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input).endsWith('/api/v1/cvs/1/ai-write') && init?.method === 'POST',
+    );
+    expect(writeCall).toBeTruthy();
+    expect(JSON.parse(String(writeCall?.[1]?.body))).toMatchObject({ section: 'SUMMARY' });
+  });
 });

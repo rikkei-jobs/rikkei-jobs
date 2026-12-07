@@ -736,6 +736,33 @@ public class RoutePolicyRegistry {
                             "/api/v1/cvs/{id}/pdf",
                             true,
                             "HS-04: candidate downloads own CV PDF with QR (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+
+                    // 12. AI-02 AI CV drafts (owner-scoped; draft rows live in ai_drafts, the CV
+                    // write happens only through the candidate module on accept)
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/cvs/{id}/ai-write",
+                            true,
+                            "AI-02: candidate generates an AI draft for own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/ai-drafts",
+                            true,
+                            "AI-02: candidate lists AI draft history of own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/ai-drafts/{id}/accept",
+                            true,
+                            "AI-02: candidate applies an own AI draft into the CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/ai-drafts/{id}/discard",
+                            true,
+                            "AI-02: candidate discards an own AI draft; CV stays unchanged",
                             OwnershipGuard.ROLE_CANDIDATE));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

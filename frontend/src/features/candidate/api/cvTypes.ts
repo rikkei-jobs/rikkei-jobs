@@ -100,3 +100,41 @@ export interface PublicProfile {
   readonly verifiedSkills: readonly PublicVerifiedSkill[];
   readonly internships: readonly PublicInternship[];
 }
+
+/** AI-02 draft contracts mirroring the backend records. */
+
+export type AiDraftSectionName = 'SUMMARY' | 'PROJECT';
+
+export type AiDraftStatusName = 'DRAFT' | 'ACCEPTED' | 'DISCARDED';
+
+export interface AiDraftWarning {
+  readonly kind: 'UNSUPPORTED_CLAIM' | 'NUMERIC_CLAIM' | string;
+  readonly value: string;
+}
+
+export interface AiDraft {
+  readonly id: number;
+  readonly cvId: number;
+  readonly section: AiDraftSectionName;
+  readonly projectId: number | null;
+  readonly targetJobId: number | null;
+  readonly output: string;
+  readonly warnings: readonly AiDraftWarning[];
+  readonly status: AiDraftStatusName;
+  readonly createdAt: string;
+  readonly currentText: string | null;
+}
+
+export interface AiDraftHistory {
+  readonly items: readonly AiDraft[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
+export interface CreateAiDraftPayload {
+  readonly section: AiDraftSectionName;
+  readonly projectId?: number | null;
+  readonly jobId?: number | null;
+}

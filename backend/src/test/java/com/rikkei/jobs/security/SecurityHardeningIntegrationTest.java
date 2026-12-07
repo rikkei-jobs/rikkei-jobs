@@ -355,9 +355,10 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    18,
+                    19,
                     migrationCount,
-                    "Only schema migrations V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35 and V37 must be applied");
+                    "Only schema migrations V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21,"
+                            + " V23, V25, V27, V31, V33, V35, V37 and V39 must be applied");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -407,7 +408,7 @@ public class SecurityHardeningIntegrationTest {
 
         @Test
         @DisplayName(
-                "Default profile strictly isolates seed data (0 users, only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35 and V37 migrations)")
+                "Default profile strictly isolates seed data (0 users, only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V37 and V39 migrations)")
         void testDefaultProfileDatabaseState() {
             assertEquals(0L, userRepository.count(), "Default profile must have 0 users");
 
@@ -416,9 +417,11 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    18,
+                    19,
                     totalMigrations,
-                    "Default profile must have exactly 18 schema migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V37)");
+                    "Default profile must have exactly 19 schema migrations (V1, V3, V5, V7, V9,"
+                            + " V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V37,"
+                            + " V39)");
 
             Integer v2Count =
                     jdbcTemplate.queryForObject(

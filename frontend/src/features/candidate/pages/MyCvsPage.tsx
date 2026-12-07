@@ -10,6 +10,7 @@ import {
   updateCvSections,
 } from '../api/cvApi';
 import type {
+  AiDraft,
   Cv,
   CvContent,
   CvContentItem,
@@ -17,6 +18,7 @@ import type {
   CvSectionName,
   CvSectionSelection,
 } from '../api/cvTypes';
+import { AiDraftDialog } from '../components/cv/AiDraftDialog';
 import '../cv.css';
 
 type LoadState =
@@ -27,6 +29,23 @@ type LoadState =
 interface DraftSection extends CvSectionSelection {
   readonly label: string;
 }
+
+/** Which AI compare dialog is open: the SUMMARY card or one project row. */
+type AiDialogTarget =
+  | {
+      readonly section: 'SUMMARY';
+      readonly projectId: null;
+      readonly projectName: null;
+      readonly currentText: string | null;
+      readonly trigger: HTMLElement | null;
+    }
+  | {
+      readonly section: 'PROJECT';
+      readonly projectId: number;
+      readonly projectName: string;
+      readonly currentText: string | null;
+      readonly trigger: HTMLElement | null;
+    };
 
 const MAX_CVS = 5;
 
@@ -116,6 +135,7 @@ export const MyCvsPage: React.FC = () => {
   const [newName, setNewName] = useState('');
   const [newPosition, setNewPosition] = useState('');
   const [pendingDelete, setPendingDelete] = useState<number | null>(null);
+  const [aiTarget, setAiTarget] = useState<AiDialogTarget | null>(null);
   const catalogAbort = useRef<AbortController | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<readonly Cv[]> => {
@@ -341,6 +361,50 @@ export const MyCvsPage: React.FC = () => {
     item.id !== null &&
     (draftSection.itemIds.length === 0 || draftSection.itemIds.includes(item.id));
 
+  const openAiSummary = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!selectedCv) {
+      return;
+    }
+    setAiTarget({
+      section: 'SUMMARY',
+      projectId: null,
+      projectName: null,
+      currentText: catalog?.summary ?? null,
+      trigger: event.currentTarget,
+    });
+  };
+
+  const openAiProject = (item: CvContentItem, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!selectedCv || item.id === null) {
+      return;
+    }
+    setAiTarget({
+      section: 'PROJECT',
+      projectId: item.id,
+      projectName: item.title ?? 'Dự án',
+      currentText: item.description ?? null,
+      trigger: event.currentTarget,
+    });
+  };
+
+  const handleAiAccepted = (draft: AiDraft) => {
+    setAiTarget(null);
+    if (!selectedCv) {
+      return;
+    }
+    const cvId = selectedCv.id;
+    setNotice(
+      draft.section === 'SUMMARY'
+        ? 'Đã áp dụng bản AI vào mục Giới thiệu của CV.'
+        : 'Đã áp dụng bản AI vào mô tả dự án của CV.',
+    );
+    void fetchCvCatalog(cvId)
+      .then((content) => setCatalogState({ cvId, content }))
+      .catch(() => {
+        // The notice above still stands; the preview refreshes on the next open.
+      });
+  };
+
   if (state.kind === 'loading') {
     return (
       <section className="hs04-page" aria-busy="true">
@@ -564,6 +628,16 @@ export const MyCvsPage: React.FC = () => {
                               <span>{section.label}</span>
                             </label>
                             <span className="hs04-section-controls">
+                              {section.section === 'SUMMARY' ? (
+                                <button
+                                  type="button"
+                                  className="hs04-ai-trigger"
+                                  onClick={openAiSummary}
+                                >
+                                  <Icon name="sparkles" size={14} aria-hidden />
+                                  AI viết giúp
+                                </button>
+                              ) : null}
                               <button
                                 type="button"
                                 className="hs04-icon-btn"
@@ -595,7 +669,7 @@ export const MyCvsPage: React.FC = () => {
                                         .join(' · ')
                                     : item.period;
                                 return (
-                                  <li key={key}>
+                                  <li key={key} className="hs04-item-row">
                                     <label className="hs04-item">
                                       <input
                                         type="checkbox"
@@ -615,6 +689,17 @@ export const MyCvsPage: React.FC = () => {
                                         <span className="hs04-tag hs04-tag-self">Tự khai</span>
                                       ) : null}
                                     </label>
+                                    {section.section === 'PROJECTS' && item.id !== null ? (
+                                      <button
+                                        type="button"
+                                        className="hs04-ai-trigger hs04-ai-trigger-item"
+                                        onClick={(event) => openAiProject(item, event)}
+                                        aria-label={`AI viết giúp mô tả dự án ${item.title ?? ''}`}
+                                      >
+                                        <Icon name="sparkles" size={12} aria-hidden />
+                                        AI viết giúp
+                                      </button>
+                                    ) : null}
                                   </li>
                                 );
                               })}
@@ -711,6 +796,19 @@ export const MyCvsPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {aiTarget && selectedCv ? (
+        <AiDraftDialog
+          cvId={selectedCv.id}
+          section={aiTarget.section}
+          projectId={aiTarget.projectId}
+          projectName={aiTarget.projectName}
+          currentText={aiTarget.currentText}
+          triggerElement={aiTarget.trigger}
+          onClose={() => setAiTarget(null)}
+          onAccepted={handleAiAccepted}
+        />
+      ) : null}
     </section>
   );
 };
