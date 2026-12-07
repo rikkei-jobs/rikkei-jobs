@@ -460,8 +460,10 @@ class OpenApiCoverageIntegrationTest {
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            assertEquals(52, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(56, operationCount, "Default /api/api-docs operation count mismatch");
+            // 52 paths / 56 operations before HS-02/HS-03; those add 15 paths (profile 6,
+            // files 2, portfolio 7) and 22 operations (11 + 2 + 9).
+            assertEquals(67, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(78, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;
