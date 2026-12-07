@@ -548,7 +548,15 @@ class AiGovernanceIntegrationTest {
     void openApiContainsNewAdminContracts() throws Exception {
         mvc.perform(get("/api/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths.length()").value(65))
+                .andExpect(jsonPath("$.paths.length()").value(67))
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/api/v1/profiles/me/portfolio/{id}/media/order'].put.responses['400']")
+                                .exists())
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/api/v1/profiles/me/portfolio/{id}/media/{mediaId}'].delete.responses['204']")
+                                .exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/ai-config'].get").exists())
                 .andExpect(
                         jsonPath("$.paths['/api/v1/admin/ai-config'].put.responses['409']")

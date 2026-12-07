@@ -16,6 +16,7 @@ import com.rikkei.jobs.common.security.OwnershipGuard;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -217,6 +218,58 @@ public class PortfolioService {
         return toResponse(projectRepository.save(project));
     }
 
+    /**
+     * Removes one owned image and its uploaded bytes, including images on verified IOC projects.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteImage(Long userId, Long projectId, Long mediaId) {
+        PortfolioProject project = requireOwned(userId, projectId);
+        PortfolioMedia image =
+                project.getMedia().stream()
+                        .filter(
+                                media ->
+                                        media.getType() == PortfolioMediaType.IMAGE
+                                                && media.getId().equals(mediaId))
+                        .findFirst()
+                        .orElseThrow(
+                                () -> new ResourceNotFoundException("Không tìm thấy ảnh yêu cầu"));
+        project.getMedia().remove(image);
+        List<PortfolioMedia> remaining =
+                project.getMedia().stream()
+                        .filter(media -> media.getType() == PortfolioMediaType.IMAGE)
+                        .sorted(Comparator.comparingInt(PortfolioMedia::getSortOrder))
+                        .toList();
+        for (int index = 0; index < remaining.size(); index++) {
+            remaining.get(index).setSortOrder(index);
+        }
+        project.touch(OffsetDateTime.now(clock));
+        projectRepository.save(project);
+        Long fileId = parseFileId(image.getUrl());
+        if (fileId != null) fileService.deleteOwned(userId, List.of(fileId));
+    }
+
+    /** Requires a complete permutation of this project's images; the first image becomes cover. */
+    @Transactional(rollbackFor = Exception.class)
+    public PortfolioProjectResponse reorderImages(Long userId, Long projectId, List<Long> ids) {
+        PortfolioProject project = requireOwned(userId, projectId);
+        Map<Long, PortfolioMedia> images =
+                project.getMedia().stream()
+                        .filter(media -> media.getType() == PortfolioMediaType.IMAGE)
+                        .collect(
+                                java.util.stream.Collectors.toMap(
+                                        PortfolioMedia::getId, media -> media));
+        List<Long> order = ids == null ? List.of() : ids;
+        if (order.size() != images.size() || !new HashSet<>(order).equals(images.keySet())) {
+            throw new ValidationException(
+                    "Danh sách thứ tự phải bao gồm đúng toàn bộ ảnh của dự án");
+        }
+        for (int index = 0; index < order.size(); index++) {
+            images.get(order.get(index)).setSortOrder(index);
+        }
+        project.touch(OffsetDateTime.now(clock));
+        return toResponse(projectRepository.save(project));
+    }
+
     /** Extracts the id from an upload URL ({@code /api/v1/files/{id}}); null for external URLs. */
     private static Long parseFileId(String url) {
         if (url == null) {
@@ -260,6 +313,7 @@ public class PortfolioService {
     private static PortfolioProjectResponse toResponse(PortfolioProject project) {
         List<PortfolioMediaResponse> media =
                 project.getMedia().stream()
+                        .sorted(Comparator.comparingInt(PortfolioMedia::getSortOrder))
                         .map(
                                 item ->
                                         new PortfolioMediaResponse(

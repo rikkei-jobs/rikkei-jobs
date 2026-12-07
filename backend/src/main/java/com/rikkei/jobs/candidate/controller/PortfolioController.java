@@ -344,4 +344,74 @@ public class PortfolioController {
                         portfolioService.addImage(
                                 user.getId(), id, originalFilename, validated, caption));
     }
+
+    @Operation(
+            summary = "Xoá ảnh dự án",
+            description = "Chỉ chủ dự án được xoá ảnh, kể cả dự án IOC. Xoá cả tệp đã tải lên.",
+            responses = {
+                @ApiResponse(responseCode = "204", description = "Đã xoá ảnh"),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description = "Yêu cầu CANDIDATE: FORBIDDEN, MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "Không tìm thấy dự án hoặc ảnh: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @DeleteMapping("/me/portfolio/{id}/media/{mediaId}")
+    public ResponseEntity<Void> deleteMedia(
+            @AuthenticationPrincipal UserPrincipal user,
+            @PathVariable Long id,
+            @PathVariable Long mediaId) {
+        portfolioService.deleteImage(user.getId(), id, mediaId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "Đổi thứ tự ảnh dự án",
+            description =
+                    "Payload phải liệt kê đúng toàn bộ id ảnh của dự án. Ảnh đầu tiên là ảnh bìa.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Dự án với thứ tự ảnh mới",
+                        content =
+                                @Content(
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                PortfolioProjectResponse.class))),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "Danh sách thứ tự không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description = "Yêu cầu CANDIDATE: FORBIDDEN, MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "Không tìm thấy dự án: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @PutMapping("/me/portfolio/{id}/media/order")
+    public PortfolioProjectResponse reorderMedia(
+            @AuthenticationPrincipal UserPrincipal user,
+            @PathVariable Long id,
+            @RequestBody List<Long> ids) {
+        return portfolioService.reorderImages(user.getId(), id, ids);
+    }
 }

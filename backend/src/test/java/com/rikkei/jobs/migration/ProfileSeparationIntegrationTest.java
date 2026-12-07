@@ -316,6 +316,23 @@ public class ProfileSeparationIntegrationTest {
         @Autowired private JdbcTemplate jdbcTemplate;
 
         @Test
+        @DisplayName("Portfolio dev projects do not fabricate uploaded image references")
+        void portfolioSeedDoesNotFabricateMedia() {
+            assertTrue(
+                    jdbcTemplate.queryForObject(
+                                    "SELECT count(*) FROM portfolio_projects", Integer.class)
+                            > 0);
+            assertEquals(
+                    0,
+                    jdbcTemplate.queryForObject(
+                            "SELECT count(*) FROM portfolio_media", Integer.class));
+            assertEquals(
+                    0,
+                    jdbcTemplate.queryForObject(
+                            "SELECT count(*) FROM candidate_files", Integer.class));
+        }
+
+        @Test
         @DisplayName(
                 "Dev profile must apply V1..V15, V17, V19 and V21..V27 and V31..V34, resulting in exactly 9 seeded users with V6, V8, V10, V12, V14, V22 and V24 seed adjustments")
         void testDevProfileHasNineUsers() {
