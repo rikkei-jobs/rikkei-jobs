@@ -51,7 +51,7 @@ cd backend && JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./mvnw test \
 
 Updated expectations that the new migrations require: prod/default profiles apply **19** schema
 migrations (`V1..V39` odd), dev applies **34** (`V1..V40`), the AI governance inventory includes
-`39` and `40`, and OpenAPI grows from 79 to **83** paths / 93 to **97** operations (also updated in
+`39` and `40`, and OpenAPI grows from 81 to **85** paths / 95 to **99** operations (also updated in
 `e2e/tier1-features/test_openapi_docs.test.mjs`).
 
 ## Frontend
@@ -65,7 +65,7 @@ npm --prefix frontend run build
 
 ```text
 Test Files  58 passed (58)
-     Tests  705 passed (705)
+     Tests  712 passed (712)
 ```
 
 New tests: `AiDraftDialog.test.tsx` (6 cases: two-column compare with `<mark>` highlights and
@@ -140,7 +140,7 @@ cd backend && JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./mvnw test
 Result recorded on the full run of this change: see the final line of the run log below.
 
 ```text
-[INFO] Tests run: 1596, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1605, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
@@ -150,9 +150,12 @@ The first full run exposed nine stale baseline assertions in
 9/7/16/13). They were updated to 19/34 and 10/8/18/15 respectively; the tables above record the
 final green run.
 
-The count is 1596 here (not 1605) because this run is on the AI-02-only branch: the 9 tests of the
-uncommitted HS-03 portfolio-media work are not part of it, and the HS-03 `media/order` and
-`media/{mediaId}` OpenAPI expectations are excluded (83 paths instead of 85).
+The count is 1596 on the AI-02-only tree (before the upstream HS-03 media work was merged from
+`develop`): the 9 tests of that HS-03 work were not part of it, and its `media/order` /
+`media/{mediaId}` OpenAPI expectations were excluded (83 paths instead of 85). After merging
+`origin/develop` (which now contains HS-03 via #31), the merged branch is the full 1605-test
+baseline; the CI **Backend Quality Gates** job on the merged head is the authoritative green run
+for this PR.
 
 ## End-to-end suite (live docker compose stack)
 
@@ -166,7 +169,7 @@ node e2e/run-all.mjs
 ALL E2E TEST SUITES PASSED CLEANLY!
 ```
 
-(`test_openapi_docs.test.mjs` runs against the live stack with 83 paths / 97 operations.)
+(`test_openapi_docs.test.mjs` runs against the live stack with 85 paths / 99 operations.)
 
 Screenshots captured with Playwright against the same stack (mock provider):
 `docs/images/ai02-ai-dialog.png`, `docs/images/ai02-cv-builder.png`,

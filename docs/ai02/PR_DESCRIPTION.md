@@ -61,7 +61,7 @@ See [behaviour, sample data and acceptance coverage](https://github.com/rikkei-j
 DISCARDED project draft with a numeric warning, both for `candidate1` on
 `hs04-dev-cand1-backend-token-01`). No new runtime dependencies. Login
 `candidate1@rikkeijobs.test` / `Test@123` (enterprise tab) → **CV của tôi** (`/candidate/cvs`).
-OpenAPI at `/api/docs` in dev: **83 paths / 97 operations**, four of them new.
+OpenAPI at `/api/docs` in dev: **85 paths / 99 operations**, four of them new.
 
 ## Screenshots
 
@@ -104,16 +104,16 @@ All four carry `@PreAuthorize("hasRole('CANDIDATE')")` and sit in `RoutePolicyRe
 | "Dùng bản này" changes the CV | accept rewrites `candidate_profiles.summary`; CV preview shows the new text |
 | "Bỏ" leaves the CV unchanged | discard keeps summary and project description byte-identical |
 | History stores all drafts | `GET /cvs/{id}/ai-drafts` returns DRAFT + ACCEPTED + DISCARDED, paginated |
-| OpenAPI updated with new endpoints | 83 paths / 97 operations; parity tests + e2e `test_openapi_docs.test.mjs` |
+| OpenAPI updated with new endpoints | 85 paths / 99 operations; parity tests + e2e `test_openapi_docs.test.mjs` |
 
 ## Verification
 
 - Targeted backend: `AiFabricationValidatorTest` (6), `AiCvPromptBuilderTest` (4),
   `AiCvDraftIntegrationTest` (7) — all pass.
 - Regression suites updated for the new migrations: prod/default **18 → 19** schema migrations,
-  dev **32 → 34**, AI governance inventory includes `39`/`40`, OpenAPI **79 → 83** paths.
-- Full backend suite: **1596 tests, 0 failures, 0 errors** (`./mvnw test`, BUILD SUCCESS).
-- Frontend: lint, typecheck, build clean; full Vitest suite **705 tests / 58 files** pass (new:
+  dev **32 → 34**, AI governance inventory includes `39`/`40`, OpenAPI **81 → 85** paths.
+- Full backend suite: **1605 tests, 0 failures, 0 errors** (`./mvnw test`, BUILD SUCCESS).
+- Frontend: lint, typecheck, build clean; full Vitest suite **712 tests / 58 files** pass (new:
   `AiDraftDialog.test.tsx` ×6, `MyCvsPage.test.tsx` +1).
 - Docs: Markdownlint and CSpell clean (dictionary extended with `kubernetes`, `k8s`, `nextjs`,
   `laravel`, `unsourced`, `btrim`).

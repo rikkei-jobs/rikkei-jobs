@@ -93,7 +93,7 @@ daily quota is used up it shows the `RATE_LIMITED` copy.
 | `POST /api/v1/ai-drafts/{id}/discard` | CANDIDATE | Reject the draft; CV unchanged |
 
 All four operations carry `@PreAuthorize("hasRole('CANDIDATE')")` and are registered in
-`RoutePolicyRegistry` section 12. OpenAPI (`/api/docs` in dev) now documents 83 paths / 97
+`RoutePolicyRegistry` section 12. OpenAPI (`/api/docs` in dev) now documents 85 paths / 99
 operations; the policy-coverage, OpenAPI-coverage and e2e OpenAPI contract tests enforce parity.
 
 ### UI (layout sketch)
@@ -144,7 +144,7 @@ trigger: `[sparkles] AI viết giúp`.
 | "Dùng bản này" changes the CV | Accept writes `candidate_profiles.summary` and the CV preview shows the new text |
 | "Bỏ" leaves the CV unchanged | Discard keeps `summary` and project description identical |
 | History stores every draft | `GET /cvs/{id}/ai-drafts` returns DRAFT + ACCEPTED + DISCARDED rows, paginated |
-| OpenAPI updated | 83 paths / 97 operations; `OpenApiCoverageIntegrationTest`, `RbacEndpointPolicyCoverageIntegrationTest`, e2e `test_openapi_docs.test.mjs` |
+| OpenAPI updated | 85 paths / 99 operations; `OpenApiCoverageIntegrationTest`, `RbacEndpointPolicyCoverageIntegrationTest`, e2e `test_openapi_docs.test.mjs` |
 
 Frontend: `AiDraftDialog` (portal dialog, focus trap, Escape, focus restore, two-column compare,
 yellow `<mark>` highlights, warning list, Dùng bản này / Bỏ / Viết lại, recent history) with 6
