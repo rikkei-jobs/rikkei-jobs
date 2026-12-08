@@ -6,6 +6,12 @@
   "language": "en,vi",
   "words": [
     "chpass",
+    "kubernetes",
+    "k8s",
+    "nextjs",
+    "laravel",
+    "unsourced",
+    "btrim",
     "jjwt",
     "jwts",
     "plaintexts",
@@ -334,7 +340,19 @@
     "formtop",
     "submitmodal",
     "leavemodal",
-    "formbottom"
+    "formbottom",
+    "pdfbox",
+    "zxing",
+    "pdftotext",
+    "zbarimg",
+    "pdfimages",
+    "qrcode",
+    "qr",
+    "retargets",
+    "neighbours",
+    "rasterised",
+    "binarizer",
+    "unstub"
   ],
   "ignorePaths": [
     "**/node_modules/**",

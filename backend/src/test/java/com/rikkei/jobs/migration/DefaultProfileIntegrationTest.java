@@ -18,9 +18,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Verifies that the default profile (no active profiles specified) executes ONLY prod schema
- * migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31 and V33) and
- * does NOT seed any sample users or dev data (neither V2, V4, V6, V8, V10, V12, V14, V22, V24 nor
- * V32).
+ * migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V37
+ * and V39) and does NOT seed any sample users or dev data (neither V2, V4, V6, V8, V10, V12, V14,
+ * V22, V24 nor V32).
  */
 @SpringBootTest
 @Testcontainers
@@ -53,17 +53,18 @@ public class DefaultProfileIntegrationTest {
 
     @Test
     @DisplayName(
-            "Default profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31 and V33 schema migrations, not dev seeds")
+            "Default profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V37 and V39 schema migrations, not dev seeds")
     void testDefaultProfileAppliesOnlyV1Schema() {
         Integer migrationCount =
                 jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                         Integer.class);
         assertEquals(
-                16,
+                19,
                 migrationCount,
                 "Default profile must only apply schema migrations V1, V3, V5, V7, V9, V11, V13,"
-                        + " V15, V17, V19, V21, V23, V25, V27, V31 and V33, count must be 16");
+                        + " V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V37 and V39,"
+                        + " count must be 19");
 
         Boolean hasV2 =
                 jdbcTemplate.queryForObject(
@@ -248,6 +249,54 @@ public class DefaultProfileIntegrationTest {
         assertFalse(
                 Boolean.TRUE.equals(hasV34),
                 "V34 dev seed migration must NOT be applied in default profile");
+
+        Boolean hasV35 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '35')",
+                        Boolean.class);
+        assertTrue(
+                Boolean.TRUE.equals(hasV35),
+                "V35 schema migration must be applied in default profile");
+
+        Boolean hasV36 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '36')",
+                        Boolean.class);
+        assertFalse(
+                Boolean.TRUE.equals(hasV36),
+                "V36 dev seed migration must NOT be applied in default profile");
+
+        Boolean hasV37 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '37')",
+                        Boolean.class);
+        assertTrue(
+                Boolean.TRUE.equals(hasV37),
+                "V37 schema migration must be applied in default profile");
+
+        Boolean hasV38 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '38')",
+                        Boolean.class);
+        assertFalse(
+                Boolean.TRUE.equals(hasV38),
+                "V38 dev seed migration must NOT be applied in default profile");
+
+        Boolean hasV39 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '39')",
+                        Boolean.class);
+        assertTrue(
+                Boolean.TRUE.equals(hasV39),
+                "V39 schema migration must be applied in default profile");
+
+        Boolean hasV40 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '40')",
+                        Boolean.class);
+        assertFalse(
+                Boolean.TRUE.equals(hasV40),
+                "V40 dev seed migration must NOT be applied in default profile");
     }
 
     @Test
