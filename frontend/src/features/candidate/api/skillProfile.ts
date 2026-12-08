@@ -18,12 +18,37 @@ export interface SkillEvidence {
   readonly verified: boolean;
 }
 
+export interface SkillSourceContribution {
+  readonly source: Exclude<EvidenceSource, 'SELF'>;
+  readonly score: number;
+  readonly weight: number;
+  readonly contribution: number;
+}
+
 export interface SkillProfileItem {
   readonly skill: SkillRef;
   readonly verifiedScore: number | null;
   readonly selfScore: number | null;
   readonly level: SkillLevel | null;
   readonly evidences: readonly SkillEvidence[];
+  readonly sourceContributions?: readonly SkillSourceContribution[];
+  readonly manuallyAdjusted?: boolean;
+}
+
+export interface OverallCompetency {
+  readonly score: number | null;
+  readonly level: SkillLevel | null;
+}
+
+export interface CandidateBadge {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly icon: string | null;
+  readonly grantedAt: string;
+  readonly revokedAt: string | null;
+  readonly active: boolean;
+  readonly rule: Readonly<Record<string, unknown>> | null;
 }
 
 export const fetchMySkills = (signal?: AbortSignal): Promise<SkillProfileItem[]> =>
@@ -41,5 +66,30 @@ export const fetchUserSkills = (userId: number, signal?: AbortSignal): Promise<S
 export const recomputeMySkills = (signal?: AbortSignal): Promise<SkillProfileItem[]> =>
   request<SkillProfileItem[]>('/api/v1/profiles/me/skills/recompute', {
     method: 'POST',
+    signal,
+  });
+
+
+export const fetchMyCompetency = (signal?: AbortSignal): Promise<OverallCompetency> =>
+  request<OverallCompetency>('/api/v1/profiles/me/competency', {
+    method: 'GET',
+    signal,
+  });
+
+export const fetchUserCompetency = (
+  userId: number,
+  signal?: AbortSignal,
+): Promise<OverallCompetency> =>
+  request<OverallCompetency>(`/api/v1/profiles/${userId}/competency`, {
+    method: 'GET',
+    signal,
+  });
+
+export const fetchUserBadges = (
+  userId: number,
+  signal?: AbortSignal,
+): Promise<CandidateBadge[]> =>
+  request<CandidateBadge[]>(`/api/v1/profiles/${userId}/badges`, {
+    method: 'GET',
     signal,
   });

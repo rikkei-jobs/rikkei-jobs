@@ -14,6 +14,7 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
   const panelId = useId();
   const EvidenceHeadingTag = headingLevel === 3 ? 'h3' : 'h4';
   const { skill, verifiedScore, selfScore, level, evidences } = item;
+  const sourceContributions = item.sourceContributions ?? [];
   const isVerified = verifiedScore !== null;
   const shownScore = isVerified ? verifiedScore : selfScore;
 
@@ -80,6 +81,39 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
         <EvidenceHeadingTag className="sp-evidences-title">
           Bằng chứng ({evidences.length})
         </EvidenceHeadingTag>
+        <section
+          className="sp-source-contributions"
+          aria-label={`Đóng góp theo nguồn của ${skill.name}`}
+        >
+          {sourceContributions.length > 0 ? (
+            <>
+              <EvidenceHeadingTag className="sp-evidences-title">
+                Đóng góp theo nguồn
+              </EvidenceHeadingTag>
+              <ul className="sp-source-list">
+                {sourceContributions.map((source) => (
+                  <li key={source.source} className="sp-source-row">
+                    <span className="sp-evidence-source">{SOURCE_LABELS[source.source]}</span>
+                    <span className="sp-source-score">Điểm nguồn {formatScore(source.score)}</span>
+                    <span className="sp-source-weight">
+                      Trọng số {formatScore(source.weight)}%
+                    </span>
+                    <strong className="sp-source-contribution">
+                      +{formatScore(source.contribution)} điểm
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="sp-note">Chưa có dữ liệu đóng góp từ các nguồn đã xác thực.</p>
+          )}
+        </section>
+        {item.manuallyAdjusted && (
+          <p className="sp-manual-adjustment-note">
+            Điểm đang được điều chỉnh thủ công bởi quản trị viên.
+          </p>
+        )}
         <ul className="sp-evidence-list">
           {evidences.map((evidence, index) => (
             <li key={`${evidence.source}-${evidence.recordedAt}-${index}`} className="sp-evidence">

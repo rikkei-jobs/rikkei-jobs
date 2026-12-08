@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 52-path / 56-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 52-path / 62-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -74,6 +74,9 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/external-records/{id}/override", ["put"]],
   ["/api/v1/staff/external-records", ["get"]],
   ["/api/v1/staff/sync/candidates", ["get"]],
+  ["/api/v1/profiles/me/competency", ["get"]],
+  ["/api/v1/profiles/{userId}/badges", ["get"]],
+  ["/api/v1/admin/users/{id}/skills/{skillId}/score", ["put"]],
 ]);
 
 const PUBLIC_OPERATIONS = new Set([
@@ -334,7 +337,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 52 paths / 56 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 52 paths / 62 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -441,8 +444,8 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
 
     assert.strictEqual(
       totalOperations,
-      59,
-      `Expected 59 OpenAPI operations, got ${totalOperations}`,
+      62,
+      `Expected 62 OpenAPI operations, got ${totalOperations}`,
     );
 
     const getCompanyByIdOp = paths["/api/v1/companies/{id}"]?.get;

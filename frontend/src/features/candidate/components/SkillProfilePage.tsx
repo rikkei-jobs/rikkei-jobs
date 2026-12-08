@@ -9,9 +9,19 @@ import React, {
 } from 'react';
 import { ApiError } from '../../../shared/api/auth';
 import { Icon } from '../../../shared/components/Icon';
-import { fetchMySkills, recomputeMySkills, type SkillProfileItem } from '../api/skillProfile';
+import {
+  fetchMySkills,
+  recomputeMySkills,
+  fetchMyCompetency,
+  fetchUserCompetency,
+  fetchUserBadges,
+  type CandidateBadge,
+  type OverallCompetency,
+  type SkillProfileItem,
+} from '../api/skillProfile';
 import { GROUP_LABELS, GROUP_ORDER, LEVEL_LABELS, LEVEL_RANGES } from '../skillLabels';
 import { SkillItem } from './SkillItem';
+import { BadgeStrip } from './BadgeStrip';
 import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
 import '../skillProfile.css';
@@ -30,6 +40,14 @@ export interface SkillProfilePageProps {
   /** Heading level for the primary section title; defaults to 2 for embedded use. */
   readonly headingLevel?: 1 | 2;
 }
+
+type ExtrasState = {
+  readonly competency: OverallCompetency | null;
+  readonly badges: readonly CandidateBadge[];
+  readonly competencyError: boolean;
+  readonly badgesError: boolean;
+  readonly loading: boolean;
+};
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -66,6 +84,14 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
   const [recomputeError, setRecomputeError] = useState<string | null>(null);
   const [recomputeErrorSeq, setRecomputeErrorSeq] = useState(0);
   const [retryCount, setRetryCount] = useState(0);
+  const [extrasRetryCount, setExtrasRetryCount] = useState(0);
+  const [extras, setExtras] = useState<ExtrasState>({
+    competency: null,
+    badges: [],
+    competencyError: false,
+    badgesError: false,
+    loading: true,
+  });
 
   const isMountedRef = useRef(true);
   const recomputeAbortRef = useRef<AbortController | null>(null);
@@ -121,6 +147,48 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
     return () => controller.abort();
   }, [describeError, retryCount]);
 
+  useEffect(() => {
+    if (resolvedUserId == null) {
+      setExtras({
+        competency: null,
+        badges: [],
+        competencyError: false,
+        badgesError: false,
+        loading: false,
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    setExtras((current) => ({ ...current, loading: true }));
+    const isOwnProfile = authContext?.user?.id === resolvedUserId;
+
+    const loadExtras = async () => {
+      const competencyPromise = isOwnProfile
+        ? fetchMyCompetency(controller.signal)
+        : fetchUserCompetency(resolvedUserId, controller.signal);
+      const badgesPromise = fetchUserBadges(resolvedUserId, controller.signal);
+
+      const [competencyResult, badgesResult] = await Promise.allSettled([
+        competencyPromise,
+        badgesPromise,
+      ]);
+
+      if (controller.signal.aborted) return;
+
+      setExtras({
+        competency: competencyResult.status === 'fulfilled' ? competencyResult.value : null,
+        badges: badgesResult.status === 'fulfilled' ? badgesResult.value : [],
+        competencyError: competencyResult.status === 'rejected',
+        badgesError: badgesResult.status === 'rejected',
+        loading: false,
+      });
+    };
+
+    void loadExtras();
+    return () => controller.abort();
+  }, [resolvedUserId, authContext?.user?.id, extrasRetryCount]);
+
   useLayoutEffect(() => {
     if (recomputeErrorSeq > 0 && recomputeError !== null) {
       recomputeRetryBtnRef.current?.focus();
@@ -155,6 +223,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
         if (!controller.signal.aborted && isMountedRef.current) {
           setState({ kind: 'ready', items });
           setRecomputeError(null);
+          setExtrasRetryCount((count) => count + 1);
         }
       } catch (err: unknown) {
         if (controller.signal.aborted || !isMountedRef.current) {
@@ -288,6 +357,42 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
           </div>
 
           <aside className="sp-aside" aria-label="Tóm tắt hồ sơ">
+            <section className="sp-card sp-overall-card" aria-labelledby="sp-overall-title">
+              <SectionHeadingTag id="sp-overall-title" className="sp-card-title">
+                Chỉ số năng lực chung
+              </SectionHeadingTag>
+              {extras.competency ? (
+                <>
+                  <div className="sp-overall-score">
+                    {extras.competency.score === null ? '—' : extras.competency.score.toFixed(2)}
+                    <span>/100</span>
+                  </div>
+                  <p className="sp-overall-level">
+                    {extras.competency.level
+                      ? LEVEL_LABELS[extras.competency.level]
+                      : 'Chưa xác định bậc'}
+                  </p>
+                  <p className="sp-note">Trung bình các kỹ năng thuộc vị trí mục tiêu.</p>
+                </>
+              ) : (
+                <p className="sp-note" role={extras.competencyError ? 'alert' : undefined}>
+                  {extras.competencyError
+                    ? 'Chưa tải được chỉ số năng lực chung.'
+                    : extras.loading
+                      ? 'Đang tải chỉ số năng lực chung...'
+                      : 'Chưa có thông tin người dùng để tính chỉ số.'}
+                </p>
+              )}
+            </section>
+
+            {extras.loading ? (
+              <p className="sp-note" role="status">Đang tải danh sách huy hiệu...</p>
+            ) : extras.badgesError ? (
+              <p className="sp-note" role="alert">Chưa tải được danh sách huy hiệu.</p>
+            ) : (
+              <BadgeStrip badges={extras.badges} headingLevel={headingLevel === 1 ? 2 : 3} />
+            )}
+
             <div className="sp-card">
               <SectionHeadingTag className="sp-card-title">Tóm tắt</SectionHeadingTag>
               <dl className="sp-summary">

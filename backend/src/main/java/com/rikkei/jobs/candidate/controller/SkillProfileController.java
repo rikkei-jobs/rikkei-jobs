@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate.controller;
 
+import com.rikkei.jobs.candidate.dto.OverallCompetencyDto;
 import com.rikkei.jobs.candidate.dto.SkillProfileItemDto;
 import com.rikkei.jobs.candidate.service.OnOpenSyncService;
 import com.rikkei.jobs.candidate.service.SkillProfileService;
@@ -166,5 +167,30 @@ public class SkillProfileController {
             @AuthenticationPrincipal UserPrincipal user) {
         skillRecomputeService.recomputeSkills(user.getId());
         return skillProfileService.getSkills(user.getId(), user.getRoleName(), user.getId());
+    }
+
+    @GetMapping("/me/competency")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public OverallCompetencyDto myOverallCompetency(
+        @AuthenticationPrincipal UserPrincipal user
+    ) {
+        return skillProfileService.getOverallCompetency(
+            user.getId(),
+            user.getRoleName(),
+            user.getId()
+        );
+    }
+
+    @GetMapping("/{userId}/competency")
+    @PreAuthorize("hasAnyRole('HR', 'CANDIDATE')")
+    public OverallCompetencyDto overallCompetencyOf(
+        @AuthenticationPrincipal UserPrincipal user,
+        @PathVariable Long userId
+    ) {
+        return skillProfileService.getOverallCompetency(
+            user.getId(),
+            user.getRoleName(),
+            userId
+        );
     }
 }

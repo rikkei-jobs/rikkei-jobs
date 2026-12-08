@@ -38,6 +38,9 @@ public class SkillRecomputeService {
 
     private static final Logger log = LoggerFactory.getLogger(SkillRecomputeService.class);
 
+    private final CompositeCompetencyService compositeCompetencyService;
+    private final BadgeEvaluationService badgeEvaluationService;
+
     private static final String INSERT_EVIDENCE_SQL =
             """
             INSERT INTO skill_evidences
@@ -88,13 +91,17 @@ public class SkillRecomputeService {
             SkillEvidenceRepository skillEvidenceRepository,
             JdbcTemplate jdbcTemplate,
             Clock clock,
-            CandidateSkillLockService candidateSkillLockService) {
+            CandidateSkillLockService candidateSkillLockService,
+            CompositeCompetencyService compositeCompetencyService,
+            BadgeEvaluationService badgeEvaluationService) {
         this.externalRecordRepository = externalRecordRepository;
         this.skillMappingRepository = skillMappingRepository;
         this.skillEvidenceRepository = skillEvidenceRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.clock = clock;
         this.candidateSkillLockService = candidateSkillLockService;
+        this.compositeCompetencyService = compositeCompetencyService;
+        this.badgeEvaluationService = badgeEvaluationService;
     }
 
     /** Recomputes evidences and scores of one candidate. Returns the number of scored skills. */
@@ -167,7 +174,17 @@ public class SkillRecomputeService {
             jdbcTemplate.batchUpdate(DELETE_STALE_SCORE_SQL, staleArgs);
         }
 
-        log.info("Recomputed skill scores: userId={}, skills={}", userId, bySkill.size());
+        int compositeCount =
+            compositeCompetencyService.recomputeComposite(userId);
+
+        badgeEvaluationService.evaluateUserBadges(userId);
+
+        log.info(
+            "Recomputed skill scores: userId={}, hs01Skills={}, compositeSkills={}",
+            userId,
+            bySkill.size(),
+            compositeCount);
+
         return bySkill.size();
     }
 

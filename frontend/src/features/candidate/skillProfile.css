@@ -317,9 +317,9 @@
   gap: 8px;
   min-height: var(--rj-density-button-height);
   padding: var(--rj-primitive-space-2) var(--rj-primitive-space-4);
-  border: 1px solid var(--rj-color-action);
+  border: 1px solid var(--rj-brand-core);
   border-radius: var(--rj-radius-md);
-  background: var(--rj-color-action);
+  background: var(--rj-brand-core);
   color: var(--rj-color-on-action);
   font-family: var(--rj-font-body);
   font-size: 0.9375rem;
@@ -334,7 +334,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .sp-btn:hover:not(:disabled) {
-    background: var(--rj-color-action-hover);
+    background: var(--rj-brand-deep);
   }
 }
 
@@ -586,5 +586,214 @@
 
   .sp-skeleton::after {
     animation: none;
+  }
+}
+
+
+/* DG-03: overall competency, source contributions and badges */
+.sp-overall-card {
+  display: grid;
+  gap: 4px;
+}
+
+.sp-overall-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--rj-font-mono);
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-overall-score span {
+  color: var(--rj-color-text-secondary);
+  font-family: var(--rj-font-body);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.sp-overall-level {
+  margin: 4px 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.sp-source-contributions {
+  margin: 0 0 12px;
+}
+
+.sp-source-list,
+.sp-badge-list,
+.sp-badge-rule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sp-source-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rj-color-divider);
+  font-size: 0.8125rem;
+}
+
+.sp-source-score,
+.sp-source-weight {
+  color: var(--rj-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-source-contribution {
+  font-family: var(--rj-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sp-manual-adjustment-note {
+  margin: 8px 0;
+  color: var(--rj-color-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.sp-badges {
+  display: grid;
+  gap: 10px;
+}
+
+.sp-badge-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sp-badge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rj-color-border);
+  border-radius: var(--rj-radius-md);
+  background: var(--rj-color-surface-card);
+  color: var(--rj-color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sp-badge:focus-visible,
+.sp-badge-close:focus-visible {
+  outline: 2px solid var(--rj-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.sp-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 50%;
+  background: var(--rj-color-surface-subtle);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sp-badge-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.sp-badge-state {
+  grid-column: 2;
+  color: var(--rj-color-text-secondary);
+  font-size: 0.75rem;
+}
+
+.sp-badge-revoked {
+  opacity: 0.62;
+}
+
+.sp-badge-dialog-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--rj-color-surface-subtle);
+}
+
+.sp-badge-dialog {
+  position: relative;
+  width: min(100%, 440px);
+  max-height: min(80vh, 640px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--rj-color-border);
+  border-radius: var(--rj-radius-lg);
+  background: var(--rj-color-surface);
+  color: var(--rj-color-text);
+  box-shadow: var(--rj-shadow-3);
+}
+
+.sp-badge-dialog-title {
+  margin: 0;
+  font-family: var(--rj-font-display);
+  font-size: 1.25rem;
+}
+
+.sp-badge-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--rj-color-border);
+  border-radius: var(--rj-radius-md);
+  background: var(--rj-color-surface-card);
+  color: var(--rj-color-text-primary);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.sp-badge-rule-list {
+  display: grid;
+  gap: 8px;
+}
+
+.sp-badge-rule-list li {
+  padding: 8px 10px;
+  border-left: 3px solid var(--rj-brand-core);
+  background: var(--rj-color-surface-subtle);
+}
+
+@media (max-width: 640px) {
+  .sp-source-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+
+  .sp-source-score,
+  .sp-source-weight {
+    grid-row: 2;
+  }
+
+  .sp-source-contribution {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .sp-badge-dialog {
+    padding: 20px;
   }
 }
