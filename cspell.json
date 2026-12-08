@@ -336,6 +336,7 @@
     "leavemodal",
     "formbottom",
     "pdfbox",
+    "zxing",
     "pdftotext",
     "zbarimg",
     "qrcode",
