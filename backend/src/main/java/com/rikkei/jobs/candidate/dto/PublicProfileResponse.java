@@ -21,9 +21,5 @@ public record PublicProfileResponse(
 
     /** Verified internship batches synced from PM. */
     public record InternshipItem(
-            String batchName,
-            String topicName,
-            String groupName,
-            String period,
-            String mentorEmail) {}
+            String batchName, String topicName, String groupName, String period) {}
 }

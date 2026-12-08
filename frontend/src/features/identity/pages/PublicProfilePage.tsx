@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { BrandMark } from '../../../shared/components/BrandMark';
 import { Icon } from '../../../shared/components/Icon';
-import { fetchPublicProfile } from '../../candidate/api/cvApi';
-import type { PublicProfile } from '../../candidate/api/cvTypes';
+import { fetchPublicProfile, type PublicProfile } from '../../candidate';
 import './publicProfile.css';
 
 type LoadState =

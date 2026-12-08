@@ -235,7 +235,7 @@ public class CvService {
 
     private static String safeDownloadName(Cv cv) {
         String base = cv.getName() == null || cv.getName().isBlank() ? "CV" : cv.getName().trim();
-        String cleaned = base.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]+", "_").trim();
+        String cleaned = base.replaceAll("[\\\\/;:*?\"<>|\\p{Cntrl}]+", "_").trim();
         if (cleaned.isEmpty()) {
             cleaned = "CV";
         }

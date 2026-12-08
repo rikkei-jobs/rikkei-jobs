@@ -20,6 +20,4 @@ public interface CvRepository extends JpaRepository<Cv, Long> {
     Optional<Cv> findWithSectionsByPublicToken(String publicToken);
 
     long countByUserId(Long userId);
-
-    boolean existsByIdAndUserId(Long id, Long userId);
 }

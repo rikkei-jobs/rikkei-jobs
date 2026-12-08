@@ -97,10 +97,6 @@ public class Cv {
         this.updatedAt = now;
     }
 
-    public void touch(OffsetDateTime now) {
-        this.updatedAt = now;
-    }
-
     /** Renames the CV or retargets it to another position. */
     public void update(String name, String targetPosition, OffsetDateTime now) {
         this.name = name;

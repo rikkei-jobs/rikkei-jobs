@@ -103,7 +103,7 @@ const jsonResponse = (body: unknown, status = 200): Response =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-const stubFetch = () => {
+const stubFetch = (saveSections = () => Promise.resolve(jsonResponse(CVS[0]))) => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith('/api/v1/cvs') && (init?.method ?? 'GET') === 'GET') {
@@ -113,7 +113,7 @@ const stubFetch = () => {
       return Promise.resolve(jsonResponse(CATALOG));
     }
     if (url.endsWith('/api/v1/cvs/1/sections')) {
-      return Promise.resolve(jsonResponse(CVS[0]));
+      return saveSections();
     }
     if (url.endsWith('/api/v1/cvs/1/pdf')) {
       return Promise.resolve(
@@ -170,8 +170,9 @@ describe('MyCvsPage (HS-04)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Lưu lựa chọn/i }));
 
     await waitFor(() => {
-      const sectionCall = fetchMock.mock.calls.find(([input, init]) =>
-        String(input).endsWith('/api/v1/cvs/1/sections') && init?.method === 'PUT',
+      const sectionCall = fetchMock.mock.calls.find(
+        ([input, init]) =>
+          String(input).endsWith('/api/v1/cvs/1/sections') && init?.method === 'PUT',
       );
       expect(sectionCall).toBeTruthy();
       const body = JSON.parse(String(sectionCall?.[1]?.body)) as {
@@ -190,6 +191,46 @@ describe('MyCvsPage (HS-04)', () => {
 
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:cv');
+  });
+
+  it('saves the current selection before requesting the PDF', async () => {
+    let completeSave = () => {};
+    const saving = new Promise<Response>((resolve) => {
+      completeSave = () => resolve(jsonResponse(CVS[0]));
+    });
+    const fetchMock = stubFetch(() => saving);
+    render(<MyCvsPage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Lập trình Java/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tải PDF/i }));
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/sections'))).toBe(
+        true,
+      ),
+    );
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/pdf'))).toBe(false);
+    const saveCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/sections'));
+    const payload = JSON.parse(String(saveCall?.[1]?.body)) as {
+      sections: { section: string; itemIds: number[] }[];
+    };
+    expect(payload.sections.find((section) => section.section === 'SKILLS')?.itemIds).toEqual([20]);
+    expect(screen.getByRole('button', { name: /Tải PDF/i })).toBeDisabled();
+
+    completeSave();
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+  });
+
+  it('keeps the selection and skips downloading when saving fails', async () => {
+    const fetchMock = stubFetch(() =>
+      Promise.resolve(jsonResponse({ code: 'INTERNAL_SERVER_ERROR' }, 500)),
+    );
+    render(<MyCvsPage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Lập trình Java/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tải PDF/i }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/pdf'))).toBe(false);
+    expect(screen.getByRole('checkbox', { name: /Lập trình Java/i })).not.toBeChecked();
   });
 
   it('shows the CV limit copy when creating past the 5 CV cap', async () => {
@@ -217,8 +258,6 @@ describe('MyCvsPage (HS-04)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^Tạo CV$/i }));
 
-    expect(
-      await screen.findByText(/Mỗi ứng viên chỉ được tạo tối đa 5 CV/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Mỗi ứng viên chỉ được tạo tối đa 5 CV/)).toBeInTheDocument();
   });
 });

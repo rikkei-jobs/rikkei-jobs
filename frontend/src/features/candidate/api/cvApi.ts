@@ -14,9 +14,6 @@ const CVS = '/api/v1/cvs';
 export const fetchMyCvs = (signal?: AbortSignal): Promise<Cv[]> =>
   request<Cv[]>(CVS, { method: 'GET', signal });
 
-export const fetchCv = (id: number, signal?: AbortSignal): Promise<Cv> =>
-  request<Cv>(`${CVS}/${id}`, { method: 'GET', signal });
-
 export const createCv = (payload: CreateCvPayload): Promise<Cv> =>
   request<Cv>(CVS, { method: 'POST', body: JSON.stringify(payload) });
 
@@ -34,9 +31,6 @@ export const updateCvSections = (
 
 export const fetchCvCatalog = (id: number, signal?: AbortSignal): Promise<CvContent> =>
   request<CvContent>(`${CVS}/${id}/catalog`, { method: 'GET', signal });
-
-export const fetchCvPreview = (id: number, signal?: AbortSignal): Promise<CvContent> =>
-  request<CvContent>(`${CVS}/${id}/preview`, { method: 'GET', signal });
 
 export const downloadCvPdf = (id: number, signal?: AbortSignal): Promise<BlobResponse> =>
   requestBlob(`${CVS}/${id}/pdf`, { method: 'GET', signal });
@@ -76,17 +70,3 @@ export function mapCvError(err: unknown): string {
   }
   return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.';
 }
-
-export const cvApi = {
-  fetchMyCvs,
-  fetchCv,
-  createCv,
-  updateCv,
-  deleteCv,
-  updateCvSections,
-  fetchCvCatalog,
-  fetchCvPreview,
-  downloadCvPdf,
-  fetchPublicProfile,
-  mapCvError,
-};

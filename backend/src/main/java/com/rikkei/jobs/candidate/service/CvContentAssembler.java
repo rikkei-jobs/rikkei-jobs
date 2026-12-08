@@ -20,6 +20,8 @@ import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -109,7 +111,7 @@ public class CvContentAssembler {
         Long userId = cv.getUserId();
         CandidateProfile profile = profileRepository.findById(userId).orElse(null);
         List<CvContentResponse.Section> sections =
-                java.util.Arrays.stream(CvSectionType.values())
+                Arrays.stream(CvSectionType.values())
                         .map(type -> buildSection(userId, type, null))
                         .filter(section -> !section.items().isEmpty())
                         .toList();
@@ -209,7 +211,7 @@ public class CvContentAssembler {
         // explicitly labelled "Tự khai" so a CV never passes them off as verified.
         boolean isVerified = verified != null;
         BigDecimal displayScore = isVerified ? verified : self;
-        List<String> details = new java.util.ArrayList<>();
+        List<String> details = new ArrayList<>();
         if (isVerified) {
             details.add("Đã xác thực từ LMS, bài thi và kết quả thực tập");
         } else if (self != null) {
@@ -241,7 +243,7 @@ public class CvContentAssembler {
     }
 
     private static CvContentResponse.Item toEducationItem(Education education) {
-        List<String> details = new java.util.ArrayList<>();
+        List<String> details = new ArrayList<>();
         if (education.getGpa() != null) {
             details.add("GPA " + education.getGpa().stripTrailingZeros().toPlainString());
         }
@@ -275,7 +277,7 @@ public class CvContentAssembler {
 
     private static CvContentResponse.Item toProjectItem(PortfolioProject project) {
         boolean verified = project.isIoc();
-        List<String> details = new java.util.ArrayList<>();
+        List<String> details = new ArrayList<>();
         if (project.getRepoUrl() != null && !project.getRepoUrl().isBlank()) {
             details.add("Repository: " + project.getRepoUrl());
         }
@@ -311,7 +313,7 @@ public class CvContentAssembler {
     }
 
     private static CvContentResponse.Item toCertificateItem(Certificate certificate) {
-        List<String> details = new java.util.ArrayList<>();
+        List<String> details = new ArrayList<>();
         if (certificate.getIssuedAt() != null) {
             details.add("Cấp ngày " + DAY_MONTH_YEAR.format(certificate.getIssuedAt()));
         }
@@ -342,7 +344,7 @@ public class CvContentAssembler {
     }
 
     private static CvContentResponse.Item toInternshipItem(CandidateInternshipView internship) {
-        List<String> details = new java.util.ArrayList<>();
+        List<String> details = new ArrayList<>();
         if (internship.groupName() != null && !internship.groupName().isBlank()) {
             details.add(internship.groupName());
         }

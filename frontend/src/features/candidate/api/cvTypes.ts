@@ -85,11 +85,9 @@ export interface PublicVerifiedSkill {
 
 export interface PublicInternship {
   readonly batchName: string;
-  readonly batchNameLegacy?: string;
   readonly topicName: string | null;
   readonly groupName: string | null;
   readonly period: string | null;
-  readonly mentorEmail: string | null;
 }
 
 export interface PublicProfile {

@@ -68,3 +68,7 @@ export type {
   SyncStatus,
   SyncTrigger,
 } from './types/dataSync.types';
+
+// HS-04 public profile API shared with the identity feature.
+export { fetchPublicProfile } from './api/cvApi';
+export type { PublicProfile } from './api/cvTypes';

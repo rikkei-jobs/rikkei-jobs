@@ -40,7 +40,6 @@ describe('PublicProfilePage (HS-04)', () => {
                 topicName: 'Hệ thống quản lý đơn hàng',
                 groupName: 'Nhóm Java 01',
                 period: '09/2026 – 12/2026',
-                mentorEmail: null,
               },
             ],
           }),

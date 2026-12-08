@@ -128,7 +128,11 @@ public class CvPdfRenderer {
         cs.setFont(state.fonts().bold(), 21f);
         cs.setNonStrokingColor(1f, 1f, 1f);
         cs.newLineAtOffset(textX, top - 70f);
-        cs.showText(safeText(state.fonts().bold(), content.fullName(), 21f, 300f));
+        String title =
+                content.fullName() == null || content.fullName().isBlank()
+                        ? content.name()
+                        : content.fullName();
+        showExtractableText(cs, safeText(state.fonts().bold(), title, 21f, 300f));
         cs.endText();
 
         String subtitle =
@@ -547,8 +551,16 @@ public class CvPdfRenderer {
         cs.setFont(font, size);
         cs.setNonStrokingColor(color[0], color[1], color[2]);
         cs.newLineAtOffset(x, y);
-        cs.showText(safeText(font, text, size, maxWidth));
+        showExtractableText(cs, safeText(font, text, size, maxWidth));
         cs.endText();
+    }
+
+    /** Prevents GSUB ligatures without Unicode mappings from corrupting the PDF text layer. */
+    private static void showExtractableText(PDPageContentStream cs, String text)
+            throws IOException {
+        for (int index = 0; index < text.length(); index++) {
+            cs.showText(String.valueOf(text.charAt(index)));
+        }
     }
 
     /** Clips text to {@code maxWidth} and replaces glyphs the embedded font cannot encode. */
@@ -592,6 +604,9 @@ public class CvPdfRenderer {
 
     /** Removes control characters and non-BMP code points that cannot be drawn on a PDF line. */
     private static String sanitize(String text) {
+        if (text == null) {
+            return "";
+        }
         StringBuilder builder = new StringBuilder(text.length());
         text.codePoints()
                 .filter(cp -> !Character.isISOControl(cp))

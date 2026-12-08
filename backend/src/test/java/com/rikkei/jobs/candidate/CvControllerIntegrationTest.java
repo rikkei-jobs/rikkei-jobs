@@ -2,6 +2,7 @@ package com.rikkei.jobs.candidate;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -278,7 +279,41 @@ class CvControllerIntegrationTest {
 
         String after = pdfText(id);
         assertTrue(after.contains("Câu giới thiệu đã được sửa sau khi tạo CV."), after);
-        assertEquals(before.length() > 0, true);
+        assertFalse(after.contains("Sinh viên kỹ sư phần mềm, tập trung vào Java và Spring Boot."));
+    }
+
+    @Test
+    void pdfFallsBackToCvNameWhenProfileNameIsMissing() throws Exception {
+        long id =
+                jdbc.queryForObject(
+                        "SELECT id FROM cvs WHERE public_token = ?", Long.class, BACKEND_TOKEN);
+        String cvName = jdbc.queryForObject("SELECT name FROM cvs WHERE id = ?", String.class, id);
+        try {
+            for (String name : new String[] {null, "   "}) {
+                jdbc.update("UPDATE candidate_profiles SET full_name = ? WHERE user_id = 1", name);
+                assertTrue(pdfText(id).contains(cvName));
+            }
+        } finally {
+            jdbc.update(
+                    "UPDATE candidate_profiles SET full_name = 'Nguyễn Văn An' WHERE user_id = 1");
+        }
+    }
+
+    @Test
+    void pdfPreservesLigaturesInHeadersAndBodyText() throws Exception {
+        long id =
+                jdbc.queryForObject(
+                        "SELECT id FROM cvs WHERE public_token = ?", Long.class, BACKEND_TOKEN);
+        try {
+            jdbc.update(
+                    "UPDATE candidate_profiles SET full_name = 'Certified profile', summary = 'AWS Certified office staff profile' WHERE user_id = 1");
+            String text = pdfText(id);
+            assertTrue(text.contains("Certified profile"), text);
+            assertTrue(text.contains("AWS Certified office staff profile"), text);
+        } finally {
+            jdbc.update(
+                    "UPDATE candidate_profiles SET full_name = 'Nguyễn Văn An' WHERE user_id = 1");
+        }
     }
 
     @Test

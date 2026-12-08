@@ -237,10 +237,7 @@ export const MyCvsPage: React.FC = () => {
     });
   };
 
-  const handleSaveSelection = () => {
-    if (!selectedCv) {
-      return;
-    }
+  const saveSelection = async (cvId: number) => {
     const payload = [...draft]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((section, index) => ({
@@ -249,10 +246,17 @@ export const MyCvsPage: React.FC = () => {
         sortOrder: index,
         included: section.included,
       }));
+    const saved = await updateCvSections(cvId, { sections: payload });
+    setSelection({ cvId: saved.id, sections: toDraft(saved) });
+    await load();
+  };
+
+  const handleSaveSelection = () => {
+    if (!selectedCv) {
+      return;
+    }
     void runAction(async () => {
-      const saved = await updateCvSections(selectedCv.id, { sections: payload });
-      setSelection({ cvId: saved.id, sections: toDraft(saved) });
-      await load();
+      await saveSelection(selectedCv.id);
       setNotice('Đã lưu lựa chọn mục của CV.');
     });
   };
@@ -262,6 +266,7 @@ export const MyCvsPage: React.FC = () => {
       return;
     }
     void runAction(async () => {
+      await saveSelection(selectedCv.id);
       const { blob, filename } = await downloadCvPdf(selectedCv.id);
       const objectUrl = URL.createObjectURL(blob);
       try {

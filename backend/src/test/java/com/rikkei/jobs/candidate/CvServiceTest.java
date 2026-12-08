@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -244,7 +245,7 @@ class CvServiceTest {
     @Test
     @DisplayName("the export filename strips path separators and control characters")
     void exportFilenameIsSanitized() {
-        Cv cv = ownedCv(1L, "../Hồ sơ/An\u0000");
+        Cv cv = ownedCv(1L, "../Hồ sơ/An;\"\u0000");
         when(cvRepository.findWithSectionsById(1L)).thenReturn(Optional.of(cv));
         when(contentAssembler.assemble(any(Cv.class), any(String.class)))
                 .thenReturn(
@@ -271,6 +272,17 @@ class CvServiceTest {
         assertTrue(filename.endsWith(".pdf"), filename);
         assertTrue(!filename.contains("/") && !filename.contains("\\"), filename);
         assertTrue(!filename.contains("\u0000"), filename);
+        assertTrue(!filename.contains(";") && !filename.contains("\""), filename);
+    }
+
+    @Test
+    void exportBytesCannotBeChangedThroughInputOrAccessor() {
+        byte[] original = {1, 2};
+        var export = new CvService.CvPdfExport("cv.pdf", original);
+        original[0] = 9;
+        byte[] retrieved = export.content();
+        retrieved[1] = 9;
+        assertArrayEquals(new byte[] {1, 2}, export.content());
     }
 
     @Test

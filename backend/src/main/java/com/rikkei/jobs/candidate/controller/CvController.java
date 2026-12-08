@@ -19,7 +19,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -370,23 +369,12 @@ public class CvController {
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment()
-                                .filename(safeFilename(export.filename()), StandardCharsets.UTF_8)
+                                .filename(export.filename(), StandardCharsets.UTF_8)
                                 .build()
                                 .toString())
                 .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate")
                 .header("X-Content-Type-Options", "nosniff")
                 .contentLength(content.length)
                 .body(new ByteArrayResource(content));
-    }
-
-    private static String safeFilename(String filename) {
-        if (filename == null || filename.isBlank()) {
-            return "cv.pdf";
-        }
-        String cleaned =
-                filename.replace('\\', '/')
-                        .substring(filename.replace('\\', '/').lastIndexOf('/') + 1)
-                        .replaceAll("[\\p{Cntrl}\";]+", "_");
-        return cleaned.toLowerCase(Locale.ROOT).endsWith(".pdf") ? cleaned : cleaned + ".pdf";
     }
 }
