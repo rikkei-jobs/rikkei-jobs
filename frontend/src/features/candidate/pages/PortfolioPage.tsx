@@ -3,9 +3,11 @@ import { Icon } from '../../../shared/components/Icon';
 import {
   createPortfolioProject,
   deletePortfolioProject,
+  deletePortfolioImage,
   fetchMyPortfolio,
   mapPortfolioError,
   reorderPortfolio,
+  reorderPortfolioImages,
   updatePortfolioProject,
   uploadPortfolioImage,
 } from '../api/portfolioApi';
@@ -58,8 +60,10 @@ export const PortfolioPage: React.FC = () => {
       try {
         await action();
         await load();
+        return true;
       } catch (err: unknown) {
         setError(mapPortfolioError(err) || 'Thao tác không thành công. Vui lòng thử lại.');
+        return false;
       } finally {
         setBusy(false);
       }
@@ -87,12 +91,12 @@ export const PortfolioPage: React.FC = () => {
     void runAction(() => deletePortfolioProject(project.id));
   };
 
-  const handleUpload = (project: PortfolioProject, file: File) => {
+  const handleUpload = async (project: PortfolioProject, file: File): Promise<boolean> => {
     if (file.size > 5 * 1024 * 1024) {
       setError('Ảnh vượt quá dung lượng cho phép (tối đa 5 MB).');
-      return;
+      return false;
     }
-    void runAction(() => uploadPortfolioImage(project.id, file));
+    return runAction(() => uploadPortfolioImage(project.id, file));
   };
 
   const handleMove = (from: number, to: number) => {
@@ -164,7 +168,10 @@ export const PortfolioPage: React.FC = () => {
       ) : null}
 
       {editing !== null ? (
-        <section className="hs03-form-card" aria-label={editing === 'new' ? 'Thêm dự án' : 'Sửa dự án'}>
+        <section
+          className="hs03-form-card"
+          aria-label={editing === 'new' ? 'Thêm dự án' : 'Sửa dự án'}
+        >
           <h2 className="hs03-form-title">{editing === 'new' ? 'Thêm dự án' : 'Sửa dự án'}</h2>
           <PortfolioForm
             key={editing === 'new' ? 'new' : String(editing.id)}
@@ -195,6 +202,12 @@ export const PortfolioPage: React.FC = () => {
                 onEdit={(target) => setEditing(target)}
                 onDelete={handleDelete}
                 onUpload={handleUpload}
+                onDeleteImage={(target, mediaId) =>
+                  runAction(() => deletePortfolioImage(target.id, mediaId))
+                }
+                onReorderImages={(target, ids) => {
+                  void runAction(() => reorderPortfolioImages(target.id, ids));
+                }}
                 onMove={handleMove}
               />
             ))}

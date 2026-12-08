@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Icon } from '../../../../shared/components/Icon';
 import { AuthenticatedImage } from './AuthenticatedImage';
+import { PortfolioImages, type PortfolioImagesProps } from './PortfolioImages';
 import type { PortfolioProject } from '../../api/portfolioTypes';
 
 export interface PortfolioCardProps {
@@ -10,7 +11,9 @@ export interface PortfolioCardProps {
   readonly total: number;
   readonly onEdit: (project: PortfolioProject) => void;
   readonly onDelete: (project: PortfolioProject) => void;
-  readonly onUpload: (project: PortfolioProject, file: File) => void;
+  readonly onUpload: PortfolioImagesProps['onUpload'];
+  readonly onDeleteImage: PortfolioImagesProps['onDeleteImage'];
+  readonly onReorderImages: PortfolioImagesProps['onReorderImages'];
   readonly onMove: (from: number, to: number) => void;
   readonly draggable: boolean;
 }
@@ -32,14 +35,14 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
   onEdit,
   onDelete,
   onUpload,
+  onDeleteImage,
+  onReorderImages,
   onMove,
   draggable,
 }) => {
   const [dragging, setDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const tags = splitTags(project.techStack);
   const cover = project.media.find((item) => item.type === 'IMAGE');
-  const imageCount = project.media.filter((item) => item.type === 'IMAGE').length;
 
   return (
     <li
@@ -70,7 +73,11 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
     >
       <div className="hs03-cover">
         {cover ? (
-          <AuthenticatedImage src={cover.url} alt={`Ảnh bìa dự án ${project.name}`} />
+          <AuthenticatedImage
+            key={cover.url}
+            src={cover.url}
+            alt={`Ảnh bìa dự án ${project.name}`}
+          />
         ) : (
           <span className="hs03-cover-empty" aria-hidden>
             <Icon name="file-text" size={28} />
@@ -95,9 +102,7 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
         </div>
 
         {project.role ? <p className="hs03-card-role">{project.role}</p> : null}
-        {project.description ? (
-          <p className="hs03-card-desc">{project.description}</p>
-        ) : null}
+        {project.description ? <p className="hs03-card-desc">{project.description}</p> : null}
 
         {tags.length > 0 ? (
           <ul className="hs03-tags">
@@ -109,10 +114,17 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
           </ul>
         ) : null}
 
-        {!project.visible ? <p className="hs03-hidden-note">Đang ẩn khỏi portfolio công khai</p> : null}
+        {!project.visible ? (
+          <p className="hs03-hidden-note">Đang ẩn khỏi portfolio công khai</p>
+        ) : null}
 
         <div className="hs03-card-actions">
-          <button type="button" className="rj-btn rj-btn-ghost" onClick={() => onEdit(project)} disabled={busy}>
+          <button
+            type="button"
+            className="rj-btn rj-btn-ghost"
+            onClick={() => onEdit(project)}
+            disabled={busy}
+          >
             Sửa
           </button>
           <button
@@ -124,32 +136,15 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
           >
             Xoá
           </button>
-          <button
-            type="button"
-            className="rj-btn rj-btn-ghost"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={busy || imageCount >= 6}
-            title={imageCount >= 6 ? 'Đã đủ 6 ảnh' : undefined}
-          >
-            <Icon name="upload" size={16} aria-hidden />
-            Thêm ảnh ({imageCount}/6)
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png"
-            className="hs03-file-input"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                onUpload(project, file);
-              }
-              event.target.value = '';
-            }}
-            tabIndex={-1}
-            aria-hidden
-          />
         </div>
+
+        <PortfolioImages
+          project={project}
+          busy={busy}
+          onUpload={onUpload}
+          onDeleteImage={onDeleteImage}
+          onReorderImages={onReorderImages}
+        />
 
         {draggable ? (
           <div className="hs03-move">
