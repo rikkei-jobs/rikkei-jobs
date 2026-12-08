@@ -380,6 +380,18 @@ public class RoutePolicyRegistry {
                             "HS-03: candidate uploads a project image (max 6 per project)",
                             OwnershipGuard.ROLE_CANDIDATE),
                     RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/{id}/media/order",
+                            true,
+                            "HS-03: candidate reorders images of an owned project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/profiles/me/portfolio/{id}/media/{mediaId}",
+                            true,
+                            "HS-03: candidate deletes an image from an owned project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
                             HttpMethod.GET,
                             "/api/v1/profiles/{userId}/portfolio",
                             true,

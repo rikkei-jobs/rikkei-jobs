@@ -59,7 +59,10 @@ const jsonResponse = (body: unknown, status = 200): Response =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-const stubFetch = (projects: readonly PortfolioProject[] = [IOC_PROJECT, PERSONAL_PROJECT]) => {
+const stubFetch = (
+  projects: readonly PortfolioProject[] = [IOC_PROJECT, PERSONAL_PROJECT],
+  uploadStatus = 201,
+) => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith('/api/v1/profiles/me/portfolio') && init?.method === 'POST') {
@@ -70,6 +73,12 @@ const stubFetch = (projects: readonly PortfolioProject[] = [IOC_PROJECT, PERSONA
     }
     if (url.includes('/order')) {
       return Promise.resolve(jsonResponse(projects));
+    }
+    if (url.endsWith('/media') && init?.method === 'POST') {
+      return Promise.resolve(jsonResponse(PERSONAL_PROJECT, uploadStatus));
+    }
+    if (url.includes('/media/') && init?.method === 'DELETE') {
+      return Promise.resolve(new Response(null, { status: 204 }));
     }
     if (init?.method === 'DELETE') {
       return Promise.resolve(jsonResponse({}, 400));
@@ -116,9 +125,7 @@ describe('PortfolioPage (HS-03)', () => {
     stubFetch();
     render(<PortfolioPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText('IOC Java Backend 09/2026')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText('IOC Java Backend 09/2026')).toBeInTheDocument());
     expect(screen.getByText('Thực tập IOC – đã xác thực')).toBeInTheDocument();
     expect(screen.getByText('Backend Developer')).toBeInTheDocument();
     expect(screen.getByText('Spring Boot')).toBeInTheDocument();
@@ -129,9 +136,7 @@ describe('PortfolioPage (HS-03)', () => {
     stubFetch();
     render(<PortfolioPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText('Ứng dụng quản lý chi tiêu')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText('Ứng dụng quản lý chi tiêu')).toBeInTheDocument());
     // Cover bytes are fetched through the authenticated client, so the alt text is the contract.
     await waitFor(() =>
       expect(screen.getAllByAltText(/Ảnh bìa dự án/).length).toBeGreaterThanOrEqual(1),
@@ -142,9 +147,7 @@ describe('PortfolioPage (HS-03)', () => {
     stubFetch();
     render(<PortfolioPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText('IOC Java Backend 09/2026')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText('IOC Java Backend 09/2026')).toBeInTheDocument());
     const deleteButtons = screen.getAllByRole('button', { name: 'Xoá' });
     expect(deleteButtons[0]).toBeDisabled();
     expect(deleteButtons[1]).not.toBeDisabled();
@@ -154,7 +157,9 @@ describe('PortfolioPage (HS-03)', () => {
     const fetchMock = stubFetch();
     render(<PortfolioPage />);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /Thêm dự án/ })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Thêm dự án/ })).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: /Thêm dự án/ }));
 
     fireEvent.change(screen.getByLabelText('Tên dự án'), { target: { value: 'Dự án mới' } });
@@ -175,7 +180,9 @@ describe('PortfolioPage (HS-03)', () => {
     stubFetch();
     render(<PortfolioPage />);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /Thêm dự án/ })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Thêm dự án/ })).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: /Thêm dự án/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Thêm dự án' }));
 
@@ -186,9 +193,7 @@ describe('PortfolioPage (HS-03)', () => {
     stubFetch();
     render(<PortfolioPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText('IOC Java Backend 09/2026')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText('IOC Java Backend 09/2026')).toBeInTheDocument());
     fireEvent.click(screen.getAllByRole('button', { name: 'Sửa' })[0]);
 
     expect(screen.getByLabelText('Tên dự án')).toBeDisabled();
@@ -203,14 +208,12 @@ describe('PortfolioPage (HS-03)', () => {
     const fetchMock = stubFetch();
     render(<PortfolioPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText('Ứng dụng quản lý chi tiêu')).toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getAllByRole('button', { name: /Đưa .* xuống sau/ })[0]);
+    await waitFor(() => expect(screen.getByText('Ứng dụng quản lý chi tiêu')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: `Đưa ${IOC_PROJECT.name} xuống sau` }));
 
     await waitFor(() => {
-      const putCall = (fetchMock.mock.calls as readonly FetchCall[]).find(
-        (call) => String(call[0]).includes('/order'),
+      const putCall = (fetchMock.mock.calls as readonly FetchCall[]).find((call) =>
+        String(call[0]).includes('/order'),
       );
       expect(putCall).toBeDefined();
       expect(JSON.parse(String(putCall?.[1]?.body))).toEqual([2, 1]);
@@ -221,9 +224,7 @@ describe('PortfolioPage (HS-03)', () => {
     const fetchMock = stubFetch();
     const { container } = render(<PortfolioPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText('Ứng dụng quản lý chi tiêu')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText('Ứng dụng quản lý chi tiêu')).toBeInTheDocument());
     const cards = container.querySelectorAll('li.hs03-card');
     expect(cards).toHaveLength(2);
     const dragSetData = vi.fn();
@@ -241,8 +242,8 @@ describe('PortfolioPage (HS-03)', () => {
     fireEvent.drop(cards[0], { dataTransfer });
 
     await waitFor(() => {
-      const putCall = (fetchMock.mock.calls as readonly FetchCall[]).find(
-        (call) => String(call[0]).includes('/order'),
+      const putCall = (fetchMock.mock.calls as readonly FetchCall[]).find((call) =>
+        String(call[0]).includes('/order'),
       );
       expect(putCall).toBeDefined();
       expect(JSON.parse(String(putCall?.[1]?.body))).toEqual([2, 1]);
@@ -265,7 +266,7 @@ describe('PortfolioPage (HS-03)', () => {
     );
     render(<PortfolioPage />);
 
-    expect(await screen.findAllByText('Ảnh không tải được')).toHaveLength(2);
+    expect(await screen.findAllByText('Ảnh không tải được')).toHaveLength(5);
     expect(
       screen.getByRole('img', {
         name: 'Ảnh bìa dự án IOC Java Backend 09/2026 (không tải được)',
@@ -280,5 +281,128 @@ describe('PortfolioPage (HS-03)', () => {
     await waitFor(() =>
       expect(screen.getByText('Bạn chưa có dự án nào trong portfolio.')).toBeInTheDocument(),
     );
+  });
+
+  it('previews a selected image locally and uploads only after confirmation', async () => {
+    const fetchMock = stubFetch([{ ...PERSONAL_PROJECT, media: [] }]);
+    const { container } = render(<PortfolioPage />);
+    await screen.findByText(PERSONAL_PROJECT.name);
+    const input = container.querySelector('input[type="file"]');
+    expect(input).not.toBeNull();
+    const file = new File(['image'], 'preview.png', { type: 'image/png' });
+    fireEvent.change(input!, { target: { files: [file] } });
+
+    expect(screen.getByAltText(`Xem trước ảnh preview.png`)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
+
+    await waitFor(() => {
+      const upload = fetchMock.mock.calls.find(
+        ([url, init]) => String(url).endsWith('/portfolio/2/media') && init?.method === 'POST',
+      );
+      expect(upload?.[1]?.body).toBeInstanceOf(FormData);
+      expect((upload?.[1]?.body as FormData).get('file')).toEqual(file);
+    });
+    await waitFor(() => expect(screen.queryByAltText(/Xem trước ảnh/)).not.toBeInTheDocument());
+  });
+
+  it('cancels the preview without uploading and allows selecting the same file again', async () => {
+    const fetchMock = stubFetch([{ ...PERSONAL_PROJECT, media: [] }]);
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    const { container } = render(<PortfolioPage />);
+    await screen.findByText(PERSONAL_PROJECT.name);
+    const input = container.querySelector('input[type="file"]')!;
+    const file = new File(['image'], 'preview.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Huỷ ảnh' }));
+
+    expect(screen.queryByAltText(/Xem trước ảnh/)).not.toBeInTheDocument();
+    expect(revoke).toHaveBeenCalledWith('blob:mock');
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(screen.getByAltText('Xem trước ảnh preview.png')).toBeInTheDocument();
+  });
+
+  it('revokes the preview URL on replacement and unmount', async () => {
+    stubFetch([{ ...PERSONAL_PROJECT, media: [] }]);
+    const create = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:first')
+      .mockReturnValueOnce('blob:second');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    const { container, unmount } = render(<PortfolioPage />);
+    await screen.findByText(PERSONAL_PROJECT.name);
+    const input = container.querySelector('input[type="file"]')!;
+    fireEvent.change(input, {
+      target: { files: [new File(['a'], 'a.png', { type: 'image/png' })] },
+    });
+    fireEvent.change(input, {
+      target: { files: [new File(['b'], 'b.png', { type: 'image/png' })] },
+    });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(revoke).toHaveBeenCalledWith('blob:first');
+    unmount();
+    expect(revoke).toHaveBeenCalledWith('blob:second');
+  });
+
+  it('rejects oversize images before creating a preview or uploading', async () => {
+    const fetchMock = stubFetch([{ ...PERSONAL_PROJECT, media: [] }]);
+    const create = vi.spyOn(URL, 'createObjectURL');
+    const { container } = render(<PortfolioPage />);
+    await screen.findByText(PERSONAL_PROJECT.name);
+    const file = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', {
+      type: 'image/png',
+    });
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('tối đa 5 MB');
+    expect(create).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+  });
+
+  it('keeps the preview after a failed upload so it can be retried', async () => {
+    stubFetch([{ ...PERSONAL_PROJECT, media: [] }], 500);
+    const { container } = render(<PortfolioPage />);
+    await screen.findByText(PERSONAL_PROJECT.name);
+    const file = new File(['image'], 'retry.png', { type: 'image/png' });
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByAltText('Xem trước ảnh retry.png')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tải lên' })).toBeEnabled();
+  });
+
+  it('requires confirmation before deleting an uploaded image', async () => {
+    const fetchMock = stubFetch([PERSONAL_PROJECT]);
+    render(<PortfolioPage />);
+    await screen.findByText(PERSONAL_PROJECT.name);
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá ảnh 1' }));
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Giữ ảnh' }));
+    expect(screen.queryByRole('button', { name: 'Xác nhận xoá ảnh 1' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá ảnh 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xoá ảnh 1' }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).endsWith('/portfolio/2/media/2') && init?.method === 'DELETE',
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('selects a cover by posting the complete reordered image list', async () => {
+    const fetchMock = stubFetch([PERSONAL_PROJECT]);
+    render(<PortfolioPage />);
+    await screen.findByText(PERSONAL_PROJECT.name);
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt ảnh 2 làm ảnh bìa' }));
+    await waitFor(() => {
+      const reorder = fetchMock.mock.calls.find(
+        ([url, init]) => String(url).endsWith('/portfolio/2/media/order') && init?.method === 'PUT',
+      );
+      expect(JSON.parse(String(reorder?.[1]?.body))).toEqual([3, 2]);
+    });
   });
 });

@@ -57,6 +57,13 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/profiles/{userId}/reject", ["post"]],
   ["/api/v1/files", ["post"]],
   ["/api/v1/files/{id}", ["get"]],
+  ["/api/v1/profiles/me/portfolio", ["get", "post"]],
+  ["/api/v1/profiles/me/portfolio/order", ["put"]],
+  ["/api/v1/profiles/me/portfolio/{id}", ["put", "delete"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media", ["post"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media/order", ["put"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media/{mediaId}", ["delete"]],
+  ["/api/v1/profiles/{userId}/portfolio", ["get"]],
   ["/api/v1/profiles/{userId}/skills", ["get"]],
   ["/api/v1/target-positions", ["get"]],
   ["/api/v1/me/target", ["get", "put"]],
@@ -81,11 +88,6 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/applications", ["get"]],
   ["/api/v1/mentor/evaluation-tasks", ["get"]],
   ["/api/v1/mentor/evaluation-tasks/candidate-summary", ["get"]],
-  ["/api/v1/profiles/me/portfolio", ["get", "post"]],
-  ["/api/v1/profiles/me/portfolio/order", ["put"]],
-  ["/api/v1/profiles/me/portfolio/{id}", ["delete", "put"]],
-  ["/api/v1/profiles/me/portfolio/{id}/media", ["post"]],
-  ["/api/v1/profiles/{userId}/portfolio", ["get"]],
   ["/api/v1/staff/sync/{userId}", ["post"]],
   ["/api/v1/staff/sync-runs", ["get"]],
   ["/api/v1/staff/external-records/{id}/override", ["put"]],
@@ -351,7 +353,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 52 paths / 56 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all expected paths and operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -407,7 +409,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.deepStrictEqual(
       actualPathKeys,
       expectedPathKeys,
-      "OpenAPI paths must match all 72 merged module endpoints",
+      `OpenAPI paths must match all ${EXPECTED_OPERATIONS.size} merged module endpoints`,
     );
 
     let totalOperations = 0;

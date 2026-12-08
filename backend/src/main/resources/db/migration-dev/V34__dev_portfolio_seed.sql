@@ -20,8 +20,8 @@ FROM (
 WHERE
     NOT EXISTS (
         SELECT 1
-        FROM internships
-        WHERE user_id = 1 AND batch_id = 'IOC-JB-2026-09'
+        FROM internships AS existing
+        WHERE existing.user_id = seed.user_id AND existing.batch_id = seed.batch_id
     );
 
 INSERT INTO portfolio_projects (user_id, source, internship_id, name, role, description, tech_stack, repo_url, demo_url, start_date, end_date, visible, sort_order)
@@ -59,18 +59,4 @@ WHERE
         WHERE existing.user_id = seed.user_id AND existing.name = seed.name
     );
 
-INSERT INTO portfolio_media (project_id, type, url, caption, sort_order)
-SELECT
-    project.id,
-    'IMAGE' AS type,
-    '/api/v1/files/' || project.id AS url,
-    'Ảnh minh hoạ dự án' AS caption,
-    0 AS sort_order
-FROM portfolio_projects AS project
-WHERE
-    project.user_id IN (1, 2)
-    AND NOT EXISTS (
-        SELECT 1
-        FROM portfolio_media AS existing
-        WHERE existing.project_id = project.id
-    );
+-- Images are uploaded through the application; a project id is not a candidate file id.

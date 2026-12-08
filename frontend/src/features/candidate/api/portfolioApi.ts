@@ -46,6 +46,18 @@ export const uploadPortfolioImage = (
 
 export const HTTP_URL_PATTERN = /^https?:\/\/\S+$/;
 
+export const deletePortfolioImage = (projectId: number, mediaId: number): Promise<void> =>
+  request<void>(`${ME_PORTFOLIO}/${projectId}/media/${mediaId}`, { method: 'DELETE' });
+
+export const reorderPortfolioImages = (
+  projectId: number,
+  ids: readonly number[],
+): Promise<PortfolioProject> =>
+  request<PortfolioProject>(`${ME_PORTFOLIO}/${projectId}/media/order`, {
+    method: 'PUT',
+    body: JSON.stringify(ids),
+  });
+
 /** Maps HS-03 failures to calm Vietnamese copy. */
 export function mapPortfolioError(err: unknown): string {
   if (err instanceof ApiError) {
@@ -77,5 +89,7 @@ export const portfolioApi = {
   deletePortfolioProject,
   reorderPortfolio,
   uploadPortfolioImage,
+  deletePortfolioImage,
+  reorderPortfolioImages,
   mapPortfolioError,
 };

@@ -82,4 +82,8 @@ public class PortfolioMedia {
     public int getSortOrder() {
         return sortOrder;
     }
+
+    public void setSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
 }
