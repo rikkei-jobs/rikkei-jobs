@@ -31,4 +31,9 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                     + "j.id, j.title, j.companyId, j.companyName, j.status, j.deadline) "
                     + "FROM Job j WHERE j.id IN :jobIds")
     List<JobApplicationInfoDto> findApplicationInfoByIds(@Param("jobIds") Set<Long> jobIds);
+
+    List<Job> findByTypeAndStatusOrderByCreatedAtDesc(String type, String status);
+
+    List<Job> findByCompanyIdAndTypeAndStatusOrderByCreatedAtDesc(
+            Long companyId, String type, String status);
 }

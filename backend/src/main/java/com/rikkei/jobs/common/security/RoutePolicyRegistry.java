@@ -556,6 +556,32 @@ public class RoutePolicyRegistry {
                             true,
                             "D6 Group C: CANDIDATE (own only -> else 404) and HR (public only -> else 404)",
                             OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
+
+                    // 12. Internship Placement & Company Internship Tracking
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/internship-demands",
+                            true,
+                            "STAFF retrieves approved internship demands and hired candidates waiting for IOC placement",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/internship-placements",
+                            true,
+                            "STAFF places a hired candidate into an IOC internship batch",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/internship-placements/{id}/cancel",
+                            true,
+                            "STAFF cancels an internship placement",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/companies/me/interns",
+                            true,
+                            "HR retrieves interns and progress belonging to own company",
                             OwnershipGuard.ROLE_HR));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

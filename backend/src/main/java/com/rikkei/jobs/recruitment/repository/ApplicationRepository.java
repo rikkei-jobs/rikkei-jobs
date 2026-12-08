@@ -53,4 +53,18 @@ public interface ApplicationRepository
     Optional<Application> findByIdAndJobId(Long id, Long jobId);
 
     boolean existsByIdAndUserId(Long id, Long userId);
+
+    Optional<Application> findByJobIdAndUserIdAndStatus(
+            Long jobId, Long userId, ApplicationStatus status);
+
+    @Query(
+            "SELECT COUNT(a) FROM Application a "
+                    + "WHERE a.jobId = :jobId "
+                    + "AND a.status = com.rikkei.jobs.recruitment.model.ApplicationStatus.HIRED "
+                    + "AND NOT EXISTS ("
+                    + "SELECT p.id FROM InternshipPlacement p "
+                    + "WHERE p.applicationId = a.id "
+                    + "AND p.status = com.rikkei.jobs.internship.model.InternshipPlacementStatus.PLACED"
+                    + ")")
+    long countHiredApplicationsWaitingPlacement(@Param("jobId") Long jobId);
 }

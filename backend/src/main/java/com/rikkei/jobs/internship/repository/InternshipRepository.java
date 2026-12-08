@@ -9,9 +9,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface InternshipRepository extends JpaRepository<Internship, Long> {
-
-    Optional<Internship> findByUserIdAndBatchId(Long userId, String batchId);
-
     boolean existsByUserIdAndBatchIdAndMentorEmailIgnoreCase(
             Long userId, String batchId, String mentorEmail);
 
@@ -21,4 +18,7 @@ public interface InternshipRepository extends JpaRepository<Internship, Long> {
 
     @EntityGraph(attributePaths = "tasks")
     List<Internship> findAllByUserIdOrderBySyncedAtDesc(Long userId);
+
+    @EntityGraph(attributePaths = "tasks")
+    Optional<Internship> findByUserIdAndBatchId(Long userId, String batchId);
 }

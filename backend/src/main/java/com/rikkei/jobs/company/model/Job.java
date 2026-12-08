@@ -49,6 +49,15 @@ public class Job {
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
 
+    @Column(name = "type", nullable = false, length = 30)
+    private String type = "RECRUITMENT";
+
+    @Column(name = "preferred_batch", length = 255)
+    private String preferredBatch;
+
+    @Column(name = "duration_weeks")
+    private Integer durationWeeks;
+
     public Job() {}
 
     public Job(
@@ -160,5 +169,29 @@ public class Job {
 
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public String getPreferredBatch() {
+        return preferredBatch;
+    }
+
+    public void setPreferredBatch(String preferredBatch) {
+        this.preferredBatch = preferredBatch;
+    }
+
+    public Integer getDurationWeeks() {
+        return durationWeeks;
+    }
+
+    public void setDurationWeeks(Integer durationWeeks) {
+        this.durationWeeks = durationWeeks;
     }
 }
