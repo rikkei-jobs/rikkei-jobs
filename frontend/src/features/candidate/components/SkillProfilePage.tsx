@@ -1,4 +1,3 @@
-
 import React, {
   useCallback,
   useContext,
@@ -196,8 +195,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
 
       setExtras({
         userId: resolvedUserId,
-        competency:
-          competencyResult.status === 'fulfilled' ? competencyResult.value : null,
+        competency: competencyResult.status === 'fulfilled' ? competencyResult.value : null,
         badges: badgesResult.status === 'fulfilled' ? badgesResult.value : [],
         competencyError: competencyResult.status === 'rejected',
         badgesError: badgesResult.status === 'rejected',
@@ -290,16 +288,11 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
     [describeRecomputeError],
   );
 
-  const items = useMemo(
-    () => (state.kind === 'ready' ? state.items : []),
-    [state],
-  );
+  const items = useMemo(() => (state.kind === 'ready' ? state.items : []), [state]);
 
   const groups = useMemo(() => groupItems(items), [items]);
 
-  const verifiedCount = items.filter(
-    (item) => item.verifiedScore !== null,
-  ).length;
+  const verifiedCount = items.filter((item) => item.verifiedScore !== null).length;
 
   return (
     <section className="sp-page" aria-labelledby="sp-heading">
@@ -316,11 +309,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
         </div>
 
         {showLogout && (
-          <button
-            type="button"
-            className="sp-btn sp-btn-quiet"
-            onClick={() => handleLogout()}
-          >
+          <button type="button" className="sp-btn sp-btn-quiet" onClick={() => handleLogout()}>
             <Icon name="log-out" size={18} />
             Đăng xuất
           </button>
@@ -395,15 +384,8 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
             )}
 
             {groups.map(({ group, items: groupSkills }) => (
-              <section
-                key={group}
-                className="sp-group"
-                aria-labelledby={`sp-group-${group}`}
-              >
-                <SectionHeadingTag
-                  id={`sp-group-${group}`}
-                  className="sp-group-title"
-                >
+              <section key={group} className="sp-group" aria-labelledby={`sp-group-${group}`}>
+                <SectionHeadingTag id={`sp-group-${group}`} className="sp-group-title">
                   {GROUP_LABELS[group] ?? group}
                 </SectionHeadingTag>
 
@@ -420,10 +402,9 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
             ))}
 
             {/* Chỉ hiển thị đánh giá năng lực khi ứng viên xem hồ sơ của chính mình */}
-            {authContext?.user?.id != null &&
-              resolvedUserId === authContext.user.id && (
-                <CandidateSkillAssessment headingLevel={2} />
-              )}
+            {authContext?.user?.id != null && resolvedUserId === authContext.user.id && (
+              <CandidateSkillAssessment headingLevel={2} />
+            )}
 
             {showEvaluations && (
               <CandidateEvaluations
@@ -435,23 +416,17 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
           </div>
 
           <aside className="sp-aside" aria-label="Tóm tắt hồ sơ">
-            <section
-              className="sp-card sp-overall-card"
-              aria-labelledby="sp-overall-title"
-            >
-              <SectionHeadingTag
-                id="sp-overall-title"
-                className="sp-card-title"
-              >
+            <section className="sp-card sp-overall-card" aria-labelledby="sp-overall-title">
+              <SectionHeadingTag id="sp-overall-title" className="sp-card-title">
                 Chỉ số năng lực chung
               </SectionHeadingTag>
 
               {displayedExtras.competency ? (
                 <>
                   <div className="sp-overall-score">
-                    {displayedExtras.competency.score === null
-                      ? '—'
-                      : displayedExtras.competency.score.toFixed(2)}
+                    {typeof displayedExtras.competency.score === 'number'
+                      ? displayedExtras.competency.score.toFixed(2)
+                      : '—'}
                     <span>/100</span>
                   </div>
 
@@ -461,17 +436,10 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
                       : 'Chưa xác định bậc'}
                   </p>
 
-                  <p className="sp-note">
-                    Trung bình các kỹ năng thuộc vị trí mục tiêu.
-                  </p>
+                  <p className="sp-note">Trung bình các kỹ năng thuộc vị trí mục tiêu.</p>
                 </>
               ) : (
-                <p
-                  className="sp-note"
-                  role={
-                    displayedExtras.competencyError ? 'alert' : undefined
-                  }
-                >
+                <p className="sp-note" role={displayedExtras.competencyError ? 'alert' : undefined}>
                   {displayedExtras.competencyError
                     ? 'Chưa tải được chỉ số năng lực chung.'
                     : displayedExtras.loading
@@ -497,9 +465,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
             )}
 
             <div className="sp-card">
-              <SectionHeadingTag className="sp-card-title">
-                Tóm tắt
-              </SectionHeadingTag>
+              <SectionHeadingTag className="sp-card-title">Tóm tắt</SectionHeadingTag>
 
               <dl className="sp-summary">
                 <div>
@@ -514,9 +480,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
 
                 <div>
                   <dt>Chỉ tự khai</dt>
-                  <dd data-testid="summary-self">
-                    {items.length - verifiedCount}
-                  </dd>
+                  <dd data-testid="summary-self">{items.length - verifiedCount}</dd>
                 </div>
               </dl>
 
@@ -528,9 +492,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
                 disabled={recomputing}
               >
                 <Icon name="refresh" size={18} />
-                {recomputing
-                  ? 'Đang tính lại...'
-                  : 'Tính lại từ dữ liệu học tập'}
+                {recomputing ? 'Đang tính lại...' : 'Tính lại từ dữ liệu học tập'}
               </button>
 
               {recomputeError && (
@@ -559,9 +521,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
             </div>
 
             <div className="sp-card">
-              <SectionHeadingTag className="sp-card-title">
-                Thang bậc
-              </SectionHeadingTag>
+              <SectionHeadingTag className="sp-card-title">Thang bậc</SectionHeadingTag>
 
               <ul className="sp-bands">
                 {LEVEL_RANGES.map(({ level, range }) => (
