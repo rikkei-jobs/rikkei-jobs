@@ -555,7 +555,7 @@ public class CvPdfRenderer {
         cs.endText();
     }
 
-    /** Prevents GSUB ligatures without Unicode mappings from corrupting the PDF text layer. */
+    /** Prevents font ligatures without Unicode mappings from corrupting the PDF text layer. */
     private static void showExtractableText(PDPageContentStream cs, String text)
             throws IOException {
         for (int index = 0; index < text.length(); index++) {
