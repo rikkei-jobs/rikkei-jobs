@@ -1,4 +1,3 @@
-
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.assessment.model.Skill;
@@ -24,14 +23,12 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,11 +39,12 @@ public class CompositeCompetencyService {
     private static final int SCORE_SCALE = 2;
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
-    private static final List<EvidenceSource> COMPOSITE_SOURCES = List.of(
-        EvidenceSource.LMS,
-        EvidenceSource.EXAM,
-        EvidenceSource.INTERNSHIP,
-        EvidenceSource.MENTOR);
+    private static final List<EvidenceSource> COMPOSITE_SOURCES =
+            List.of(
+                    EvidenceSource.LMS,
+                    EvidenceSource.EXAM,
+                    EvidenceSource.INTERNSHIP,
+                    EvidenceSource.MENTOR);
 
     private final SkillEvidenceRepository skillEvidenceRepository;
     private final SkillScoreRepository skillScoreRepository;
@@ -59,15 +57,15 @@ public class CompositeCompetencyService {
     private final Clock clock;
 
     public CompositeCompetencyService(
-        SkillEvidenceRepository skillEvidenceRepository,
-        SkillScoreRepository skillScoreRepository,
-        ScoreWeightRepository scoreWeightRepository,
-        ScoreAdjustmentRepository scoreAdjustmentRepository,
-        CandidateTargetRepository candidateTargetRepository,
-        PositionSkillRepository positionSkillRepository,
-        JobSkillRepository jobSkillRepository,
-        SkillRepository skillRepository,
-        Clock clock) {
+            SkillEvidenceRepository skillEvidenceRepository,
+            SkillScoreRepository skillScoreRepository,
+            ScoreWeightRepository scoreWeightRepository,
+            ScoreAdjustmentRepository scoreAdjustmentRepository,
+            CandidateTargetRepository candidateTargetRepository,
+            PositionSkillRepository positionSkillRepository,
+            JobSkillRepository jobSkillRepository,
+            SkillRepository skillRepository,
+            Clock clock) {
         this.skillEvidenceRepository = skillEvidenceRepository;
         this.skillScoreRepository = skillScoreRepository;
         this.scoreWeightRepository = scoreWeightRepository;
@@ -84,13 +82,13 @@ public class CompositeCompetencyService {
         OffsetDateTime now = OffsetDateTime.now(clock);
 
         List<SkillEvidence> evidences =
-            skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId);
+                skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId);
 
         Map<Integer, List<SkillEvidence>> evidencesBySkill =
-            evidences.stream()
-                .filter(SkillEvidence::isVerified)
-                .filter(e -> e.getSource() != EvidenceSource.SELF)
-                .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
+                evidences.stream()
+                        .filter(SkillEvidence::isVerified)
+                        .filter(e -> e.getSource() != EvidenceSource.SELF)
+                        .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
 
         Map<String, BigDecimal> sourceWeights = loadSourceWeights();
         Map<Integer, BigDecimal> adjustments = loadActiveAdjustments(userId);
@@ -99,9 +97,7 @@ public class CompositeCompetencyService {
 
         // Bao gồm cả kỹ năng chỉ có SELF evidence để xóa verified_score cũ
         // nhưng không làm mất self_score.
-        evidences.stream()
-            .map(SkillEvidence::getSkillId)
-            .forEach(skillIds::add);
+        evidences.stream().map(SkillEvidence::getSkillId).forEach(skillIds::add);
 
         skillIds.addAll(adjustments.keySet());
 
@@ -111,33 +107,24 @@ public class CompositeCompetencyService {
             BigDecimal score = adjustments.get(skillId);
 
             if (score == null) {
-                score = calculateCompositeScore(
-                    evidencesBySkill.getOrDefault(skillId, List.of()),
-                    sourceWeights,
-                    now);
+                score =
+                        calculateCompositeScore(
+                                evidencesBySkill.getOrDefault(skillId, List.of()),
+                                sourceWeights,
+                                now);
             }
 
             Optional<SkillScore> existing =
-                skillScoreRepository.findById(
-                    new com.rikkei.jobs.candidate.model.SkillScoreId(
-                        userId,
-                        skillId));
+                    skillScoreRepository.findById(
+                            new com.rikkei.jobs.candidate.model.SkillScoreId(userId, skillId));
 
-            SkillScore skillScore = existing.orElseGet(
-                () -> new SkillScore(userId, skillId));
+            SkillScore skillScore = existing.orElseGet(() -> new SkillScore(userId, skillId));
 
             if (score == null) {
-                skillScore.update(
-                    null,
-                    skillScore.getSelfScore(),
-                    null,
-                    now);
+                skillScore.update(null, skillScore.getSelfScore(), null, now);
             } else {
                 skillScore.update(
-                    score,
-                    skillScore.getSelfScore(),
-                    SkillLevel.fromScore(score),
-                    now);
+                        score, skillScore.getSelfScore(), SkillLevel.fromScore(score), now);
 
                 updatedCount++;
             }
@@ -149,19 +136,17 @@ public class CompositeCompetencyService {
     }
 
     private Optional<BigDecimal> calculateSourceScore(
-        Collection<SkillEvidence> evidences,
-        EvidenceSource source,
-        OffsetDateTime now) {
+            Collection<SkillEvidence> evidences, EvidenceSource source, OffsetDateTime now) {
 
         List<SkillScoreCalculator.Input> inputs =
-            evidences.stream()
-                .filter(e -> e.getSource() == source)
-                .filter(SkillEvidence::isVerified)
-                .map(e -> new SkillScoreCalculator.Input(
-                    e.getScore(),
-                    e.getWeight(),
-                    e.getRecordedAt()))
-                .toList();
+                evidences.stream()
+                        .filter(e -> e.getSource() == source)
+                        .filter(SkillEvidence::isVerified)
+                        .map(
+                                e ->
+                                        new SkillScoreCalculator.Input(
+                                                e.getScore(), e.getWeight(), e.getRecordedAt()))
+                        .toList();
 
         if (inputs.isEmpty()) {
             return Optional.empty();
@@ -171,27 +156,23 @@ public class CompositeCompetencyService {
     }
 
     private BigDecimal calculateCompositeScore(
-        Collection<SkillEvidence> evidences,
-        Map<String, BigDecimal> sourceWeights,
-        OffsetDateTime now) {
+            Collection<SkillEvidence> evidences,
+            Map<String, BigDecimal> sourceWeights,
+            OffsetDateTime now) {
 
         BigDecimal numerator = ZERO;
         BigDecimal denominator = ZERO;
 
         for (EvidenceSource source : COMPOSITE_SOURCES) {
-            Optional<BigDecimal> sourceScore =
-                calculateSourceScore(evidences, source, now);
+            Optional<BigDecimal> sourceScore = calculateSourceScore(evidences, source, now);
 
             BigDecimal sourceWeight = sourceWeights.get(source.name());
 
-            if (sourceScore.isEmpty()
-                || sourceWeight == null
-                || sourceWeight.signum() <= 0) {
+            if (sourceScore.isEmpty() || sourceWeight == null || sourceWeight.signum() <= 0) {
                 continue;
             }
 
-            numerator = numerator.add(
-                sourceScore.get().multiply(sourceWeight));
+            numerator = numerator.add(sourceScore.get().multiply(sourceWeight));
 
             denominator = denominator.add(sourceWeight);
         }
@@ -200,10 +181,7 @@ public class CompositeCompetencyService {
             return null;
         }
 
-        return numerator.divide(
-            denominator,
-            SCORE_SCALE,
-            RoundingMode.HALF_UP);
+        return numerator.divide(denominator, SCORE_SCALE, RoundingMode.HALF_UP);
     }
 
     private Map<String, BigDecimal> loadSourceWeights() {
@@ -211,9 +189,7 @@ public class CompositeCompetencyService {
 
         for (ScoreWeight weight : scoreWeightRepository.findAll()) {
             if (weight.getWeight() != null) {
-                weights.put(
-                    weight.getSource(),
-                    BigDecimal.valueOf(weight.getWeight()));
+                weights.put(weight.getSource(), BigDecimal.valueOf(weight.getWeight()));
             }
         }
 
@@ -224,26 +200,25 @@ public class CompositeCompetencyService {
         Map<Integer, ScoreAdjustment> latest = new HashMap<>();
 
         List<ScoreAdjustment> adjustments =
-            scoreAdjustmentRepository.findByUserIdAndRemovedAtIsNull(userId);
+                scoreAdjustmentRepository.findByUserIdAndRemovedAtIsNull(userId);
 
         for (ScoreAdjustment adjustment : adjustments) {
             Integer skillId = Math.toIntExact(adjustment.getSkillId());
 
             latest.merge(
-                skillId,
-                adjustment,
-                (oldValue, newValue) ->
-                    oldValue.getCreatedAt().isAfter(newValue.getCreatedAt())
-                        ? oldValue
-                        : newValue);
+                    skillId,
+                    adjustment,
+                    (oldValue, newValue) ->
+                            oldValue.getCreatedAt().isAfter(newValue.getCreatedAt())
+                                    ? oldValue
+                                    : newValue);
         }
 
         Map<Integer, BigDecimal> result = new HashMap<>();
 
-        latest.forEach((skillId, adjustment) ->
-            result.put(
-                skillId,
-                BigDecimal.valueOf(adjustment.getNewScore())));
+        latest.forEach(
+                (skillId, adjustment) ->
+                        result.put(skillId, BigDecimal.valueOf(adjustment.getNewScore())));
 
         return result;
     }
@@ -257,12 +232,13 @@ public class CompositeCompetencyService {
         }
 
         Map<Integer, BigDecimal> scores =
-            skillScoreRepository.findByUserId(userId).stream()
-                .filter(s -> s.getVerifiedScore() != null)
-                .collect(Collectors.toMap(
-                    SkillScore::getSkillId,
-                    SkillScore::getVerifiedScore,
-                    (first, second) -> first));
+                skillScoreRepository.findByUserId(userId).stream()
+                        .filter(s -> s.getVerifiedScore() != null)
+                        .collect(
+                                Collectors.toMap(
+                                        SkillScore::getSkillId,
+                                        SkillScore::getVerifiedScore,
+                                        (first, second) -> first));
 
         BigDecimal total = ZERO;
 
@@ -271,15 +247,14 @@ public class CompositeCompetencyService {
         }
 
         return Optional.of(
-            total.divide(
-                BigDecimal.valueOf(targetSkillIds.size()),
-                SCORE_SCALE,
-                RoundingMode.HALF_UP));
+                total.divide(
+                        BigDecimal.valueOf(targetSkillIds.size()),
+                        SCORE_SCALE,
+                        RoundingMode.HALF_UP));
     }
 
     private List<Integer> findTargetSkillIds(Long userId) {
-        Optional<CandidateTarget> optionalTarget =
-            candidateTargetRepository.findById(userId);
+        Optional<CandidateTarget> optionalTarget = candidateTargetRepository.findById(userId);
 
         if (optionalTarget.isEmpty()) {
             return List.of();
@@ -288,31 +263,27 @@ public class CompositeCompetencyService {
         CandidateTarget target = optionalTarget.get();
 
         if (target.getPositionId() != null) {
-            return positionSkillRepository
-                .findByPositionId(target.getPositionId())
-                .stream()
-                .map(positionSkill -> positionSkill.getSkillId())
-                .distinct()
-                .toList();
+            return positionSkillRepository.findByPositionId(target.getPositionId()).stream()
+                    .map(positionSkill -> positionSkill.getSkillId())
+                    .distinct()
+                    .toList();
         }
 
         if (target.getJobId() != null) {
             List<String> skillCodes =
-                jobSkillRepository.findByJobId(target.getJobId())
-                    .stream()
-                    .map(JobSkill::getSkillCode)
-                    .distinct()
-                    .toList();
+                    jobSkillRepository.findByJobId(target.getJobId()).stream()
+                            .map(JobSkill::getSkillCode)
+                            .distinct()
+                            .toList();
 
             if (skillCodes.isEmpty()) {
                 return List.of();
             }
 
-            return skillRepository.findByCodeIn(skillCodes)
-                .stream()
-                .map(Skill::getId)
-                .distinct()
-                .toList();
+            return skillRepository.findByCodeIn(skillCodes).stream()
+                    .map(Skill::getId)
+                    .distinct()
+                    .toList();
         }
 
         return List.of();
@@ -320,9 +291,7 @@ public class CompositeCompetencyService {
 
     @Transactional(readOnly = true)
     public Map<Integer, List<SkillSourceContributionDto>> getSourceContributions(
-        Long userId,
-        Collection<Integer> skillIds
-    ) {
+            Long userId, Collection<Integer> skillIds) {
         if (skillIds.isEmpty()) {
             return Map.of();
         }
@@ -331,27 +300,25 @@ public class CompositeCompetencyService {
         Set<Integer> requestedSkillIds = new HashSet<>(skillIds);
 
         Map<Integer, List<SkillEvidence>> evidencesBySkill =
-            skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId).stream()
-                .filter(e -> requestedSkillIds.contains(e.getSkillId()))
-                .filter(SkillEvidence::isVerified)
-                .filter(e -> e.getSource() != EvidenceSource.SELF)
-                .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
+                skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId).stream()
+                        .filter(e -> requestedSkillIds.contains(e.getSkillId()))
+                        .filter(SkillEvidence::isVerified)
+                        .filter(e -> e.getSource() != EvidenceSource.SELF)
+                        .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
 
         Map<String, BigDecimal> weights = loadSourceWeights();
         Map<Integer, List<SkillSourceContributionDto>> result = new HashMap<>();
 
         for (Integer skillId : requestedSkillIds) {
-            List<SkillEvidence> evidences =
-                evidencesBySkill.getOrDefault(skillId, List.of());
+            List<SkillEvidence> evidences = evidencesBySkill.getOrDefault(skillId, List.of());
 
             Map<EvidenceSource, BigDecimal> sourceScores =
-                new java.util.EnumMap<>(EvidenceSource.class);
+                    new java.util.EnumMap<>(EvidenceSource.class);
 
             BigDecimal totalWeight = ZERO;
 
             for (EvidenceSource source : COMPOSITE_SOURCES) {
-                Optional<BigDecimal> score =
-                    calculateSourceScore(evidences, source, now);
+                Optional<BigDecimal> score = calculateSourceScore(evidences, source, now);
 
                 BigDecimal weight = weights.get(source.name());
 
@@ -366,8 +333,7 @@ public class CompositeCompetencyService {
                 continue;
             }
 
-            List<SkillSourceContributionDto> contributions =
-                new java.util.ArrayList<>();
+            List<SkillSourceContributionDto> contributions = new java.util.ArrayList<>();
 
             for (EvidenceSource source : COMPOSITE_SOURCES) {
                 BigDecimal score = sourceScores.get(source);
@@ -378,15 +344,12 @@ public class CompositeCompetencyService {
 
                 BigDecimal weight = weights.get(source.name());
 
-                BigDecimal contribution = score.multiply(weight)
-                    .divide(totalWeight, SCORE_SCALE, RoundingMode.HALF_UP);
+                BigDecimal contribution =
+                        score.multiply(weight)
+                                .divide(totalWeight, SCORE_SCALE, RoundingMode.HALF_UP);
 
-                contributions.add(new SkillSourceContributionDto(
-                    source.name(),
-                    score,
-                    weight,
-                    contribution
-                ));
+                contributions.add(
+                        new SkillSourceContributionDto(source.name(), score, weight, contribution));
             }
 
             result.put(skillId, List.copyOf(contributions));
@@ -397,10 +360,8 @@ public class CompositeCompetencyService {
 
     @Transactional(readOnly = true)
     public Set<Integer> getActiveAdjustmentSkillIds(Long userId) {
-        return scoreAdjustmentRepository
-            .findByUserIdAndRemovedAtIsNull(userId)
-            .stream()
-            .map(adjustment -> Math.toIntExact(adjustment.getSkillId()))
-            .collect(Collectors.toUnmodifiableSet());
+        return scoreAdjustmentRepository.findByUserIdAndRemovedAtIsNull(userId).stream()
+                .map(adjustment -> Math.toIntExact(adjustment.getSkillId()))
+                .collect(Collectors.toUnmodifiableSet());
     }
 }

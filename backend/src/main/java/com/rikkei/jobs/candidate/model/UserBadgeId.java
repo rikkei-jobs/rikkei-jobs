@@ -1,4 +1,3 @@
-
 package com.rikkei.jobs.candidate.model;
 
 import java.io.Serializable;
@@ -13,13 +12,9 @@ public class UserBadgeId implements Serializable {
     private Long badgeId;
     private OffsetDateTime grantedAt;
 
-    public UserBadgeId() {
-    }
+    public UserBadgeId() {}
 
-    public UserBadgeId(
-        Long userId,
-        Long badgeId,
-        OffsetDateTime grantedAt) {
+    public UserBadgeId(Long userId, Long badgeId, OffsetDateTime grantedAt) {
         this.userId = userId;
         this.badgeId = badgeId;
         this.grantedAt = grantedAt;
@@ -36,8 +31,8 @@ public class UserBadgeId implements Serializable {
         }
 
         return Objects.equals(userId, that.userId)
-            && Objects.equals(badgeId, that.badgeId)
-            && Objects.equals(grantedAt, that.grantedAt);
+                && Objects.equals(badgeId, that.badgeId)
+                && Objects.equals(grantedAt, that.grantedAt);
     }
 
     @Override

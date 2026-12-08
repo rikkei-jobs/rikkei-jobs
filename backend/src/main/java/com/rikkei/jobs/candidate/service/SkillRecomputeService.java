@@ -174,16 +174,15 @@ public class SkillRecomputeService {
             jdbcTemplate.batchUpdate(DELETE_STALE_SCORE_SQL, staleArgs);
         }
 
-        int compositeCount =
-            compositeCompetencyService.recomputeComposite(userId);
+        int compositeCount = compositeCompetencyService.recomputeComposite(userId);
 
         badgeEvaluationService.evaluateUserBadges(userId);
 
         log.info(
-            "Recomputed skill scores: userId={}, hs01Skills={}, compositeSkills={}",
-            userId,
-            bySkill.size(),
-            compositeCount);
+                "Recomputed skill scores: userId={}, hs01Skills={}, compositeSkills={}",
+                userId,
+                bySkill.size(),
+                compositeCount);
 
         return bySkill.size();
     }

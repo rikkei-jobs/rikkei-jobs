@@ -9,11 +9,10 @@ import java.util.List;
  * level is null as well.
  */
 public record SkillProfileItemDto(
-    SkillDto skill,
-    BigDecimal verifiedScore,
-    BigDecimal selfScore,
-    String level,
-    List<EvidenceDto> evidences,
-    List<SkillSourceContributionDto> sourceContributions,
-    boolean manuallyAdjusted
-) {}
+        SkillDto skill,
+        BigDecimal verifiedScore,
+        BigDecimal selfScore,
+        String level,
+        List<EvidenceDto> evidences,
+        List<SkillSourceContributionDto> sourceContributions,
+        boolean manuallyAdjusted) {}

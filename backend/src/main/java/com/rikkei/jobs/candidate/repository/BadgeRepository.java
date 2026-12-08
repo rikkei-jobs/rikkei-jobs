@@ -1,9 +1,8 @@
 package com.rikkei.jobs.candidate.repository;
 
 import com.rikkei.jobs.candidate.model.Badge;
-import org.springframework.data.jpa.repository.JpaRepository;
-
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BadgeRepository extends JpaRepository<Badge, Long> {
 

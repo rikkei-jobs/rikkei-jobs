@@ -1,4 +1,3 @@
-
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.candidate.dto.BadgeResponse;
@@ -20,73 +19,66 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CandidateBadgeService {
 
-    private static final String NOT_FOUND_MESSAGE =
-        "Không tìm thấy hồ sơ năng lực";
+    private static final String NOT_FOUND_MESSAGE = "Không tìm thấy hồ sơ năng lực";
 
     private final BadgeRepository badgeRepository;
     private final UserBadgeRepository userBadgeRepository;
     private final CandidateProfileRepository candidateProfileRepository;
 
     public CandidateBadgeService(
-        BadgeRepository badgeRepository,
-        UserBadgeRepository userBadgeRepository,
-        CandidateProfileRepository candidateProfileRepository) {
+            BadgeRepository badgeRepository,
+            UserBadgeRepository userBadgeRepository,
+            CandidateProfileRepository candidateProfileRepository) {
         this.badgeRepository = badgeRepository;
         this.userBadgeRepository = userBadgeRepository;
         this.candidateProfileRepository = candidateProfileRepository;
     }
 
     /**
-     * Returns badges of a candidate according to D6 ownership
-     * and profile visibility rules.
+     * Returns badges of a candidate according to D6 ownership and profile visibility rules.
      *
-     * CANDIDATE: can only view their own badges.
-     * HR: can only view badges of candidates with public profiles.
+     * <p>CANDIDATE: can only view their own badges. HR: can only view badges of candidates with
+     * public profiles.
      */
     @Transactional(readOnly = true)
-    public List<BadgeResponse> getBadges(
-        Long viewerUserId,
-        String viewerRole,
-        Long targetUserId) {
+    public List<BadgeResponse> getBadges(Long viewerUserId, String viewerRole, Long targetUserId) {
 
-        boolean isSelf = OwnershipGuard.requireSelfOrRoles(
-            viewerUserId,
-            viewerRole,
-            targetUserId,
-            Set.of(OwnershipGuard.ROLE_CANDIDATE),
-            Set.of(OwnershipGuard.ROLE_HR),
-            NOT_FOUND_MESSAGE);
+        boolean isSelf =
+                OwnershipGuard.requireSelfOrRoles(
+                        viewerUserId,
+                        viewerRole,
+                        targetUserId,
+                        Set.of(OwnershipGuard.ROLE_CANDIDATE),
+                        Set.of(OwnershipGuard.ROLE_HR),
+                        NOT_FOUND_MESSAGE);
 
         if (!isSelf
-            && !candidateProfileRepository
-            .existsByUserIdAndPublicProfileTrue(targetUserId)) {
+                && !candidateProfileRepository.existsByUserIdAndPublicProfileTrue(targetUserId)) {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
 
-        Map<Long, Badge> badgesById = badgeRepository.findAll()
-            .stream()
-            .collect(Collectors.toMap(
-                Badge::getId,
-                Function.identity()));
+        Map<Long, Badge> badgesById =
+                badgeRepository.findAll().stream()
+                        .collect(Collectors.toMap(Badge::getId, Function.identity()));
 
         List<UserBadge> userBadges =
-            userBadgeRepository.findByUserIdOrderByGrantedAtDesc(targetUserId);
+                userBadgeRepository.findByUserIdOrderByGrantedAtDesc(targetUserId);
 
         return userBadges.stream()
-            .filter(userBadge ->
-                badgesById.containsKey(userBadge.getBadgeId()))
-            .map(userBadge -> {
-                Badge badge = badgesById.get(userBadge.getBadgeId());
+                .filter(userBadge -> badgesById.containsKey(userBadge.getBadgeId()))
+                .map(
+                        userBadge -> {
+                            Badge badge = badgesById.get(userBadge.getBadgeId());
 
-                return new BadgeResponse(
-                    badge.getId(),
-                    badge.getCode(),
-                    badge.getName(),
-                    badge.getIcon(),
-                    userBadge.getGrantedAt(),
-                    userBadge.getRevokedAt(),
-                    badge.getRule());
-            })
-            .toList();
+                            return new BadgeResponse(
+                                    badge.getId(),
+                                    badge.getCode(),
+                                    badge.getName(),
+                                    badge.getIcon(),
+                                    userBadge.getGrantedAt(),
+                                    userBadge.getRevokedAt(),
+                                    badge.getRule());
+                        })
+                .toList();
     }
 }

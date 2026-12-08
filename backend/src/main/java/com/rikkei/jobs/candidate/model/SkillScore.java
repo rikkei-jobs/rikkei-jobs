@@ -79,13 +79,9 @@ public class SkillScore {
         return updatedAt;
     }
 
-    public void updateVerifiedScore(
-        BigDecimal verifiedScore,
-        OffsetDateTime updatedAt) {
+    public void updateVerifiedScore(BigDecimal verifiedScore, OffsetDateTime updatedAt) {
         this.verifiedScore = verifiedScore;
-        this.level = verifiedScore == null
-            ? null
-            : SkillLevel.fromScore(verifiedScore);
+        this.level = verifiedScore == null ? null : SkillLevel.fromScore(verifiedScore);
         this.updatedAt = updatedAt;
     }
 }

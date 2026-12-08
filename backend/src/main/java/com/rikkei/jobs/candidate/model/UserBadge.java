@@ -1,4 +1,3 @@
-
 package com.rikkei.jobs.candidate.model;
 
 import jakarta.persistence.Column;
@@ -28,13 +27,9 @@ public class UserBadge {
     @Column(name = "revoked_at")
     private OffsetDateTime revokedAt;
 
-    public UserBadge() {
-    }
+    public UserBadge() {}
 
-    public UserBadge(
-        Long userId,
-        Long badgeId,
-        OffsetDateTime grantedAt) {
+    public UserBadge(Long userId, Long badgeId, OffsetDateTime grantedAt) {
         this.userId = userId;
         this.badgeId = badgeId;
         this.grantedAt = grantedAt;

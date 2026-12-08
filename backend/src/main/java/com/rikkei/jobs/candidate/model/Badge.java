@@ -30,8 +30,7 @@ public class Badge {
     @Column(name = "rule", nullable = false, columnDefinition = "jsonb")
     private JsonNode rule;
 
-    public Badge() {
-    }
+    public Badge() {}
 
     public Long getId() {
         return id;

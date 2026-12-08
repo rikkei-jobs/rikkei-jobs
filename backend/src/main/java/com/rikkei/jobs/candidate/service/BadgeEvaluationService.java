@@ -37,13 +37,13 @@ public class BadgeEvaluationService {
     private final Clock clock;
 
     public BadgeEvaluationService(
-        BadgeRepository badgeRepository,
-        UserBadgeRepository userBadgeRepository,
-        SkillRepository skillRepository,
-        SkillScoreRepository skillScoreRepository,
-        SkillEvidenceRepository skillEvidenceRepository,
-        ExternalRecordRepository externalRecordRepository,
-        Clock clock) {
+            BadgeRepository badgeRepository,
+            UserBadgeRepository userBadgeRepository,
+            SkillRepository skillRepository,
+            SkillScoreRepository skillScoreRepository,
+            SkillEvidenceRepository skillEvidenceRepository,
+            ExternalRecordRepository externalRecordRepository,
+            Clock clock) {
         this.badgeRepository = badgeRepository;
         this.userBadgeRepository = userBadgeRepository;
         this.skillRepository = skillRepository;
@@ -59,8 +59,7 @@ public class BadgeEvaluationService {
 
         Map<Long, UserBadge> activeBadges = new HashMap<>();
 
-        for (UserBadge userBadge :
-            userBadgeRepository.findByUserIdAndRevokedAtIsNull(userId)) {
+        for (UserBadge userBadge : userBadgeRepository.findByUserIdAndRevokedAtIsNull(userId)) {
             activeBadges.put(userBadge.getBadgeId(), userBadge);
         }
 
@@ -70,8 +69,7 @@ public class BadgeEvaluationService {
             UserBadge active = activeBadges.get(badge.getId());
 
             if (eligible && active == null) {
-                userBadgeRepository.save(
-                    new UserBadge(userId, badge.getId(), now));
+                userBadgeRepository.save(new UserBadge(userId, badge.getId(), now));
             } else if (!eligible && active != null) {
                 active.revoke(now);
                 userBadgeRepository.save(active);
@@ -85,15 +83,15 @@ public class BadgeEvaluationService {
         return switch (type) {
             case "SKILL_SCORE" -> isSkillScoreEligible(userId, rule);
             case "INTERNSHIP_FINAL_SCORE" -> isInternshipEligible(userId, rule);
-            default -> throw new IllegalArgumentException(
-                "Badge rule type không được hỗ trợ: " + type);
+            default ->
+                    throw new IllegalArgumentException(
+                            "Badge rule type không được hỗ trợ: " + type);
         };
     }
 
     private boolean isSkillScoreEligible(Long userId, JsonNode rule) {
         String skillCode = rule.path("skillCode").asText();
-        BigDecimal minScore = BigDecimal.valueOf(
-            rule.path("minScore").asDouble());
+        BigDecimal minScore = BigDecimal.valueOf(rule.path("minScore").asDouble());
         int minSources = rule.path("minSources").asInt(1);
 
         Skill skill = skillRepository.findByCode(skillCode).orElse(null);
@@ -102,26 +100,27 @@ public class BadgeEvaluationService {
             return false;
         }
 
-        SkillScore score = skillScoreRepository.findByUserId(userId).stream()
-            .filter(item -> item.getSkillId().equals(skill.getId()))
-            .findFirst()
-            .orElse(null);
+        SkillScore score =
+                skillScoreRepository.findByUserId(userId).stream()
+                        .filter(item -> item.getSkillId().equals(skill.getId()))
+                        .findFirst()
+                        .orElse(null);
 
         if (score == null
-            || score.getVerifiedScore() == null
-            || score.getVerifiedScore().compareTo(minScore) < 0) {
+                || score.getVerifiedScore() == null
+                || score.getVerifiedScore().compareTo(minScore) < 0) {
             return false;
         }
 
         Set<EvidenceSource> sources = new HashSet<>();
 
         List<SkillEvidence> evidences =
-            skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId);
+                skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId);
 
         for (SkillEvidence evidence : evidences) {
             if (evidence.getSkillId().equals(skill.getId())
-                && evidence.isVerified()
-                && evidence.getSource() != EvidenceSource.SELF) {
+                    && evidence.isVerified()
+                    && evidence.getSource() != EvidenceSource.SELF) {
                 sources.add(evidence.getSource());
             }
         }
@@ -130,16 +129,13 @@ public class BadgeEvaluationService {
     }
 
     private boolean isInternshipEligible(Long userId, JsonNode rule) {
-        BigDecimal minScore = BigDecimal.valueOf(
-            rule.path("minScore").asDouble());
+        BigDecimal minScore = BigDecimal.valueOf(rule.path("minScore").asDouble());
 
-        String sourceCodePrefix =
-            rule.path("sourceCodePrefix").asText("");
+        String sourceCodePrefix = rule.path("sourceCodePrefix").asText("");
 
         BigDecimal minExternalScore = minScore.multiply(BigDecimal.TEN);
 
-        List<ExternalRecord> records =
-            externalRecordRepository.findByUserId(userId);
+        List<ExternalRecord> records = externalRecordRepository.findByUserId(userId);
 
         for (ExternalRecord record : records) {
             if (!"INTERNSHIP".equals(record.getSource().name())) {
@@ -147,12 +143,11 @@ public class BadgeEvaluationService {
             }
 
             if (record.getSourceCode() == null
-                || !record.getSourceCode().startsWith(sourceCodePrefix)) {
+                    || !record.getSourceCode().startsWith(sourceCodePrefix)) {
                 continue;
             }
 
-            if (record.getScore() != null
-                && record.getScore().compareTo(minExternalScore) >= 0) {
+            if (record.getScore() != null && record.getScore().compareTo(minExternalScore) >= 0) {
                 return true;
             }
         }

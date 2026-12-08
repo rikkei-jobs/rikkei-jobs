@@ -12,11 +12,9 @@ public class ScoreAdjustmentRequest {
     @DecimalMax("100.0")
     private Double score;
 
-    @NotBlank
-    private String reason;
+    @NotBlank private String reason;
 
-    public ScoreAdjustmentRequest() {
-    }
+    public ScoreAdjustmentRequest() {}
 
     public Double getScore() {
         return score;

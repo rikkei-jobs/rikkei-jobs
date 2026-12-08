@@ -1,4 +1,3 @@
-
 -- Migration V31: Composite Competency Score and Verified Badges
 -- Module Candidate: score_weights, badges, user_badges, score_adjustments.
 -- Cross-module references: user_id, skill_id, admin_id are plain BIGINT scalars.

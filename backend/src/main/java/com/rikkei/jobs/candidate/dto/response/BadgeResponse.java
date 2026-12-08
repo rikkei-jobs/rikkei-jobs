@@ -1,7 +1,6 @@
 package com.rikkei.jobs.candidate.dto;
 
 import com.fasterxml.jackson.databind.JsonNode;
-
 import java.time.OffsetDateTime;
 
 public class BadgeResponse {
@@ -16,13 +15,13 @@ public class BadgeResponse {
     private JsonNode rule;
 
     public BadgeResponse(
-        Long id,
-        String code,
-        String name,
-        String icon,
-        OffsetDateTime grantedAt,
-        OffsetDateTime revokedAt,
-        JsonNode rule) {
+            Long id,
+            String code,
+            String name,
+            String icon,
+            OffsetDateTime grantedAt,
+            OffsetDateTime revokedAt,
+            JsonNode rule) {
         this.id = id;
         this.code = code;
         this.name = name;
@@ -60,6 +59,7 @@ public class BadgeResponse {
     public boolean isActive() {
         return active;
     }
+
     public JsonNode getRule() {
         return rule;
     }

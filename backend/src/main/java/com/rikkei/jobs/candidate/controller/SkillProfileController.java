@@ -171,26 +171,15 @@ public class SkillProfileController {
 
     @GetMapping("/me/competency")
     @PreAuthorize("hasRole('CANDIDATE')")
-    public OverallCompetencyDto myOverallCompetency(
-        @AuthenticationPrincipal UserPrincipal user
-    ) {
+    public OverallCompetencyDto myOverallCompetency(@AuthenticationPrincipal UserPrincipal user) {
         return skillProfileService.getOverallCompetency(
-            user.getId(),
-            user.getRoleName(),
-            user.getId()
-        );
+                user.getId(), user.getRoleName(), user.getId());
     }
 
     @GetMapping("/{userId}/competency")
     @PreAuthorize("hasAnyRole('HR', 'CANDIDATE')")
     public OverallCompetencyDto overallCompetencyOf(
-        @AuthenticationPrincipal UserPrincipal user,
-        @PathVariable Long userId
-    ) {
-        return skillProfileService.getOverallCompetency(
-            user.getId(),
-            user.getRoleName(),
-            userId
-        );
+            @AuthenticationPrincipal UserPrincipal user, @PathVariable Long userId) {
+        return skillProfileService.getOverallCompetency(user.getId(), user.getRoleName(), userId);
     }
 }

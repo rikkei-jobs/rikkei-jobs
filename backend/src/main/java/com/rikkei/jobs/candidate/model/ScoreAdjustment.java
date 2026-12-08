@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.OffsetDateTime;
 
 @Entity
@@ -44,14 +43,13 @@ public class ScoreAdjustment {
     public ScoreAdjustment() {}
 
     public ScoreAdjustment(
-        Long userId,
-        Long skillId,
-        Double oldScore,
-        Double newScore,
-        String reason,
-        Long adminId,
-        OffsetDateTime createdAt
-    ) {
+            Long userId,
+            Long skillId,
+            Double oldScore,
+            Double newScore,
+            String reason,
+            Long adminId,
+            OffsetDateTime createdAt) {
         this.userId = userId;
         this.skillId = skillId;
         this.oldScore = oldScore;
