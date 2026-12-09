@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 67-path / 78-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 70-path / 82-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -64,6 +64,9 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/target", ["get", "put"]],
   ["/api/v1/me/gap-analysis", ["get"]],
   ["/api/v1/me/job-recommendations", ["get"]],
+  ["/api/v1/me/course-suggestions", ["get"]],
+  ["/api/v1/me/enrollments", ["get", "post"]],
+  ["/api/v1/me/enrollments/refresh", ["post"]],
   ["/api/v1/profiles/me/internships", ["get"]],
   ["/api/v1/profiles/{userId}/internships", ["get"]],
   ["/api/v1/jobs/{id}/apply", ["post"]],
@@ -346,7 +349,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 67 paths / 78 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 70 paths / 82 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -402,7 +405,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.deepStrictEqual(
       actualPathKeys,
       expectedPathKeys,
-      "OpenAPI paths must match all 67 merged module endpoints",
+      "OpenAPI paths must match all 70 merged module endpoints",
     );
 
     let totalOperations = 0;
@@ -453,8 +456,8 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
 
     assert.strictEqual(
       totalOperations,
-      78,
-      `Expected 78 OpenAPI operations, got ${totalOperations}`,
+      82,
+      `Expected 82 OpenAPI operations, got ${totalOperations}`,
     );
 
     const getCompanyByIdOp = paths["/api/v1/companies/{id}"]?.get;

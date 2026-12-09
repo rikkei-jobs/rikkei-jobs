@@ -49,6 +49,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'sparkles',
     },
     {
+      id: 'candidate-learning',
+      label: 'Khoá học',
+      path: '/candidate/learning',
+      icon: 'graduation-cap',
+    },
+    {
       id: 'candidate-internships',
       label: 'Thực tập IOC',
       path: '/candidate/internships',
