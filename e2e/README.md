@@ -16,7 +16,7 @@ This directory contains the automated end-to-end (E2E) integration test suite fo
 
 ## Suite Totals
 
-- **Current Baseline (with AI05-fix)**: `28` suites across 4 tiers, `334` test cases, `2078` assertions (`11637` lines; up from prior `27` suites / `329` cases / `2021` assertions).
+- **Current Baseline (with DT-02)**: `33` suites across 4 tiers, `375` test cases, `2635` assertions (`15448` lines; up from prior `32` suites / `371` cases / `2592` assertions).
 
 ## Running the Suite
 

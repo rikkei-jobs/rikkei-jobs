@@ -43,6 +43,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/gap-analysis',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateLearning: {
+    id: 'candidateLearning',
+    path: '/candidate/learning',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateEvaluations: {
     id: 'candidateEvaluations',
     path: '/candidate/evaluations',

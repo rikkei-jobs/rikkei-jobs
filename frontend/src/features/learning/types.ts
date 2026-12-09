@@ -1,0 +1,65 @@
+export type EnrollmentStatus = 'ENROLLED' | 'IN_PROGRESS' | 'COMPLETED';
+
+export type SkillLevelName = 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT';
+
+export type GapPriorityName = 'HIGH' | 'MEDIUM' | 'LOW';
+
+/** One LMS course suggested for a missing skill, including the current enrollment state. */
+export interface SuggestedCourse {
+  lmsCourseId: string;
+  courseName: string;
+  lessonHint: string | null;
+  levelFrom: SkillLevelName;
+  levelTo: SkillLevelName;
+  enrollmentStatus: EnrollmentStatus | null;
+  progress: number;
+  score: number | null;
+}
+
+/** Suggested courses grouped under one missing skill of the DT-01 gap analysis. */
+export interface SkillCourseSuggestion {
+  skillId: number;
+  skillCode: string;
+  skillName: string;
+  required: number;
+  current: number;
+  gap: number;
+  priority: GapPriorityName;
+  currentLevel: SkillLevelName;
+  courses: SuggestedCourse[];
+}
+
+export interface CourseSuggestionsResponse {
+  skills: SkillCourseSuggestion[];
+}
+
+export interface Enrollment {
+  id: number;
+  lmsCourseId: string;
+  skillId: number;
+  status: EnrollmentStatus;
+  progress: number;
+  score: number | null;
+  enrolledAt: string;
+  completedAt: string | null;
+}
+
+export interface SkillScoreDelta {
+  skillId: number;
+  skillCode: string;
+  before: number;
+  after: number;
+}
+
+export interface EnrollmentRefreshResponse {
+  checked: number;
+  updated: number;
+  completed: number;
+  enrollments: Enrollment[];
+  skillDeltas: SkillScoreDelta[];
+}
+
+export interface EnrollCourseRequest {
+  lmsCourseId: string;
+  skillId: number;
+}

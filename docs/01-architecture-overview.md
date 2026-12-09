@@ -34,7 +34,7 @@ The system is partitioned into **7 business modules** plus the foundational **Id
 | **Company & Job** | `company` | `features/company` | Enterprise management, HR accounts, JD creation, JD approval | `companies`, `jobs`, `job_skills` |
 | **Internship IOC** | `internship` | `features/internship` | IOC internship sync from `lms-pm`, batch/topic tracking, accepted task scores (future allocation tables: `internship_batches`, `internship_members`) | `internships`, `internship_tasks` |
 | **Assessment** | `assessment` | `features/assessment` | Mentor evaluations, self-assessments, 20-skills catalogue | `skills`, `evaluation_templates`, `evaluation_criteria`, `evaluations`, `evaluation_scores` |
-| **Supplementary Training** | `learning` | `features/learning` | JD skill-gap analysis, LMS course recommendations, enrollments | Planned (0 tables yet: `skill_gaps`, `learning_recommendations`, `course_enrollments`) |
+| **Supplementary Training** | `learning` | `features/learning` | JD skill-gap analysis, LMS course recommendations, enrollments | Active: `skill_course_mappings`, `enrollments` (V41) |
 | **Recruitment** | `recruitment` | `features/recruitment` | Job applications, immutable CV PDF snapshots, status tracking, screening transitions, interview rounds, HR & STAFF views (future UT-07/Meet tables: `interview_rooms`, `job_offers`) | `applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds` |
 | **AI Career Assistant**| `ai` | `features/ai` | Gemini-powered CV review, job matching, interview rehearsal, AI governance & usage tracking | `job_recommendations`, `ai_config`, `ai_logs`, `ai_usage` |
 
@@ -127,7 +127,7 @@ Hệ thống được chia thành **7 module nghiệp vụ** cùng module nền 
 | **Company & Job** | `company` | `features/company` | Quản lý doanh nghiệp, tài khoản HR, tạo và duyệt JD | `companies`, `jobs`, `job_skills` |
 | **Internship IOC** | `internship` | `features/internship` | Đồng bộ thực tập IOC từ `lms-pm`, theo dõi đợt/đề tài và điểm task đã nghiệm thu (bảng ghép đợt dự kiến giai đoạn sau: `internship_batches`, `internship_members`) | `internships`, `internship_tasks` |
 | **Assessment** | `assessment` | `features/assessment` | Phiếu đánh giá của Mentor, tự đánh giá, danh mục 20 kỹ năng | `skills`, `evaluation_templates`, `evaluation_criteria`, `evaluations`, `evaluation_scores` |
-| **Supplementary Training** | `learning` | `features/learning` | Phân tích khoảng thiếu hụt so với JD, gợi ý môn học LMS, ghi danh | Dự kiến (chưa có bảng: `skill_gaps`, `learning_recommendations`, `course_enrollments`) |
+| **Supplementary Training** | `learning` | `features/learning` | Phân tích khoảng thiếu hụt so với JD, gợi ý môn học LMS, ghi danh | Đang hoạt động: `skill_course_mappings`, `enrollments` (V41) |
 | **Recruitment** | `recruitment` | `features/recruitment` | Ứng tuyển bằng CV, đóng băng bản PDF snapshot, theo dõi trạng thái, sàng lọc & các vòng phỏng vấn cho HR & STAFF (bảng dự kiến `UT-07`/phỏng vấn: `interview_rooms`, `job_offers`) | `applications`, `application_status_history`, `application_cv_snapshots`, `interview_rounds` |
 | **AI Career Assistant**| `ai` | `features/ai` | Trợ lý Gemini tối ưu CV, gợi ý việc làm, luyện phỏng vấn, quản trị & định mức AI | `job_recommendations`, `ai_config`, `ai_logs`, `ai_usage` |
 

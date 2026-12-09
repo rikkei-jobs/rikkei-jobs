@@ -181,6 +181,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Việc làm', path: '/candidate/jobs', disabled: false },
         { label: 'Ứng tuyển', path: '/candidate/applications', disabled: false },
         { label: 'Lộ trình', path: '/candidate/gap-analysis', disabled: false },
+        { label: 'Khoá học', path: '/candidate/learning', disabled: false },
         { label: 'Thực tập IOC', path: '/candidate/internships', disabled: false },
         { label: 'Trợ lý AI', path: undefined, disabled: true },
       ]);
@@ -239,7 +240,15 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         density: 'airy',
         badgeClass: 'rj-role-candidate',
         icon: 'user' as const,
-        expectedItems: ['Hồ sơ', 'Việc làm', 'Ứng tuyển', 'Lộ trình', 'Thực tập IOC', 'Trợ lý AI'],
+        expectedItems: [
+          'Hồ sơ',
+          'Việc làm',
+          'Ứng tuyển',
+          'Lộ trình',
+          'Khoá học',
+          'Thực tập IOC',
+          'Trợ lý AI',
+        ],
         forbiddenItems: ['Công ty', 'Duyệt hồ sơ', 'Quản trị', 'Cần đánh giá'],
       },
       {

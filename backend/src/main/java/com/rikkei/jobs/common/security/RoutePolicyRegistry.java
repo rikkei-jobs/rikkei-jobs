@@ -432,6 +432,30 @@ public class RoutePolicyRegistry {
                             true,
                             "Candidate reads personal AI job recommendations",
                             OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/course-suggestions",
+                            true,
+                            "DT-02: candidate reads supplementary LMS course suggestions for the gap",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/enrollments",
+                            true,
+                            "DT-02: candidate reads personal LMS enrollments",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/enrollments",
+                            true,
+                            "DT-02: candidate enrolls in a suggested LMS course",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/enrollments/refresh",
+                            true,
+                            "DT-02: candidate refreshes LMS enrollment progress",
+                            OwnershipGuard.ROLE_CANDIDATE),
 
                     // 6. Mentor Evaluation
                     RoutePolicy.roles(
