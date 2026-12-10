@@ -183,8 +183,7 @@ export const CompetencyRadarVisual: React.FC<CompetencyRadarVisualProps> = ({
       return undefined;
     }
 
-    const delayMs =
-      selectedAxis !== null ? CLICK_HOLD_MS : readCycleTokenMs(wrapperRef.current);
+    const delayMs = selectedAxis !== null ? CLICK_HOLD_MS : readCycleTokenMs(wrapperRef.current);
 
     const timerId = window.setTimeout(() => {
       if (!isMountedRef.current) {
@@ -391,7 +390,7 @@ export const CompetencyRadarVisual: React.FC<CompetencyRadarVisualProps> = ({
   return (
     <div ref={wrapperRef} className={`rj-competency-radar-wrapper ${className}`.trim()}>
       <div
-        className="rj-radar-stage"
+        className="rj-stack-sm"
         onMouseEnter={handleStageMouseEnter}
         onMouseLeave={handleStageMouseLeave}
       >

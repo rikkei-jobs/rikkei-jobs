@@ -470,7 +470,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
 
       if (
         hasLayoutBox &&
-        (rect.bottom <= 0 || rect.top >= viewportHeight || rect.right <= 0 || rect.left >= viewportWidth)
+        (rect.bottom <= 0 ||
+          rect.top >= viewportHeight ||
+          rect.right <= 0 ||
+          rect.left >= viewportWidth)
       ) {
         closeListbox(false);
         return;
@@ -888,11 +891,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                       <div id={groupId} className="rj-select-group-label" aria-hidden="true">
                         {entry.group.label}
                       </div>
-                      <ul
-                        role="group"
-                        aria-labelledby={groupId}
-                        className="rj-select-group-list"
-                      >
+                      <ul role="group" aria-labelledby={groupId} className="rj-select-group-list">
                         {entry.group.options.map((opt) => renderOptionItem(opt))}
                       </ul>
                     </li>
@@ -1003,7 +1002,8 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         {error && (
           <p id={errorId} className="rj-field-error" aria-live="polite">
             <Icon name="alert-circle" size={14} />
-            <span>{error}</span>
+            <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+            <span>{typeof error === 'string' ? error.replace(/^Lỗi:\s*/i, '') : error}</span>
           </p>
         )}
       </div>

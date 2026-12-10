@@ -13,7 +13,6 @@ import { Icon } from '../components/Icon';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { handleDialogTabTrap } from '../utils/dialogFocusUtils';
 import { UnsavedChangesContext, type UnsavedChangesContextValue } from './useUnsavedChanges';
-import '../styles/unsavedChangesDialog.css';
 
 interface UnsavedLeaveDialogProps {
   readonly onStay: () => void;
@@ -62,7 +61,7 @@ const UnsavedLeaveDialog: React.FC<UnsavedLeaveDialogProps> = ({ onStay, onLeave
 
   return createPortal(
     <div
-      className="rj-unsaved-backdrop"
+      className="rj-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onStay();
@@ -71,28 +70,28 @@ const UnsavedLeaveDialog: React.FC<UnsavedLeaveDialogProps> = ({ onStay, onLeave
     >
       <div
         ref={dialogRef}
-        className="rj-unsaved-dialog"
+        className="rj-dialog rj-unsaved-dialog"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="rj-unsaved-dialog-header">
+        <div className="rj-row-start">
           <span className="rj-unsaved-dialog-icon" aria-hidden="true">
             <Icon name="alert-circle" size={20} />
           </span>
-          <div>
-            <h2 id={titleId} className="rj-unsaved-dialog-title">
+          <div className="rj-min-w-0">
+            <h2 id={titleId} className="rj-dialog-title">
               Rời trang khi chưa lưu thay đổi?
             </h2>
-            <p id={descId} className="rj-unsaved-dialog-desc">
+            <p id={descId} className="rj-dialog-subtitle">
               Bạn có thay đổi chưa được lưu. Nếu rời trang lúc này, các chỉnh sửa chưa lưu sẽ bị
               mất.
             </p>
           </div>
         </div>
 
-        <div className="rj-unsaved-dialog-actions">
+        <div className="rj-dialog-actions">
           <button
             ref={stayButtonRef}
             type="button"
@@ -101,7 +100,7 @@ const UnsavedLeaveDialog: React.FC<UnsavedLeaveDialogProps> = ({ onStay, onLeave
           >
             Ở lại
           </button>
-          <button type="button" className="rj-btn rj-unsaved-leave-btn" onClick={onLeave}>
+          <button type="button" className="rj-btn rj-btn-destructive" onClick={onLeave}>
             Rời trang
           </button>
         </div>

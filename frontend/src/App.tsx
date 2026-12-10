@@ -1,20 +1,14 @@
-import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, useEffect, useRef } from 'react';
 import {
   BrowserRouter,
   Routes,
   Route,
   Navigate,
-  Link,
   Outlet,
   useLocation,
   useNavigate,
   useParams,
 } from 'react-router-dom';
-import './App.css';
-import { Header } from './shared/components/Header';
-import { HealthBadge } from './shared/components/HealthBadge';
-import { ThemeSwitch } from './shared/components/ThemeSwitch';
-import { fetchBackendHealth, type BackendHealthStatus } from './shared/api/health';
 
 import { AuthProvider } from './features/identity/context/AuthContext';
 import { useAuth } from './features/identity/context/useAuth';
@@ -31,9 +25,8 @@ import { PROTECTED_ROUTE_POLICIES } from './features/identity/config/routePolici
 import { isExcludedPostLoginPath } from './features/identity/utils/roleUtils';
 import { LoginPage } from './features/identity/pages/LoginPage';
 import { ForbiddenPage } from './features/identity/pages/ForbiddenPage';
-import { Icon } from './shared/components/Icon';
 import { UnsavedChangesProvider } from './shared/context/UnsavedChangesContext';
-import { cancelRouteTransition, navigateWithTransition } from './shared/utils/motion';
+import { cancelRouteTransition } from './shared/utils/motion';
 import {
   lazyRoute,
   preloadRouteForPath,
@@ -41,14 +34,11 @@ import {
   registerRoutePreloader,
 } from './shared/utils/routeLazy';
 
-const LazySkillProfilePage = lazyRoute(async () => {
-  const m = await import('./features/candidate/components/SkillProfilePage');
-  return { default: m.SkillProfilePage };
-});
-const LazyJobRecommendationsSection = lazyRoute(async () => {
-  const m = await import('./features/candidate/JobRecommendationsSection');
-  return { default: m.JobRecommendationsSection };
-});
+const PublicHomePage = lazyRoute(() => import('./features/publicJobs/pages/PublicHomePage'));
+const PublicJobsPage = lazyRoute(() => import('./features/publicJobs/pages/PublicJobsPage'));
+const PublicJobDetailPage = lazyRoute(
+  () => import('./features/publicJobs/pages/PublicJobDetailPage'),
+);
 
 const SsoCallbackPage = lazyRoute(() => import('./features/identity/pages/SsoCallbackPage'));
 const ChangePasswordPage = lazyRoute(() => import('./features/identity/pages/ChangePasswordPage'));
@@ -247,271 +237,15 @@ registerRoutePreloader(
   AdminHomePage.preload,
   AdminHomePage.isLoaded,
 );
+registerRoutePreloader('/', PublicHomePage.preload, PublicHomePage.isLoaded);
+registerRoutePreloader('/jobs', PublicJobsPage.preload, PublicJobsPage.isLoaded);
+registerPrefixRoutePreloader('/jobs/', PublicJobDetailPage.preload, PublicJobDetailPage.isLoaded);
 registerRoutePreloader('/admin/ai-config', AiConfigPage.preload, AiConfigPage.isLoaded);
 registerRoutePreloader('/admin/ai-logs', AiLogsPage.preload, AiLogsPage.isLoaded);
 
 export const APP_NAME = 'Rikkei Jobs - Nền tảng kết nối việc làm theo năng lực đã xác thực';
 export const APP_SUBTITLE =
   'Kết nối học viên Rikkei Education với doanh nghiệp qua năng lực đã được xác thực.';
-
-export const HomeSkeleton: React.FC = () => {
-  const { isAuthenticated, user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [backendStatus, setBackendStatus] = useState<BackendHealthStatus>('CONNECTING...');
-  const [statusDetails, setStatusDetails] = useState<string>('Đang kiểm tra kết nối dịch vụ...');
-  const [isChecking, setIsChecking] = useState<boolean>(false);
-  const [view, setView] = useState<'home' | 'skills'>('home');
-
-  const checkHealth = useCallback(async () => {
-    setIsChecking(true);
-    setBackendStatus('CONNECTING...');
-    setStatusDetails('Đang kiểm tra tình trạng dịch vụ...');
-
-    try {
-      const result = await fetchBackendHealth();
-      setBackendStatus(result.status);
-      setStatusDetails(result.details || '');
-    } catch {
-      setBackendStatus('DOWN');
-      setStatusDetails('Không thể kết nối đến máy chủ');
-    } finally {
-      setIsChecking(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!import.meta.env.DEV) {
-      return undefined;
-    }
-
-    const controller = new AbortController();
-
-    const initialCheck = async () => {
-      setIsChecking(true);
-      try {
-        const result = await fetchBackendHealth(controller.signal);
-        setBackendStatus(result.status);
-        setStatusDetails(result.details || '');
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
-        }
-        setBackendStatus('DOWN');
-        setStatusDetails('Không thể kết nối đến máy chủ');
-      } finally {
-        setIsChecking(false);
-      }
-    };
-
-    void initialCheck();
-
-    return () => {
-      controller.abort();
-    };
-  }, []);
-
-  const handleLoginLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-    event.preventDefault();
-    void navigateWithTransition(() => navigate('/login'));
-  };
-
-  return (
-    <div className="app-container">
-      <Header appName={APP_NAME} subtitle={APP_SUBTITLE} rightSlot={<ThemeSwitch />} />
-
-      <nav className="app-nav" aria-label="Điều hướng chính">
-        <button
-          type="button"
-          className="app-nav-btn"
-          aria-current={view === 'home' ? 'page' : undefined}
-          onClick={() => setView('home')}
-        >
-          Tổng quan
-        </button>
-        <button
-          type="button"
-          className="app-nav-btn"
-          aria-current={view === 'skills' ? 'page' : undefined}
-          onClick={() => {
-            void LazySkillProfilePage.preload();
-            setView('skills');
-          }}
-        >
-          Hồ sơ năng lực
-        </button>
-      </nav>
-
-      {view === 'skills' && (
-        <main className="app-main">
-          {isAuthenticated ? (
-            <Suspense
-              fallback={
-                <div className="rj-surface-card" role="status" aria-busy="true">
-                  <div className="rj-skeleton rj-skeleton-card" />
-                </div>
-              }
-            >
-              <LazySkillProfilePage onLogout={() => logout()} />
-            </Suspense>
-          ) : (
-            <section className="rj-surface-card rj-stack-md" aria-labelledby="sp-cta-heading">
-              <h2 id="sp-cta-heading" className="rj-page-title">
-                Hồ sơ năng lực
-              </h2>
-              <p className="rj-page-subtitle">
-                Vui lòng đăng nhập bằng tài khoản học viên (LMS) hoặc tài khoản doanh nghiệp để xem
-                chỉ số kỹ năng đã xác thực.
-              </p>
-              <div>
-                <Link to="/login" className="rj-btn rj-btn-primary" onClick={handleLoginLink}>
-                  <Icon name="shield" size={18} />
-                  <span>Đăng nhập để xem hồ sơ năng lực</span>
-                </Link>
-              </div>
-            </section>
-          )}
-        </main>
-      )}
-
-      {view === 'home' && (
-        <main className="app-main">
-          <section className="rj-surface-card rj-stack-md rj-cand-hero">
-            <div className="rj-cand-next-box">
-              <div className="rj-cand-next-content">
-                <span className="rj-cand-kicker">Cổng kết nối nhân sự công nghệ</span>
-                <h2 className="rj-role-card-title">
-                  Hồ sơ năng lực tổng hợp từ kết quả học tập LMS, bài thi, thực tập IOC và đánh giá
-                  của mentor
-                </h2>
-                <p className="rj-role-card-desc">
-                  Chọn phương thức đăng nhập phù hợp với vai trò của bạn để vào không gian làm việc
-                  tương ứng.
-                </p>
-              </div>
-              <Link
-                to="/login"
-                className="rj-btn rj-btn-primary rj-cand-next-cta"
-                onClick={handleLoginLink}
-              >
-                <Icon name="shield" size={20} />
-                <span>Đăng nhập vào Rikkei Jobs</span>
-              </Link>
-            </div>
-          </section>
-
-          {user?.role === 'CANDIDATE' && (
-            <Suspense
-              fallback={
-                <div className="rj-surface-card" role="status" aria-busy="true">
-                  <div className="rj-skeleton rj-skeleton-card" />
-                </div>
-              }
-            >
-              <LazyJobRecommendationsSection />
-            </Suspense>
-          )}
-
-          <section className="rj-stack-md" aria-labelledby="landing-roles-heading">
-            <div className="section-header">
-              <h2 id="landing-roles-heading" className="section-title">
-                Rikkei Jobs giúp bạn làm gì
-              </h2>
-              <p className="section-desc">
-                Mỗi vai trò sử dụng một không gian làm việc riêng dựa trên cùng dữ liệu năng lực đã
-                xác thực.
-              </p>
-            </div>
-
-            <div className="rj-cand-grid">
-              <div className="rj-surface-card rj-stack-md">
-                <h3 className="rj-role-card-title">Trải nghiệm đang hoạt động</h3>
-                <ul className="rj-cand-list rj-stack-sm">
-                  <li className="rj-cand-tile">
-                    <strong className="rj-cand-skill">
-                      Ứng viên (Học viên & thực tập sinh IOC)
-                    </strong>
-                    <p className="rj-cand-meta">
-                      Theo dõi 20 kỹ năng theo điểm xác thực và tự khai, xem nhận xét mentor, phân
-                      tích khoảng thiếu hụt và khám phá việc làm gợi ý.
-                    </p>
-                  </li>
-                  <li className="rj-cand-tile">
-                    <strong className="rj-cand-skill">HR (Đại diện doanh nghiệp)</strong>
-                    <p className="rj-cand-meta">
-                      Cập nhật hồ sơ giới thiệu và logo doanh nghiệp hiển thị tới học viên Rikkei
-                      Education.
-                    </p>
-                  </li>
-                  <li className="rj-cand-tile">
-                    <strong className="rj-cand-skill">Mentor</strong>
-                    <p className="rj-cand-meta">
-                      Tra cứu các mẫu phiếu đánh giá đang áp dụng cho phỏng vấn và thực tập IOC.
-                    </p>
-                  </li>
-                </ul>
-              </div>
-
-              <aside className="rj-surface-card rj-stack-md">
-                <h3 className="rj-role-card-title">Lộ trình mở rộng</h3>
-                <ul className="rj-cand-list rj-stack-sm">
-                  <li className="rj-cand-tile rj-row-between">
-                    <div>
-                      <strong className="rj-cand-skill">Ứng tuyển & phỏng vấn</strong>
-                      <p className="rj-cand-meta">
-                        Nộp hồ sơ trực tiếp, sàng lọc ứng viên và xếp lịch phỏng vấn.
-                      </p>
-                    </div>
-                    <span className="rj-card-soon-badge">Sắp ra mắt</span>
-                  </li>
-                  <li className="rj-cand-tile rj-row-between">
-                    <div>
-                      <strong className="rj-cand-skill">Điều phối thực tập & quản trị</strong>
-                      <p className="rj-cand-meta">
-                        Duyệt hồ sơ, ghép đợt thực tập IOC và quản lý danh mục kỹ năng.
-                      </p>
-                    </div>
-                    <span className="rj-card-soon-badge">Sắp ra mắt</span>
-                  </li>
-                </ul>
-              </aside>
-            </div>
-          </section>
-
-          {import.meta.env.DEV && (
-            <details className="rj-dev-tools">
-              <summary className="rj-dev-tools-summary">
-                <Icon name="shield" size={16} />
-                <span>Trạng thái kết nối dịch vụ (chỉ môi trường phát triển)</span>
-              </summary>
-              <div className="rj-dev-tools-body">
-                <HealthBadge
-                  status={backendStatus}
-                  details={statusDetails}
-                  onRefresh={checkHealth}
-                  isLoading={isChecking}
-                />
-              </div>
-            </details>
-          )}
-        </main>
-      )}
-
-      <footer className="app-footer">
-        <p>© 2026 Rikkei Jobs — Nền tảng kết nối việc làm của Rikkei Education.</p>
-      </footer>
-    </div>
-  );
-};
 
 const RouteFallback: React.FC = () => (
   <div className="rj-route-fallback" role="status" aria-busy="true">
@@ -611,8 +345,10 @@ export const AppRoutes: React.FC = () => {
     <UnsavedChangesProvider>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          {/* Public landing */}
-          <Route path="/" element={<HomeSkeleton />} />
+          {/* Public job discovery */}
+          <Route path="/" element={<PublicHomePage />} />
+          <Route path="/jobs" element={<PublicJobsPage />} />
+          <Route path="/jobs/:jobId" element={<PublicJobDetailPage />} />
 
           {/* Public identity routes */}
           <Route path="/login" element={<LoginPage />} />

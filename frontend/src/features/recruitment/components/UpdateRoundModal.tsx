@@ -230,9 +230,7 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
       setSubmitError(null);
       setHasConflict(false);
       setRefreshError(null);
-      setRefreshedNotice(
-        'Đã tải dữ liệu mới nhất. Biểu mẫu đã được cập nhật theo phiên bản mới.',
-      );
+      setRefreshedNotice('Đã tải dữ liệu mới nhất. Biểu mẫu đã được cập nhật theo phiên bản mới.');
       setRefreshFocusSeq((n) => n + 1);
     } catch (err: unknown) {
       if (!isMountedRef.current) {
@@ -336,7 +334,7 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
 
   const dialogTree = (
     <div
-      className="rec-dialog-backdrop"
+      className="rj-dialog-backdrop rec-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isBusy) {
           handleRequestClose();
@@ -345,25 +343,25 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
     >
       <div
         ref={dialogRef}
-        className="rec-dialog"
+        className="rj-dialog rec-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="rec-dialog-header">
-          <div>
-            <h2 id={titleId} className="rec-dialog-title">
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
               Cập nhật kết quả vòng #{round.roundNo}
             </h2>
-            <p id={descId} className="rec-dialog-subtitle">
+            <p id={descId} className="rj-dialog-subtitle">
               {round.name} • Người phỏng vấn: {round.interviewerEmail}
             </p>
           </div>
 
           <button
             type="button"
-            className="rj-btn rj-btn-ghost rec-dialog-close"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
             onClick={handleRequestClose}
             disabled={isBusy}
             aria-label="Đóng hộp thoại cập nhật kết quả vòng phỏng vấn"
@@ -372,18 +370,21 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
           </button>
         </div>
 
-        <form className="rj-stack-md" onSubmit={handleSubmit} noValidate>
+        <form className="rj-dialog-body" onSubmit={handleSubmit} noValidate>
           {(submitError || refreshError) && (
             <div className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
               <Icon name="alert-circle" size={18} />
-              <div className="rec-alert-content">
-                <span>{refreshError || submitError}</span>
+              <div className="rj-stack-2 rj-min-w-0">
+                <span>
+                  <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+                  <span>{refreshError || submitError}</span>
+                </span>
                 {(hasConflict || Boolean(refreshError)) && (
-                  <div className="rec-alert-actions">
+                  <div className="rj-row rec-alert-actions">
                     <button
                       ref={reloadBtnRef}
                       type="button"
-                      className="rj-btn rj-btn-secondary rec-reload-btn"
+                      className="rj-btn rj-btn-secondary"
                       onClick={() => void handleRefreshLatest()}
                       disabled={isBusy}
                     >
@@ -397,7 +398,7 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
                     {refreshError && onNavigateBack && (
                       <button
                         type="button"
-                        className="rj-btn rj-btn-ghost rec-reload-btn"
+                        className="rj-btn rj-btn-ghost"
                         onClick={onNavigateBack}
                         disabled={isBusy}
                       >
@@ -417,9 +418,9 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
             </div>
           )}
 
-          <fieldset className="rec-cv-fieldset">
+          <fieldset className="rj-stack-2 rec-cv-fieldset">
             <legend className="rec-cv-legend">Kết quả đánh giá *</legend>
-            <div className="rec-choice-group">
+            <div className="rj-stack-2">
               {INTERVIEW_RESULT_ORDER.map((itemResult) => {
                 const meta = getInterviewResultMeta(itemResult);
                 const selected = result === itemResult;
@@ -479,13 +480,13 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
             {scoreError && (
               <p id={scoreErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{scoreError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{scoreError}</span>
               </p>
             )}
           </div>
 
           <div className="rj-stack-xs">
-            <div className="rec-field-header">
+            <div className="rj-row-between">
               <label htmlFor={noteId} className="rj-label">
                 Nhận xét chi tiết
               </label>
@@ -518,12 +519,12 @@ const UpdateRoundModalContent: React.FC<UpdateRoundModalContentProps> = ({
             {noteError && (
               <p id={noteErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{noteError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{noteError}</span>
               </p>
             )}
           </div>
 
-          <div className="rec-dialog-actions">
+          <div className="rj-dialog-actions">
             <button
               type="button"
               className="rj-btn rj-btn-secondary"

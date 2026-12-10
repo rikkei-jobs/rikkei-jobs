@@ -1,0 +1,221 @@
+@keyframes hs-upload-indeterminate {
+  0%,
+  100% {
+    transform: translateX(0) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(65%) scaleX(0.35);
+  }
+}
+
+.hs-upload-progress {
+  height: 0.375rem;
+}
+
+.hs-upload-progress.is-indeterminate .hs-upload-progress-fill {
+  background: var(--rj-color-brand-primary);
+  animation: hs-upload-indeterminate 1.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hs-profile-split {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  gap: var(--rj-primitive-space-6);
+  align-items: start;
+}
+
+.hs-lms-box {
+  border-style: dashed;
+}
+
+.hs-spec-stack .rj-spec-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rj-primitive-space-1);
+}
+
+.hs-spec-stack .rj-spec-row dd {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.hs-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--rj-primitive-space-4);
+}
+
+.hs-field-wide {
+  grid-column: 1 / -1;
+}
+
+.hs-textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.hs-checkbox-row {
+  min-height: 1.75rem;
+  cursor: pointer;
+}
+
+.hs-score-input {
+  width: 5.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rj-primitive-space-1);
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rj-radius-sm);
+  background: none;
+  font-family: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hs-file-link:disabled {
+  color: var(--rj-color-text-muted);
+  cursor: progress;
+}
+
+.hs-portfolio-card {
+  display: grid;
+  grid-template-columns: 38% minmax(0, 1fr);
+  gap: var(--rj-primitive-space-4);
+  align-items: start;
+}
+
+.hs-portfolio-card--no-cover {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hs-portfolio-card[draggable='true'] {
+  cursor: grab;
+}
+
+.hs-portfolio-card.is-dragging {
+  opacity: 0.6;
+  transform: scale(0.99);
+}
+
+.hs-cover,
+.hs-image-thumb,
+.hs-image-preview {
+  overflow: hidden;
+  border: 1px solid var(--rj-color-border-subtle);
+  background: var(--rj-color-surface-subtle);
+  border-radius: var(--rj-radius-md);
+}
+
+.hs-cover,
+.hs-cover-unavailable {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hs-cover {
+  position: relative;
+  aspect-ratio: 16 / 10;
+}
+
+.hs-cover img,
+.hs-image-thumb img,
+.hs-image-preview img {
+  width: 100%;
+  display: block;
+}
+
+.hs-cover img,
+.hs-image-thumb img {
+  height: 100%;
+  object-fit: cover;
+}
+
+.hs-cover-loading {
+  width: 100%;
+  height: 100%;
+  background: var(--rj-color-surface-elevated);
+}
+
+.hs-cover-unavailable {
+  height: 100%;
+  padding: var(--rj-primitive-space-2);
+  border: 1px dashed var(--rj-color-border-subtle);
+  color: var(--rj-color-text-muted);
+  font-size: var(--rj-text-code);
+  text-align: center;
+}
+
+.hs-order-chip {
+  position: absolute;
+  top: var(--rj-primitive-space-2);
+  left: var(--rj-primitive-space-2);
+  background: var(--rj-color-surface-card);
+}
+
+.hs-image-thumb {
+  width: 5rem;
+  height: 4rem;
+  flex-shrink: 0;
+  border-radius: var(--rj-radius-sm);
+}
+
+.hs-image-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-2);
+  min-width: 0;
+  padding: var(--rj-primitive-space-3);
+}
+
+.hs-image-preview img {
+  max-height: 14rem;
+  object-fit: contain;
+}
+
+@media (max-width: 1023px) {
+  .hs-profile-split,
+  .hs-portfolio-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .hs-checkbox-row {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .hs-portfolio-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .hs-portfolio-tabs .rj-tab {
+    flex: 1 1 auto;
+    padding-inline: var(--rj-primitive-space-2);
+    font-size: var(--rj-text-code);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-portfolio-card {
+    transition: none;
+  }
+
+  .hs-upload-progress.is-indeterminate .hs-upload-progress-fill {
+    animation: none;
+    transform: scaleX(1);
+    opacity: 0.75;
+    will-change: auto;
+  }
+}

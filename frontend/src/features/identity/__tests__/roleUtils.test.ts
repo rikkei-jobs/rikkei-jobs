@@ -9,6 +9,7 @@ import {
   getRoleHomePath,
   isExcludedPostLoginPath,
   resolvePostLoginPath,
+  resolveRedirectInput,
 } from '../utils/roleUtils';
 
 describe('roleUtils', () => {
@@ -51,6 +52,54 @@ describe('roleUtils', () => {
       expect(extractFromPathname({ from: null })).toBeUndefined();
       expect(extractFromPathname({ from: {} })).toBeUndefined();
       expect(extractFromPathname({ from: { pathname: 42 } })).toBeUndefined();
+    });
+  });
+
+  describe('resolveRedirectInput', () => {
+    it('prefers state.from over query ?redirect= parameter', () => {
+      expect(
+        resolveRedirectInput(
+          { from: { pathname: '/candidate/jobs/42', search: '?tab=skills' } },
+          `?redirect=${encodeURIComponent('/hr/company')}`,
+        ),
+      ).toBe('/candidate/jobs/42?tab=skills');
+      expect(
+        resolveRedirectInput(
+          { from: '/candidate/skills' },
+          `?redirect=${encodeURIComponent('/hr')}`,
+        ),
+      ).toBe('/candidate/skills');
+    });
+
+    it('falls back to ?redirect= query parameter when location state has no valid from', () => {
+      expect(
+        resolveRedirectInput(null, `?redirect=${encodeURIComponent('/candidate/jobs/42')}`),
+      ).toBe('/candidate/jobs/42');
+      expect(
+        resolveRedirectInput({}, `?tab=lms&redirect=${encodeURIComponent('/hr/company')}`),
+      ).toBe('/hr/company');
+      expect(
+        resolveRedirectInput({ from: '' }, `?redirect=${encodeURIComponent('/candidate/jobs/7')}`),
+      ).toBe('/candidate/jobs/7');
+      expect(resolveRedirectInput(undefined, '?redirect=//evil.com')).toBe('//evil.com');
+    });
+
+    it('returns undefined when neither state.from nor non-empty ?redirect= exists', () => {
+      expect(resolveRedirectInput(null, '')).toBeUndefined();
+      expect(resolveRedirectInput(undefined, '?tab=enterprise')).toBeUndefined();
+      expect(resolveRedirectInput({}, '?redirect=')).toBeUndefined();
+    });
+
+    it('works safely with resolvePostLoginPath for return-to-job and hostile redirect inputs', () => {
+      const candidateJobRedirect = resolveRedirectInput(
+        null,
+        `?redirect=${encodeURIComponent('/candidate/jobs/42')}`,
+      );
+      expect(resolvePostLoginPath(candidateJobRedirect, 'CANDIDATE')).toBe('/candidate/jobs/42');
+      expect(resolvePostLoginPath(candidateJobRedirect, 'HR')).toBe('/hr');
+
+      const hostileRedirect = resolveRedirectInput(null, '?redirect=https%3A%2F%2Fevil.com');
+      expect(resolvePostLoginPath(hostileRedirect, 'CANDIDATE')).toBe('/candidate');
     });
   });
 

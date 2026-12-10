@@ -49,7 +49,7 @@
    * ---------------------------------------------------------------------------- */
   --rj-motion-stagger-fast:         20ms;  /* Dense lists (capped) */
   --rj-motion-stagger-normal:       35ms;  /* Standard cards */
-  --rj-motion-stagger-slow:         45ms;  /* Hero editorial steps */
+  --rj-motion-stagger-slow:         45ms;  /* Auth / hero reveal steps */
   --rj-motion-stagger-cap:          220ms; /* Cap delay so 220ms + 180ms <= 400ms */
   --rj-motion-stagger-showcase:     55ms;  /* Showcase item/section cascade */
   --rj-motion-stagger-showcase-cap: 380ms; /* Cap delay so 380ms + 340ms <= 720ms <= 800ms */

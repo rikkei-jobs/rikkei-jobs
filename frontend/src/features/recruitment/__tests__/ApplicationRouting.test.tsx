@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../App';
 import {
   resetAuthSessionState,
@@ -8,6 +8,7 @@ import {
   setAuthToken,
 } from '../../../shared/api/httpClient';
 import { resetMotionRegistry } from '../../../shared/utils/motion';
+import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
 import { recruitmentApi } from '../api/recruitmentApi';
@@ -24,6 +25,15 @@ const createUser = (role: UserDto['role']): UserDto => ({
 
 describe('Recruitment Application Routing & RBAC', () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeAll(async () => {
+    await Promise.all([
+      preloadRouteForPath('/candidate/applications'),
+      preloadRouteForPath('/hr/recruitment'),
+      preloadRouteForPath('/hr/applications/10'),
+      preloadRouteForPath('/staff/applications'),
+    ]);
+  });
 
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -73,6 +83,7 @@ describe('Recruitment Application Routing & RBAC', () => {
     await waitFor(() => {
       expect(listSpy).toHaveBeenCalledTimes(1);
     });
+    expect(await screen.findByText('Bạn chưa nộp đơn ứng tuyển nào')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ứng tuyển' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -227,6 +238,7 @@ describe('Recruitment Application Routing & RBAC', () => {
         expect.any(AbortSignal),
       );
     });
+    expect(await screen.findByText('Chưa có ứng viên nào nộp đơn')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tuyển dụng' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -247,6 +259,7 @@ describe('Recruitment Application Routing & RBAC', () => {
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có ứng viên nào nộp đơn')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tuyển dụng' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -322,6 +335,7 @@ describe('Recruitment Application Routing & RBAC', () => {
     await waitFor(() => {
       expect(staffSpy).toHaveBeenCalledTimes(1);
     });
+    expect(await screen.findByText('Chưa có hồ sơ ứng tuyển nào')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Hồ sơ ứng tuyển' })).toHaveAttribute(
       'aria-current',
       'page',
