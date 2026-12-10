@@ -1,5 +1,5 @@
 package com.rikkei.jobs.assessment.dto.response;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
-public record SelfAssessmentSubmissionResponse(Long id, LocalDateTime submittedAt) {}
+public record SelfAssessmentSubmissionResponse(Long id, OffsetDateTime submittedAt) {}

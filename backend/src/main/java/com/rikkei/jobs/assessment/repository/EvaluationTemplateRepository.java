@@ -18,6 +18,7 @@ public interface EvaluationTemplateRepository extends JpaRepository<EvaluationTe
             LEFT JOIN FETCH et.criteria c
             LEFT JOIN FETCH c.skill
             WHERE et.active = true
+              AND et.context <> com.rikkei.jobs.assessment.model.EvaluationContext.SELF_ASSESSMENT
               AND (
                   LOWER(et.position) LIKE LOWER(CONCAT('%', COALESCE(:position, ''), '%'))
               )
@@ -30,14 +31,27 @@ public interface EvaluationTemplateRepository extends JpaRepository<EvaluationTe
 
     @Query(
             """
-    SELECT DISTINCT et
-    FROM EvaluationTemplate et
-    LEFT JOIN FETCH et.criteria c
-    LEFT JOIN FETCH c.skill
-    WHERE et.active = true
-      AND LOWER(et.position) = LOWER(:position)
-      AND et.context = :context
-    """)
+            SELECT DISTINCT et
+            FROM EvaluationTemplate et
+            LEFT JOIN FETCH et.criteria c
+            LEFT JOIN FETCH c.skill
+            WHERE et.active = true
+              AND LOWER(et.position) = LOWER(:position)
+              AND et.context = :context
+            """)
     Optional<EvaluationTemplate> findActiveTemplateByPosition(
             @Param("position") String position, @Param("context") EvaluationContext context);
+
+    @Query(
+            """
+            SELECT DISTINCT et
+            FROM EvaluationTemplate et
+            LEFT JOIN FETCH et.criteria c
+            LEFT JOIN FETCH c.skill
+            WHERE et.active = true
+              AND et.context = :context
+            ORDER BY et.id ASC
+            """)
+    List<EvaluationTemplate> findActiveByContextWithCriteria(
+            @Param("context") EvaluationContext context);
 }

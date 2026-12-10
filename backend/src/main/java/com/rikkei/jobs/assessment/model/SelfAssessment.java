@@ -1,7 +1,8 @@
 package com.rikkei.jobs.assessment.model;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -18,33 +19,20 @@ public class SelfAssessment {
     @Column(name = "template_id", nullable = false)
     private Long templateId;
 
-    @Column(name = "submitted_at")
-    private LocalDateTime submittedAt;
+    @Column(name = "submitted_at", nullable = false)
+    private OffsetDateTime submittedAt;
+
+    @OneToMany(mappedBy = "selfAssessment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<SelfAssessmentScore> scores = new ArrayList<>();
 
     public SelfAssessment() {}
 
-    public List<SelfAssessmentScore> getScores() {
-        return scores;
+    public Long getId() {
+        return id;
     }
 
-    public void setScores(List<SelfAssessmentScore> scores) {
-        this.scores = scores;
-    }
-
-    public LocalDateTime getSubmittedAt() {
-        return submittedAt;
-    }
-
-    public void setSubmittedAt(LocalDateTime submittedAt) {
-        this.submittedAt = submittedAt;
-    }
-
-    public Long getTemplateId() {
-        return templateId;
-    }
-
-    public void setTemplateId(Long templateId) {
-        this.templateId = templateId;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public Long getUserId() {
@@ -55,14 +43,27 @@ public class SelfAssessment {
         this.userId = userId;
     }
 
-    public Long getId() {
-        return id;
+    public Long getTemplateId() {
+        return templateId;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public void setTemplateId(Long templateId) {
+        this.templateId = templateId;
     }
 
-    @OneToMany(mappedBy = "selfAssessment", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<SelfAssessmentScore> scores;
+    public OffsetDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(OffsetDateTime submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public List<SelfAssessmentScore> getScores() {
+        return scores;
+    }
+
+    public void setScores(List<SelfAssessmentScore> scores) {
+        this.scores = scores != null ? new ArrayList<>(scores) : new ArrayList<>();
+    }
 }

@@ -455,15 +455,30 @@ class OpenApiCoverageIntegrationTest {
             assertFalse(schemas.has("PublicJobFacetsDto"));
             assertFalse(schemas.has("PublicCompanySummaryDto"));
 
+            // Spot-check DG-02 Self-Assessment endpoints
+            JsonNode selfTemplateGet =
+                    paths.path("/api/v1/me/self-assessment/template").path("get");
+            assertErrorResponsesAnd403(selfTemplateGet, "CANDIDATE", "401", "403", "409");
+            assertTrue(selfTemplateGet.path("responses").has("200"));
+
+            JsonNode selfSubmitPost = paths.path("/api/v1/me/self-assessments").path("post");
+            assertErrorResponsesAnd403(selfSubmitPost, "CANDIDATE", "400", "401", "403", "409");
+            assertTrue(selfSubmitPost.path("responses").has("201"));
+
+            JsonNode skillComparisonGet = paths.path("/api/v1/me/skill-comparison").path("get");
+            assertErrorResponsesAnd403(skillComparisonGet, "CANDIDATE", "401", "403");
+            assertTrue(skillComparisonGet.path("responses").has("200"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 52 paths / 56 operations before HS-02/HS-03; those add 15 paths (profile 6,
-            // files 2, portfolio 7) and 22 operations (11 + 2 + 9).
-            assertEquals(67, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(78, operationCount, "Default /api/api-docs operation count mismatch");
+            // 52 paths / 56 operations before HS-02/HS-03; HS-02/HS-03 add 15 paths (profile 6,
+            // files 2, portfolio 7) and 22 operations (11 + 2 + 9); DG-02 adds 3 paths and 3
+            // operations.
+            assertEquals(70, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(81, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

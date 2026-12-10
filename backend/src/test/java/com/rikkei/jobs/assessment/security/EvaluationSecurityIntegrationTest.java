@@ -236,7 +236,8 @@ public class EvaluationSecurityIntegrationTest {
     void testMentorCanGetTemplates() throws Exception {
         mockMvc.perform(get("/api/v1/evaluation-templates").with(asUser(mentor1)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)));
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[?(@.context == 'SELF_ASSESSMENT')]", hasSize(0)));
     }
 
     // =========================================================================

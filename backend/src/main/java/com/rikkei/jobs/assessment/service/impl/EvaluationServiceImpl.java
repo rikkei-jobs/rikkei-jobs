@@ -89,6 +89,9 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public EvaluationResponse createEvaluation(CreateEvaluationRequest request, Long mentorId) {
+        if (request.context() == EvaluationContext.SELF_ASSESSMENT) {
+            throw new ValidationException("Context đánh giá không hợp lệ");
+        }
         // 1. Tìm mẫu phiếu đánh giá
         EvaluationTemplate template =
                 templateRepository

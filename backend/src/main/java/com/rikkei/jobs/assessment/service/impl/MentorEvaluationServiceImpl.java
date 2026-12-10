@@ -69,6 +69,9 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
         if (context == null) {
             throw new ValidationException("Context đánh giá không được để trống");
         }
+        if (context == EvaluationContext.SELF_ASSESSMENT) {
+            throw new ValidationException("Context đánh giá không hợp lệ");
+        }
         String normalizedBatchId = (batchId == null || batchId.isBlank()) ? null : batchId.trim();
         if (normalizedBatchId != null && normalizedBatchId.length() > MAX_BATCH_ID_LENGTH) {
             throw new ValidationException("Mã đợt thực tập không được vượt quá 255 ký tự");
@@ -78,9 +81,9 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
         }
 
         return switch (context) {
-            case INTERNSHIP -> getInternshipTasks(mentorId, mentorEmail, batchId);
+            case INTERNSHIP -> getInternshipTasks(mentorId, mentorEmail, normalizedBatchId);
             case INTERVIEW -> getInterviewTasks(mentorId, mentorEmail);
-            case SELF_ASSESSMENT -> null;
+            case SELF_ASSESSMENT -> throw new ValidationException("Context đánh giá không hợp lệ");
         };
     }
 
@@ -94,6 +97,9 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
             Long interviewRoundId) {
         if (context == null || userId == null || userId <= 0) {
             throw new ValidationException("Tham số truy vấn ứng viên không hợp lệ");
+        }
+        if (context == EvaluationContext.SELF_ASSESSMENT) {
+            throw new ValidationException("Context đánh giá không hợp lệ");
         }
         String normalizedBatchId = (batchId == null || batchId.isBlank()) ? null : batchId.trim();
         if (normalizedBatchId != null && normalizedBatchId.length() > MAX_BATCH_ID_LENGTH) {

@@ -35,7 +35,6 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -88,22 +87,6 @@ public class GlobalExceptionHandler {
         log.warn("Method validation error: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse("VALIDATION_ERROR", "Dữ liệu yêu cầu không hợp lệ"));
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex) {
-
-        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
-
-        String message = ex.getReason() != null ? ex.getReason() : "Yêu cầu không hợp lệ";
-
-        log.warn("Response status exception [{}]: {}", status.value(), message);
-
-        return ResponseEntity.status(status)
-                .body(
-                        new ErrorResponse(
-                                status == HttpStatus.BAD_REQUEST ? "BAD_REQUEST" : status.name(),
-                                message));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
