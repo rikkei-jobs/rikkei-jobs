@@ -48,11 +48,6 @@
   color: var(--rj-color-text-muted);
 }
 
-.rj-select:focus-visible {
-  outline: 2px solid var(--rj-color-focus-ring);
-  outline-offset: 2px;
-}
-
 .rj-select:disabled .rj-select-value {
   color: var(--rj-color-text-disabled);
 }
@@ -110,7 +105,6 @@
   margin: 0;
   padding: var(--rj-primitive-space-1);
   list-style: none;
-  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
   font-family: var(--rj-font-body);

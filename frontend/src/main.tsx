@@ -9,6 +9,7 @@ import './shared/components/Select.css';
 import './features/publicJobs/styles/publicJobs.css';
 import './features/candidate/skillProfile.css';
 import './features/candidate/gapAnalysis.css';
+import './features/candidate/styles/candidateProfilePortfolio.css';
 import './features/candidate/styles/jobRecommendations.css';
 import './features/candidate/styles/candidateEvaluations.css';
 import './features/internship/styles/candidateInternships.css';

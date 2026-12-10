@@ -382,7 +382,8 @@
   color: var(--rj-color-text-primary);
 }
 
-.rj-pub-urgent-link:hover .rj-pub-urgent-title {
+.rj-pub-urgent-link:hover .rj-pub-urgent-title,
+.rj-pub-back-link:hover {
   color: var(--rj-color-brand-primary);
 }
 
@@ -597,10 +598,6 @@
   color: var(--rj-color-text-secondary);
   text-decoration: none;
   margin-bottom: var(--rj-primitive-space-4);
-}
-
-.rj-pub-back-link:hover {
-  color: var(--rj-color-brand-primary);
 }
 
 .rj-pub-detail-hero-card {
@@ -834,11 +831,6 @@
 }
 
 @media (max-width: 360px) {
-  .rj-pub-topbar-inner {
-    padding-inline: var(--rj-primitive-space-2);
-    gap: var(--rj-primitive-space-1);
-  }
-
   .rj-pub-nav-link {
     padding: 0 0.375rem;
     font-size: var(--rj-text-xs);

@@ -272,6 +272,186 @@ describe('App Component', () => {
     });
   });
 
+  const mockPublicHomeWithHealthFetch = (
+    healthHandler: (url: string, init?: RequestInit) => Promise<Response>,
+  ) =>
+    vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      const target = String(url);
+      if (target.includes('/api/v1/public/jobs/facets')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ totalOpenJobs: 0, closingSoonCount: 0, locations: [], skills: [] }),
+        } as unknown as Response);
+      }
+      if (target.includes('/api/v1/public/jobs')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ items: [], page: 1, size: 6, totalItems: 0, totalPages: 0 }),
+        } as unknown as Response);
+      }
+      if (target.includes('/api/v1/health')) {
+        return healthHandler(target, init);
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({}),
+      } as unknown as Response);
+    });
+
+  const expandDevHealthTools = async (): Promise<HTMLDetailsElement> => {
+    await screen.findByText('Hiện chưa có tin tuyển dụng đang mở');
+    const devDetails = document.querySelector('details.rj-dev-tools') as HTMLDetailsElement;
+    expect(devDetails).toBeInTheDocument();
+    expect(devDetails).not.toHaveAttribute('open');
+    const summary = screen.getByText('Trạng thái kết nối dịch vụ (chỉ môi trường phát triển)');
+    expect(summary).toBeInTheDocument();
+    fireEvent.click(summary);
+    expect(devDetails).toHaveAttribute('open');
+    return devDetails;
+  };
+
+  it('displays DOWN status badge and HTTP 503 Service Unavailable when /api/v1/health returns 503', async () => {
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() =>
+      Promise.resolve({
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ code: 'EXTERNAL_UNAVAILABLE', message: 'Service down' }),
+      } as unknown as Response),
+    );
+
+    render(<App />);
+    await expandDevHealthTools();
+
+    await waitFor(() => {
+      const badge = screen.getByTestId('backend-status-badge');
+      expect(badge).toHaveTextContent('DOWN');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
+    });
+    expect(screen.getByText('HTTP 503 Service Unavailable')).toBeInTheDocument();
+  });
+
+  it('displays DOWN status badge when /api/v1/health network fetch rejects', async () => {
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() =>
+      Promise.reject(new Error('Failed to fetch (connection refused)')),
+    );
+
+    render(<App />);
+    await expandDevHealthTools();
+
+    await waitFor(() => {
+      const badge = screen.getByTestId('backend-status-badge');
+      expect(badge).toHaveTextContent('DOWN');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
+    });
+    expect(screen.getByText('Failed to fetch (connection refused)')).toBeInTheDocument();
+  });
+
+  it('displays CONNECTING... warning badge while /api/v1/health is pending before settling to UP', async () => {
+    const deferredHealth = createDeferred<Response>();
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() => deferredHealth.promise);
+
+    render(<App />);
+    await expandDevHealthTools();
+
+    const badge = screen.getByTestId('backend-status-badge');
+    expect(badge).toHaveTextContent('CONNECTING...');
+    expect(badge).toHaveClass('rj-badge', 'rj-badge-warning');
+
+    await act(async () => {
+      deferredHealth.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ status: 'UP' }),
+      } as unknown as Response);
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(badge).toHaveTextContent('UP');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-success');
+    });
+  });
+
+  it('triggers a 2nd /api/v1/health fetch when clicking "Kiểm tra lại" and transitions DOWN -> UP', async () => {
+    let healthCallCount = 0;
+    const fetchMock = mockPublicHomeWithHealthFetch(() => {
+      healthCallCount += 1;
+      if (healthCallCount === 1) {
+        return Promise.resolve({
+          ok: false,
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () => Promise.resolve({}),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ status: 'UP' }),
+      } as unknown as Response);
+    });
+    globalThis.fetch = fetchMock;
+
+    render(<App />);
+    await expandDevHealthTools();
+
+    await waitFor(() => {
+      const badge = screen.getByTestId('backend-status-badge');
+      expect(badge).toHaveTextContent('DOWN');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
+    });
+
+    const refreshButton = screen.getByRole('button', { name: /Kiểm tra lại/i });
+    expect(refreshButton).toBeInTheDocument();
+    fireEvent.click(refreshButton);
+
+    await waitFor(() => {
+      const badge = screen.getByTestId('backend-status-badge');
+      expect(badge).toHaveTextContent('UP');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-success');
+    });
+
+    const healthCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes('/api/v1/health'),
+    );
+    expect(healthCalls).toHaveLength(2);
+  });
+
+  it('uses Vietnamese fallback "Trạng thái không xác định: Không xác định" instead of N/A when health JSON lacks status', async () => {
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({}),
+      } as unknown as Response),
+    );
+
+    render(<App />);
+    await expandDevHealthTools();
+
+    await waitFor(() => {
+      const badge = screen.getByTestId('backend-status-badge');
+      expect(badge).toHaveTextContent('DOWN');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
+    });
+    expect(screen.getByText(/Trạng thái không xác định: Không xác định/)).toBeInTheDocument();
+    expect(screen.queryByText(/N\/A/)).not.toBeInTheDocument();
+  });
+
   it('redirects to /login and renders LoginPage when mounted <App /> encounters 401 on protected request without handler overwrite', async () => {
     globalThis.fetch = vi.fn().mockImplementation((url: string) => {
       if (String(url).includes('/api/v1/health')) {

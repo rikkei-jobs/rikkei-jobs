@@ -10,7 +10,9 @@
   min-width: 0;
 }
 
-.ds-workspace-toolbar {
+.ds-workspace-toolbar,
+.ds-selected-header,
+.ds-record-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -130,11 +132,6 @@
   transition: var(--rj-transition-hover);
 }
 
-.ds-candidate-item:focus-visible {
-  outline: 2px solid var(--rj-color-focus-ring);
-  outline-offset: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .ds-candidate-item:hover:not(.is-selected) {
     border-color: var(--rj-color-border-hover);
@@ -178,18 +175,11 @@
 .ds-history-entry > div,
 .ds-selected-header .rj-role-card-title,
 .ds-payload-item dt,
-.ds-payload-item dd {
+.ds-payload-item dd,
+.ds-page .rj-alert,
+.ds-dialog .rj-alert {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.ds-selected-header,
-.ds-record-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rj-primitive-space-3);
 }
 
 .ds-record-head {
@@ -216,7 +206,8 @@
   flex: 0 0 auto;
 }
 
-.ds-record-toggle-btn {
+.ds-record-toggle-btn,
+.ds-error-toggle-btn {
   white-space: nowrap;
 }
 
@@ -331,16 +322,6 @@
   min-width: 0;
 }
 
-.ds-page .rj-alert {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.ds-dialog .rj-alert {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .ds-page .rj-alert > svg,
 .ds-dialog .rj-alert > svg,
 .ds-error-toggle-btn {
@@ -439,10 +420,6 @@
 
 .ds-run-error-cell .ds-cell-ellipsis {
   max-width: 6rem;
-}
-
-.ds-error-toggle-btn {
-  white-space: nowrap;
 }
 
 .ds-run-error-detail-row {

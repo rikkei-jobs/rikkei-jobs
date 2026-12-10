@@ -57,7 +57,8 @@
   color: var(--rj-color-text-secondary);
 }
 
-.ci-score-banner--positive .ci-score-banner-label {
+.ci-score-banner--positive .ci-score-banner-label,
+.ci-stat-value--score.is-positive {
   color: var(--rj-color-positive-text);
 }
 
@@ -105,10 +106,6 @@
 
 .ci-stat-value--score {
   color: var(--rj-color-brand-primary);
-}
-
-.ci-stat-value--score.is-positive {
-  color: var(--rj-color-positive-text);
 }
 
 .ci-score-scale {

@@ -875,19 +875,17 @@
     --rj-color-role-admin-text: #fda4af;
     --rj-color-role-admin-border: rgba(251, 113, 133, 0.3);
   }
+
+  :root:not([data-theme='light']) .rj-brand-mark {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+    border-radius: 7px;
+  }
 }
 
 /* Official Brand Mark Dark Mode Surface Ring (Anti-Halation & Visual Contrast) */
 [data-theme='dark'] .rj-brand-mark {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
   border-radius: 7px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .rj-brand-mark {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
-    border-radius: 7px;
-  }
 }
 
 /* Brand Mark Lockup Alignment */
@@ -1021,7 +1019,9 @@ html:not(.rj-theme-transition) .rj-sidebar-active-indicator {
 }
 
 ::view-transition-old(rj-shell-header):only-child,
-::view-transition-old(rj-shell-sidebar):only-child {
+::view-transition-old(rj-shell-sidebar):only-child,
+::view-transition-old(rj-main-content),
+::view-transition-old(root) {
   animation: rj-view-out var(--rj-duration-vt-out) var(--rj-ease-exit) both;
 }
 
@@ -1045,10 +1045,6 @@ html[data-vt-density='dense']::view-transition-group(rj-sidebar-indicator) {
   height: 100%;
 }
 
-::view-transition-old(rj-main-content) {
-  animation: rj-view-out var(--rj-duration-vt-out) var(--rj-ease-exit) both;
-}
-
 ::view-transition-new(rj-main-content) {
   animation: rj-view-in var(--rj-duration-vt-route) var(--rj-ease-entrance) both;
 }
@@ -1056,10 +1052,6 @@ html[data-vt-density='dense']::view-transition-group(rj-sidebar-indicator) {
 ::view-transition-group(rj-brand-mark) {
   animation-duration: var(--rj-duration-vt-route);
   animation-timing-function: var(--rj-ease-entrance);
-}
-
-::view-transition-old(root) {
-  animation: rj-view-out var(--rj-duration-vt-out) var(--rj-ease-exit) both;
 }
 
 ::view-transition-new(root) {

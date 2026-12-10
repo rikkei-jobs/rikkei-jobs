@@ -856,6 +856,7 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
             items={candidateBottomItems}
             activeItemId={activeItemId}
             isDrawerOpen={isCandidateDrawerOpen}
+            hasActiveDrawerItem={candidateDrawerItems.some((item) => item.id === activeItemId)}
             drawerId={candidateDrawerId}
             moreButtonRef={candidateMoreButtonRef}
             onToggleDrawer={() =>

@@ -7,6 +7,7 @@ export interface MobileBottomNavProps {
   readonly items: readonly RoleMenuItem[];
   readonly activeItemId: string | null;
   readonly isDrawerOpen: boolean;
+  readonly hasActiveDrawerItem?: boolean;
   readonly drawerId: string;
   readonly moreButtonRef: React.RefObject<HTMLButtonElement | null>;
   readonly onToggleDrawer: () => void;
@@ -18,6 +19,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   items,
   activeItemId,
   isDrawerOpen,
+  hasActiveDrawerItem = false,
   drawerId,
   moreButtonRef,
   onToggleDrawer,
@@ -54,7 +56,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <button
             ref={moreButtonRef}
             type="button"
-            className={`rj-mobile-bottom-item rj-mobile-bottom-more${isDrawerOpen ? ' is-active' : ''}`}
+            className={`rj-mobile-bottom-item rj-mobile-bottom-more${
+              isDrawerOpen || hasActiveDrawerItem ? ' is-active' : ''
+            }`}
             aria-expanded={isDrawerOpen}
             aria-controls={drawerId}
             aria-haspopup="dialog"

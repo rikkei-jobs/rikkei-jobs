@@ -10,8 +10,16 @@
   overflow-wrap: anywhere;
 }
 
-.ai-settings-rail {
+.ai-settings-rail,
+.ai-logs-summary-bar,
+.ai-logs-table-section {
   min-width: 0;
+}
+
+.ai-logs-pagination .rj-pagination,
+.ai-pagination-capped-wrap,
+.ai-pagination-capped {
+  margin-top: 0;
 }
 
 .ai-settings-nav {
@@ -135,10 +143,6 @@
   margin-left: auto;
 }
 
-.ai-logs-summary-bar {
-  min-width: 0;
-}
-
 .ai-kpi-count,
 .ai-kpi-range {
   font-size: 1.05rem;
@@ -165,10 +169,6 @@
   grid-column: 1 / -1;
 }
 
-.ai-logs-table-section {
-  min-width: 0;
-}
-
 .ai-logs-table-wrap {
   border: 0;
   border-radius: 0;
@@ -184,10 +184,6 @@
   border-top: 1px solid var(--rj-color-border-hairline);
 }
 
-.ai-logs-pagination .rj-pagination {
-  margin-top: 0;
-}
-
 .ai-admin table small {
   font-size: var(--rj-text-xs);
   color: var(--rj-color-text-secondary);
@@ -200,13 +196,8 @@
   color: var(--rj-color-text-secondary);
 }
 
-.ai-pagination-capped-wrap {
-  margin-top: 0;
-}
-
 .ai-pagination-capped {
   flex: 1 1 auto;
-  margin-top: 0;
   justify-content: flex-end;
 }
 

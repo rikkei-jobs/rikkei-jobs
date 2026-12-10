@@ -16,6 +16,9 @@ describe('Icon Component', () => {
     'graduation-cap',
     'arrow-right',
     'arrow-left',
+    'arrow-up',
+    'arrow-down',
+    'plus',
     'logout',
     'shield',
     'briefcase',
@@ -98,5 +101,19 @@ describe('Icon Component', () => {
     expect(svg).toHaveClass('rj-icon');
     expect(svg).toHaveClass('animate-spin');
     expect(svg).toHaveClass('text-primary');
+  });
+
+  it('renders arrow-up, arrow-down, and plus icons on the 24x24 2px stroke grid', () => {
+    (['arrow-up', 'arrow-down', 'plus'] as const).forEach((name) => {
+      const { container } = render(<Icon name={name} size={16} />);
+      const svg = container.querySelector('svg');
+      expect(svg).toBeInTheDocument();
+      expect(svg).toHaveAttribute('viewBox', '0 0 24 24');
+      expect(svg).toHaveAttribute('width', '16');
+      expect(svg).toHaveAttribute('height', '16');
+      expect(svg).toHaveAttribute('stroke-width', '2');
+      expect(svg).toHaveAttribute('stroke', 'currentColor');
+      expect(svg?.querySelectorAll('line, polyline').length).toBeGreaterThanOrEqual(2);
+    });
   });
 });

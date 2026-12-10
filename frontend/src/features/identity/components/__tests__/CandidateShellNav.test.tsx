@@ -614,5 +614,117 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
       expect(screen.getByRole('link', { name: 'Thực tập IOC' })).toBeInTheDocument();
       expect(screen.getByText('Trợ lý AI')).toBeInTheDocument();
     });
+
+    it.each([
+      { path: '/candidate/profile', id: 'candidate-profile', label: 'Hồ sơ của tôi' },
+      { path: '/candidate/portfolio', id: 'candidate-portfolio', label: 'Portfolio' },
+    ])(
+      'marks $label active on TopNav desktop and inside TopNav overflow menu for $path',
+      ({ path, id, label }) => {
+        Object.defineProperty(window, 'innerWidth', {
+          configurable: true,
+          writable: true,
+          value: 1536,
+        });
+
+        render(
+          <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+            <MemoryRouter initialEntries={[path]}>
+              <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+                <LocationDisplay />
+              </SharedAppLayout>
+            </MemoryRouter>
+          </AuthProvider>,
+        );
+
+        const activeLink = screen.getByRole('link', { name: label });
+        expect(activeLink).toHaveAttribute('aria-current', 'page');
+        expect(activeLink).toHaveClass('is-active');
+
+        const overflowItems: readonly RoleMenuItem[] = [
+          ...sampleItems.slice(0, 4),
+          { id: 'candidate-profile', label: 'Hồ sơ của tôi', path: '/candidate/profile', icon: 'user' },
+          { id: 'candidate-portfolio', label: 'Portfolio', path: '/candidate/portfolio', icon: 'briefcase' },
+        ];
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+          this: HTMLElement,
+        ) {
+          if (this.classList.contains('rj-topnav') || this.classList.contains('rj-topnav-list')) {
+            return 360;
+          }
+          return 0;
+        });
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+          this: HTMLElement,
+        ) {
+          if (this.classList.contains('rj-topnav-list')) {
+            return this.querySelectorAll(':scope > li').length * 120;
+          }
+          return 0;
+        });
+
+        const { container } = render(
+          <MemoryRouter initialEntries={[path]}>
+            <TopNav
+              items={overflowItems}
+              activeItemId={id}
+              onNavigate={vi.fn()}
+              onPreload={vi.fn()}
+            />
+          </MemoryRouter>,
+        );
+        const overflowMoreBtn = within(container).getByRole('button', { name: 'Thêm' });
+        expect(overflowMoreBtn).toHaveClass('is-active');
+        fireEvent.click(overflowMoreBtn);
+        const menu = within(container).getByRole('menu', { name: 'Mục điều hướng bổ sung' });
+        expect(within(menu).getByRole('menuitem', { name: label })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+      },
+    );
   });
+
+  it.each([
+    { path: '/candidate/profile', label: 'Hồ sơ của tôi' },
+    { path: '/candidate/portfolio', label: 'Portfolio' },
+  ])(
+    'marks MobileBottomNav "Thêm" active when drawer is closed and highlights $label inside MobileDrawer for $path',
+    ({ path, label }) => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: 375,
+      });
+
+      const { container } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+          <MemoryRouter initialEntries={[path]}>
+            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+              <LocationDisplay />
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const bottomNav = container.querySelector('nav.rj-mobile-bottom-nav') as HTMLElement;
+      expect(bottomNav).toBeInTheDocument();
+      within(bottomNav)
+        .getAllByRole('link')
+        .forEach((link) => {
+          expect(link).not.toHaveAttribute('aria-current', 'page');
+          expect(link).not.toHaveClass('is-active');
+        });
+
+      const moreBtn = within(bottomNav).getByRole('button', { name: 'Thêm' });
+      expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
+      expect(moreBtn).toHaveClass('is-active');
+
+      fireEvent.click(moreBtn);
+      const drawerEl = document.getElementById(moreBtn.getAttribute('aria-controls')!)!;
+      const drawerLink = within(drawerEl).getByRole('link', { name: label });
+      expect(drawerLink).toHaveAttribute('aria-current', 'page');
+      expect(drawerLink).toHaveClass('is-active');
+    },
+  );
 });

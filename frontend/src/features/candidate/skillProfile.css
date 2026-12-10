@@ -151,17 +151,14 @@
   }
 }
 
-.sp-skill-head:focus-visible {
-  outline: 2px solid var(--rj-color-focus-ring);
-  outline-offset: 2px;
-}
-
 .sp-skill-name {
   display: flex;
   flex-direction: column;
 }
 
-.sp-skill-title {
+.sp-skill-title,
+.sp-level,
+.sp-evidence-source {
   font-weight: 600;
 }
 
@@ -217,10 +214,6 @@
   font-size: 1rem;
 }
 
-.sp-level {
-  font-weight: 600;
-}
-
 .sp-no-score,
 .sp-self-note {
   color: var(--rj-color-text-secondary);
@@ -259,10 +252,6 @@
   padding: var(--rj-primitive-space-1) 0;
   font-size: 0.875rem;
   border-top: 1px solid var(--rj-color-border-subtle);
-}
-
-.sp-evidence-source {
-  font-weight: 600;
 }
 
 .sp-evidence-score {
