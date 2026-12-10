@@ -172,13 +172,13 @@ class CandidateProfileHs02Test {
                                 null,
                                 null,
                                 null,
-                                true));
+                                false));
 
         verify(externalApiClient, never()).getStudentProfile(anyString());
         assertEquals("KS25-CNTT1", response.classCode(), "class_code is LMS-owned and unchanged");
         assertEquals("Kỹ sư phần mềm", response.program());
         assertEquals("K25", response.courseName());
-        assertTrue(response.publicProfile());
+        assertTrue(!response.publicProfile(), "Profile edits cannot grant publication consent");
     }
 
     @Test

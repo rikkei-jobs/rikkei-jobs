@@ -212,7 +212,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       ).toEqual([
         { label: 'Hồ sơ ứng tuyển', path: '/staff/applications', disabled: false },
         { label: 'Đồng bộ dữ liệu', path: '/staff/data-sync', disabled: false },
-        { label: 'Duyệt hồ sơ', path: undefined, disabled: true },
+        { label: 'Duyệt hồ sơ', path: '/staff/profile-reviews', disabled: false },
         { label: 'Duyệt JD', path: undefined, disabled: true },
         { label: 'Doanh nghiệp', path: undefined, disabled: true },
         { label: 'Ghép thực tập', path: undefined, disabled: true },

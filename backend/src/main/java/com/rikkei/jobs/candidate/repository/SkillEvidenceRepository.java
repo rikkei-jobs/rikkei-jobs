@@ -29,4 +29,13 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
     @Query("DELETE FROM SkillEvidence e WHERE e.userId = :userId AND e.source = :source")
     int deleteByUserIdAndSource(
             @Param("userId") Long userId, @Param("source") EvidenceSource source);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "DELETE FROM SkillEvidence e WHERE e.userId = :userId AND e.skillId = :skillId"
+                    + " AND e.source = :source")
+    int deleteByUserIdAndSkillIdAndSource(
+            @Param("userId") Long userId,
+            @Param("skillId") Integer skillId,
+            @Param("source") EvidenceSource source);
 }

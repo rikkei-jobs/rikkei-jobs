@@ -133,6 +133,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/staff/data-sync',
     allowedRoles: ['STAFF'],
   },
+  staffProfileReviews: {
+    id: 'staffProfileReviews',
+    path: '/staff/profile-reviews',
+    allowedRoles: ['STAFF'],
+  },
   adminHome: {
     id: 'adminHome',
     path: '/admin',

@@ -50,6 +50,15 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/profiles/me/certificates", ["get", "post"]],
   ["/api/v1/profiles/me/certificates/{id}", ["put", "delete"]],
   ["/api/v1/profiles/me/self-skills", ["put"]],
+  ["/api/v1/profiles/me/visibility", ["get"]],
+  ["/api/v1/profiles/me/publish", ["post"]],
+  ["/api/v1/profiles/me/withdraw", ["post"]],
+  ["/api/v1/profiles/me/review-history", ["get"]],
+  ["/api/v1/staff/profile-reviews", ["get"]],
+  ["/api/v1/staff/profiles/{userId}/approve", ["post"]],
+  ["/api/v1/staff/profiles/{userId}/reject", ["post"]],
+  ["/api/v1/staff/profiles/{userId}/preview", ["get"]],
+  ["/api/v1/staff/profiles/{userId}/self-declared", ["put"]],
   ["/api/v1/files", ["post"]],
   ["/api/v1/files/{id}", ["get"]],
   ["/api/v1/profiles/me/portfolio", ["get", "post"]],
@@ -349,7 +358,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 70 paths / 82 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 79 paths / 91 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -405,7 +414,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.deepStrictEqual(
       actualPathKeys,
       expectedPathKeys,
-      "OpenAPI paths must match all 70 merged module endpoints",
+      "OpenAPI paths must match all 79 merged module endpoints",
     );
 
     let totalOperations = 0;
@@ -456,8 +465,8 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
 
     assert.strictEqual(
       totalOperations,
-      82,
-      `Expected 82 OpenAPI operations, got ${totalOperations}`,
+      91,
+      `Expected 91 OpenAPI operations, got ${totalOperations}`,
     );
 
     const getCompanyByIdOp = paths["/api/v1/companies/{id}"]?.get;

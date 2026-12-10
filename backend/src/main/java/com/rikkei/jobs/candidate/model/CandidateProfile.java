@@ -2,16 +2,18 @@ package com.rikkei.jobs.candidate.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 /**
  * Candidate profile owned by the candidate module. Table: candidate_profiles.
  *
- * <p>Visibility is stored in the pre-existing {@code is_public} column (V3) so HS-01 and HS-04 read
- * a single source of truth. The HS-02 {@code PRIVATE|PUBLIC} wording maps onto that boolean.
+ * <p>HS-05 owns publication consent and review state. Ordinary HS-02 edits cannot change either.
  */
 @Entity
 @Table(name = "candidate_profiles")
@@ -63,15 +65,30 @@ public class CandidateProfile {
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private ProfileVisibility visibility = ProfileVisibility.PRIVATE;
+
+    @Column(name = "consent_at")
+    private OffsetDateTime consentAt;
+
+    @Column(name = "consent_withdrawn_at")
+    private OffsetDateTime consentWithdrawnAt;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     protected CandidateProfile() {}
 
     public CandidateProfile(Long userId) {
         this.userId = userId;
         this.publicProfile = false;
+        this.visibility = ProfileVisibility.PRIVATE;
         this.updatedAt = OffsetDateTime.now();
     }
 
-    /** Applies the HS-02 editable fields. LMS-derived columns are intentionally not part of it. */
+    /** Applies HS-02 fields. Publication consent is owned by HS-05 and never changed here. */
     public void updateEditableFields(
             String fullName,
             LocalDate dob,
@@ -82,7 +99,6 @@ public class CandidateProfile {
             String avatarUrl,
             String headline,
             String summary,
-            boolean publicProfile,
             OffsetDateTime updatedAt) {
         this.fullName = fullName;
         this.dob = dob;
@@ -93,7 +109,6 @@ public class CandidateProfile {
         this.avatarUrl = avatarUrl;
         this.headline = headline;
         this.summary = summary;
-        this.publicProfile = publicProfile;
         this.updatedAt = updatedAt;
     }
 
@@ -105,6 +120,67 @@ public class CandidateProfile {
         this.program = program;
         this.classCode = classCode;
         this.courseName = courseName;
+    }
+
+    /**
+     * Records the candidate's consent and moves PRIVATE/REJECTED to PENDING.
+     *
+     * <p>Submitting for review is itself an explicit statement of intent to be public, so the HS-02
+     * {@code is_public} flag is switched on here. Without this the candidate could be approved and
+     * still invisible to recruiters, which contradicts the workflow they just opted into.
+     */
+    public void submitForReview(OffsetDateTime now) {
+        this.visibility = ProfileVisibility.PENDING;
+        this.publicProfile = true;
+        this.consentAt = now;
+        this.updatedAt = now;
+    }
+
+    /** Withdraws a pending or public profile immediately; consent stays recorded for audit. */
+    public void withdrawFromReview(OffsetDateTime now) {
+        this.visibility = ProfileVisibility.PRIVATE;
+        this.publicProfile = false;
+        this.consentWithdrawnAt = now;
+        this.updatedAt = now;
+    }
+
+    public void approve(OffsetDateTime now) {
+        this.visibility = ProfileVisibility.PUBLIC;
+        this.updatedAt = now;
+    }
+
+    public void reject(OffsetDateTime now) {
+        this.visibility = ProfileVisibility.REJECTED;
+        this.updatedAt = now;
+    }
+
+    /** True only when the candidate opted in AND a reviewer approved the profile. */
+    public boolean isVisibleToRecruiters() {
+        return publicProfile && visibility == ProfileVisibility.PUBLIC;
+    }
+
+    /** HS-06: staff corrects the candidate-written headline. Verified scores are untouched. */
+    public void updateHeadlineByStaff(String headline, OffsetDateTime now) {
+        this.headline = headline;
+        this.updatedAt = now;
+    }
+
+    /** HS-06: staff corrects the candidate-written summary. Verified scores are untouched. */
+    public void updateSummaryByStaff(String summary, OffsetDateTime now) {
+        this.summary = summary;
+        this.updatedAt = now;
+    }
+
+    public ProfileVisibility getVisibility() {
+        return visibility;
+    }
+
+    public OffsetDateTime getConsentAt() {
+        return consentAt;
+    }
+
+    public OffsetDateTime getConsentWithdrawnAt() {
+        return consentWithdrawnAt;
     }
 
     public Long getUserId() {

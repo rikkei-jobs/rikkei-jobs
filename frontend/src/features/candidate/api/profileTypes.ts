@@ -26,7 +26,6 @@ export interface UpdateProfilePayload {
   readonly avatarUrl: string | null;
   readonly headline: string | null;
   readonly summary: string | null;
-  readonly publicProfile: boolean;
 }
 
 export interface Education {

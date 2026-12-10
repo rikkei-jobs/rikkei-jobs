@@ -28,6 +28,7 @@ import type {
 import { CertificateSection } from '../components/profile/CertificateSection';
 import { EducationSection } from '../components/profile/EducationSection';
 import { ProfileInfoSection } from '../components/profile/ProfileInfoSection';
+import { ProfileVisibilitySection } from '../components/profile/ProfileVisibilitySection';
 import { SelfSkillsSection } from '../components/profile/SelfSkillsSection';
 import '../profile.css';
 
@@ -171,6 +172,8 @@ export const CandidateProfilePage: React.FC = () => {
           Quản lý thông tin cá nhân, học vấn, kỹ năng tự đánh giá và chứng chỉ của bạn.
         </p>
       </header>
+
+      <ProfileVisibilitySection />
 
       <ProfileInfoSection
         key={profile.updatedAt ?? 'profile'}
