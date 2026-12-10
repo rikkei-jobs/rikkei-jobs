@@ -1,204 +1,218 @@
-import React, { useEffect, useState } from 'react';
-
+import React, { useEffect, useRef, useState } from 'react';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
+import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { mapAssessmentError } from '../api/selfAssessment';
 import { fetchSkillComparison } from '../api/skillComparison';
 import type { SkillComparisonFlag, SkillComparisonItem } from '../types/skillComparison';
 
-interface CandidateSkillComparisonProps {
+export interface CandidateSkillComparisonProps {
   readonly refreshKey: number;
+  readonly onGoToSelfAssessment: () => void;
+  readonly headingRef?: React.RefObject<HTMLHeadingElement | null>;
+  readonly headingLevel: 3 | 4;
 }
 
 type LoadState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly message: string }
-  | {
-      readonly kind: 'ready';
-      readonly items: readonly SkillComparisonItem[];
-    };
+  | { readonly kind: 'ready'; readonly items: readonly SkillComparisonItem[] };
 
-const getFlagLabel = (flag: SkillComparisonFlag): string => {
+const clampPct = (value: number): number => Math.min(100, Math.max(0, value));
+
+const renderFlagBadge = (flag: SkillComparisonFlag): React.ReactNode => {
   switch (flag) {
     case 'OVER':
-      return 'Tự đánh giá cao hơn thực tế';
-
+      return (
+        <span className="rj-badge rj-badge-error">
+          <Icon name="arrow-up" size={14} />
+          <span>Tự đánh giá cao hơn thực tế</span>
+        </span>
+      );
     case 'UNDER':
-      return 'Tự đánh giá thấp hơn thực tế';
-
+      return (
+        <span className="rj-badge rj-badge-warning">
+          <Icon name="arrow-down" size={14} />
+          <span>Tự đánh giá thấp hơn thực tế</span>
+        </span>
+      );
     case 'MATCH':
-      return 'Tương đối khớp';
-
+      return (
+        <span className="rj-badge rj-badge-success">
+          <Icon name="check" size={14} />
+          <span>Tương đối khớp</span>
+        </span>
+      );
     default:
-      return 'Chưa đủ dữ liệu để so sánh';
+      return null;
   }
 };
 
 export const CandidateSkillComparison: React.FC<CandidateSkillComparisonProps> = ({
   refreshKey,
+  onGoToSelfAssessment,
+  headingRef,
+  headingLevel,
 }) => {
-  const [state, setState] = useState<LoadState>({
-    kind: 'loading',
-  });
-
+  const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [retryCount, setRetryCount] = useState(0);
+  const requestIdRef = useRef(0);
+
+  const SubHeadingTag = headingLevel === 3 ? 'h3' : 'h4';
+  const nestedHeadingLevel = headingLevel === 3 ? 4 : 'none';
 
   useEffect(() => {
+    const requestId = ++requestIdRef.current;
     const controller = new AbortController();
 
     const load = async () => {
       setState({ kind: 'loading' });
-
       try {
         const items = await fetchSkillComparison(controller.signal);
-
-        if (!controller.signal.aborted) {
-          setState({
-            kind: 'ready',
-            items,
-          });
+        if (!controller.signal.aborted && requestId === requestIdRef.current) {
+          setState({ kind: 'ready', items });
         }
-      } catch (error: unknown) {
-        if (controller.signal.aborted) {
+      } catch (err: unknown) {
+        if (controller.signal.aborted || requestId !== requestIdRef.current) {
           return;
         }
-
-        setState({
-          kind: 'error',
-          message: error instanceof Error ? error.message : 'Không thể tải dữ liệu so sánh.',
-        });
+        const message = mapAssessmentError(err, 'Không thể tải dữ liệu so sánh.');
+        if (message) {
+          setState({ kind: 'error', message });
+        }
       }
     };
 
     void load();
-
     return () => controller.abort();
   }, [refreshKey, retryCount]);
 
-  if (state.kind === 'loading') {
-    return (
-      <div className="csa-status" role="status">
-        Đang tải dữ liệu so sánh...
-      </div>
-    );
-  }
-
-  if (state.kind === 'error') {
-    return (
-      <div className="csa-status csa-status-error" role="alert">
-        <p>{state.message}</p>
-
-        <button
-          type="button"
-          className="csa-button"
-          onClick={() => setRetryCount((count) => count + 1)}
-        >
-          Thử lại
-        </button>
-      </div>
-    );
-  }
-
-  if (state.items.length === 0) {
-    return (
-      <div className="csa-empty">
-        <h3>Chưa có dữ liệu so sánh</h3>
-        <p>
-          Hãy thực hiện tự đánh giá và chờ hệ thống ghi nhận kết quả đo để xem mức độ chênh lệch.
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <div className="csa-comparison">
-      <div className="csa-legend">
-        <span className="csa-legend-item">
-          <span className="csa-legend-bar" />
-          Kết quả đo thực tế
-        </span>
+    <div className="rj-stack-md">
+      <SubHeadingTag ref={headingRef} tabIndex={-1} className="sp-cmp-heading">
+        So sánh kết quả đo và tự đánh giá
+      </SubHeadingTag>
 
-        <span className="csa-legend-item">
-          <span className="csa-legend-marker" />
-          Điểm tự đánh giá
-        </span>
-      </div>
+      {state.kind === 'loading' && (
+        <ListSkeleton variant="card" count={3} label="Đang tải dữ liệu so sánh..." />
+      )}
 
-      <div className="csa-skill-list">
-        {state.items.map((item) => {
-          const measured = item.measured;
-          const self = item.self;
+      {state.kind === 'error' && (
+        <ErrorState
+          message={state.message}
+          headingLevel={nestedHeadingLevel}
+          onRetry={() => setRetryCount((count) => count + 1)}
+        />
+      )}
 
-          return (
-            <article className="csa-comparison-card" key={item.skillId}>
-              <div className="csa-comparison-header">
-                <h3 className="csa-skill-name">{item.skill ?? `Kỹ năng ${item.skillId}`}</h3>
+      {state.kind === 'ready' && state.items.length === 0 && (
+        <EmptyState
+          icon="sliders"
+          headingLevel={nestedHeadingLevel}
+          title="Chưa có dữ liệu so sánh"
+          description="Hãy thực hiện tự đánh giá và chờ hệ thống ghi nhận kết quả đo để xem mức độ chênh lệch."
+          action={
+            <button
+              type="button"
+              className="rj-btn rj-btn-primary rj-btn-sm"
+              onClick={onGoToSelfAssessment}
+            >
+              Tự đánh giá
+            </button>
+          }
+        />
+      )}
 
-                {item.flag && (
-                  <span className={`csa-flag csa-flag-${item.flag.toLowerCase()}`}>
-                    {item.flag === 'OVER'
-                      ? 'Cao hơn thực tế'
-                      : item.flag === 'UNDER'
-                        ? 'Thấp hơn thực tế'
-                        : 'Tương đối khớp'}
-                  </span>
-                )}
-              </div>
+      {state.kind === 'ready' && state.items.length > 0 && (
+        <div className="rj-stack-md">
+          <div className="rj-sp-scale-legend" aria-label="Chú giải biểu đồ">
+            <span className="rj-sp-legend-item">
+              <span className="rj-sp-legend-dot rj-sp-legend-dot--verified" aria-hidden="true" />
+              <span>Kết quả đo</span>
+            </span>
+            <span className="rj-sp-legend-item">
+              <span className="sp-cmp-legend-line" aria-hidden="true" />
+              <span>Tự đánh giá</span>
+            </span>
+          </div>
 
-              {measured === null ? (
-                <div className="csa-no-measured">
-                  <p>Chưa có dữ liệu đo</p>
-
-                  {self !== null && (
-                    <p>
-                      Điểm tự đánh giá: <strong>{self}/100</strong>
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <div className="csa-score-details">
-                    <span>
-                      Kết quả đo: <strong>{measured}/100</strong>
+          <ul className="rj-stack-sm rj-list-reset">
+            {state.items.map((item) => {
+              const { measured, self, gap, flag } = item;
+              return (
+                <li key={item.skillId} className="rj-surface-card--inset sp-cmp-card">
+                  <div className="sp-cmp-row-head">
+                    <span className="sp-skill-name">
+                      <span className="sp-skill-title">
+                        {item.skill ?? `Kỹ năng ${item.skillId}`}
+                      </span>
+                      {item.skillCode ? (
+                        <span className="sp-skill-code">{item.skillCode}</span>
+                      ) : null}
                     </span>
-
-                    <span>
-                      Tự đánh giá: <strong>{self === null ? 'Chưa có' : `${self}/100`}</strong>
-                    </span>
+                    {renderFlagBadge(flag)}
                   </div>
 
-                  <div
-                    className="csa-score-chart"
-                    role="img"
-                    aria-label={`Kết quả đo ${measured}/100, tự đánh giá ${
-                      self === null ? 'chưa có' : `${self}/100`
-                    }`}
-                  >
-                    <div className="csa-score-track">
-                      <div className="csa-score-measured" style={{ width: `${measured}%` }} />
+                  {measured === null ? (
+                    <div className="sp-cmp-metrics">
+                      <span className="rj-row">
+                        <Icon name="info" size={16} />
+                        <span>Chưa có dữ liệu đo</span>
+                      </span>
+                      {self !== null && <span className="rj-mono">Tự đánh giá {self}/100</span>}
                     </div>
+                  ) : (
+                    <>
+                      <div className="sp-cmp-metrics">
+                        <span className="rj-mono">Kết quả đo {measured}/100</span>
+                        <span className="rj-mono">
+                          Tự đánh giá {self === null ? 'Chưa có' : `${self}/100`}
+                        </span>
+                        {gap !== null && (
+                          <span className="rj-mono">
+                            Chênh lệch {gap > 0 ? `+${gap}` : gap}
+                          </span>
+                        )}
+                        {self === null && <span>Chưa có điểm tự đánh giá</span>}
+                      </div>
 
-                    {self !== null && (
-                      <div className="csa-score-self-marker" style={{ left: `${self}%` }} />
-                    )}
-                  </div>
+                      <div
+                        className="sp-cmp-chart"
+                        role="img"
+                        aria-label={`Kết quả đo ${measured}/100, tự đánh giá ${
+                          self === null ? 'chưa có' : `${self}/100`
+                        }`}
+                      >
+                        <div className="sp-cmp-track">
+                          <div
+                            className="sp-cmp-fill"
+                            style={{ width: `${clampPct(measured)}%` }}
+                          />
+                        </div>
+                        {self !== null && (
+                          <div className="sp-cmp-marker-rail">
+                            <div
+                              className="sp-cmp-marker"
+                              style={{ left: `${clampPct(self)}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
 
-                  <div className="csa-score-scale">
-                    <span>0</span>
-                    <span>50</span>
-                    <span>100</span>
-                  </div>
-                </>
-              )}
-
-              <p className="csa-comparison-message">
-                {measured === null
-                  ? 'Chưa có dữ liệu đo'
-                  : self === null
-                    ? 'Chưa có dữ liệu tự đánh giá'
-                    : getFlagLabel(item.flag)}
-              </p>
-            </article>
-          );
-        })}
-      </div>
+                      <div className="sp-cmp-scale" aria-hidden="true">
+                        <span>0</span>
+                        <span>50</span>
+                        <span>100</span>
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 };
