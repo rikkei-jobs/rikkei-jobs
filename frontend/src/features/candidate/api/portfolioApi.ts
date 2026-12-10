@@ -7,6 +7,15 @@ const ME_PORTFOLIO = '/api/v1/profiles/me/portfolio';
 export const fetchMyPortfolio = (signal?: AbortSignal): Promise<PortfolioProject[]> =>
   request<PortfolioProject[]>(ME_PORTFOLIO, { method: 'GET', signal });
 
+export const getCandidatePortfolio = (
+  userId: number,
+  signal?: AbortSignal,
+): Promise<PortfolioProject[]> =>
+  request<PortfolioProject[]>(`/api/v1/profiles/${userId}/portfolio`, {
+    method: 'GET',
+    signal,
+  });
+
 export const createPortfolioProject = (
   payload: PortfolioProjectPayload,
 ): Promise<PortfolioProject> =>
@@ -84,6 +93,7 @@ export function mapPortfolioError(err: unknown): string {
 
 export const portfolioApi = {
   fetchMyPortfolio,
+  getCandidatePortfolio,
   createPortfolioProject,
   updatePortfolioProject,
   deletePortfolioProject,
