@@ -19,7 +19,15 @@ export interface MetricItem {
   sublabel?: string;
 }
 
+export interface AuthWorkflowStep {
+  label: string;
+  state?: 'done' | 'current' | 'upcoming';
+}
+
 export interface AuthEditorialLayoutProps {
+  layoutVariant?: 'showcase' | 'workflow';
+  topBarAction?: React.ReactNode;
+  workflowSteps?: AuthWorkflowStep[];
   pageTitle?: string;
   pageSubtitle?: string;
   badgeLabel?: string;
@@ -30,10 +38,14 @@ export interface AuthEditorialLayoutProps {
   showRadar?: boolean;
   autoCycleRadar?: boolean;
   radarCaption?: string;
+  storyPanelContent?: React.ReactNode;
   children: React.ReactNode;
 }
 
 export const AuthEditorialLayout: React.FC<AuthEditorialLayoutProps> = ({
+  layoutVariant = 'showcase',
+  topBarAction,
+  workflowSteps,
   badgeLabel = 'Kết nối việc làm theo năng lực thực',
   badgeIcon = 'shield-check',
   storyHeading = 'Tuyển dụng dựa trên năng lực đã xác thực',
@@ -41,6 +53,7 @@ export const AuthEditorialLayout: React.FC<AuthEditorialLayoutProps> = ({
   showRadar = true,
   autoCycleRadar = false,
   radarCaption,
+  storyPanelContent,
   children,
 }) => {
   const [playHeroEntrance] = useState<boolean>(() => !hasPlayedMotionOnce('auth-hero-entrance'));
@@ -67,76 +80,142 @@ export const AuthEditorialLayout: React.FC<AuthEditorialLayoutProps> = ({
 
   const headingLines = useMemo(() => splitHeadingIntoLines(storyHeading), [storyHeading]);
 
-  return (
-    <div className={`rj-auth-editorial-layout${playHeroEntrance ? ' is-entering' : ''}`}>
-      {/* Story Panel: Left 60-65% on Desktop, Brand Strip on Mobile */}
-      <aside className="rj-auth-story-panel" aria-label="Thông tin giới thiệu Rikkei Jobs">
-        <div
-          className={`rj-story-ambient${isTabHidden ? ' is-paused' : ''}`}
-          aria-hidden="true"
-        >
-          <span className="rj-story-ambient-arc rj-story-ambient-arc-1" />
-          <span className="rj-story-ambient-arc rj-story-ambient-arc-2" />
-        </div>
-
-        <div className="rj-story-content-wrapper">
-          {/* Brand Identity Header */}
-          <header className="rj-story-brand-header">
-            <div className="rj-brand-lockup">
-              <BrandMark size={32} sharedTransition />
-              <div className="rj-brand-text">
-                <span className="rj-brand-title">Rikkei Jobs</span>
-                <span className="rj-brand-subline">Rikkei Education</span>
-              </div>
-            </div>
-            {badgeLabel && (
-              <div className="rj-brand-badge rj-story-badge">
-                <Icon name={badgeIcon} size={15} />
-                <span>{badgeLabel}</span>
-              </div>
-            )}
-          </header>
-
-          {/* Story Messaging */}
-          <div className="rj-story-narrative">
-            <h2 className="rj-story-heading">
-              {headingLines.map((line, index) => (
-                <span key={index} className="rj-line-mask">
-                  <span
-                    className="rj-line-mask-inner"
-                    style={{ '--line-index': index } as React.CSSProperties}
-                  >
-                    {line}
-                  </span>
-                </span>
-              ))}
-            </h2>
-            <p className="rj-story-lead">{storyLead}</p>
+  const topBrandBar = (
+    <header className="rj-auth-topbar">
+      <div className="rj-auth-topbar-inner">
+        <div className="rj-brand-lockup">
+          <BrandMark size={32} sharedTransition />
+          <div className="rj-brand-text">
+            <span className="rj-brand-title">Rikkei Jobs</span>
+            <span className="rj-brand-subline">Rikkei Education</span>
           </div>
-
-          {/* Bespoke Signature Visual: Competency Radar */}
-          {showRadar && (
-            <div className="rj-story-visual-container">
-              <CompetencyRadarVisual autoCycle={autoCycleRadar} caption={radarCaption} />
-            </div>
+        </div>
+        <div className="rj-row">
+          {topBarAction ?? (
+            <span className="rj-badge rj-badge-brand">Cổng tuyển dụng &amp; năng lực</span>
           )}
         </div>
+      </div>
+    </header>
+  );
 
-        {/* Brand Footer */}
-        <footer className="rj-story-footer">
+  if (layoutVariant === 'workflow') {
+    return (
+      <div className="rj-workflow-shell">
+        {topBrandBar}
+
+        <main className="rj-auth-centered-flow">
+          {workflowSteps && workflowSteps.length > 0 && (
+            <nav className="rj-auth-stepper-bar" aria-label="Tiến trình xác thực">
+              {workflowSteps.map((step, index) => (
+                <div
+                  key={step.label}
+                  className={`rj-auth-stepper-node${
+                    step.state === 'done'
+                      ? ' is-done'
+                      : step.state === 'current'
+                        ? ' is-current'
+                        : ''
+                  }`}
+                >
+                  <span className="rj-kpi-label">{`Bước ${index + 1}`}</span>
+                  <span className="rj-cmd-sub">{step.label}</span>
+                </div>
+              ))}
+            </nav>
+          )}
+
+          {storyPanelContent !== undefined && (
+            <section className="rj-auth-workflow-guide" aria-label="Hướng dẫn thực hiện">
+              {storyPanelContent}
+            </section>
+          )}
+
+          <div className="rj-auth-form-panel">
+            <div className="rj-auth-form-container">{children}</div>
+          </div>
+        </main>
+
+        <footer className="rj-story-footer rj-auth-topbar-inner">
           <div className="rj-trust-stamp">
             <Icon name="shield" size={14} />
             <span>Rikkei Jobs • Nền tảng kết nối năng lực và tuyển dụng của Rikkei Education</span>
           </div>
         </footer>
-      </aside>
+      </div>
+    );
+  }
 
-      {/* Form Panel: Right 35-40% on Desktop, Dedicated Single Column on Mobile */}
-      <main className="rj-auth-form-panel">
-        <div className="rj-auth-form-container">
-          {children}
-        </div>
-      </main>
+  return (
+    <div className={`rj-auth-top-shell${playHeroEntrance ? ' is-entering' : ''}`}>
+      {topBrandBar}
+
+      <div className="rj-auth-login-band">
+        {/* Left Elevated Form Card */}
+        <main className="rj-auth-form-panel">
+          <div className="rj-auth-form-container">{children}</div>
+        </main>
+
+        {/* Right Dark Obsidian Showcase Panel */}
+        <aside
+          className="rj-auth-story-panel rj-auth-obsidian-showcase"
+          aria-label="Thông tin giới thiệu Rikkei Jobs"
+        >
+          <div className={`rj-story-ambient${isTabHidden ? ' is-paused' : ''}`} aria-hidden="true">
+            <span className="rj-story-ambient-arc rj-story-ambient-arc-1" />
+            <span className="rj-story-ambient-arc rj-story-ambient-arc-2" />
+          </div>
+
+          <div className="rj-story-content-wrapper">
+            {badgeLabel && (
+              <div>
+                <div className="rj-brand-badge rj-mb-0">
+                  <Icon name={badgeIcon} size={15} />
+                  <span>{badgeLabel}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Story Messaging */}
+            <div className="rj-story-narrative">
+              <h2 className="rj-story-heading">
+                {headingLines.map((line, index) => (
+                  <span key={index} className="rj-line-mask">
+                    <span
+                      className="rj-line-mask-inner"
+                      style={{ '--line-index': index } as React.CSSProperties}
+                    >
+                      {line}
+                    </span>
+                  </span>
+                ))}
+              </h2>
+              <p className="rj-story-lead">{storyLead}</p>
+            </div>
+
+            {/* Bespoke Signature Visual: Competency Radar or Custom Story Content */}
+            {storyPanelContent !== undefined ? (
+              <div className="rj-story-visual-container">{storyPanelContent}</div>
+            ) : (
+              showRadar && (
+                <div className="rj-story-visual-container">
+                  <CompetencyRadarVisual autoCycle={autoCycleRadar} caption={radarCaption} />
+                </div>
+              )
+            )}
+          </div>
+
+          {/* Brand Footer */}
+          <footer className="rj-story-footer">
+            <div className="rj-trust-stamp">
+              <Icon name="shield" size={14} />
+              <span>
+                Rikkei Jobs • Nền tảng kết nối năng lực và tuyển dụng của Rikkei Education
+              </span>
+            </div>
+          </footer>
+        </aside>
+      </div>
     </div>
   );
 };

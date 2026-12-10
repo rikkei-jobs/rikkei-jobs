@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear in /api/api-docs and /api-docs with bearerAuth and server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (52 paths) and /api/api-docs/public-jobs (3 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -96,11 +96,31 @@ class OpenApiCoverageIntegrationTest {
                             .andReturn()
                             .getResponse()
                             .getContentAsString();
+            String publicJobsApiDocsJson =
+                    mockMvc.perform(get("/api/api-docs/public-jobs"))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            String coreYaml =
+                    mockMvc.perform(get("/api/api-docs.yaml"))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            String publicJobsYaml =
+                    mockMvc.perform(get("/api/api-docs.yaml/public-jobs"))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
 
             JsonNode primarySpec = objectMapper.readTree(apiDocsJson);
             JsonNode legacySpec = objectMapper.readTree(legacyApiDocsJson);
+            JsonNode publicSpec = objectMapper.readTree(publicJobsApiDocsJson);
 
             assertEquals("/", primarySpec.path("servers").get(0).path("url").asText());
+            assertEquals("/", publicSpec.path("servers").get(0).path("url").asText());
             assertEquals(
                     "http",
                     primarySpec
@@ -121,12 +141,33 @@ class OpenApiCoverageIntegrationTest {
             assertEquals(primarySpec.path("paths"), legacySpec.path("paths"));
 
             JsonNode paths = primarySpec.path("paths");
-            // TestErrorController must remain hidden
+            JsonNode publicPaths = publicSpec.path("paths");
+
+            assertTrue(coreYaml.contains("openapi:"));
+            assertFalse(
+                    coreYaml.contains("/api/v1/public/jobs"),
+                    "Default /api/api-docs.yaml must exclude public-jobs group paths");
+            assertTrue(publicJobsYaml.contains("openapi:"));
+            assertTrue(
+                    publicJobsYaml.contains("/api/v1/public/jobs"),
+                    "/api/api-docs.yaml/public-jobs must include public job paths");
+
+            // TestErrorController must remain hidden from both groups
             for (var it = paths.fieldNames(); it.hasNext(); ) {
                 String p = it.next();
                 assertFalse(
                         p.startsWith("/api/v1/test"),
                         "TestErrorController path must be @Hidden from OpenAPI: " + p);
+                assertFalse(
+                        p.startsWith("/api/v1/public/"),
+                        "Public Job Search paths belong in /api/api-docs/public-jobs, not default /api/api-docs: "
+                                + p);
+            }
+            for (var it = publicPaths.fieldNames(); it.hasNext(); ) {
+                String p = it.next();
+                assertTrue(
+                        p.startsWith("/api/v1/public/"),
+                        "public-jobs group must contain only /api/v1/public/** paths: " + p);
             }
 
             List<String> missingInOpenApi = new ArrayList<>();
@@ -145,9 +186,18 @@ class OpenApiCoverageIntegrationTest {
                 Set<String> patterns = entry.getKey().getPatternValues();
                 Set<RequestMethod> methods = entry.getKey().getMethodsCondition().getMethods();
                 for (String pattern : patterns) {
+                    boolean isPublicJobRoute = pattern.startsWith("/api/v1/public/");
+                    JsonNode targetPaths = isPublicJobRoute ? publicPaths : paths;
+                    JsonNode excludedPaths = isPublicJobRoute ? paths : publicPaths;
                     for (RequestMethod requestMethod : methods) {
                         String methodKey = requestMethod.name().toLowerCase(Locale.ROOT);
-                        JsonNode op = paths.path(pattern).path(methodKey);
+                        assertTrue(
+                                excludedPaths.path(pattern).path(methodKey).isMissingNode(),
+                                "Endpoint appeared in wrong OpenAPI group: "
+                                        + requestMethod
+                                        + " "
+                                        + pattern);
+                        JsonNode op = targetPaths.path(pattern).path(methodKey);
                         if (op.isMissingNode()) {
                             missingInOpenApi.add(requestMethod.name() + " " + pattern);
                             continue;
@@ -374,6 +424,54 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(
                     updateRoundRequired.contains("result"),
                     "UpdateInterviewRoundRequest OpenAPI schema must require result");
+
+            // Spot-check Round A2 Public Jobs endpoints & schemas inside public-jobs group
+            JsonNode publicJobsGet = publicPaths.path("/api/v1/public/jobs").path("get");
+            assertTrue(publicJobsGet.path("security").isMissingNode());
+            assertTrue(publicJobsGet.path("responses").has("200"));
+            assertTrue(publicJobsGet.path("responses").has("400"));
+            assertTrue(publicJobsGet.path("responses").has("429"));
+
+            JsonNode publicFacetsGet = publicPaths.path("/api/v1/public/jobs/facets").path("get");
+            assertTrue(publicFacetsGet.path("security").isMissingNode());
+            assertTrue(publicFacetsGet.path("responses").has("200"));
+            assertTrue(publicFacetsGet.path("responses").has("429"));
+
+            JsonNode publicDetailGet = publicPaths.path("/api/v1/public/jobs/{jobId}").path("get");
+            assertTrue(publicDetailGet.path("security").isMissingNode());
+            assertTrue(publicDetailGet.path("responses").has("200"));
+            assertTrue(publicDetailGet.path("responses").has("400"));
+            assertTrue(publicDetailGet.path("responses").has("404"));
+            assertTrue(publicDetailGet.path("responses").has("429"));
+
+            JsonNode publicSchemas = publicSpec.path("components").path("schemas");
+            assertTrue(publicSchemas.has("PublicJobSummaryDto"));
+            assertTrue(publicSchemas.has("PublicJobDetailDto"));
+            assertTrue(publicSchemas.has("PublicJobFacetsDto"));
+            assertTrue(publicSchemas.has("PublicCompanySummaryDto"));
+
+            assertFalse(schemas.has("PublicJobSummaryDto"));
+            assertFalse(schemas.has("PublicJobDetailDto"));
+            assertFalse(schemas.has("PublicJobFacetsDto"));
+            assertFalse(schemas.has("PublicCompanySummaryDto"));
+
+            int pathCount = paths.size();
+            int operationCount = 0;
+            for (var pathEntry : paths.properties()) {
+                operationCount += pathEntry.getValue().size();
+            }
+            // 52 paths / 56 operations before HS-02/HS-03; those add 15 paths (profile 6,
+            // files 2, portfolio 7) and 22 operations (11 + 2 + 9).
+            assertEquals(67, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(78, operationCount, "Default /api/api-docs operation count mismatch");
+
+            int publicPathCount = publicPaths.size();
+            int publicOperationCount = 0;
+            for (var pathEntry : publicPaths.properties()) {
+                publicOperationCount += pathEntry.getValue().size();
+            }
+            assertEquals(3, publicPathCount, "public-jobs OpenAPI path count mismatch");
+            assertEquals(3, publicOperationCount, "public-jobs OpenAPI operation count mismatch");
         }
 
         private void assertErrorResponsesAnd403(
@@ -422,7 +520,10 @@ class OpenApiCoverageIntegrationTest {
 
             mockMvc.perform(get("/api/api-docs/swagger-config"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.url").value("/api/api-docs"));
+                    .andExpect(jsonPath("$.url").value("/api/api-docs"))
+                    .andExpect(jsonPath("$.urls[?(@.url == '/api/api-docs')]").exists())
+                    .andExpect(
+                            jsonPath("$.urls[?(@.url == '/api/api-docs/public-jobs')]").exists());
 
             mockMvc.perform(get("/swagger-ui.html"))
                     .andExpect(status().isFound())
@@ -430,7 +531,10 @@ class OpenApiCoverageIntegrationTest {
 
             mockMvc.perform(get("/api-docs/swagger-config"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.url").value("/api/api-docs"));
+                    .andExpect(jsonPath("$.url").value("/api/api-docs"))
+                    .andExpect(jsonPath("$.urls[?(@.url == '/api/api-docs')]").exists())
+                    .andExpect(
+                            jsonPath("$.urls[?(@.url == '/api/api-docs/public-jobs')]").exists());
         }
     }
 
@@ -485,6 +589,8 @@ class OpenApiCoverageIntegrationTest {
                     new String[] {
                         "/api/docs",
                         "/api/api-docs",
+                        "/api/api-docs/public-jobs",
+                        "/api/api-docs.yaml/public-jobs",
                         "/api/api-docs/swagger-config",
                         "/api/swagger-ui/index.html",
                         "/api-docs",

@@ -134,7 +134,7 @@ const WithdrawDialogContent: React.FC<WithdrawDialogContentProps> = ({
 
   const dialogTree = (
     <div
-      className="rec-dialog-backdrop"
+      className="rj-dialog-backdrop rec-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget && !submitting) {
           onClose();
@@ -143,18 +143,18 @@ const WithdrawDialogContent: React.FC<WithdrawDialogContentProps> = ({
     >
       <div
         ref={dialogRef}
-        className="rec-dialog"
+        className="rj-dialog rec-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="rec-dialog-header">
-          <div>
-            <h2 id={titleId} className="rec-dialog-title">
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
               Rút hồ sơ ứng tuyển
             </h2>
-            <p id={descId} className="rec-dialog-subtitle">
+            <p id={descId} className="rj-dialog-subtitle">
               Sau khi rút đơn, hồ sơ của bạn cho vị trí {jobTitle} sẽ kết thúc. Bạn vẫn có thể nộp
               lại nếu tin tuyển dụng còn hạn.
             </p>
@@ -162,7 +162,7 @@ const WithdrawDialogContent: React.FC<WithdrawDialogContentProps> = ({
 
           <button
             type="button"
-            className="rj-btn rj-btn-ghost rec-dialog-close"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
             onClick={onClose}
             disabled={submitting}
             aria-label="Đóng hộp thoại rút hồ sơ"
@@ -180,7 +180,7 @@ const WithdrawDialogContent: React.FC<WithdrawDialogContentProps> = ({
           )}
 
           <div className="rj-stack-xs">
-            <div className="rec-field-header">
+            <div className="rj-row-between">
               <label htmlFor={reasonId} className="rj-label">
                 Lý do rút hồ sơ *
               </label>
@@ -218,7 +218,7 @@ const WithdrawDialogContent: React.FC<WithdrawDialogContentProps> = ({
             )}
           </div>
 
-          <div className="rec-dialog-actions">
+          <div className="rj-dialog-actions">
             <button
               type="button"
               className="rj-btn rj-btn-secondary"
@@ -229,7 +229,7 @@ const WithdrawDialogContent: React.FC<WithdrawDialogContentProps> = ({
             </button>
             <button
               type="submit"
-              className="rj-btn rj-btn-primary"
+              className="rj-btn rj-btn-destructive"
               disabled={submitting || isReasonTooLong}
             >
               {submitting ? (

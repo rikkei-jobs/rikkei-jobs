@@ -65,6 +65,29 @@ public class RoutePolicyRegistry {
                             "Public minimal Actuator health endpoint"),
                     RoutePolicy.publicWildcard("/error", false, "Spring Boot error dispatch"),
 
+                    // 1b. Public Job Search (literal /facets strictly BEFORE /{jobId})
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs",
+                            false,
+                            false,
+                            false,
+                            "Public paginated job search (methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs/facets",
+                            false,
+                            false,
+                            false,
+                            "Public open-job location and skill facets (declared BEFORE /{jobId}; methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs/{jobId}",
+                            false,
+                            false,
+                            false,
+                            "Public approved non-expired job detail (methodScoped=false preserves 405)"),
+
                     // 2. OpenAPI & Swagger UI (dev serves docs; prod disables springdoc so paths
                     // fall through to DispatcherServlet -> 404 NOT_FOUND)
                     RoutePolicy.publicRoute(
@@ -92,6 +115,10 @@ public class RoutePolicyRegistry {
                             true,
                             true,
                             "OpenAPI YAML spec under /api prefix"),
+                    RoutePolicy.publicWildcard(
+                            "/api/api-docs.yaml/**",
+                            false,
+                            "OpenAPI grouped YAML specs under /api prefix"),
                     RoutePolicy.publicWildcard(
                             "/api/api-docs/**",
                             false,
@@ -235,6 +262,140 @@ public class RoutePolicyRegistry {
 
                     // 5. Candidate Profile & Gap Analysis & AI Recommendations (literal /me BEFORE
                     // parameterized /{userId})
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me",
+                            true,
+                            "HS-02: candidate reads own profile (bootstraps from LMS)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me",
+                            true,
+                            "HS-02: candidate updates own editable profile fields",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/educations",
+                            true,
+                            "HS-02: candidate reads own education history",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/educations",
+                            true,
+                            "HS-02: candidate adds an education entry",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/educations/{id}",
+                            true,
+                            "HS-02: candidate updates an owned education entry",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/profiles/me/educations/{id}",
+                            true,
+                            "HS-02: candidate deletes an owned education entry",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/certificates",
+                            true,
+                            "HS-02: candidate reads own certificates",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/certificates",
+                            true,
+                            "HS-02: candidate adds a certificate",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/certificates/{id}",
+                            true,
+                            "HS-02: candidate updates an owned certificate",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/profiles/me/certificates/{id}",
+                            true,
+                            "HS-02: candidate deletes an owned certificate",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/self-skills",
+                            true,
+                            "HS-02: candidate replaces own self-declared skills",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/me/portfolio",
+                            true,
+                            "HS-03: candidate reads own portfolio including hidden projects",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/portfolio",
+                            true,
+                            "HS-03: candidate adds a personal portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/order",
+                            true,
+                            "HS-03: candidate reorders own portfolio projects",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/{id}",
+                            true,
+                            "HS-03: candidate updates an owned portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/profiles/me/portfolio/{id}",
+                            true,
+                            "HS-03: candidate deletes an owned PERSONAL portfolio project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/profiles/me/portfolio/{id}/media",
+                            true,
+                            "HS-03: candidate uploads a project image (max 6 per project)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/profiles/me/portfolio/{id}/media/order",
+                            true,
+                            "HS-03: candidate reorders images of an owned project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/profiles/me/portfolio/{id}/media/{mediaId}",
+                            true,
+                            "HS-03: candidate deletes an image from an owned project",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/{userId}/portfolio",
+                            true,
+                            "HS-03: CANDIDATE (own only -> else 404) and HR (public, visible only)",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/files",
+                            true,
+                            "HS-02: candidate uploads a PDF/JPG/PNG file (max 5 MB)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/files/{id}",
+                            true,
+                            "HS-02: owner downloads own file; HR only for public profiles (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
                             "/api/v1/profiles/me/skills",

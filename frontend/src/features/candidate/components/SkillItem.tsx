@@ -56,12 +56,12 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
 
         <span className="sp-skill-tags">
           {isVerified ? (
-            <span className="sp-tag sp-tag-verified">
+            <span className="rj-badge rj-badge-success">
               <Icon name="shield-check" size={16} />
               Đã xác thực
             </span>
           ) : (
-            <span className="sp-tag sp-tag-self">
+            <span className="rj-badge rj-badge-warning">
               <Icon name="pencil" size={16} />
               Tự khai
             </span>
@@ -71,7 +71,7 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
           )}
         </span>
 
-        <span className={open ? 'sp-chevron sp-chevron-open' : 'sp-chevron'}>
+        <span className={`sp-chevron rj-chevron${open ? ' is-open' : ''}`}>
           <Icon name="chevron-down" size={20} />
         </span>
       </button>
@@ -80,7 +80,7 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
         <EvidenceHeadingTag className="sp-evidences-title">
           Bằng chứng ({evidences.length})
         </EvidenceHeadingTag>
-        <ul className="sp-evidence-list">
+        <ul className="rj-list-reset">
           {evidences.map((evidence, index) => (
             <li key={`${evidence.source}-${evidence.recordedAt}-${index}`} className="sp-evidence">
               <span className="sp-evidence-source">{SOURCE_LABELS[evidence.source]}</span>
@@ -90,7 +90,11 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
                 <Icon name="calendar" size={16} />
                 <time dateTime={evidence.recordedAt}>{formatDate(evidence.recordedAt)}</time>
               </span>
-              <span className={evidence.verified ? 'sp-tag sp-tag-verified' : 'sp-tag sp-tag-self'}>
+              <span
+                className={
+                  evidence.verified ? 'rj-badge rj-badge-success' : 'rj-badge rj-badge-warning'
+                }
+              >
                 {evidence.verified ? 'Đã xác thực' : 'Tự khai'}
               </span>
             </li>

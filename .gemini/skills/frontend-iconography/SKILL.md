@@ -17,7 +17,7 @@ Architectural highlights:
 - Centralized component abstraction via `<Icon name=... />` with strict TypeScript string literal union keys and zero runtime bundle bloat.
 - Built-in accessibility semantics: automatic injection of `aria-hidden="true"` on decorative icons and mandatory `aria-label` enforcement for interactive icon-only buttons.
 - Comprehensive 10-step mechanical verification checklist: see [icon-checklist.md](references/icon-checklist.md).
-- Curated core starter set of 14 SVG icons located in [references/icons/](references/icons/).
+- Curated core starter set of 14 SVG reference icons in [references/icons/](references/icons/), expanded to 52 curated icons in `frontend/src/shared/components/Icon.tsx`.
 
 ## 2. When to Use / When NOT to Use
 
@@ -56,24 +56,18 @@ Architectural highlights:
 
 ### Step 3: Register Strongly Typed Icon Keys
 
-- Define the icon name within the `IconName` union in `frontend/src/shared/components/Icon.tsx`.
+- Define the icon name within the `IconName` union in `frontend/src/shared/components/Icon.tsx` (currently 52 icons):
 
 ```typescript
 export type IconName =
-  | 'search'
-  | 'briefcase'
-  | 'user'
-  | 'building'
-  | 'badge-check'
-  | 'calendar'
-  | 'bell'
-  | 'upload'
-  | 'check'
-  | 'alert-circle'
-  | 'arrow-right'
-  | 'filter'
-  | 'menu'
-  | 'x';
+  | 'user' | 'lock' | 'eye' | 'eye-off' | 'mail' | 'alert-circle' | 'check-circle'
+  | 'spinner' | 'building' | 'graduation-cap' | 'arrow-right' | 'arrow-left' | 'logout'
+  | 'shield' | 'briefcase' | 'badge-check' | 'clock' | 'refresh' | 'key' | 'check' | 'x'
+  | 'shield-check' | 'file-check' | 'sparkles' | 'user-check' | 'network' | 'chevron-down'
+  | 'pencil' | 'calendar' | 'log-out' | 'upload' | 'sun' | 'moon' | 'menu' | 'home'
+  | 'panel-left-close' | 'panel-left-open' | 'pause' | 'play' | 'download' | 'send'
+  | 'file-text' | 'search' | 'chevron-left' | 'chevron-right' | 'more-horizontal'
+  | 'map-pin' | 'sliders' | 'info' | 'trash' | 'award' | 'banknote';
 ```
 
 ### Step 4: Implement the `<Icon />` Component Architecture
@@ -81,11 +75,12 @@ export type IconName =
 - Structure the core component with strict prop contracts:
 
 ```typescript
-export interface IconProps extends React.SVGProps<SVGSVGElement> {
+export interface IconProps extends React.SVGAttributes<SVGSVGElement> {
   name: IconName;
-  size?: 16 | 20 | 24 | 32;
+  size?: number;
   className?: string;
   'aria-label'?: string;
+  label?: string;
 }
 ```
 
@@ -126,7 +121,7 @@ export interface IconProps extends React.SVGProps<SVGSVGElement> {
 |---|---|
 | "Installing `lucide-react` or `react-icons` directly saves time compared to maintaining a registry." | Direct third-party imports lead to bundle size inflation, styling inconsistencies, and break the cohesive Anti-AI visual identity of Rikkei Jobs. |
 | "This icon is purely decorative, so accessibility properties do not matter." | Decorative icons without `aria-hidden="true"` cause screen readers to announce meaningless raw SVG coordinates or path tokens, creating auditory clutter for visually impaired users. |
-| "Hardcoding `#0D55B8` ensures the brand color stays consistent everywhere." | Hardcoded colors break theme flexibility, failing when components invert into Dark Mode or render on active navigation states. |
+| "Hardcoding `#C8161D` ensures the brand color stays consistent everywhere." | Hardcoded colors break theme flexibility, failing when components switch to Dark Mode (`#FF5C62`) or render on active navigation states. |
 
 ## 7. Verification Checklist
 

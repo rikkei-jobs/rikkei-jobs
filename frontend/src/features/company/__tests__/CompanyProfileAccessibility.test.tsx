@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../../../App';
@@ -8,6 +8,7 @@ import {
   setAuthSessionHandlers,
   setAuthToken,
 } from '../../../shared/api/httpClient';
+import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import { HrHomePage } from '../../identity/pages/role-homes/HrHomePage';
 import type { UserDto } from '../../identity/types';
@@ -60,6 +61,13 @@ const jsonOk = (body: unknown): Response =>
 
 describe('Company Profile WCAG 2.2 AA, Routing, RBAC & Exports', () => {
   const originalFetch = globalThis.fetch;
+
+  beforeAll(async () => {
+    await Promise.all([
+      preloadRouteForPath('/change-password'),
+      preloadRouteForPath('/hr/company'),
+    ]);
+  });
 
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -201,7 +209,9 @@ describe('Company Profile WCAG 2.2 AA, Routing, RBAC & Exports', () => {
         </MemoryRouter>
       </AuthProvider>,
     );
-    expect(await screen.findByRole('heading', { level: 1, name: /^Đăng nhập$/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^Đăng nhập$/i }),
+    ).toBeInTheDocument();
     unmountAnon();
 
     // 2. Wrong role (CANDIDATE) -> Vietnamese 403 ForbiddenPage
@@ -213,7 +223,10 @@ describe('Company Profile WCAG 2.2 AA, Routing, RBAC & Exports', () => {
       </AuthProvider>,
     );
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Bạn không có quyền truy cập trang này/i }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Bạn không có quyền truy cập trang này/i,
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText('403')).toBeInTheDocument();
     expect(screen.getAllByText('Ứng viên')).not.toHaveLength(0);
@@ -236,7 +249,10 @@ describe('Company Profile WCAG 2.2 AA, Routing, RBAC & Exports', () => {
       </AuthProvider>,
     );
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Bạn không có quyền truy cập trang này/i }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Bạn không có quyền truy cập trang này/i,
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText('403')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getByText('Nhân viên')).toBeInTheDocument();

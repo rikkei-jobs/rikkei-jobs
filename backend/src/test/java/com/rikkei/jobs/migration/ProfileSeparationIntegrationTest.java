@@ -28,10 +28,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Validates strict separation between prod and dev profiles. - Prod profile: ONLY schema migrations
- * V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25 and V27 applied, exactly 0 users
- * seeded, /api/v1/test/** blocked. - Dev profile: all 24 migrations (V1..V15, V17, V19, V21..V27)
- * applied, exactly 9 users seeded. - Mutation/negative test: verifies that seed data isolation
- * holds and fails if inverted.
+ * V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33 and V35 applied,
+ * exactly 0 users seeded, /api/v1/test/** blocked. - Dev profile: all 30 migrations (V1..V15, V17,
+ * V19, V21..V27, V31, V32, V33, V34, V35, V36) applied, exactly 9 users seeded. - Mutation/negative
+ * test: verifies that seed data isolation holds and fails if inverted.
  */
 public class ProfileSeparationIntegrationTest {
 
@@ -114,17 +114,17 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25 and V27 migrations in flyway_schema_history")
+                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33 and V35 migrations in flyway_schema_history")
         void testProdProfileAppliesOnlyV1Schema() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    15,
+                    17,
                     migrationCount,
                     "Prod environment must only execute schema migrations V1, V3, V5, V7, V9, V11,"
-                            + " V13, V15, V17, V19, V21, V23, V25 and V27, count must be 14");
+                            + " V13, V15, V17, V19, V21, V23, V25, V27, V31, V33 and V35, count must be 17");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -316,8 +316,25 @@ public class ProfileSeparationIntegrationTest {
         @Autowired private JdbcTemplate jdbcTemplate;
 
         @Test
+        @DisplayName("Portfolio dev projects do not fabricate uploaded image references")
+        void portfolioSeedDoesNotFabricateMedia() {
+            assertTrue(
+                    jdbcTemplate.queryForObject(
+                                    "SELECT count(*) FROM portfolio_projects", Integer.class)
+                            > 0);
+            assertEquals(
+                    0,
+                    jdbcTemplate.queryForObject(
+                            "SELECT count(*) FROM portfolio_media", Integer.class));
+            assertEquals(
+                    0,
+                    jdbcTemplate.queryForObject(
+                            "SELECT count(*) FROM candidate_files", Integer.class));
+        }
+
+        @Test
         @DisplayName(
-                "Dev profile must apply V1..V15, V17, V19 and V21..V27, resulting in exactly 9 seeded users with V6, V8, V10, V12, V14, V22 and V24 seed adjustments")
+                "Dev profile must apply V1..V15, V17, V19 and V21..V27 and V31..V36, resulting in exactly 9 seeded users with V6, V8, V10, V12, V14, V22, V24, V32, V34 and V36 seed adjustments")
         void testDevProfileHasNineUsers() {
             long userCount = userRepository.count();
             assertEquals(
@@ -340,17 +357,17 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev profile must apply 24 migrations (V1..V15, V17, V19, V21..V27) in flyway_schema_history")
+                "Dev profile must apply 30 migrations (V1..V15, V17, V19, V21..V27, V31, V32, V33, V34, V35, V36) in flyway_schema_history")
         void testDevProfileAppliesV1AndV2() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    26,
+                    30,
                     migrationCount,
-                    "Dev environment must execute 23 migrations (V1..V15, V17, V19, V21..V27),"
-                            + " migration count must be 24");
+                    "Dev environment must execute 30 migrations (V1..V15, V17, V19, V21..V27, V31,"
+                            + " V32, V33, V34, V35, V36), migration count must be 30");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(

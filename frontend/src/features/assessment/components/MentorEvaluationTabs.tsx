@@ -48,7 +48,11 @@ export const MentorEvaluationTabs: React.FC<MentorEvaluationTabsProps> = ({
   };
 
   return (
-    <div className="me-tabs" role="tablist" aria-label="Loại đánh giá">
+    <div
+      className="rj-tabs rj-docked-tabs me-docked-tabs"
+      role="tablist"
+      aria-label="Loại đánh giá"
+    >
       {TAB_ITEMS.map((item, index) => {
         const isSelected = activeTab === item.context;
         return (
@@ -63,7 +67,7 @@ export const MentorEvaluationTabs: React.FC<MentorEvaluationTabsProps> = ({
             aria-selected={isSelected}
             aria-controls={panelId}
             tabIndex={isSelected ? 0 : -1}
-            className={`me-tab${isSelected ? ' active' : ''}`}
+            className={`rj-tab rj-docked-tab${isSelected ? ' is-active active' : ''}`}
             onClick={() => onChange(item.context)}
             onKeyDown={(event) => handleKeyDown(event, index)}
           >

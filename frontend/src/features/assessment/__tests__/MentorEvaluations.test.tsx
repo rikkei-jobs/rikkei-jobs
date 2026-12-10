@@ -153,7 +153,7 @@ describe('DG-04 Mentor Evaluation List & Workspace', () => {
     window.history.pushState(null, '', '/');
   });
 
-  it('renders loading, error + retry, empty, and 5-column data states with tabs, batch filter, and remaining count', async () => {
+  it('renders loading, error + retry, and 5-column data states with remaining count and action aria-labels', async () => {
     let failFirst = true;
     let resolveInitialFetch!: (res: Response) => void;
 
@@ -165,29 +165,6 @@ describe('DG-04 Mentor Evaluation List & Workspace', () => {
           return new Promise<Response>((resolve) => {
             resolveInitialFetch = resolve;
           });
-        }
-        if (urlStr.includes('context=INTERVIEW')) {
-          return Promise.resolve(
-            jsonResponse({
-              context: 'INTERVIEW',
-              batchId: null,
-              total: interviewTasks.length,
-              remainingCount: 1,
-              items: interviewTasks,
-            }),
-          );
-        }
-        if (urlStr.includes('batchId=IOC-JB-2026-09')) {
-          const filtered = internshipTasks.filter((t) => t.batchId === 'IOC-JB-2026-09');
-          return Promise.resolve(
-            jsonResponse({
-              context: 'INTERNSHIP',
-              batchId: 'IOC-JB-2026-09',
-              total: filtered.length,
-              remainingCount: 1,
-              items: filtered,
-            }),
-          );
         }
         return Promise.resolve(
           jsonResponse({
@@ -237,6 +214,57 @@ describe('DG-04 Mentor Evaluation List & Workspace', () => {
         name: /Tạo phiếu đánh giá cho Nguyễn Văn A — Đợt Java 09\/2026/i,
       }),
     ).toBeInTheDocument();
+  });
+
+  it('filters internship tasks by batch and switches to interview tab via ArrowRight keyboard navigation', async () => {
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/v1/mentor/evaluation-tasks')) {
+        if (urlStr.includes('context=INTERVIEW')) {
+          return Promise.resolve(
+            jsonResponse({
+              context: 'INTERVIEW',
+              batchId: null,
+              total: interviewTasks.length,
+              remainingCount: 1,
+              items: interviewTasks,
+            }),
+          );
+        }
+        if (urlStr.includes('batchId=IOC-JB-2026-09')) {
+          const filtered = internshipTasks.filter((t) => t.batchId === 'IOC-JB-2026-09');
+          return Promise.resolve(
+            jsonResponse({
+              context: 'INTERNSHIP',
+              batchId: 'IOC-JB-2026-09',
+              total: filtered.length,
+              remainingCount: 1,
+              items: filtered,
+            }),
+          );
+        }
+        return Promise.resolve(
+          jsonResponse({
+            context: 'INTERNSHIP',
+            batchId: null,
+            total: internshipTasks.length,
+            remainingCount: 2,
+            items: internshipTasks,
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(
+      <AuthProvider initialToken="token" initialUser={mentorUser}>
+        <MemoryRouter initialEntries={['/mentor/evaluations']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
 
     // Batch filter Select has label and filters list
     const batchCombo = screen.getByRole('combobox', { name: /Đợt thực tập/i });
@@ -2165,5 +2193,169 @@ describe('DG-04 Mentor Evaluation List & Workspace', () => {
       'Vui lòng chấm điểm các tiêu chí còn thiếu trước khi gửi: Tiêu chí một; Tiêu chí hai; Tiêu chí ba; Tiêu chí bốn; Tiêu chí năm.',
     );
     expect(formatMissingCriteriaMessage(['', '   '])).toBe('');
+  });
+
+  it('Wave 2 R2 & Slice 3e: renders StandaloneLeaveModal and SubmitConfirmModal with unified .rj-dialog* primitives and 2-column workspace grid', async () => {
+    globalThis.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/v1/mentor/evaluation-tasks/candidate-summary')) {
+        return Promise.resolve(jsonResponse(sampleCandidateSummary));
+      }
+      if (urlStr.includes('/api/v1/evaluation-templates')) {
+        return Promise.resolve(jsonResponse([sampleTemplate]));
+      }
+      if (urlStr.includes('/api/v1/evaluations/10') && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 10,
+            templateId: 1,
+            userId: 2,
+            mentorId: 8,
+            context: 'INTERNSHIP',
+            batchId: 'IOC-JB-2026-10',
+            interviewRoundId: null,
+            status: 'DRAFT',
+            overallComment: '',
+            submittedAt: null,
+            scores: [
+              { id: 1, criterionId: 101, score: 80, comment: '' },
+              { id: 2, criterionId: 102, score: 90, comment: '' },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    const onClose = vi.fn();
+    const { container } = render(
+      <AuthProvider initialToken="token" initialUser={mentorUser}>
+        <MentorEvaluationWorkspace
+          task={internshipTasks[1]}
+          context="INTERNSHIP"
+          mode="EDIT"
+          onClose={onClose}
+          onSubmitted={vi.fn()}
+        />
+      </AuthProvider>,
+    );
+
+    const overallInput = await screen.findByLabelText('Nhận xét chung');
+    expect(container.querySelector('.me-workspace-grid')).toBeInTheDocument();
+    expect(
+      container.querySelector('.me-workspace-grid > .me-candidate-summary'),
+    ).toBeInTheDocument();
+    expect(container.querySelector('.me-workspace-grid > .me-scoring-panel')).toBeInTheDocument();
+
+    // Verify SubmitConfirmModal uses .rj-dialog-subtitle and .rj-unsaved-dialog-icon
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi phiếu' }));
+    const submitDialog = await screen.findByRole('alertdialog');
+    expect(submitDialog).toHaveClass('rj-dialog');
+    expect(submitDialog.querySelector('.rj-unsaved-dialog-icon')).toBeInTheDocument();
+    expect(submitDialog.querySelector('.rj-dialog-subtitle')).toHaveTextContent(
+      'Gửi xong không sửa được.',
+    );
+    fireEvent.click(within(submitDialog).getByRole('button', { name: 'Quay lại' }));
+
+    // Dirty the standalone workspace and verify StandaloneLeaveModal uses unified .rj-dialog* primitives
+    fireEvent.change(overallInput, { target: { value: 'Thay đổi chưa lưu' } });
+    fireEvent.click(screen.getByRole('button', { name: /Quay lại danh sách/i }));
+
+    const leaveDialog = await screen.findByRole('alertdialog');
+    expect(leaveDialog.parentElement).toHaveClass('rj-dialog-backdrop');
+    expect(leaveDialog).toHaveClass('rj-dialog', 'rj-unsaved-dialog');
+    expect(leaveDialog.querySelector('.rj-row-start')).toBeInTheDocument();
+    expect(leaveDialog.querySelector('.rj-unsaved-dialog-icon')).toBeInTheDocument();
+    expect(leaveDialog.querySelector('.rj-dialog-title')).toHaveTextContent(
+      'Rời trang khi chưa lưu thay đổi?',
+    );
+    expect(leaveDialog.querySelector('.rj-dialog-subtitle')).toBeInTheDocument();
+    expect(leaveDialog.querySelector('.rj-dialog-actions')).toBeInTheDocument();
+
+    const leaveBtn = within(leaveDialog).getByRole('button', { name: 'Rời trang' });
+    expect(leaveBtn).toHaveClass('rj-btn', 'rj-btn-destructive');
+    fireEvent.click(leaveBtn);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Wave 2B Task Inbox & Grading Studio: renders Command Header, 2-KPI ribbon, docked tabs/toolbar on /mentor/evaluations and slim studio header + sticky footer on workspace', async () => {
+    globalThis.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/v1/mentor/evaluation-tasks/candidate-summary')) {
+        return Promise.resolve(jsonResponse(sampleCandidateSummary));
+      }
+      if (urlStr.includes('/api/v1/mentor/evaluation-tasks')) {
+        return Promise.resolve(
+          jsonResponse({
+            context: 'INTERNSHIP',
+            batchId: null,
+            total: internshipTasks.length,
+            remainingCount: 2,
+            items: internshipTasks,
+          }),
+        );
+      }
+      if (urlStr.includes('/api/v1/evaluation-templates')) {
+        return Promise.resolve(jsonResponse([sampleTemplate]));
+      }
+      if (urlStr.includes('/api/v1/evaluations/10') && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 10,
+            templateId: 1,
+            userId: 2,
+            mentorId: 8,
+            context: 'INTERNSHIP',
+            batchId: 'IOC-JB-2026-10',
+            interviewRoundId: null,
+            status: 'DRAFT',
+            overallComment: '',
+            submittedAt: null,
+            scores: [
+              { id: 1, criterionId: 101, score: 80, comment: '' },
+              { id: 2, criterionId: 102, score: 90, comment: '' },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    const listRender = render(
+      <AuthProvider initialToken="token" initialUser={mentorUser}>
+        <MemoryRouter initialEntries={['/mentor/evaluations']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(listRender.container.querySelector('.rj-cmd-header')).toBeInTheDocument();
+    const ribbon = listRender.container.querySelector('.rj-kpi-ribbon');
+    expect(ribbon).toBeInTheDocument();
+    expect(ribbon?.querySelectorAll('.rj-kpi-cell')).toHaveLength(2);
+    expect(listRender.container.querySelector('.rj-docked-panel .rj-tabs')).toBeInTheDocument();
+    expect(listRender.container.querySelector('.rj-docked-toolbar')).toBeInTheDocument();
+    listRender.unmount();
+
+    const studioRender = render(
+      <AuthProvider initialToken="token" initialUser={mentorUser}>
+        <MentorEvaluationWorkspace
+          task={internshipTasks[1]}
+          context="INTERNSHIP"
+          mode="EDIT"
+          onClose={vi.fn()}
+          onSubmitted={vi.fn()}
+        />
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByLabelText('Nhận xét chung')).toBeInTheDocument();
+    expect(
+      studioRender.container.querySelector('.rj-cmd-header.me-studio-header'),
+    ).toBeInTheDocument();
+    expect(
+      studioRender.container.querySelector('.rj-sticky-bar.me-workspace-footer'),
+    ).toBeInTheDocument();
   });
 });

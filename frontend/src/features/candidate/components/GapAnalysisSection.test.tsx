@@ -79,6 +79,24 @@ describe('GapAnalysisSection (DT-01)', () => {
     expect(gapSpy).not.toHaveBeenCalled();
   });
 
+  it('allows one-click quick-select from target position cards in the empty state', async () => {
+    vi.spyOn(api, 'fetchMyTarget').mockRejectedValue(
+      new ApiError(404, 'Chưa chọn vị trí hoặc JD mục tiêu', 'NOT_FOUND'),
+    );
+    const setTargetSpy = vi.spyOn(api, 'setMyTarget').mockResolvedValue(JAVA_TARGET);
+    vi.spyOn(api, 'fetchGapAnalysis').mockResolvedValue(JAVA_ANALYSIS);
+
+    render(<GapAnalysisSection />);
+
+    expect(await screen.findByText('2 vị trí chuẩn sẵn có')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Java Backend Fresher/i }));
+
+    await waitFor(() => {
+      expect(setTargetSpy).toHaveBeenCalledWith({ positionId: 1 });
+    });
+    expect(await screen.findByTestId('gap-readiness')).toHaveTextContent('Sẵn sàng 71%');
+  });
+
   it('renders readiness and the missing-skill table for the saved position target', async () => {
     vi.spyOn(api, 'fetchMyTarget').mockResolvedValue(JAVA_TARGET);
     vi.spyOn(api, 'fetchGapAnalysis').mockResolvedValue(JAVA_ANALYSIS);
@@ -252,5 +270,7 @@ describe('GapAnalysisSection (DT-01)', () => {
     const h1s = await screen.findAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent('Phân tích khoảng thiếu hụt năng lực');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '71');
+    expect(screen.getByLabelText('Phân bổ mức độ ưu tiên')).toHaveTextContent('2 kỹ năng');
   });
 });

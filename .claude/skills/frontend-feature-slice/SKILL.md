@@ -12,7 +12,7 @@ The Rikkei Jobs frontend architecture organizes application code around vertical
 Core architectural foundations:
 
 - Strict separation between Server State (asynchronous remote data queried from Spring Boot REST endpoints `/api/v1/...`) and UI State (ephemeral client presentation state, active modals, form field interactions).
-- Mandatory enforcement of the Four Async States across every data-fetching view: Loading (structural layout skeletons), Error (machine-readable RFC 7807 ProblemDetail presentation with retry action), Empty (contextual zero-data illustration with actionable CTA), and Data (successful tabular or card grid rendering).
+- Mandatory enforcement of the Four Async States across every data-fetching view using shared primitives (`ListSkeleton`, `ErrorState`, `EmptyState`) and strictly real API data (never invent missing DTO fields, fake counts, or dead buttons).
 - Distinct separation of concerns between Presentational (Dumb) Components and Container/Hook (Smart) Logic.
 - Behavior-first automated component and hook unit testing using Vitest 5.1.0 and React Testing Library within a jsdom 31.0.0 simulation environment.
 
@@ -27,7 +27,7 @@ Core architectural foundations:
 
 ### When NOT to Use
 
-- Developing global application chrome or agnostic UI primitives without specific domain semantics (e.g., global Header, HealthBadge, generic Modal shell, Icon) -> Place under `frontend/src/shared/components/`.
+- Developing global application chrome or agnostic UI primitives without specific domain semantics (e.g., `Avatar.tsx`, `SalaryChip.tsx`, `MatchScoreBadge.tsx`, `PageHeader.tsx`, `SectionTitle.tsx`, `ListSkeleton.tsx`, `EmptyState.tsx`, `ErrorState.tsx`, `Pagination.tsx`, `Select.tsx`, `Icon.tsx`, `Header.tsx`, `HealthBadge.tsx`) -> Place under `frontend/src/shared/components/`.
 - Modifying build toolchain or global environment configurations (`vite.config.ts`, `tsconfig.json`, `setupTests.ts`, `eslint.config.js`).
 - Executing cross-service end-to-end integration test suites over live Docker Compose services -> Use `node e2e/run-all.mjs`.
 
@@ -85,10 +85,10 @@ export interface AsyncState<T> {
 
 ### Step 6: Render All Four Async States Comprehensively
 
-1. **Loading State**: Render layout-preserving Skeleton components matching the exact proportions of expected content to prevent Cumulative Layout Shift (CLS).
-2. **Error State**: Render user-friendly error banners displaying the machine-readable error code, localized human message, and an immediate "Retry" button.
-3. **Empty State**: When returned collections are empty or null, display a contextual message explaining the state, accompanied by a clear Call-to-Action (CTA) button guiding next steps.
-4. **Data State**: Render validated data items. Ensure responsive layout compliance across mobile (375px), tablet (768px), desktop (1024px), and wide-screen (1440px).
+1. **Loading State**: Render layout-preserving `ListSkeleton` (`variant="card"` or `"table-row"`) matching the exact proportions of expected content (`CLS = 0`).
+2. **Error State**: Render `ErrorState` (`role="alert"`, `<Icon name="alert-circle" />`, `"Lỗi:"` prefix, Vermilion styling, and `"Thử lại"` button) mapping ProblemDetail error messages.
+3. **Empty State**: When returned collections are empty or null, render `EmptyState` explaining the state honestly with an actionable CTA/reset button when appropriate.
+4. **Data State**: Render strictly real API data fields (e.g., `CompanyAvatar` monograms where no logo URL exists; keep `missingSkills` visible alongside `score`; never invent a match score on Job Detail). Ensure responsive compliance across `375px`, `768px`, `1024px`, `1440px`, `1536x730`, and `1920px`.
 
 ### Step 7: Export Public API via Slice Barrel (`index.ts`)
 
@@ -140,7 +140,7 @@ export interface AsyncState<T> {
 
 - Directory locations: `frontend/src/features/candidate/`, `company/`, `internship/`, `assessment/`, `learning/`, `recruitment/`, `ai/`.
 - Module registry: `frontend/src/features/index.ts` exports `BUSINESS_MODULES` array.
-- Shared components: `frontend/src/shared/components/Header.tsx`, `HealthBadge.tsx`, `ModuleCard.tsx`.
+- Shared components: `frontend/src/shared/components/Avatar.tsx`, `SalaryChip.tsx`, `MatchScoreBadge.tsx`, `PageHeader.tsx`, `SectionTitle.tsx`, `ListSkeleton.tsx`, `EmptyState.tsx`, `ErrorState.tsx`, `Pagination.tsx`, `Select.tsx`, `Icon.tsx`, `BrandMark.tsx`, `ThemeSwitch.tsx`, `Header.tsx`, `HealthBadge.tsx`, `ModuleCard.tsx`.
 - Standard verification commands:
 
 ```bash
