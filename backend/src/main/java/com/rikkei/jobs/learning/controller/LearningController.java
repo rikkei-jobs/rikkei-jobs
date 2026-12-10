@@ -6,6 +6,7 @@ import com.rikkei.jobs.learning.dto.CourseSuggestionsResponse;
 import com.rikkei.jobs.learning.dto.EnrollCourseRequest;
 import com.rikkei.jobs.learning.dto.EnrollmentDto;
 import com.rikkei.jobs.learning.dto.EnrollmentRefreshResponse;
+import com.rikkei.jobs.learning.dto.LearningPathResponse;
 import com.rikkei.jobs.learning.service.LearningService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -187,5 +188,84 @@ public class LearningController {
     @PostMapping("/enrollments/refresh")
     public EnrollmentRefreshResponse refresh(@AuthenticationPrincipal UserPrincipal user) {
         return learningService.refresh(user.getId());
+    }
+
+    @Operation(
+            summary = "Sinh lộ trình học bổ sung từ khoảng thiếu hụt",
+            description =
+                    "Sinh lộ trình có thứ tự từ kết quả phân tích khoảng thiếu hụt (DT-01) và gợi ý"
+                            + " khoá học (DT-02): kỹ năng bắt buộc trước, thiếu nhiều trước, mỗi kỹ"
+                            + " năng tối đa hai khoá học. Lộ trình đang hoạt động trước đó chuyển"
+                            + " sang ARCHIVED. Chưa chọn mục tiêu trả về 404 NOT_FOUND.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "201",
+                        description = "Lộ trình vừa sinh",
+                        content =
+                                @Content(
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                LearningPathResponse.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "Chưa chọn mục tiêu nghề nghiệp: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @PostMapping("/learning-path")
+    public ResponseEntity<LearningPathResponse> generateLearningPath(
+            @AuthenticationPrincipal UserPrincipal user) {
+        LearningPathResponse created = learningService.generateLearningPath(user.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @Operation(
+            summary = "Lộ trình học bổ sung hiện tại và tiến độ",
+            description =
+                    "Trả về lộ trình ACTIVE kèm các bước theo thứ tự, phần trăm hoàn thành và mức"
+                            + " sẵn sàng hiện tại so với lúc tạo. Chưa có lộ trình trả về 404"
+                            + " NOT_FOUND.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Lộ trình hiện tại",
+                        content =
+                                @Content(
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                LearningPathResponse.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "Chưa có lộ trình học bổ sung: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @GetMapping("/learning-path")
+    public LearningPathResponse learningPath(@AuthenticationPrincipal UserPrincipal user) {
+        return learningService.getLearningPath(user.getId());
     }
 }

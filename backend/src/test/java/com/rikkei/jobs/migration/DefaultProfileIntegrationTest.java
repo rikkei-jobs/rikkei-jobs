@@ -19,7 +19,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Verifies that the default profile (no active profiles specified) executes ONLY prod schema
  * migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41
- * and V43) and does NOT seed any sample users or dev data (neither V2, V4, V6, V8, V10, V12, V14,
+ * and V45) and does NOT seed any sample users or dev data (neither V2, V4, V6, V8, V10, V12, V14,
  * V22, V24 nor V32).
  */
 @SpringBootTest
@@ -53,17 +53,17 @@ public class DefaultProfileIntegrationTest {
 
     @Test
     @DisplayName(
-            "Default profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41 and V43 schema migrations, not dev seeds")
+            "Default profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41, V43 and V45 schema migrations, not dev seeds")
     void testDefaultProfileAppliesOnlyV1Schema() {
         Integer migrationCount =
                 jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                         Integer.class);
         assertEquals(
-                19,
+                20,
                 migrationCount,
                 "Default profile must only apply schema migrations V1, V3, V5, V7, V9, V11, V13,"
-                        + " V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41 and V43, count must be 19");
+                        + " V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41, V43 and V45, count must be 20");
 
         Boolean hasV2 =
                 jdbcTemplate.queryForObject(

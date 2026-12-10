@@ -285,6 +285,19 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         return gapAnalysisService.missingSkills(candidateUserId);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto getGapSnapshot(
+            Long candidateUserId) {
+        return gapAnalysisService.gapSnapshot(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int getReadinessForTarget(Long candidateUserId, String targetType, Long targetId) {
+        return gapAnalysisService.readinessForTarget(candidateUserId, targetType, targetId);
+    }
+
     /**
      * DT-02 completion evidence uses the unified D3 normalizer: the LMS course becomes one {@code
      * external_records} row ({@code source=LMS}, {@code source_code=lmsCourseId}) whose payload

@@ -21,4 +21,6 @@ public record CandidateMissingSkillDto(
                         description = "Bậc năng lực hiện tại theo điểm đã xác thực",
                         example = "BASIC",
                         allowableValues = {"BASIC", "INTERMEDIATE", "ADVANCED", "EXPERT"})
-                String currentLevel) {}
+                String currentLevel,
+        @Schema(description = "Kỹ năng có bắt buộc đối với mục tiêu hay không", example = "true")
+                boolean mandatory) {}

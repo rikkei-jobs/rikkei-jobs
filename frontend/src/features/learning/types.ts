@@ -63,3 +63,36 @@ export interface EnrollCourseRequest {
   lmsCourseId: string;
   skillId: number;
 }
+
+/** Step status derived from the DT-02 enrollment of the step course. */
+export type LearningPathStepStatus = 'PENDING' | 'DOING' | 'DONE';
+
+/** One ordered step of the DT-03 supplementary learning path. */
+export interface LearningPathStep {
+  stepOrder: number;
+  skillId: number;
+  skillCode: string | null;
+  skillName: string | null;
+  gapAtStart: number | null;
+  priority: string | null;
+  lmsCourseId: string;
+  courseName: string | null;
+  status: LearningPathStepStatus;
+  progress: number;
+  doneAt: string | null;
+}
+
+/** The ACTIVE supplementary learning path with readiness comparison (DT-03). */
+export interface LearningPath {
+  id: number;
+  targetType: 'POSITION' | 'JOB';
+  targetId: number;
+  targetCode: string | null;
+  targetName: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  readinessAtStart: number;
+  currentReadiness: number;
+  completionPercent: number;
+  steps: LearningPathStep[];
+  createdAt: string;
+}

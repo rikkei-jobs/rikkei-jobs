@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,8 +17,10 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
+import com.rikkei.jobs.candidate.dto.GapTargetDto;
 import com.rikkei.jobs.candidate.model.GapPriority;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.client.ExternalApiClient;
@@ -30,11 +33,17 @@ import com.rikkei.jobs.learning.dto.CourseSuggestionsResponse;
 import com.rikkei.jobs.learning.dto.EnrollCourseRequest;
 import com.rikkei.jobs.learning.dto.EnrollmentDto;
 import com.rikkei.jobs.learning.dto.EnrollmentRefreshResponse;
+import com.rikkei.jobs.learning.dto.LearningPathResponse;
 import com.rikkei.jobs.learning.dto.SkillCourseSuggestionDto;
 import com.rikkei.jobs.learning.model.Enrollment;
 import com.rikkei.jobs.learning.model.EnrollmentStatus;
+import com.rikkei.jobs.learning.model.LearningPath;
+import com.rikkei.jobs.learning.model.LearningPathStatus;
+import com.rikkei.jobs.learning.model.LearningPathStep;
 import com.rikkei.jobs.learning.model.SkillCourseMapping;
 import com.rikkei.jobs.learning.repository.EnrollmentRepository;
+import com.rikkei.jobs.learning.repository.LearningPathRepository;
+import com.rikkei.jobs.learning.repository.LearningPathStepRepository;
 import com.rikkei.jobs.learning.repository.SkillCourseMappingRepository;
 import com.rikkei.jobs.learning.service.LearningService;
 import java.lang.reflect.Field;
@@ -65,6 +74,8 @@ class LearningServiceTest {
 
     @Mock private SkillCourseMappingRepository mappingRepository;
     @Mock private EnrollmentRepository enrollmentRepository;
+    @Mock private LearningPathRepository learningPathRepository;
+    @Mock private LearningPathStepRepository learningPathStepRepository;
     @Mock private CandidatePublicService candidatePublicService;
     @Mock private IdentityPublicService identityPublicService;
     @Mock private SkillCatalogService skillCatalogService;
@@ -79,6 +90,8 @@ class LearningServiceTest {
                 new LearningService(
                         mappingRepository,
                         enrollmentRepository,
+                        learningPathRepository,
+                        learningPathStepRepository,
                         candidatePublicService,
                         identityPublicService,
                         skillCatalogService,
@@ -97,7 +110,8 @@ class LearningServiceTest {
                 current,
                 new BigDecimal("70.00").subtract(current),
                 GapPriority.HIGH,
-                level);
+                level,
+                true);
     }
 
     private static SkillCourseMapping mapping(
@@ -479,5 +493,132 @@ class LearningServiceTest {
         enrollment.applyProgress(EnrollmentStatus.IN_PROGRESS, 30, null, now.plusHours(1));
         assertEquals(EnrollmentStatus.COMPLETED, enrollment.getStatus());
         assertEquals(firstCompletion, enrollment.getCompletedAt(), "completedAt is stamped once");
+    }
+
+    private static CandidateMissingSkillDto missingWith(
+            int skillId, String code, BigDecimal gap, GapPriority priority, boolean mandatory) {
+        return new CandidateMissingSkillDto(
+                skillId,
+                code,
+                code + " skill",
+                new BigDecimal("70.00"),
+                new BigDecimal("70.00").subtract(gap),
+                gap,
+                priority,
+                "BASIC",
+                mandatory);
+    }
+
+    private CandidateGapSnapshotDto pathSnapshot(List<CandidateMissingSkillDto> missing) {
+        return new CandidateGapSnapshotDto(
+                new GapTargetDto(
+                        "POSITION", 1L, "JAVA_BACKEND_FRESHER", "Java Backend Fresher", null),
+                71,
+                missing,
+                List.of(1, 9, 12));
+    }
+
+    @Test
+    @DisplayName(
+            "DT-03 path generation orders mandatory first, caps two courses per skill, dedupes")
+    void generateLearningPathOrdersCapsAndDedupes() throws Exception {
+        CandidateGapSnapshotDto snapshot =
+                pathSnapshot(
+                        List.of(
+                                missingWith(
+                                        12,
+                                        "LINUX",
+                                        new BigDecimal("40.00"),
+                                        GapPriority.MEDIUM,
+                                        false),
+                                missingWith(
+                                        9,
+                                        "DOCKER",
+                                        new BigDecimal("60.00"),
+                                        GapPriority.HIGH,
+                                        true)));
+        when(candidatePublicService.getGapSnapshot(USER_ID)).thenReturn(snapshot);
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+        when(mappingRepository.findBySkillIdIn(anyCollection()))
+                .thenReturn(
+                        List.of(
+                                mapping(12, "LMS-C-DOCKER-01", "Docker", "BASIC", "INTERMEDIATE"),
+                                mapping(12, "LMS-C-LINUX-01", "Linux", "BASIC", "INTERMEDIATE"),
+                                mapping(9, "LMS-C-DOCKER-01", "Docker", "BASIC", "INTERMEDIATE"),
+                                mapping(9, "LMS-C-DOCKER-02", "Docker2", "BASIC", "INTERMEDIATE"),
+                                mapping(9, "LMS-C-DOCKER-03", "Docker3", "BASIC", "EXPERT")));
+
+        ArgumentCaptor<LearningPathStep> stepCaptor =
+                ArgumentCaptor.forClass(LearningPathStep.class);
+        when(learningPathStepRepository.save(stepCaptor.capture()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(learningPathRepository.findActiveWithStepsByUserId(USER_ID, LearningPathStatus.ACTIVE))
+                .thenAnswer(
+                        inv -> {
+                            LearningPath active =
+                                    new LearningPath(
+                                            USER_ID,
+                                            "POSITION",
+                                            1L,
+                                            71,
+                                            OffsetDateTime.now(FIXED_CLOCK));
+                            set(active, "id", 7L);
+                            active.getSteps().addAll(stepCaptor.getAllValues());
+                            return Optional.of(active);
+                        });
+        when(skillCatalogService.findByIds(any()))
+                .thenReturn(
+                        Map.of(
+                                9, new SkillDto(9, "DOCKER", "Docker", "DEVOPS"),
+                                12, new SkillDto(12, "LINUX", "Linux", "DEVOPS")));
+        when(candidatePublicService.getReadinessForTarget(USER_ID, "POSITION", 1L)).thenReturn(71);
+
+        LearningPathResponse response = service.generateLearningPath(USER_ID);
+
+        assertEquals(4, response.steps().size(), "steps=" + response.steps());
+        assertEquals(
+                "LINUX",
+                response.steps().get(0).skillCode(),
+                "snapshot order is preserved in the unit stub");
+        assertEquals("LMS-C-DOCKER-01", response.steps().get(0).lmsCourseId());
+        assertEquals("LMS-C-LINUX-01", response.steps().get(1).lmsCourseId());
+        assertEquals("DOCKER", response.steps().get(2).skillCode());
+        assertEquals(
+                "LMS-C-DOCKER-02",
+                response.steps().get(2).lmsCourseId(),
+                "shared course not repeated");
+        assertEquals(
+                "LMS-C-DOCKER-03",
+                response.steps().get(3).lmsCourseId(),
+                "capped at two per skill");
+        assertEquals(0, response.completionPercent());
+        assertEquals(71, response.currentReadiness());
+    }
+
+    @Test
+    @DisplayName("DT-03 path generation archives the previous ACTIVE path")
+    void generateLearningPathArchivesPrevious() throws Exception {
+        when(candidatePublicService.getGapSnapshot(USER_ID)).thenReturn(pathSnapshot(List.of()));
+        LearningPath previous =
+                new LearningPath(USER_ID, "POSITION", 1L, 60, OffsetDateTime.now(FIXED_CLOCK));
+        set(previous, "id", 3L);
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.of(previous));
+
+        assertThrows(
+                com.rikkei.jobs.common.exception.ResourceNotFoundException.class,
+                () -> service.generateLearningPath(USER_ID));
+        assertEquals(LearningPathStatus.ARCHIVED, previous.getStatus());
+    }
+
+    @Test
+    @DisplayName("DT-03 reading a path when none exists answers 404 semantics")
+    void getLearningPathWithoutActiveThrows() {
+        when(learningPathRepository.findActiveWithStepsByUserId(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+        assertThrows(
+                com.rikkei.jobs.common.exception.ResourceNotFoundException.class,
+                () -> service.getLearningPath(USER_ID));
     }
 }

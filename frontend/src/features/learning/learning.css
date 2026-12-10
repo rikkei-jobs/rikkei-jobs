@@ -250,7 +250,203 @@
   font-variant-numeric: tabular-nums;
 }
 
+.learn-generate-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+.learn-path-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--rj-primitive-space-6);
+  align-items: start;
+  padding: var(--rj-primitive-space-4);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-lg);
+  background: var(--rj-color-surface-subtle);
+  margin-bottom: var(--rj-primitive-space-5);
+}
+
+.learn-path-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-2);
+  min-width: 0;
+}
+
+.learn-path-target {
+  color: var(--rj-color-text-primary);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.learn-path-progress-track {
+  height: 10px;
+  border-radius: var(--rj-radius-full);
+  background: var(--rj-color-surface-input);
+  border: 1px solid var(--rj-color-border-subtle);
+  overflow: hidden;
+}
+
+.learn-path-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--rj-color-brand-primary, var(--rj-color-text-primary));
+  transition: width 200ms ease-out;
+}
+
+.learn-path-completion {
+  color: var(--rj-color-text-muted);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.learn-path-readiness {
+  display: flex;
+  gap: var(--rj-primitive-space-6);
+  margin: 0;
+}
+
+.learn-path-readiness dt {
+  font-size: 0.78rem;
+  color: var(--rj-color-text-muted);
+  line-height: 1.5;
+}
+
+.learn-path-readiness dd {
+  margin: 2px 0 0;
+  font-family: var(--rj-font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--rj-color-text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.learn-path-delta {
+  color: var(--rj-color-status-success-text);
+  font-size: 0.9rem;
+}
+
+.learn-path-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-3);
+  counter-reset: learn-path-step;
+}
+
+.learn-path-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rj-primitive-space-4);
+  padding: var(--rj-primitive-space-3) var(--rj-primitive-space-4);
+  border-radius: var(--rj-radius-lg);
+  background: var(--rj-color-surface-card);
+  border: 1px solid var(--rj-color-border-subtle);
+}
+
+.learn-path-step-order {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--rj-radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--rj-color-surface-input);
+  color: var(--rj-color-text-primary);
+  border: 1px solid var(--rj-color-border-subtle);
+}
+
+.learn-path-step-done .learn-path-step-order {
+  background: var(--rj-color-status-success-bg);
+  color: var(--rj-color-status-success-text);
+  border-color: var(--rj-color-status-success-text);
+}
+
+.learn-path-step-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.learn-path-step-course {
+  font-weight: 600;
+  color: var(--rj-color-text-primary);
+  line-height: 1.5;
+}
+
+.learn-path-step-meta {
+  font-size: 0.85rem;
+  color: var(--rj-color-text-secondary);
+  line-height: 1.5;
+}
+
+.learn-path-step-id {
+  font-family: var(--rj-font-mono);
+  font-size: 0.72rem;
+  color: var(--rj-color-text-muted);
+}
+
+.learn-path-step-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.learn-path-chip-todo {
+  background: var(--rj-color-surface-input);
+  color: var(--rj-color-text-secondary);
+}
+
+.learn-path-chip-doing {
+  background: var(--rj-color-status-warning-bg);
+  color: var(--rj-color-status-warning-text);
+}
+
+.learn-path-chip-done {
+  background: var(--rj-color-status-success-bg);
+  color: var(--rj-color-status-success-text);
+}
+
+.learn-path-step-progress,
+.learn-path-step-done {
+  font-size: 0.82rem;
+  color: var(--rj-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .learn-path-progress-fill {
+    transition-duration: 0.001ms;
+  }
+}
+
 @media (max-width: 640px) {
+  .learn-path-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .learn-path-step {
+    flex-direction: column;
+  }
+
+  .learn-path-step-side {
+    align-items: flex-start;
+    text-align: left;
+  }
+
   .learn-course {
     flex-direction: column;
   }

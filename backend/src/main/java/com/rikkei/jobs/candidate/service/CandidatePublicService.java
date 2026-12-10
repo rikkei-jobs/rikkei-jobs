@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
@@ -59,6 +60,19 @@ public interface CandidatePublicService {
      * proficiency band. Empty when the candidate has no target or no deficit.
      */
     List<CandidateMissingSkillDto> getMissingSkills(Long candidateUserId);
+
+    /**
+     * DT-03: snapshot of the saved DT-01 target — effective target, current readiness, missing
+     * skills (mandatory first) and every required skill id — so the learning module can generate a
+     * roadmap and compare readiness against the same target later.
+     */
+    CandidateGapSnapshotDto getGapSnapshot(Long candidateUserId);
+
+    /**
+     * DT-03: current readiness against one specific target (POSITION id or JOB id). Used to compare
+     * a stored path against itself even after the candidate saved target changed.
+     */
+    int getReadinessForTarget(Long candidateUserId, String targetType, Long targetId);
 
     /**
      * DT-02: records an LMS course completion as verified LMS evidence scaled from a 0-10 raw score

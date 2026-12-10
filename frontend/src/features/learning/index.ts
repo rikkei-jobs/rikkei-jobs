@@ -28,6 +28,9 @@ export type {
   EnrollmentRefreshResponse,
   EnrollmentStatus,
   GapPriorityName,
+  LearningPath,
+  LearningPathStep,
+  LearningPathStepStatus,
   SkillCourseSuggestion,
   SkillLevelName,
   SkillScoreDelta,
@@ -39,5 +42,7 @@ export {
   fetchMyEnrollments,
   refreshEnrollments,
 } from './api/enrollments';
+export { fetchLearningPath, generateLearningPath } from './api/learningPath';
 export { CourseSuggestionsSection } from './components/CourseSuggestionsSection';
+export { LearningPathSection } from './components/LearningPathSection';
 export { CandidateLearningPage } from './pages/CandidateLearningPage';

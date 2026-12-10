@@ -1,6 +1,7 @@
 import React from 'react';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import { CourseSuggestionsSection } from '../components/CourseSuggestionsSection';
+import { LearningPathSection } from '../components/LearningPathSection';
 
 export const CandidateLearningPage: React.FC = () => {
   return (
@@ -8,10 +9,11 @@ export const CandidateLearningPage: React.FC = () => {
       roleTitle="Ứng viên"
       roleBadgeClass="rj-role-candidate"
       roleIcon="user"
-      description="Khoá học LMS bổ sung cho các kỹ năng còn thiếu và tiến độ ghi danh"
+      description="Lộ trình học bổ sung tới vị trí mục tiêu, khoá học LMS cho các kỹ năng còn thiếu và tiến độ ghi danh"
       hideAccountCard
     >
-      <CourseSuggestionsSection headingLevel={1} />
+      <LearningPathSection headingLevel={1} />
+      <CourseSuggestionsSection />
     </RoleHomeLayout>
   );
 };

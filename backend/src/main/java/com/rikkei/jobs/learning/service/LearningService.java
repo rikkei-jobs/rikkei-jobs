@@ -4,11 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
+import com.rikkei.jobs.candidate.dto.GapTargetDto;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.exception.ConflictException;
+import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import com.rikkei.jobs.learning.dto.CourseSuggestionsResponse;
@@ -16,12 +19,20 @@ import com.rikkei.jobs.learning.dto.EnrollCourseRequest;
 import com.rikkei.jobs.learning.dto.EnrollmentDto;
 import com.rikkei.jobs.learning.dto.EnrollmentRefreshResponse;
 import com.rikkei.jobs.learning.dto.EnrollmentRefreshResponse.SkillScoreDeltaDto;
+import com.rikkei.jobs.learning.dto.LearningPathResponse;
+import com.rikkei.jobs.learning.dto.LearningPathStepDto;
 import com.rikkei.jobs.learning.dto.SkillCourseSuggestionDto;
 import com.rikkei.jobs.learning.dto.SuggestedCourseDto;
 import com.rikkei.jobs.learning.model.Enrollment;
 import com.rikkei.jobs.learning.model.EnrollmentStatus;
+import com.rikkei.jobs.learning.model.LearningPath;
+import com.rikkei.jobs.learning.model.LearningPathStatus;
+import com.rikkei.jobs.learning.model.LearningPathStep;
+import com.rikkei.jobs.learning.model.LearningPathStepStatus;
 import com.rikkei.jobs.learning.model.SkillCourseMapping;
 import com.rikkei.jobs.learning.repository.EnrollmentRepository;
+import com.rikkei.jobs.learning.repository.LearningPathRepository;
+import com.rikkei.jobs.learning.repository.LearningPathStepRepository;
 import com.rikkei.jobs.learning.repository.SkillCourseMappingRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -30,10 +41,12 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -41,7 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * DT-02: supplementary course suggestions derived from the DT-01 skill gap, LMS enrollment
- * tracking, and course-completion evidence that feeds the verified skill score.
+ * tracking, and course-completion evidence that feeds the verified skill score. DT-03: the ordered
+ * supplementary learning path generated from the same gap plus the DT-02 suggestions.
  */
 @Service
 @Transactional(readOnly = true)
@@ -51,9 +65,13 @@ public class LearningService {
     private static final BigDecimal SCORE_SCALE_FACTOR = BigDecimal.TEN;
     private static final int SCORE_SCALE = 2;
     private static final int MAX_PROGRESS = 100;
+    private static final int MAX_COURSES_PER_SKILL = 2;
+    private static final String LEARNING_PATH_NOT_FOUND = "Chưa có lộ trình học bổ sung";
 
     private final SkillCourseMappingRepository mappingRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final LearningPathRepository learningPathRepository;
+    private final LearningPathStepRepository learningPathStepRepository;
     private final CandidatePublicService candidatePublicService;
     private final IdentityPublicService identityPublicService;
     private final SkillCatalogService skillCatalogService;
@@ -64,6 +82,8 @@ public class LearningService {
     public LearningService(
             SkillCourseMappingRepository mappingRepository,
             EnrollmentRepository enrollmentRepository,
+            LearningPathRepository learningPathRepository,
+            LearningPathStepRepository learningPathStepRepository,
             CandidatePublicService candidatePublicService,
             IdentityPublicService identityPublicService,
             SkillCatalogService skillCatalogService,
@@ -72,6 +92,8 @@ public class LearningService {
             Clock clock) {
         this.mappingRepository = mappingRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.learningPathRepository = learningPathRepository;
+        this.learningPathStepRepository = learningPathStepRepository;
         this.candidatePublicService = candidatePublicService;
         this.identityPublicService = identityPublicService;
         this.skillCatalogService = skillCatalogService;
@@ -131,6 +153,74 @@ public class LearningService {
                             courses));
         }
         return new CourseSuggestionsResponse(skills);
+    }
+
+    /**
+     * DT-03: generates the supplementary roadmap from the saved DT-01 target and the DT-02 course
+     * suggestions. Mandatory skills come first, then the largest gap, then skill code; each skill
+     * contributes its first one or two level-applicable mapped courses and a course already used
+     * for an earlier skill is not repeated. The previous ACTIVE path is archived; a candidate
+     * without a target gets 404.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public LearningPathResponse generateLearningPath(Long userId) {
+        CandidateGapSnapshotDto snapshot = candidatePublicService.getGapSnapshot(userId);
+        GapTargetDto target = snapshot.target();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+
+        learningPathRepository
+                .findByUserIdAndStatus(userId, LearningPathStatus.ACTIVE)
+                .ifPresent(
+                        previous -> {
+                            previous.archive(now);
+                            learningPathRepository.saveAndFlush(previous);
+                        });
+
+        LearningPath path =
+                new LearningPath(userId, target.type(), target.id(), snapshot.readiness(), now);
+        learningPathRepository.save(path);
+
+        if (!snapshot.missingSkills().isEmpty()) {
+            Map<Integer, List<SkillCourseMapping>> mappingsBySkill = applicableMappings(snapshot);
+            Set<String> usedCourses = new HashSet<>();
+            int stepOrder = 0;
+            for (CandidateMissingSkillDto missing : snapshot.missingSkills()) {
+                List<SkillCourseMapping> courses =
+                        mappingsBySkill.getOrDefault(missing.skillId(), List.of());
+                int taken = 0;
+                for (SkillCourseMapping course : courses) {
+                    if (taken >= MAX_COURSES_PER_SKILL) {
+                        break;
+                    }
+                    if (!usedCourses.add(course.getLmsCourseId())) {
+                        continue;
+                    }
+                    stepOrder++;
+                    learningPathStepRepository.save(
+                            new LearningPathStep(
+                                    path,
+                                    stepOrder,
+                                    missing.skillId(),
+                                    course.getLmsCourseId(),
+                                    now));
+                    taken++;
+                }
+            }
+        }
+
+        return getLearningPath(userId);
+    }
+
+    /**
+     * DT-03: reads the ACTIVE path with steps derived live from the DT-02 enrollments — completion
+     * percent plus the Dt-01 readiness now versus the readiness frozen at generation time.
+     */
+    public LearningPathResponse getLearningPath(Long userId) {
+        LearningPath path =
+                learningPathRepository
+                        .findActiveWithStepsByUserId(userId, LearningPathStatus.ACTIVE)
+                        .orElseThrow(() -> new ResourceNotFoundException(LEARNING_PATH_NOT_FOUND));
+        return toLearningPathResponse(userId, path);
     }
 
     /** Returns the tracked enrollments of the candidate, newest first. */
@@ -248,6 +338,7 @@ public class LearningService {
 
         boolean recomputed = false;
         if (!completedNow.isEmpty()) {
+            syncCompletedPathSteps(userId, completedNow, now);
             for (Enrollment enrollment : completedNow) {
                 if (enrollment.getScore() == null) {
                     continue;
@@ -286,6 +377,39 @@ public class LearningService {
         }
 
         return new EnrollmentRefreshResponse(checked, updated, completed, refreshed, deltas);
+    }
+
+    /**
+     * DT-03: stamps DONE (with the enrollment completion time) on every path step whose course was
+     * completed in this refresh run. Reads stay derived from enrollments, so this only persists the
+     * audit timestamp inside the same transaction.
+     */
+    private void syncCompletedPathSteps(
+            Long userId, List<Enrollment> completedNow, OffsetDateTime now) {
+        learningPathRepository
+                .findByUserIdAndStatus(userId, LearningPathStatus.ACTIVE)
+                .ifPresent(
+                        active -> {
+                            List<String> courseIds =
+                                    completedNow.stream()
+                                            .map(Enrollment::getLmsCourseId)
+                                            .distinct()
+                                            .toList();
+                            Map<String, Enrollment> byCourse = new HashMap<>();
+                            for (Enrollment enrollment : completedNow) {
+                                byCourse.put(enrollment.getLmsCourseId(), enrollment);
+                            }
+                            for (LearningPathStep step :
+                                    learningPathStepRepository.findByPathIdInAndLmsCourseIdIn(
+                                            List.of(active.getId()), courseIds)) {
+                                Enrollment enrollment = byCourse.get(step.getLmsCourseId());
+                                step.syncWithEnrollment(
+                                        LearningPathStepStatus.DONE,
+                                        enrollment == null ? null : enrollment.getCompletedAt(),
+                                        now);
+                                learningPathStepRepository.save(step);
+                            }
+                        });
     }
 
     private Map<Integer, BigDecimal> verifiedScoresBySkill(Long userId) {
@@ -428,6 +552,153 @@ public class LearningService {
                 enrollment == null ? null : enrollment.getStatus().name(),
                 enrollment == null ? 0 : enrollment.getProgress(),
                 enrollment == null ? null : enrollment.getScore());
+    }
+
+    /**
+     * DT-03 generation seam: mapped courses of every missing skill, filtered by the current
+     * proficiency band exactly like DT-02 suggestions and ordered by LMS course id, capped at the
+     * per-skill maximum.
+     */
+    private Map<Integer, List<SkillCourseMapping>> applicableMappings(
+            CandidateGapSnapshotDto snapshot) {
+        List<Integer> skillIds =
+                snapshot.missingSkills().stream().map(CandidateMissingSkillDto::skillId).toList();
+        Map<Integer, CandidateMissingSkillDto> missingBySkill = new HashMap<>();
+        for (CandidateMissingSkillDto missing : snapshot.missingSkills()) {
+            missingBySkill.put(missing.skillId(), missing);
+        }
+        Map<Integer, List<SkillCourseMapping>> bySkill = new HashMap<>();
+        for (SkillCourseMapping mapping : mappingRepository.findBySkillIdIn(skillIds)) {
+            CandidateMissingSkillDto missing = missingBySkill.get(mapping.getSkillId());
+            if (missing == null || !isLevelApplicable(mapping, missing.currentLevel())) {
+                continue;
+            }
+            bySkill.computeIfAbsent(mapping.getSkillId(), key -> new ArrayList<>()).add(mapping);
+        }
+        for (List<SkillCourseMapping> courses : bySkill.values()) {
+            courses.sort(
+                    Comparator.comparing(
+                            SkillCourseMapping::getLmsCourseId,
+                            Comparator.nullsLast(Comparator.naturalOrder())));
+        }
+        return bySkill;
+    }
+
+    private LearningPathResponse toLearningPathResponse(Long userId, LearningPath path) {
+        List<LearningPathStep> steps =
+                path.getSteps().stream()
+                        .sorted(Comparator.comparingInt(LearningPathStep::getStepOrder))
+                        .toList();
+        if (steps.isEmpty() && path.getId() != null) {
+            steps =
+                    learningPathStepRepository
+                            .findByPathIdOrderByStepOrderAsc(path.getId())
+                            .stream()
+                            .sorted(Comparator.comparingInt(LearningPathStep::getStepOrder))
+                            .toList();
+        }
+
+        Map<Integer, SkillDto> catalogue =
+                steps.isEmpty()
+                        ? Map.of()
+                        : skillCatalogService.findByIds(
+                                steps.stream()
+                                        .map(LearningPathStep::getSkillId)
+                                        .distinct()
+                                        .toList());
+        Map<String, SkillCourseMapping> courseById = new HashMap<>();
+        if (!steps.isEmpty()) {
+            for (SkillCourseMapping mapping :
+                    mappingRepository.findBySkillIdIn(
+                            steps.stream().map(LearningPathStep::getSkillId).distinct().toList())) {
+                courseById.putIfAbsent(mapping.getLmsCourseId(), mapping);
+            }
+        }
+        Map<String, Enrollment> enrollmentByCourse = new HashMap<>();
+        for (Enrollment enrollment :
+                enrollmentRepository.findByUserIdOrderByEnrolledAtDescIdDesc(userId)) {
+            enrollmentByCourse.putIfAbsent(enrollment.getLmsCourseId(), enrollment);
+        }
+        CandidateGapSnapshotDto live =
+                steps.isEmpty() ? null : candidatePublicService.getGapSnapshot(userId);
+        Map<Integer, CandidateMissingSkillDto> liveBySkill = new HashMap<>();
+        if (live != null) {
+            for (CandidateMissingSkillDto missing : live.missingSkills()) {
+                liveBySkill.put(missing.skillId(), missing);
+            }
+        }
+
+        List<LearningPathStepDto> stepDtos = new ArrayList<>();
+        int done = 0;
+        for (LearningPathStep step : steps) {
+            Enrollment enrollment = enrollmentByCourse.get(step.getLmsCourseId());
+            LearningPathStepStatus derived =
+                    enrollment == null
+                            ? LearningPathStepStatus.PENDING
+                            : enrollment.getStatus() == EnrollmentStatus.COMPLETED
+                                    ? LearningPathStepStatus.DONE
+                                    : LearningPathStepStatus.DOING;
+            if (derived == LearningPathStepStatus.DONE) {
+                done++;
+            }
+            SkillDto skill = catalogue.get(step.getSkillId());
+            CandidateMissingSkillDto liveMissing = liveBySkill.get(step.getSkillId());
+            SkillCourseMapping mapping = courseById.get(step.getLmsCourseId());
+            stepDtos.add(
+                    new LearningPathStepDto(
+                            step.getStepOrder(),
+                            step.getSkillId(),
+                            skill == null ? null : skill.code(),
+                            skill == null ? null : skill.name(),
+                            liveMissing == null ? null : liveMissing.gap(),
+                            liveMissing == null ? null : liveMissing.priority().name(),
+                            step.getLmsCourseId(),
+                            mapping == null ? null : mapping.getCourseName(),
+                            derived.name(),
+                            enrollment == null ? 0 : enrollment.getProgress(),
+                            derived == LearningPathStepStatus.DONE
+                                    ? (step.getDoneAt() != null
+                                            ? step.getDoneAt()
+                                            : enrollment == null
+                                                    ? null
+                                                    : enrollment.getCompletedAt())
+                                    : step.getDoneAt()));
+        }
+
+        int completionPercent = steps.isEmpty() ? 0 : (int) Math.round(100.0 * done / steps.size());
+        int currentReadiness =
+                candidatePublicService.getReadinessForTarget(
+                        userId, path.getTargetType(), path.getTargetId());
+        return new LearningPathResponse(
+                path.getId(),
+                path.getTargetType(),
+                path.getTargetId(),
+                pathTargetCode(path, live),
+                pathTargetName(path, live),
+                path.getStatus().name(),
+                path.getReadinessAtStart(),
+                currentReadiness,
+                completionPercent,
+                stepDtos,
+                path.getCreatedAt());
+    }
+
+    private static String pathTargetCode(LearningPath path, CandidateGapSnapshotDto live) {
+        if (live != null
+                && live.target().type().equals(path.getTargetType())
+                && live.target().id().equals(path.getTargetId())) {
+            return live.target().code();
+        }
+        return null;
+    }
+
+    private static String pathTargetName(LearningPath path, CandidateGapSnapshotDto live) {
+        if (live != null
+                && live.target().type().equals(path.getTargetType())
+                && live.target().id().equals(path.getTargetId())) {
+            return live.target().name();
+        }
+        return path.getTargetType() + " #" + path.getTargetId();
     }
 
     private static EnrollmentDto toEnrollmentDto(Enrollment enrollment) {

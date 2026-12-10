@@ -330,6 +330,13 @@ public class GapAnalysisService {
 
         GapAnalysisCalculator.Outcome outcome =
                 GapAnalysisCalculator.analyze(target.requirements(), verifiedScores);
+        Map<Integer, Boolean> mandatoryBySkill = new LinkedHashMap<>();
+        for (GapAnalysisCalculator.Requirement requirement : target.requirements()) {
+            mandatoryBySkill.merge(
+                    requirement.skillId(),
+                    requirement.mandatory(),
+                    (first, second) -> first || second);
+        }
         return outcome.missingSkills().stream()
                 .map(
                         missing ->
@@ -341,8 +348,100 @@ public class GapAnalysisService {
                                         missing.current(),
                                         missing.gap(),
                                         missing.priority(),
-                                        SkillLevel.fromScore(missing.current()).name()))
+                                        SkillLevel.fromScore(missing.current()).name(),
+                                        mandatoryBySkill.getOrDefault(
+                                                missing.skillId(), Boolean.FALSE)))
                 .toList();
+    }
+
+    /**
+     * DT-03: full snapshot of the saved target for roadmap generation. Mandatory missing skills
+     * come first, then descending gap, then skill code; the readiness is the DT-01 figure at call
+     * time.
+     */
+    @Transactional(readOnly = true)
+    public com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto gapSnapshot(Long userId) {
+        CandidateTarget saved = requireTarget(userId);
+        ResolvedTarget target =
+                saved.getPositionId() != null
+                        ? positionTarget(requirePosition(saved.getPositionId()))
+                        : jobTarget(jobQueryService.getOpenJob(saved.getJobId()));
+
+        Map<Integer, BigDecimal> verifiedScores =
+                skillScoreRepository.findByUserId(userId).stream()
+                        .filter(score -> score.getVerifiedScore() != null)
+                        .collect(
+                                Collectors.toMap(
+                                        SkillScore::getSkillId,
+                                        SkillScore::getVerifiedScore,
+                                        (first, second) -> first));
+
+        GapAnalysisCalculator.Outcome outcome =
+                GapAnalysisCalculator.analyze(target.requirements(), verifiedScores);
+        Map<Integer, Boolean> mandatoryBySkill = new LinkedHashMap<>();
+        for (GapAnalysisCalculator.Requirement requirement : target.requirements()) {
+            mandatoryBySkill.merge(
+                    requirement.skillId(),
+                    requirement.mandatory(),
+                    (first, second) -> first || second);
+        }
+        List<CandidateMissingSkillDto> missing =
+                outcome.missingSkills().stream()
+                        .map(
+                                item ->
+                                        new CandidateMissingSkillDto(
+                                                item.skillId(),
+                                                item.skillCode(),
+                                                item.skillName(),
+                                                item.required(),
+                                                item.current(),
+                                                item.gap(),
+                                                item.priority(),
+                                                SkillLevel.fromScore(item.current()).name(),
+                                                mandatoryBySkill.getOrDefault(
+                                                        item.skillId(), Boolean.FALSE)))
+                        .sorted(
+                                Comparator.comparing(
+                                                (CandidateMissingSkillDto dto) -> !dto.mandatory())
+                                        .thenComparing(
+                                                CandidateMissingSkillDto::gap,
+                                                Comparator.reverseOrder())
+                                        .thenComparing(CandidateMissingSkillDto::skillCode))
+                        .toList();
+        return new com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto(
+                target.dto(),
+                outcome.readiness(),
+                missing,
+                target.requirements().stream()
+                        .map(GapAnalysisCalculator.Requirement::skillId)
+                        .distinct()
+                        .toList());
+    }
+
+    /**
+     * DT-03: readiness against one specific target. A target that no longer resolves (deleted
+     * position, closed JD) falls back to the readiness against the saved target.
+     */
+    @Transactional(readOnly = true)
+    public int readinessForTarget(Long userId, String targetType, Long targetId) {
+        ResolvedTarget target;
+        try {
+            target =
+                    GapTargetType.JOB.name().equals(targetType)
+                            ? jobTarget(jobQueryService.getOpenJob(targetId))
+                            : positionTarget(requirePosition(targetId));
+        } catch (ResourceNotFoundException ex) {
+            return gapSnapshot(userId).readiness();
+        }
+        Map<Integer, BigDecimal> verifiedScores =
+                skillScoreRepository.findByUserId(userId).stream()
+                        .filter(score -> score.getVerifiedScore() != null)
+                        .collect(
+                                Collectors.toMap(
+                                        SkillScore::getSkillId,
+                                        SkillScore::getVerifiedScore,
+                                        (first, second) -> first));
+        return GapAnalysisCalculator.analyze(target.requirements(), verifiedScores).readiness();
     }
 
     private static GapItemDto toItemDto(GapAnalysisCalculator.MissingSkill missing) {

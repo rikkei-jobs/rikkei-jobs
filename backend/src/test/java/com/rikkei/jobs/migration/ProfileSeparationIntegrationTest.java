@@ -28,9 +28,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Validates strict separation between prod and dev profiles. - Prod profile: ONLY schema migrations
- * V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41 and V43
- * applied, exactly 0 users seeded, /api/v1/test/** blocked. - Dev profile: all 34 migrations
- * (V1..V15, V17, V19, V21..V27, V31..V36, V41..V44) applied, exactly 9 users seeded. -
+ * V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41, V43 and V45
+ * applied, exactly 0 users seeded, /api/v1/test/** blocked. - Dev profile: all 36 migrations
+ * (V1..V15, V17, V19, V21..V27, V31..V36, V41..V46) applied, exactly 9 users seeded. -
  * Mutation/negative test: verifies that seed data isolation holds and fails if inverted.
  */
 public class ProfileSeparationIntegrationTest {
@@ -114,17 +114,17 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41 and V43 migrations in flyway_schema_history")
+                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41, V43 and V45 migrations in flyway_schema_history")
         void testProdProfileAppliesOnlyV1Schema() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    19,
+                    20,
                     migrationCount,
                     "Prod environment must only execute schema migrations V1, V3, V5, V7, V9, V11,"
-                            + " V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41 and V43, count must be 19");
+                            + " V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V35, V41, V43 and V45, count must be 20");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -334,7 +334,7 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev profile must apply V1..V15, V17, V19 and V21..V27 and V31..V36 and V41..V44, resulting in exactly 9 seeded users with V6, V8, V10, V12, V14, V22 and V24 seed adjustments")
+                "Dev profile must apply V1..V15, V17, V19 and V21..V27 and V31..V36 and V41..V46, resulting in exactly 9 seeded users with V6, V8, V10, V12, V14, V22 and V24 seed adjustments")
         void testDevProfileHasNineUsers() {
             long userCount = userRepository.count();
             assertEquals(
@@ -357,17 +357,17 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev profile must apply 34 migrations (V1..V15, V17, V19, V21..V27, V31..V36, V41..V44) in flyway_schema_history")
+                "Dev profile must apply 36 migrations (V1..V15, V17, V19, V21..V27, V31..V36, V41..V46) in flyway_schema_history")
         void testDevProfileAppliesV1AndV2() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    34,
+                    36,
                     migrationCount,
-                    "Dev environment must execute 34 migrations (V1..V15, V17, V19, V21..V27,"
-                            + " V31..V36, V41..V44), migration count must be 34");
+                    "Dev environment must execute 36 migrations (V1..V15, V17, V19, V21..V27,"
+                            + " V31..V36, V41..V46), migration count must be 36");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(

@@ -510,6 +510,18 @@ public class RoutePolicyRegistry {
                             true,
                             "DT-02: candidate refreshes LMS enrollment progress",
                             OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/learning-path",
+                            true,
+                            "DT-03: candidate generates the supplementary learning path",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/learning-path",
+                            true,
+                            "DT-03: candidate reads the supplementary learning path and progress",
+                            OwnershipGuard.ROLE_CANDIDATE),
 
                     // 6. Mentor Evaluation
                     RoutePolicy.roles(
