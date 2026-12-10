@@ -1,9 +1,21 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ApiError } from '../../../shared/api/auth';
 import { UserAvatar } from '../../../shared/components/Avatar';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { MatchScoreBadge } from '../../../shared/components/MatchScoreBadge';
+import { useScrollLock } from '../../../shared/hooks/useScrollLock';
+import {
+  HTTP_URL_PATTERN,
+  mapPortfolioError,
+  portfolioApi,
+} from '../../candidate/api/portfolioApi';
+import type { PortfolioProject } from '../../candidate/api/portfolioTypes';
+import { AuthenticatedImage } from '../../candidate/components/portfolio/AuthenticatedImage';
 import { useAuth } from '../../identity/context/useAuth';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
@@ -17,6 +29,12 @@ import { AddInterviewRoundModal } from '../components/AddInterviewRoundModal';
 import { ApplicationProgressStepper } from '../components/ApplicationProgressStepper';
 import { ApplicationStatusBadge } from '../components/ApplicationStatusBadge';
 import { ApplicationTimeline } from '../components/ApplicationTimeline';
+import { formatDisplayDate } from '../../../shared/utils/dateFormat';
+import {
+  getFocusableElements,
+  handleDialogTabTrap,
+  restoreDialogFocus,
+} from '../../../shared/utils/dialogFocusUtils';
 import { InterviewRoundsSection } from '../components/InterviewRoundsSection';
 import { StatusTransitionModal } from '../components/StatusTransitionModal';
 import { UpdateRoundModal } from '../components/UpdateRoundModal';
@@ -68,6 +86,126 @@ function resolveSafeBackPath(
   }
   return effectiveRole === 'STAFF' ? '/staff/applications' : '/hr/recruitment';
 }
+
+type HrPortfolioState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'loading'; readonly userId: number }
+  | { readonly kind: 'private'; readonly userId: number }
+  | { readonly kind: 'empty'; readonly userId: number }
+  | { readonly kind: 'error'; readonly userId: number; readonly message: string }
+  | {
+      readonly kind: 'ready';
+      readonly userId: number;
+      readonly projects: readonly PortfolioProject[];
+    };
+
+interface PortfolioGalleryPreview {
+  readonly projectName: string;
+  readonly images: readonly { readonly id: number; readonly url: string }[];
+}
+
+const HrPortfolioGalleryModal: React.FC<{
+  readonly gallery: PortfolioGalleryPreview;
+  readonly onClose: () => void;
+}> = ({ gallery, onClose }) => {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useScrollLock(true);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const focusable = getFocusableElements(dialogRef.current);
+    if (focusable.length > 0) {
+      focusable[0].focus();
+    } else {
+      dialogRef.current?.focus();
+    }
+
+    return () => {
+      restoreDialogFocus(previousFocusRef.current, () =>
+        document.getElementById('rec-process-heading'),
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      handleDialogTabTrap(event, dialogRef.current);
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const dialog = (
+    <div
+      className="rj-dialog-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="rj-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
+              Ảnh dự án: {gallery.projectName}
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
+            onClick={onClose}
+            aria-label="Đóng hộp thoại xem ảnh dự án"
+          >
+            <Icon name="x" size={20} />
+          </button>
+        </div>
+        <div className="rj-dialog-body">
+          <ol className="rj-stack-sm rj-list-reset">
+            {gallery.images.map((image, idx) => (
+              <li key={image.id} className="hs-image-preview rj-stack-xs">
+                <span className="rj-form-hint">{idx === 0 ? 'Ảnh bìa' : `Ảnh ${idx + 1}`}</span>
+                <AuthenticatedImage
+                  src={image.url}
+                  alt={`Ảnh ${idx + 1} của ${gallery.projectName}`}
+                />
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (typeof document === 'undefined') {
+    return dialog;
+  }
+  return createPortal(dialog, document.body);
+};
 
 interface ApplicationDetailContentProps {
   readonly rawId: number;
@@ -141,11 +279,16 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [closeRefreshSeq, setCloseRefreshSeq] = useState<number>(0);
+  const [portfolioState, setPortfolioState] = useState<HrPortfolioState>({ kind: 'idle' });
+  const [portfolioReloadSeq, setPortfolioReloadSeq] = useState<number>(0);
+  const [previewGallery, setPreviewGallery] = useState<PortfolioGalleryPreview | null>(null);
   const successBannerRef = useRef<HTMLDivElement | null>(null);
   const noticeBannerRef = useRef<HTMLDivElement | null>(null);
   const mainHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const refreshAbortRef = useRef<AbortController | null>(null);
   const refreshSeqRef = useRef<number>(0);
+  const portfolioAbortRef = useRef<AbortController | null>(null);
+  const portfolioSeqRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
   const pendingFocusCheckRef = useRef<boolean>(false);
   const openModalStateRef = useRef({
@@ -163,6 +306,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
     openModalStateRef.current = { transitionOpen, addRoundOpen, editingRoundId };
   }, [transitionOpen, addRoundOpen, editingRoundId]);
 
+  // Keep passive useEffect (not useLayoutEffect) so this runs after child modal useEffect cleanup focus restoration.
   useEffect(() => {
     if (actionSuccess && successBannerRef.current) {
       successBannerRef.current.focus();
@@ -207,6 +351,8 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
       isMountedRef.current = false;
       refreshSeqRef.current += 1;
       refreshAbortRef.current?.abort();
+      portfolioSeqRef.current += 1;
+      portfolioAbortRef.current?.abort();
     };
   }, []);
 
@@ -377,6 +523,70 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
       }
     };
   }, [clearOpenModals, isValidId, rawId, reconcileModalsWithFreshDetail, reloadCount]);
+
+  const candidateUserId = detail?.candidateUserId;
+
+  useEffect(() => {
+    if (!canManage || !candidateUserId || candidateUserId <= 0) {
+      return undefined;
+    }
+
+    portfolioAbortRef.current?.abort();
+    const seq = ++portfolioSeqRef.current;
+    const controller = new AbortController();
+    portfolioAbortRef.current = controller;
+
+    const isStaleOrAborted = () =>
+      !isMountedRef.current || controller.signal.aborted || portfolioSeqRef.current !== seq;
+
+    const loadPortfolio = async () => {
+      setPortfolioState({ kind: 'loading', userId: candidateUserId });
+      try {
+        const projects = await portfolioApi.getCandidatePortfolio(
+          candidateUserId,
+          controller.signal,
+        );
+        if (isStaleOrAborted()) {
+          return;
+        }
+        if (projects.length === 0) {
+          setPortfolioState({ kind: 'empty', userId: candidateUserId });
+        } else {
+          setPortfolioState({ kind: 'ready', userId: candidateUserId, projects });
+        }
+      } catch (err: unknown) {
+        if (isStaleOrAborted() || isAbortError(err)) {
+          return;
+        }
+        if (err instanceof ApiError && err.status === 404) {
+          setPortfolioState({ kind: 'private', userId: candidateUserId });
+          return;
+        }
+        setPortfolioState({
+          kind: 'error',
+          userId: candidateUserId,
+          message: mapPortfolioError(err) || 'Không thể tải portfolio ứng viên.',
+        });
+      }
+    };
+
+    void loadPortfolio();
+
+    return () => {
+      portfolioSeqRef.current += 1;
+      controller.abort();
+      if (portfolioAbortRef.current === controller) {
+        portfolioAbortRef.current = null;
+      }
+    };
+  }, [canManage, candidateUserId, portfolioReloadSeq]);
+
+  const effectivePortfolioState: HrPortfolioState =
+    !canManage || !candidateUserId || candidateUserId <= 0
+      ? { kind: 'idle' }
+      : portfolioState.kind === 'idle' || portfolioState.userId !== candidateUserId
+        ? { kind: 'loading', userId: candidateUserId }
+        : portfolioState;
 
   const handleDownloadCv = async () => {
     if (!detail || downloadingCv) {
@@ -674,6 +884,181 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
               </div>
             </article>
 
+            {canManage && (
+              <article className="rj-docked-panel" aria-labelledby="rec-hr-portfolio-heading">
+                <div className="rj-docked-panel-head">
+                  <h2 id="rec-hr-portfolio-heading" className="rj-docked-panel-title">
+                    Portfolio công khai của ứng viên
+                  </h2>
+                  {effectivePortfolioState.kind === 'ready' && (
+                    <span className="rj-badge rj-badge-success rj-tabular-nums">
+                      Công khai · {effectivePortfolioState.projects.length} dự án
+                    </span>
+                  )}
+                </div>
+                <div className="rj-docked-panel-body">
+                  {effectivePortfolioState.kind === 'loading' && (
+                    <ListSkeleton variant="card" count={1} label="Đang tải portfolio ứng viên..." />
+                  )}
+                  {effectivePortfolioState.kind === 'private' && (
+                    <EmptyState
+                      compact
+                      icon="lock"
+                      headingLevel={3}
+                      title="Ứng viên chưa công khai hồ sơ"
+                      description="Ứng viên đang đặt hồ sơ ở chế độ riêng tư nên các dự án portfolio không hiển thị."
+                    />
+                  )}
+                  {effectivePortfolioState.kind === 'empty' && (
+                    <EmptyState
+                      compact
+                      icon="briefcase"
+                      headingLevel={3}
+                      title="Ứng viên chưa có dự án công khai"
+                      description="Hồ sơ đã công khai nhưng chưa có dự án nào được bật hiển thị."
+                    />
+                  )}
+                  {effectivePortfolioState.kind === 'error' && (
+                    <ErrorState
+                      headingLevel={3}
+                      message={effectivePortfolioState.message}
+                      onRetry={() => setPortfolioReloadSeq((count) => count + 1)}
+                    />
+                  )}
+                  {effectivePortfolioState.kind === 'ready' && (
+                    <ul className="rj-stack-md rj-list-reset">
+                      {effectivePortfolioState.projects.map((project, index) => {
+                        const images = project.media.filter((item) => item.type === 'IMAGE');
+                        const cover = images[0];
+                        const tags = project.techStack
+                          ? project.techStack
+                              .split(',')
+                              .map((tag) => tag.trim())
+                              .filter(Boolean)
+                          : [];
+                        const repoUrl =
+                          project.repoUrl && HTTP_URL_PATTERN.test(project.repoUrl.trim())
+                            ? project.repoUrl.trim()
+                            : null;
+                        const demoUrl =
+                          project.demoUrl && HTTP_URL_PATTERN.test(project.demoUrl.trim())
+                            ? project.demoUrl.trim()
+                            : null;
+
+                        return (
+                          <li
+                            key={project.id}
+                            className={`rj-surface-card--inset hs-portfolio-card${
+                              cover ? '' : ' hs-portfolio-card--no-cover'
+                            }`}
+                          >
+                            {cover ? (
+                              <div className="hs-cover">
+                                <span className="rj-badge rj-badge-neutral rj-mono rj-tabular-nums hs-order-chip">
+                                  #{index + 1}
+                                </span>
+                                <AuthenticatedImage
+                                  key={cover.url}
+                                  src={cover.url}
+                                  alt={`Ảnh bìa dự án ${project.name}`}
+                                />
+                              </div>
+                            ) : null}
+
+                            <div className="rj-stack-sm rj-min-w-0">
+                              {!cover ? (
+                                <div className="rj-row">
+                                  <span className="rj-badge rj-badge-neutral rj-mono rj-tabular-nums">
+                                    #{index + 1}
+                                  </span>
+                                  <span className="rj-badge rj-badge-neutral">Chưa có ảnh</span>
+                                </div>
+                              ) : null}
+
+                              <div className="rj-row-between rj-items-start">
+                                <div className="rj-stack-xs rj-min-w-0">
+                                  <h3 className="rec-section-heading">{project.name}</h3>
+                                  {project.role && <p className="rj-cmd-sub">{project.role}</p>}
+                                  {(project.startDate || project.endDate) && (
+                                    <p className="rj-form-hint rj-tabular-nums">
+                                      {formatDisplayDate(project.startDate, '—')} –{' '}
+                                      {formatDisplayDate(project.endDate, 'Hiện tại')}
+                                    </p>
+                                  )}
+                                </div>
+                                {project.verified && (
+                                  <span className="rj-badge rj-badge-success">
+                                    <Icon name="badge-check" size={14} aria-hidden />
+                                    <span>Thực tập IOC – đã xác thực</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              {project.description && (
+                                <p className="rj-cmd-sub">{project.description}</p>
+                              )}
+
+                              {tags.length > 0 && (
+                                <ul className="rj-row rj-list-reset">
+                                  {tags.map((tag) => (
+                                    <li key={tag} className="rj-badge rj-badge-neutral">
+                                      {tag}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+
+                              {(repoUrl || demoUrl || images.length > 1) && (
+                                <div className="rj-row">
+                                  {demoUrl && (
+                                    <a
+                                      href={demoUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="rj-btn rj-btn-secondary rj-btn-sm"
+                                    >
+                                      Xem demo
+                                    </a>
+                                  )}
+                                  {repoUrl && (
+                                    <a
+                                      href={repoUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="rj-btn rj-btn-ghost rj-btn-sm"
+                                    >
+                                      Mã nguồn
+                                    </a>
+                                  )}
+                                  {images.length > 1 && (
+                                    <button
+                                      type="button"
+                                      className="rj-btn rj-btn-ghost rj-btn-sm"
+                                      onClick={() =>
+                                        setPreviewGallery({
+                                          projectName: project.name,
+                                          images: images.map((img) => ({
+                                            id: img.id,
+                                            url: img.url,
+                                          })),
+                                        })
+                                      }
+                                    >
+                                      Xem {images.length} ảnh
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </article>
+            )}
+
             <ApplicationTimeline
               applicationId={detail.id}
               currentStatus={detail.status}
@@ -833,6 +1218,13 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
               onUnavailableAfterRefresh={handleUnavailableAfterRefresh}
               onNavigateBack={handleNavigateBack}
             />
+
+            {previewGallery && (
+              <HrPortfolioGalleryModal
+                gallery={previewGallery}
+                onClose={() => setPreviewGallery(null)}
+              />
+            )}
           </>
         )}
       </section>
