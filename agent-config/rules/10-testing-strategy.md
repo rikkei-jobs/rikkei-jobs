@@ -19,7 +19,7 @@ Structure automated testing across three distinct pyramid tiers adhering to esta
   - Backend: Spring Boot @SpringBootTest combined with Testcontainers 2.0.5 for PostgreSQL integration tests.
   - Mock Server: Standalone integration suite in mock/test-runner.js verifying 11 business endpoints + Cloudinary mock namespace and 5 testing tools.
 - End-to-End Tests (~10% of total test suite):
-  - Scope: Validate full-stack user journeys and contracts using opaque-box testing across 4 Tiers via e2e/run-all.mjs (32 suites, 371 test cases, 2592 assertions; `TC-T1-UT01-15` skipped awaiting HS-04).
+  - Scope: Validate full-stack user journeys and contracts using opaque-box testing across 4 Tiers via e2e/run-all.mjs (33 suites, 375 test cases, 2680 assertions; `TC-T1-UT01-15` skipped awaiting HS-04).
 
 ## 3. Test-Driven Development (TDD) Default
 
@@ -61,6 +61,6 @@ npm run test --prefix frontend
 # Run external mock server integration test suite
 node mock/test-runner.js
 
-# Execute complete opaque-box 4-tier E2E test suite (32 suites, 371 test cases, 2592 assertions; TC-T1-UT01-15 skipped awaiting HS-04)
+# Execute complete opaque-box 4-tier E2E test suite (33 suites, 375 test cases, 2680 assertions; TC-T1-UT01-15 skipped awaiting HS-04)
 node e2e/run-all.mjs
 ```
