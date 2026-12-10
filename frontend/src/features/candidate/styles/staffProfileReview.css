@@ -148,7 +148,7 @@
 .spr-btn--primary {
   background: var(--rj-color-brand-primary);
   border-color: var(--rj-color-brand-primary);
-  color: var(--rj-color-text-on-brand, #ffffff);
+  color: var(--rj-color-text-inverse);
 }
 
 .spr-btn--danger {
@@ -225,7 +225,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--rj-primitive-space-5) var(--rj-primitive-space-3);
-  background: var(--rj-color-overlay, rgba(11, 26, 44, 0.55));
+  background: var(--rj-color-surface-overlay);
   overflow-y: auto;
 }
 

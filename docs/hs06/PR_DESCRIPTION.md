@@ -1,4 +1,4 @@
-# [HS-06] T022EFA: Staff profile review queue, masked preview and self-declared corrections
+# HS-06 — T022EFA: Staff profile review queue, masked preview and self-declared corrections
 
 STAFF can now work the profile publication queue end to end: a PENDING-only queue (oldest
 submission first, with class/course filters and rejection counts), a recruiter-identical preview
@@ -75,4 +75,4 @@ Live stack (`staff1@rikkeijobs.test`, `/staff/profile-reviews`):
 Verification: backend full suite **1406 tests, 0 failures**; frontend lint/typecheck/build clean,
 **711 tests pass**; Spotless/SpotBugs clean; `./check.sh` gates PASS (see VERIFICATION.md).
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+Generated with Claude Code.
