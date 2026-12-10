@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rikkei.jobs.candidate.model.CandidateFile;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.repository.CandidateFileRepository;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.candidate.service.CandidateFileService;
@@ -68,14 +69,17 @@ class CandidateFileServiceTest {
         assertEquals("certificate.pdf", file.filename());
         assertEquals("application/pdf", file.contentType());
         assertArrayEquals("%PDF-1.7".getBytes(StandardCharsets.US_ASCII), file.data());
-        verify(profileRepository, never()).existsByUserIdAndPublicProfileTrue(anyLong());
+        verify(profileRepository, never())
+                .existsByUserIdAndPublicProfileTrueAndVisibility(anyLong(), any());
     }
 
     @Test
     @DisplayName("HR downloads a file of a public candidate profile")
     void hrDownloadsFileOfPublicProfile() {
         when(fileRepository.findById(FILE_ID)).thenReturn(Optional.of(ownerFile));
-        when(profileRepository.existsByUserIdAndPublicProfileTrue(OWNER_ID)).thenReturn(true);
+        when(profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        OWNER_ID, ProfileVisibility.PUBLIC))
+                .thenReturn(true);
 
         var file = service.load(HR_ID, OwnershipGuard.ROLE_HR, FILE_ID);
 
@@ -86,7 +90,9 @@ class CandidateFileServiceTest {
     @DisplayName("HR gets 404 for a file of a private candidate profile")
     void hrGetsNotFoundForPrivateProfile() {
         when(fileRepository.findById(FILE_ID)).thenReturn(Optional.of(ownerFile));
-        when(profileRepository.existsByUserIdAndPublicProfileTrue(OWNER_ID)).thenReturn(false);
+        when(profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        OWNER_ID, ProfileVisibility.PUBLIC))
+                .thenReturn(false);
 
         assertThrows(
                 ResourceNotFoundException.class,
@@ -101,7 +107,8 @@ class CandidateFileServiceTest {
         assertThrows(
                 ResourceNotFoundException.class,
                 () -> service.load(OTHER_CANDIDATE_ID, OwnershipGuard.ROLE_CANDIDATE, FILE_ID));
-        verify(profileRepository, never()).existsByUserIdAndPublicProfileTrue(anyLong());
+        verify(profileRepository, never())
+                .existsByUserIdAndPublicProfileTrueAndVisibility(anyLong(), any());
     }
 
     @Test

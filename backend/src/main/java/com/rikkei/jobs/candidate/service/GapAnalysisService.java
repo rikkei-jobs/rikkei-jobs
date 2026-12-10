@@ -2,6 +2,7 @@ package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.ChooseTargetRequest;
 import com.rikkei.jobs.candidate.dto.GapAnalysisResponse;
 import com.rikkei.jobs.candidate.dto.GapItemDto;
@@ -11,6 +12,7 @@ import com.rikkei.jobs.candidate.model.CandidateTarget;
 import com.rikkei.jobs.candidate.model.GapResult;
 import com.rikkei.jobs.candidate.model.GapTargetType;
 import com.rikkei.jobs.candidate.model.PositionSkill;
+import com.rikkei.jobs.candidate.model.SkillLevel;
 import com.rikkei.jobs.candidate.model.SkillScore;
 import com.rikkei.jobs.candidate.model.TargetPosition;
 import com.rikkei.jobs.candidate.repository.CandidateTargetRepository;
@@ -30,6 +32,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
@@ -296,6 +299,50 @@ public class GapAnalysisService {
                 first.skillName(),
                 first.required().max(second.required()),
                 first.mandatory() || second.mandatory());
+    }
+
+    /**
+     * DT-02: returns the deficits of the saved target without persisting anything, each carrying
+     * the candidate current proficiency band so the learning module can filter courses. A candidate
+     * without a saved target has no deficits to train against and receives an empty list.
+     */
+    @Transactional(readOnly = true)
+    public List<CandidateMissingSkillDto> missingSkills(Long userId) {
+        Optional<CandidateTarget> saved = candidateTargetRepository.findById(userId);
+        if (saved.isEmpty()
+                || (saved.get().getPositionId() == null && saved.get().getJobId() == null)) {
+            return List.of();
+        }
+
+        ResolvedTarget target =
+                saved.get().getPositionId() != null
+                        ? positionTarget(requirePosition(saved.get().getPositionId()))
+                        : jobTarget(jobQueryService.getOpenJob(saved.get().getJobId()));
+
+        Map<Integer, BigDecimal> verifiedScores =
+                skillScoreRepository.findByUserId(userId).stream()
+                        .filter(score -> score.getVerifiedScore() != null)
+                        .collect(
+                                Collectors.toMap(
+                                        SkillScore::getSkillId,
+                                        SkillScore::getVerifiedScore,
+                                        (first, second) -> first));
+
+        GapAnalysisCalculator.Outcome outcome =
+                GapAnalysisCalculator.analyze(target.requirements(), verifiedScores);
+        return outcome.missingSkills().stream()
+                .map(
+                        missing ->
+                                new CandidateMissingSkillDto(
+                                        missing.skillId(),
+                                        missing.skillCode(),
+                                        missing.skillName(),
+                                        missing.required(),
+                                        missing.current(),
+                                        missing.gap(),
+                                        missing.priority(),
+                                        SkillLevel.fromScore(missing.current()).name()))
+                .toList();
     }
 
     private static GapItemDto toItemDto(GapAnalysisCalculator.MissingSkill missing) {

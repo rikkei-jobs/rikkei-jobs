@@ -99,6 +99,10 @@ app:
     on-open-enabled: ${APP_SYNC_ON_OPEN_ENABLED:true}
     on-open-staleness-minutes: ${APP_SYNC_ON_OPEN_STALENESS_MINUTES:60}
     nightly-page-size: ${APP_SYNC_NIGHTLY_PAGE_SIZE:50}
+  learning:
+    refresh-cron: ${APP_LEARNING_REFRESH_CRON:0 30 1 * * *}
+    refresh-zone: ${APP_LEARNING_REFRESH_ZONE:Asia/Ho_Chi_Minh}
+    refresh-page-size: ${APP_LEARNING_REFRESH_PAGE_SIZE:50}
   server:
     tomcat:
       # Must stay > nginx upstream keepalive_timeout (60s in frontend/nginx.conf) so nginx closes

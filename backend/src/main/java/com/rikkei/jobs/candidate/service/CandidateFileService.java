@@ -1,6 +1,7 @@
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.candidate.model.CandidateFile;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.repository.CandidateFileRepository;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.candidate.service.CandidateFileValidator.ValidatedFile;
@@ -82,7 +83,8 @@ public class CandidateFileService {
             return true;
         }
         return OwnershipGuard.hasRole(viewerRole, OwnershipGuard.ROLE_HR)
-                && profileRepository.existsByUserIdAndPublicProfileTrue(file.getUserId());
+                && profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        file.getUserId(), ProfileVisibility.PUBLIC);
     }
 
     private static String fileUrl(Long fileId) {

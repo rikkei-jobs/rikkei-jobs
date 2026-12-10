@@ -1,11 +1,15 @@
 package com.rikkei.jobs.candidate.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import com.rikkei.jobs.candidate.dto.SourceSyncCounts;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
@@ -15,8 +19,10 @@ import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.candidate.service.CandidateSkillLockService;
 import com.rikkei.jobs.candidate.service.ExternalRecordNormalizer;
+import com.rikkei.jobs.candidate.service.GapAnalysisService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.common.exception.ValidationException;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -46,6 +52,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     private final Clock clock;
     private final CandidateSkillLockService candidateSkillLockService;
     private final ExternalRecordNormalizer externalRecordNormalizer;
+    private final GapAnalysisService gapAnalysisService;
+    private final ObjectMapper objectMapper;
 
     public CandidatePublicServiceImpl(
             SkillEvidenceRepository skillEvidenceRepository,
@@ -55,7 +63,9 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             SkillCatalogService skillCatalogService,
             Clock clock,
             CandidateSkillLockService candidateSkillLockService,
-            ExternalRecordNormalizer externalRecordNormalizer) {
+            ExternalRecordNormalizer externalRecordNormalizer,
+            GapAnalysisService gapAnalysisService,
+            ObjectMapper objectMapper) {
         this.skillEvidenceRepository = skillEvidenceRepository;
         this.skillRecomputeService = skillRecomputeService;
         this.candidateProfileRepository = candidateProfileRepository;
@@ -64,6 +74,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         this.clock = clock;
         this.candidateSkillLockService = candidateSkillLockService;
         this.externalRecordNormalizer = externalRecordNormalizer;
+        this.gapAnalysisService = gapAnalysisService;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -149,7 +161,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     @Override
     @Transactional(readOnly = true)
     public boolean isProfilePublic(Long candidateUserId) {
-        return candidateProfileRepository.existsByUserIdAndPublicProfileTrue(candidateUserId);
+        return candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                candidateUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC);
     }
 
     @Override
@@ -261,5 +274,63 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                                     score.getLevel() == null ? null : score.getLevel().name());
                         })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CandidateMissingSkillDto> getMissingSkills(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            return List.of();
+        }
+        return gapAnalysisService.missingSkills(candidateUserId);
+    }
+
+    /**
+     * DT-02 completion evidence uses the unified D3 normalizer: the LMS course becomes one {@code
+     * external_records} row ({@code source=LMS}, {@code source_code=lmsCourseId}) whose payload
+     * carries the 0-10 raw score, which V42 {@code skill_mappings} rows then fan out to the mapped
+     * skills during recomputation. An unscored completion records no evidence.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void recordLmsCourseCompletion(
+            Long candidateUserId,
+            String lmsCourseId,
+            String courseName,
+            BigDecimal rawScore,
+            OffsetDateTime recordedAt) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            throw new ValidationException("User ID không hợp lệ");
+        }
+        if (lmsCourseId == null || lmsCourseId.isBlank()) {
+            throw new ValidationException("Mã khoá học LMS không được để trống");
+        }
+        if (rawScore == null) {
+            return;
+        }
+
+        candidateSkillLockService.acquireUserLock(candidateUserId);
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime effectiveRecordedAt = recordedAt != null ? recordedAt : now;
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("subjectCode", lmsCourseId);
+        if (courseName != null && !courseName.isBlank()) {
+            payload.put("subjectName", courseName);
+        }
+        payload.put("score", rawScore);
+
+        SourceSyncCounts counts =
+                externalRecordNormalizer.upsertLmsItems(
+                        candidateUserId,
+                        1,
+                        List.of(
+                                new ExternalRecordNormalizer.ParsedLmsItem(
+                                        lmsCourseId, courseName, rawScore, payload)),
+                        effectiveRecordedAt);
+
+        if (counts.inserted() + counts.updated() > 0) {
+            skillRecomputeService.recomputeSkills(candidateUserId);
+        }
     }
 }

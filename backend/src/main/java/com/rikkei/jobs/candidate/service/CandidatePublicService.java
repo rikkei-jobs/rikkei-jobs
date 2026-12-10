@@ -1,9 +1,11 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,10 @@ public interface CandidatePublicService {
 
     void recomputeCandidateSkills(Long candidateUserId);
 
+    /**
+     * Shared recruiter-visibility rule (HS-05) for DN-03, DN-06 and UT-03: the candidate opted into
+     * being public AND a reviewer approved the profile.
+     */
     boolean isProfilePublic(Long candidateUserId);
 
     /** Verified skill scores (HS-01 skill_scores) keyed by skill code, 0-100 scale. */
@@ -47,4 +53,22 @@ public interface CandidatePublicService {
      * Full skill summary (verified score, self score, level) for mentor evaluation context (K14).
      */
     List<CandidateSkillSummaryDto> getCandidateSkillSummaries(Long candidateUserId);
+
+    /**
+     * DT-02: deficits of the candidate saved target (position or JD), each with the current
+     * proficiency band. Empty when the candidate has no target or no deficit.
+     */
+    List<CandidateMissingSkillDto> getMissingSkills(Long candidateUserId);
+
+    /**
+     * DT-02: records an LMS course completion as verified LMS evidence scaled from a 0-10 raw score
+     * to the 0-100 platform scale, then recomputes candidate skill scores. Used when the daily or
+     * on-demand enrollment refresh observes a completed LMS course.
+     */
+    void recordLmsCourseCompletion(
+            Long candidateUserId,
+            String lmsCourseId,
+            String courseName,
+            BigDecimal rawScore,
+            OffsetDateTime recordedAt);
 }

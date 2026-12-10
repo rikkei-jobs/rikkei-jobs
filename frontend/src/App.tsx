@@ -75,6 +75,9 @@ const CandidateGapAnalysisPage = lazyRoute(
 const CandidateJobDetailPage = lazyRoute(
   () => import('./features/identity/pages/role-homes/CandidateJobDetailPage'),
 );
+const CandidateLearningPage = lazyRoute(
+  () => import('./features/learning/pages/CandidateLearningPage'),
+);
 const CandidateEvaluationsPage = lazyRoute(
   () => import('./features/candidate/pages/CandidateEvaluationsPage'),
 );
@@ -94,6 +97,9 @@ const StaffApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/StaffApplicationsPage'),
 );
 const StaffDataSyncPage = lazyRoute(() => import('./features/candidate/pages/StaffDataSyncPage'));
+const StaffProfileReviewPage = lazyRoute(
+  () => import('./features/candidate/pages/StaffProfileReviewPage'),
+);
 const ApplicationDetailPage = lazyRoute(
   () => import('./features/recruitment/pages/ApplicationDetailPage'),
 );
@@ -160,6 +166,11 @@ registerPrefixRoutePreloader(
   '/candidate/jobs/',
   CandidateJobDetailPage.preload,
   CandidateJobDetailPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateLearning.path,
+  CandidateLearningPage.preload,
+  CandidateLearningPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateEvaluations.path,
@@ -241,6 +252,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffDataSync.path,
   StaffDataSyncPage.preload,
   StaffDataSyncPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffProfileReviews.path,
+  StaffProfileReviewPage.preload,
+  StaffProfileReviewPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
@@ -690,6 +706,17 @@ export const AppRoutes: React.FC = () => {
             />
 
             <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateLearning.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateLearning.allowedRoles}
+                >
+                  <CandidateLearningPage />
+                </RequireRole>
+              }
+            />
+
+            <Route
               path={PROTECTED_ROUTE_POLICIES.candidateEvaluations.path}
               element={
                 <RequireRole
@@ -849,6 +876,16 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffDataSync.allowedRoles}>
                   <StaffDataSyncPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffProfileReviews.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.staffProfileReviews.allowedRoles}
+                >
+                  <StaffProfileReviewPage />
                 </RequireRole>
               }
             />

@@ -61,7 +61,8 @@ public class ProfileEvaluationServiceImpl implements ProfileEvaluationService {
             }
         } else {
             // HR only views PUBLIC candidate profiles (is_public == true); private/missing -> 404
-            if (!candidateProfileRepository.existsByUserIdAndPublicProfileTrue(userId)) {
+            if (!candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                    userId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC)) {
                 throw new ResourceNotFoundException(notFoundMessage);
             }
         }

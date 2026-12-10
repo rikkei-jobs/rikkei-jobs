@@ -99,6 +99,10 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       ['PUT /me/target', await http.put(`${BACKEND_BASE_URL}/api/v1/me/target`, { positionId: 1 })],
       ['GET /me/gap-analysis', await http.get(`${BACKEND_BASE_URL}/api/v1/me/gap-analysis`)],
       ['GET /me/job-recommendations', await http.get(`${BACKEND_BASE_URL}/api/v1/me/job-recommendations`)],
+      ['GET /me/course-suggestions', await http.get(`${BACKEND_BASE_URL}/api/v1/me/course-suggestions`)],
+      ['GET /me/enrollments', await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`)],
+      ['POST /me/enrollments', await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, {})],
+      ['POST /me/enrollments/refresh', await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments/refresh`, {})],
       ['GET /target-positions', await http.get(`${BACKEND_BASE_URL}/api/v1/target-positions`)],
       ['GET /jobs/1', await http.get(`${BACKEND_BASE_URL}/api/v1/jobs/1`)],
       ['GET /evaluation-templates', await http.get(`${BACKEND_BASE_URL}/api/v1/evaluation-templates`)],
@@ -276,6 +280,8 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/target`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/target`);
       assertErrorStatusAndCode(await http.put(`${BACKEND_BASE_URL}/api/v1/me/target`, { positionId: targetPositionId }, { headers: h }), 403, 'FORBIDDEN', `${roleName} PUT /me/target`);
       assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/gap-analysis`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/gap-analysis`);
+      assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/course-suggestions`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/course-suggestions`);
+      assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/enrollments`);
     }
 
     // hr1 receives 403 MUST_CHANGE_PASSWORD on all 5 /me endpoints
@@ -285,6 +291,8 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/target`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/target');
     assertErrorStatusAndCode(await http.put(`${BACKEND_BASE_URL}/api/v1/me/target`, { positionId: targetPositionId }, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 PUT /me/target');
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/gap-analysis`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/gap-analysis');
+    assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/course-suggestions`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/course-suggestions');
+    assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/enrollments');
   });
 
   it('TC-T2-RBAC-05: Should enforce D6 Group C 5-role ownership matrix on GET /api/v1/profiles/{userId}/skills', async () => {

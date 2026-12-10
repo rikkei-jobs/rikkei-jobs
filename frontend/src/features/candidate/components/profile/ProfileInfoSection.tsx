@@ -19,7 +19,6 @@ interface FormState {
   address: string;
   headline: string;
   summary: string;
-  publicProfile: boolean;
 }
 
 const toFormState = (profile: CandidateProfile): FormState => ({
@@ -31,7 +30,6 @@ const toFormState = (profile: CandidateProfile): FormState => ({
   address: profile.address ?? '',
   headline: profile.headline ?? '',
   summary: profile.summary ?? '',
-  publicProfile: profile.publicProfile,
 });
 
 /** HS-02 "Thông tin" block; LMS-owned fields render as locked read-only rows. */
@@ -84,7 +82,6 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
       avatarUrl: profile.avatarUrl,
       headline: form.headline.trim() || null,
       summary: form.summary.trim() || null,
-      publicProfile: form.publicProfile,
     });
   };
 
@@ -222,17 +219,6 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
           />
         </div>
 
-        <div className="hs02-field hs02-field-wide hs02-toggle">
-          <label htmlFor="hs02-public">
-            <input
-              id="hs02-public"
-              type="checkbox"
-              checked={form.publicProfile}
-              onChange={(event) => update('publicProfile', event.target.checked)}
-            />
-            Công khai hồ sơ cho nhà tuyển dụng
-          </label>
-        </div>
 
         {error ? (
           <p className="hs02-alert" role="alert">

@@ -49,6 +49,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'sparkles',
     },
     {
+      id: 'candidate-learning',
+      label: 'Khoá học',
+      path: '/candidate/learning',
+      icon: 'graduation-cap',
+    },
+    {
       id: 'candidate-internships',
       label: 'Thực tập IOC',
       path: '/candidate/internships',
@@ -114,9 +120,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'staff-profiles',
       label: 'Duyệt hồ sơ',
+      path: '/staff/profile-reviews',
       icon: 'user-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'staff-jds',
