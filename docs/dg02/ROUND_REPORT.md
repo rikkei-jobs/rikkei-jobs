@@ -140,3 +140,149 @@
      - Kiểm chứng trong bản tách: `node --check`, `validate-agent-config.mjs`, `check-gate-sync.mjs`, `markdownlint-cli2` (`0` issues).
 
 *(Ghi chú R0: Thư mục điều phối tạm `.agents/teamwork/` được tạo bởi Antigravity host harness ngoài `rikkei-jobs`, không chứa sản phẩm giao nộp.)*
+
+---
+
+## Round DG-02-FIX — Xử lý phản biện `F1..F5`, đổi số migration `V47`/`V48`, sửa giới hạn SSO E2E, Prettier/PR, dọn IDE Problems và nâng cấp Spring Boot `4.2.0`
+
+<!-- cspell:ignore Deflater Janino -->
+
+- **Nhiệm vụ**: Round DG-02-FIX (`T022DB0`, nhánh `feature/t023bc4-self-assement`)
+- **Trạng thái Git (READ-ONLY)**:
+  - Lúc bắt đầu: nhánh `feature/t023bc4-self-assement`, `HEAD = 796eb01`, `MERGE_HEAD` không tồn tại, `git status --porcelain -uall` = **`0`** mục.
+  - Lúc kết thúc: nhánh `feature/t023bc4-self-assement`, `HEAD = 796eb01` (giữ nguyên, không chạy bất kỳ lệnh ghi Git nào), `git status --porcelain -uall` = **`148`** mục (toàn bộ giữ **uncommitted**); `0` dấu xung đột (`<<<<<<<`/`>>>>>>>`); `backend/src/main/resources/db/migration/V7__evaluation.sql` giữ nguyên byte-for-byte với `origin/develop` (`SHA-256 = B79AE86EB418CDA387AEE091790F1A51CBF75D7C9062C5D8A90C036D2012EB51`).
+- **Kết luận tổng thể**: **ALL PASS** — Gate 1 (`.\check.ps1` **`26/26` PASS** & `./check.sh` **`26/26` PASS**), Gate 2 (`teamwork_reviewer` Shard 1 & Shard 2 **PASS**, `teamwork_challenger` **`5/5` probes PASS**), Backend `4.1.2` & `4.2.0` (`1585` tests / `125` classes `0` failures), Frontend (`Prettier`, `lint`, `typecheck`, `Vitest x3`, `build` CSS `31,164 B`), 3x Fresh-Stack E2E (`:00`, `:30`, `:45` -> **`33/33`** suites), và `/browser` Check #1 & Check #2 (**ALL PASS**).
+
+---
+
+### 1. Giải thích nguyên nhân tái hiện E2E `429` lúc `:00` khác với kết quả `33/33` trước đó
+
+1. **Tồn đọng thực tế trước khi sửa**: Tổng số lần gọi `POST /api/v1/auth/sso` qua toàn bộ `33` suite trong `node e2e/run-all.mjs` là **`63`** lượt (`58` lượt từ `32` suite còn lại + `5` lượt từ `e2e/tier1-features/test_self_assessment.test.mjs`), trong khi `AuthRateLimitProperties` cấu hình cửa sổ cố định **`60` lượt / `60` giây** cho mỗi IP (`ssoMaxRequestsPerIp = 60`, `windowSeconds = 60`).
+2. **Vì sao lần chạy trước cho `33/33` nhưng tái hiện tại `:00` lại ra `32/33`**: Nếu lượt chạy bắt đầu giữa phút (hoặc tổng thời gian vượt quá ranh giới giây `:00` trước khi tới Tier 4), bộ đếm cửa sổ cố định tự reset giữa chừng và che lấp mức vượt `63 > 60`. Ngược lại, khi chạy trên stack sạch bắt đầu đúng giây `:00` (M0), toàn bộ chạy xong trong **`52.66s`** nằm trọn trong **1 cửa sổ `60s`**, khiến `test_auth_security_audit.test.mjs:142-143` nhận **`HTTP 429`** thay vì `401` (`"Ticket replay must be rejected with 401, got 429"`, `32/33` suites).
+3. **Cách sửa gốc rễ**: Chuyển `5` lượt đăng nhập trong `e2e/tier1-features/test_self_assessment.test.mjs:75-82` sang `loginUser` (`POST /api/v1/auth/login`, ngân sách riêng `loginMaxRequestsPerIp = 160`), giảm số lượt SSO của suite này về **`0`** (`58 <= 60` trên toàn bộ `33` suite), không chạm cấu hình rate-limit sản xuất, không thêm `sleep` hay `retry`, và ghi rõ yêu cầu stack sạch tại `test_self_assessment.test.mjs:2-7`.
+
+---
+
+### 2. Bảng tổng hợp kiểm chứng toàn Round DG-02-FIX (Section 6h)
+
+#### 2.1. Phát hiện `F1..F5` và 9 nhận xét trên PR #28 (+ Prettier)
+
+| Hạng mục | Trạng thái | Vị trí (`file:line`) | Lệnh / Bằng chứng kiểm chứng |
+|---|---|---|---|
+| **F1** Đổi số migration `V35->V47`, `V36->V48` (tránh đụng PR 32/36/37/40/41/43 giữ `V35..V46`) | **FIXED** | `V47__create_self_assessments.sql:1`, `V48__dev_self_assessment_seed.sql:1`, `DefaultProfileIntegrationTest.java:21,23,56,66`, `ProfileSeparationIntegrationTest.java:353`, `SecurityHardeningIntegrationTest.java:360,410,421`, `InternshipMigrationIntegrationTest.java:111`, `AiGovernanceIntegrationTest.java:503,522`, `SelfAssessmentMigrationIntegrationTest.java:22-178`, `docs/dg02/README.md:23,27,43,46,222,288,292,299` | `sqlfluff` PASS; `SelfAssessmentMigrationIntegrationTest` chứng minh sạch DB ở cả `prod` (`17` bản) & `dev` (`30` bản) từ `flyway_schema_history` thực tế + chạy lại SQL `V47` trực tiếp idempotent (`validate()` & `migrationsExecuted == 0`); `V7__evaluation.sql` SHA-256 bất biến. |
+| **F2** Sửa tràn rate-limit SSO `63 > 60` trong E2E | **FIXED** | `e2e/tier1-features/test_self_assessment.test.mjs:2-7, 28, 75-82` | M0 tái hiện `429` lúc `:00` (`32/33`, `52.66s`); sau sửa dùng `loginUser` (`0` SSO), chạy `3` lần liên tiếp trên stack sạch (`:00`, `:30`, `:45`) đạt **`33/33`** (`375` cases, `2,676` assertions) + phản nghiệm Task B5 `409 -> 201` (`RED_EXIT=1`). |
+| **F3** Prettier trên đúng `5` tệp DG-02 (giữ nguyên `35` tệp có sẵn trên `develop`) | **FIXED** | `CandidateSelfAssessment.tsx`, `CandidateSkillComparison.tsx`, `CandidateSelfAssessment.test.tsx`, `CandidateSkillAssessment.test.tsx`, `CandidateSkillComparison.test.tsx` | `npx prettier --check` trên `5` tệp exit `0`; `lint`, `typecheck`, `Vitest x3` (`72` files / `898` tests, `0` `act()`), `build` (`CSS 31,164 B <= 31,744 B`). |
+| **F4** Viết `docs/dg02/PR_DESCRIPTION.md` đầy đủ & kiểm tra 7 ảnh | **FIXED** | `docs/dg02/PR_DESCRIPTION.md:1-295`; `docs/dg02/screenshots/01..07*.png` | Đủ hướng dẫn chạy, dữ liệu mẫu, OpenAPI, 7 ảnh `<= 300 kB` (`76,395 B`–`101,954 B`), ghi chú `V47`/`V48`, không mật khẩu/`@`-mention/emoji; `markdownlint-cli2` & `cspell` exit `0`. |
+| **F5 #1** `application.yml` datasource port `5433` (HIGH) | **FIXED** | `backend/src/main/resources/application.yml:13` (`localhost:5433/rikkeijobs`) | `Select-String` xác nhận cổng `5433`, khớp byte-for-byte `origin/develop`. |
+| **F5 #2** `V7__evaluation.sql` bất biến (HIGH) | **FIXED** | `backend/src/main/resources/db/migration/V7__evaluation.sql`; `V47__create_self_assessments.sql:1-14` | `Get-FileHash SHA256` = `B79AE86EB418CDA387AEE091790F1A51CBF75D7C9062C5D8A90C036D2012EB51`; `FlywayMigrationIntegrationTest`, `SelfAssessmentMigrationIntegrationTest`. |
+| **F5 #3** Thiếu mẫu `DEFAULT` trả `409 SELF_ASSESSMENT_TEMPLATE_NOT_CONFIGURED` (HIGH) | **FIXED** | `SelfAssessmentServiceImpl.java:54-55, 266-270` (`ConflictException`) | `SelfAssessmentServiceTest`, `SelfAssessmentIntegrationTest.templateResolutionAndMismatchAndMissingTemplate409`. |
+| **F5 #4** Ranh giới module `assessment` chỉ qua `CandidatePublicService` (MEDIUM) | **FIXED** | `SelfAssessmentServiceImpl.java:15-17, 57, 120, 195, 205, 224` | `0` import từ `candidate.model`/`repository`/`service.impl`; `SelfAssessmentIntegrationTest`, kiểm tra ranh giới Gate 1/2. |
+| **F5 #5** `MentorEvaluationServiceImpl` dùng `normalizedBatchId` & từ chối `SELF_ASSESSMENT` `400` (MEDIUM) | **FIXED** | `MentorEvaluationServiceImpl.java:72-87, 101-107` (`ValidationException`, bỏ `-> null`) | `MentorEvaluationRegressionTest` (`mentorInternshipTasksNormalizeBatchId`, `mentorTaskAndSummaryRejectSelfAssessment`). |
+| **F5 #6** `EvaluationSecurityIntegrationTest` `hasSize(2)` & lọc context rõ ràng (MEDIUM) | **FIXED** | `EvaluationTemplateRepository.java:19`; `EvaluationSecurityIntegrationTest.java:239-240` | Query `et.context <> SELF_ASSESSMENT`; `EvaluationSecurityIntegrationTest` (`hasSize(2)`, `SELF_ASSESSMENT` size `0`), `MentorEvaluationRegressionTest`. |
+| **F5 #7** `AiGovernanceIntegrationTest` & test migration theo phiên bản thực tế (MEDIUM) | **FIXED** | `AiGovernanceIntegrationTest.java:503, 522`; `DefaultProfileIntegrationTest.java`; `ProfileSeparationIntegrationTest.java`; `SecurityHardeningIntegrationTest.java`; `InternshipMigrationIntegrationTest.java`; `SelfAssessmentMigrationIntegrationTest.java` | Cập nhật `47`/`48` từ `flyway_schema_history` thực tế trong Task A; toàn bộ suite migration & AI governance PASS trên Testcontainers `postgres:18.6-alpine`. |
+| **F5 #8** `SelfAssessment.submittedAt` dùng `OffsetDateTime` (`TIMESTAMPTZ`) + `Clock` (LOW) | **FIXED** | `SelfAssessment.java:22-23`; `SelfAssessmentServiceImpl.java:60, 77, 123, 156` | `SelfAssessmentServiceTest.sevenDayBoundaryExact` (tiêm `Clock` cố định). |
+| **F5 #9** Gỡ handler `ResponseStatusException` chung ở `GlobalExceptionHandler` (LOW) | **FIXED** | `backend/src/main/java/com/rikkei/jobs/common/exception/GlobalExceptionHandler.java` | `Select-String ResponseStatusException` = `0` kết quả trong `backend/src/`; `SelfAssessmentIntegrationTest.validationMatrix` (`code = VALIDATION_ERROR`). |
+
+#### 2.2. Task D — Dọn IDE "Problems" Panel (`backend/`)
+
+| Hạng mục Task D | Trước (Before) | Sau Task D (`4.1.2`) | Sau Task E (`4.2.0`) | Tệp thay đổi & Bằng chứng |
+|---|---:|---:|---:|---|
+| Spring Boot LS: `JAVA_REPOSITORY` (`@Repository` trên interface) | **36** (`33` interface + `3` class) | **3** (`0` interface + `3` class JDBC) | **3** (`0` interface + `3` class JDBC) | Gỡ `@Repository` + import thừa trên `33` interface (`JobRecommendationRepository:9`, `SkillRepository:10`, v.v.); giữ `3` class JDBC (`AiConfigRepository:14`, `AiLogRepository:25`, `AiUsageRepository:7`). Chứng minh dịch lỗi bởi `RepositoryExceptionTranslationIntegrationTest` (`SkillRepository.saveAndFlush` ném `DataIntegrityViolationException`) + phản nghiệm SHA-256. |
+| Spring Boot LS: `JAVA_AUTOWIRED_CONSTRUCTOR` (`@Autowired` constructor) | **6** (`3` 1-ctor + `3` multi-ctor) | **3** (`0` 1-ctor + `3` multi-ctor) | **3** (`0` 1-ctor + `3` multi-ctor) | Gỡ `@Autowired` + import thừa trên `AiConfigService:51`, `NightlySyncJob:45`, `AuthService:88`; giữ `3` class nhiều constructor (`CandidatePublicServiceImpl:84`, `ServerCapacityConfig:56`, `GlobalExceptionHandler:55`) vì Spring bắt buộc `@Autowired` để chọn constructor; giữ `@Autowired` trên field trong `test`. |
+| Spring Boot LS: `BOOT_VERSION_VALIDATION_CODE` (`pom.xml:10`) | **2** info (`4.1.3`, `4.2.0`) | **2** info | **0** | Giải quyết dứt điểm qua nâng cấp Spring Boot `4.1.2 -> 4.2.0` ở Task E. |
+| ECJ `3.47.0` (`main`): `parameter 'this'` method descriptor | **93** | **0** | **0** | Đổi đủ `93` tham chiếu phương thức (`AiService:49`, `JobRecommendationService:156,231,269,270`, v.v.) trên `27` tệp `main` sang lambda tương đương + gỡ `4` import thừa. |
+| ECJ `3.47.0` (`main`): Tổng chẩn đoán (gồm dương tính giả JSpecify/Servlet/Spring) | **296** (`0E / 243W / 53I`) | **203** (`0E / 150W / 53I`) | **203** (`0E / 150W / 53I`) | `-93` warnings; giữ nguyên các dương tính giả có chứng minh (`CandidateTransitionNotificationListener:175`, `HrNotificationListener:92`, `OwnershipGuard:74`, `StaffDataSyncService:199`, `PiiMasker:220,266`, `AuthService:126` & `ApplicationCvSnapshot:111` `finalize()`, `RikkeiJobsApplication:14`, `response.getWriter()` tại `5` filter/handler). |
+| ECJ `3.47.0` (`test`): `parameter 'this'` method descriptor | **6** | **0** | **0** | Sửa `6` vị trí trên `5` tệp test (`EvaluationSubmitVsUpdateConcurrencyIntegrationTest:215` x2, `GapAnalysisCalculatorTest:121`, `PortfolioMediaIntegrationTest:242`, `YamlDuplicateKeyGuardTest:48`, `CvSnapshotServiceTest:144`). |
+| ECJ `3.47.0` (`test`): Rò rỉ tài nguyên & mã thừa thật | `1` unused import, `6` unused fields, `4` unused locals, `2` `instanceof Object`, `4` `SocketChannel`, `3` `Deflater`/`@Container`, `82` potential leaks | `0` unused import/fields/locals/`instanceof`/`SocketChannel`, `1` `@Container`, `65` Mockito/Spring FPs | Giữ nguyên | Gỡ `StoredLogo` (`CompanyServiceImplTest:30`), `6` private field thừa, `4` local thừa, `2` `instanceof Object` (`YamlDuplicateKeyGuardTest:106,115`); đóng `4` `SocketChannel`, `try (Deflater)` (`CompanyTestImages:97,243`), `16` `ExecutorService` (`try-with-resources` + `finally shutdownNow`) & `1` `HttpClient` (`ExternalApiClientIntegrationTest:156`). |
+| ECJ `3.47.0` (`test`): Tổng chẩn đoán | **1492** (`0E / 1382W / 110I`) | **1452** (`0E / 1342W / 110I`) | **1452** (`0E / 1342W / 110I`) | `-40` warnings (`+1` `TransactionTemplate` & `+1` lambda param từ `RepositoryExceptionTranslationIntegrationTest`). |
+
+- **Phạm vi không tái hiện nguyên văn của con số `195` (`0E / 182W / 13I`)**: ECJ CLI trong Docker tái hiện đúng từng dòng các mẫu JDT LS của Owner (`AiService.java:49`, `JobRecommendationService.java:156,231,269,270`) nhưng báo rộng hơn tập lọc mặc định của VS Code Java LS trên `test`, đồng thời không phát sinh `38` cảnh báo Spring Boot LS (đã tái hiện bằng quét cú pháp: `33 + 3 + 2 = 38`).
+- **Khuyến nghị cài đặt IDE (chỉ ghi trong báo cáo, KHÔNG chạm `D:\GitHub\Rikkei\.vscode\settings.json`)**:
+  - Đề xuất thêm `"java.compile.nullAnalysis.mode": "disabled"` ở cấu hình workspace vì dự án không dùng JSpecify/Eclipse null annotations (Spring Framework 7 mang `@NullMarked` khiến JDT LS tự kích hoạt kiểm tra null).
+  - Nguồn chính thức đã kiểm chứng ngày `2026-12-10`: `<https://raw.githubusercontent.com/redhat-developer/vscode-java/master/package.json>` (dòng `955–965`), trích dẫn nguyên văn:
+    `"java.compile.nullAnalysis.mode": { "type": "string", "enum": [ "disabled", "interactive", "automatic" ], "default": "interactive", "markdownDescription": "Specify how to enable the annotation-based null analysis.", "scope": "window" }`.
+
+#### 2.3. Task E — Nâng cấp Spring Boot `4.1.2 -> 4.2.0` (`E1..E7`)
+
+| Bước | Trạng thái | Chi tiết xác minh & Bằng chứng |
+|---|---|---|
+| **E1** Xác nhận GA & tài liệu chính thức (`2026-12-10`) | **PASS** | Maven Central trả HTTP `200`: `<https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-starter-parent/4.2.0/spring-boot-starter-parent-4.2.0.pom>` (`14,470 B`), `flyway-core/12.11.0/`, `spring-boot-starter-mail/4.2.0/`. Trích dẫn: `<https://docs.spring.io/spring-boot/4.2/system-requirements.html>` (`"Java 17 and is compatible with versions up to and including Java 27."`), `<https://docs.spring.io/spring-boot/4.2/upgrading.html>` & `<https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.2-Release-Notes>` (`RestTemplate`/`TestRestTemplate` deprecated — `0` hit trong `backend/`; Janino removed — `0` hit trong `backend/`; `server.tomcat.servlet.use-relative-redirects` mặc định `true` — đã kiểm thử `/api/docs`). |
+| **E2** Tương thích phụ thuộc ghim | **PASS** | `springdoc-openapi` `v3.2.0` (`<https://github.com/springdoc/springdoc-openapi/releases/tag/v3.2.0>`, `"Spring Boot 4.1.x line"`) vs `v3.2.1` (`<https://github.com/springdoc/springdoc-openapi/releases/tag/v3.2.1>`, `"Spring Boot 4.2.x line"`) và `<https://springdoc.org/>`: thử `3.2.0` trước trên Boot `4.2.0` -> biên dịch, test OpenAPI & runtime `/api/api-docs` (`70` paths), `/api/docs` (`200`) đều **PASS**, nên giữ nguyên `3.2.0`. `Testcontainers 2.0.5`, `Flyway 12.11.0` (BOM `4.2.0`), `Spotless 3.11.0` / `google-java-format 1.30.0`, `SpotBugs 4.10.5.0` trên Java 25 đều **PASS**. |
+| **E3** Đồng bộ phiên bản & rà soát `4.1.2` ngoài phạm vi | **PASS** | Đã cập nhật: `backend/pom.xml:10`, `docs/03-version-table.md` (Part 1 & Part 2: `4.2.0`, `Flyway 12.11.0 (Spring Boot 4.2.0 BOM)`, URL Maven Central), `scripts/check-version-drift.mjs`, `backend/Dockerfile:1`, `.env.example:21`, `agent-config/**`, `.claude/**`, `.gemini/**`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` (`175/175` synced, `10/10` validated, `32/32` drift check). Giữ nguyên các hit không liên quan / ngoài phạm vi: `PiiMasker.java:39`, `PiiMaskerTest.java:68`, `accessibility_wcag.test.tsx:591`, `a11y-checklist.md:42` (WCAG `4.1.2`), `docs/ai05/README.md:158`, `docker-compose.yml:9,91`, `README.md:13`, `docs/agent-config/*`, tài liệu lưu trữ lịch sử `docs/{ai05,dn01,nt01,nt02,tt01,ut01,ut02}/*`. |
+| **E4** Kiểm tra thuộc tính & hành vi thay đổi | **PASS** | Chạy `spring-boot-properties-migrator` một lần trong `$env:TEMP\prop-migrator-check` (đã xóa ngay, không thêm vào `pom.xml`): `dev` (`EXIT: 0`) & `prod` (`EXIT: 0`) đều **`0` cảnh báo** thuộc tính lỗi thời/bị xóa; `-Xlint:all -Werror` sạch; `/api/api-docs` giữ nguyên `70` đường dẫn (`3` đường dẫn DG-02). |
+| **E5** Bằng chứng đầy đủ trên `4.2.0` | **PASS** | Xem bảng `dependency:tree` và Raw Evidence mục 3 bên dưới (`1585/125`, `ProdEnvironmentValidator` fail-fast `exit 1`, `/actuator/health`, `/api/v1/health`, `/api/api-docs`, 3x E2E, `/browser` #2, `.\check.ps1` & `./check.sh` `26/26`). |
+| **E6** Quy tắc hoàn tác (nếu lỗi) | **N/A** | Không kích hoạt rollback vì mọi kiểm thử trên `4.2.0` đều PASS; bản sao lưu trong `$env:TEMP\task-e-backup` đã xóa sạch. |
+| **E7** Thứ tự `A, B, C -> D -> E` & đối chiếu Pre-E vs Post-E | **PASS** | Pre-E (`4.1.2`, sau Task D): `1585` tests / `125` classes (`0` failures, `12:10 min`). Post-E (`4.2.0`): `1585` tests / `125` classes (`0` failures, `15:39 min`). |
+
+**Bảng `dependency:tree` (`Spring Boot 4.1.2 -> 4.2.0`)**:
+
+| Thành phần | Trước (`4.1.2`) | Sau (`4.2.0`) | Nguồn |
+|---|---|---|---|
+| `spring-boot-starter-parent` | `4.1.2` | `4.2.0` | `backend/pom.xml:10` |
+| `spring-core` (Spring Framework) | `7.0.10` | `7.1.0` | Boot `4.2.0` BOM |
+| `spring-security-core` (Spring Security) | `7.1.2` | `7.2.0` | Boot `4.2.0` BOM |
+| `spring-data-jpa` (Spring Data) | `4.1.2` | `4.2.0` | Boot `4.2.0` BOM |
+| `hibernate-core` (Hibernate ORM) | `7.4.13.Final` | `7.4.15.Final` | Boot `4.2.0` BOM |
+| `flyway-core` & `flyway-database-postgresql` | `12.4.0` | `12.11.0` | Boot `4.2.0` BOM |
+| `tools.jackson.core:jackson-databind` / Jackson 2 `jackson-databind` | `3.1.7` / `2.21.7` | `3.1.8` / `2.21.8` | Boot `4.2.0` BOM |
+| `tomcat-embed-core` & `postgresql` JDBC | `11.0.27` / `42.7.14` | `11.0.27` / `42.7.14` | Boot `4.2.0` BOM |
+| `testcontainers` & `springdoc-openapi-starter-webmvc-ui` | `2.0.5` / `3.2.0` | `2.0.5` / `3.2.0` | `backend/pom.xml:22-23` |
+
+---
+
+### 3. Bằng chứng thô tổng hợp (Raw Evidence — Round DG-02-FIX)
+
+1. **Backend (`$env:JAVA_HOME = "<JAVA_25_HOME>"`, `./mvnw -v`: Apache Maven `3.9.16`, Java `25.0.5` Eclipse Adoptium)**:
+   - **Pre-Task-E (`4.1.2`, sau Task D)**: `.\mvnw.cmd spotless:check spotbugs:check clean test` -> Exit `0` (`BUILD SUCCESS`, `12:10 min`); Spotless `547` files clean; SpotBugs `0` bugs / `0` errors; `-Xlint:all -Werror` `419` main + `128` test sạch; Surefire **`1585` tests / `125` classes**, `0` failures, `0` errors, `0` skipped.
+   - **Post-Task-E (`4.2.0`)**: `.\mvnw.cmd spotless:check spotbugs:check clean test` -> Exit `0` (`BUILD SUCCESS`, `15:39 min`); Spotless `547` files clean; SpotBugs `0` bugs / `0` errors; `-Xlint:all -Werror` `419` main + `128` test sạch; Surefire **`1585` tests / `125` classes**, `0` failures, `0` errors, `0` skipped.
+   - **Runtime `4.2.0` & `ProdEnvironmentValidator` fail-fast**: `docker run --rm -e SPRING_PROFILES_ACTIVE=prod ...` -> `exit code 1` (`IllegalStateException` từ chối `SPRING_DATASOURCE_PASSWORD` mặc định). Trên dev stack sạch: `/actuator/health` (`200`, `{"groups":["liveness","readiness"],"status":"UP"}`), `/api/v1/health` (`200`, `{"status":"UP"}`), `/api/api-docs` (`200`, `OPENAPI: 3.1.0`, `PATH_COUNT=70`, giữ đủ `3` route DG-02), `/api/api-docs/public-jobs` (`200`, `PATH_COUNT=3`), `/api/docs` -> `302 Location: /api/swagger-ui/index.html` -> `200` (khớp trước và sau `4.2.0`).
+2. **Frontend**:
+   - `npx prettier --check` trên `5` tệp DG-02: Exit `0` (`All matched files use Prettier code style!`).
+   - `npm run lint --prefix frontend` & `npm run typecheck --prefix frontend`: Exit `0`, Exit `0`.
+   - `npm run test --prefix frontend -- --run` (`3` lần liên tiếp): Exit `0`, `0`, `0` (`Test Files 72 passed (72)`, `Tests 898 passed (898)`, `35.86s`, `34.02s`, `33.38s`, **`0` `act()` warnings**).
+   - `npm run build --prefix frontend`: Exit `0` (`vite v8.3.7`, `198` modules); GNU `gzip -9` tổng CSS (`dist/assets/index-B90QOE3V.css`) = **`31,164 B`** (`<= 31,744 B` budget), Entry JS (`dist/assets/index-C600rRXj.js`) = **`89,443 B`** (`<= 107,520 B` budget).
+   - `node scripts/compute-contrast.mjs`: Exit `0` (`149` color pairs audited, `0` violations).
+3. **E2E (`node e2e/run-all.mjs`, `APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true`)**:
+   - **Tái hiện trước khi sửa (`M0`, stack sạch bắt đầu `:00`, `4.1.2`)**: Exit `1` — **`32/33` suites**, `test_auth_security_audit.test.mjs` FAIL (`"Ticket replay must be rejected with 401, got 429"`, `52.66s`).
+   - **`3` lần chạy liên tiếp trên stack sạch mới tạo lại sau Task B & Task E (`4.2.0`)**:
+     - Lần 1 (bắt đầu `:00`, `2026-12-11T08:10:00+07:00`): Exit `0`, **`33/33` suites PASS**, `375` cases, `2,676` assertions, `66.35s`.
+     - Lần 2 (bắt đầu `:30`, `2026-12-11T08:12:30+07:00`): Exit `0`, **`33/33` suites PASS**, `375` cases, `2,676` assertions, `91.29s`.
+     - Lần 3 (bắt đầu `:45`, `2026-12-11T08:15:45+07:00`): Exit `0`, **`33/33` suites PASS**, `375` cases, `2,676` assertions, `69.31s`.
+4. **Kiểm chứng phản nghiệm (Falsifiability Break-and-Restore, SHA-256)**:
+   - **Task B5 (`e2e/tier1-features/test_self_assessment.test.mjs:207`, `409 -> 201`)**: `ORIG_SHA256 = 24443CC431F848E9CB76C39AA42CF72AADC412E68C2975D557EB139AB466C510` -> `RED_EXIT=1` (`expected HTTP 201, got 409 SELF_ASSESSMENT_TOO_SOON`) -> khôi phục `RESTORED_SHA256` khớp tuyệt đối.
+   - **Task D (`RepositoryExceptionTranslationIntegrationTest.java:60`, `DataIntegrityViolationException -> IllegalStateException`)**: `ORIG_SHA256 = 18B0E6A4774444E91BFB29F2592CABC2E753969CE065D03E22177099E6CAB0A1` -> `RED_EXIT=1` (`expected: <java.lang.IllegalStateException> but was: <org.springframework.dao.DataIntegrityViolationException>`) -> khôi phục `RESTORED_SHA256` khớp tuyệt đối.
+5. **Kiểm thử trình duyệt `/browser` (Check #1 sau Task C & Check #2 trên Spring Boot `4.2.0` + Flyway `12.11.0`)**:
+   - Cả `/browser` Check #1 và Check #2 đều **ALL PASS**: `candidate2` & `candidate1`, mọi trạng thái so sánh (`OVER`, `UNDER`, `MATCH` biên `15`, chưa đo, chưa tự chấm, `0`/`100`), thao tác bàn phím (`Tab`/`Shift+Tab`/`Arrow*`/`Home`/`End`/`PageUp`/`PageDown`/`Escape`), modal `.rj-dialog` (`Escape` & khôi phục focus), nộp `201`, panel chặn 7 ngày kèm ngày `dd/MM/yyyy`, tab thứ hai gửi song song nhận `409`, `7` độ rộng (`320`, `375`, `768`, `1024`, `1280`, `1440`, `1920`), Light & Dark, zoom `200%`, `0` lỗi console/network, đặt lại viewport và đóng các tab đã mở.
+6. **Quality Gates & Vệ sinh kho (trên cây mã nguồn cuối cùng)**:
+   - `powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1`: Exit `0`, **`26/26` PASS**.
+   - `./check.sh` (Git Bash, không đặt `MSYS_NO_PATHCONV`): Exit `0`, **`26/26` PASS** (`18m38s`).
+   - `npx --yes markdownlint-cli2@0.24.0 docs/dg02/*.md`: Exit `0` (`0` errors).
+   - `npx --yes --package cspell@10.4.1 --package @cspell/dict-vi-vn@3.0.7 cspell docs/dg02/*.md`: Exit `0` (`0` issues).
+   - `node scripts/check-version-drift.mjs`: Exit `0` (`32/32`). `node scripts/sync-agent-config.mjs --check`: Exit `0` (`175/175`). `node scripts/validate-agent-config.mjs`: Exit `0` (`10/10`).
+   - Gate 2 Độc lập: `teamwork_reviewer` Shard 1 (**ALL PASS**), `teamwork_reviewer` Shard 2 (**PASS**), `teamwork_challenger` (**`5/5` probes PASS**).
+   - Dọn Docker (`docker compose -p rikkei-jobs --env-file .env.example down -v`): Exit `0`; `docker ps -a --filter "name=rikkei"`, `docker volume ls --filter "name=rikkei"`, `docker network ls --filter "name=rikkei"` đều trống (`0/0/0`); `$env:TEMP` sạch.
+
+---
+
+### 4. Danh mục `NOT VERIFIED` Trung thực (Round DG-02-FIX)
+
+1. **`git add` / `git commit` thực tế**: **NOT VERIFIED** vì quy tắc R0/R1 bắt buộc giữ Git ở chế độ READ-ONLY và để toàn bộ thay đổi ở trạng thái uncommitted cho Team Lead kiểm tra.
+2. **`scripts/run-ci-in-docker.ps1` / `.sh`**: **NOT VERIFIED** vì bị cấm chạy theo quy tắc R1; thay thế bằng `.\check.ps1` (`26/26`), `./check.sh` (`26/26`) và `3` lần Fresh Docker Compose E2E (`33/33`).
+3. **`TC-T1-UT01-15` trong `e2e/tier1-features/test_applications.test.mjs`**: **SKIPPED có chủ đích** (chờ HS-04 trên `develop`, không thuộc DG-02).
+4. **Triển khai thực tế trên cụm Production**: **NOT VERIFIED** trực tiếp; đã kiểm chứng `prod` profile qua Testcontainers `postgres:18.6-alpine` và khởi động container `prod` fail-fast (`ProdEnvironmentValidator`, `exit 1`).
+5. **Số đếm trực tiếp `195` (`0E / 182W / 13I`) trong giao diện VS Code Problems trên máy chủ**: **NOT VERIFIED** nguyên văn do môi trường agent không có API truy vấn trực tiếp Problems UI của VS Code; đã tái hiện đầy đủ nguyên nhân gốc bằng `ECJ 3.47.0` CLI trong Docker (khớp chính xác từng dòng mẫu `AiService:49`, `JobRecommendationService:156,231,269,270`) kết hợp quét cú pháp Spring Boot LS (`33 + 3 + 2 = 38`).
+
+---
+
+### 5. Đề xuất 5 Commit Tiếng Anh Tách Biệt Có Tiền Tố `T022DB0:` (Section 7)
+
+1. `T022DB0: fix(flyway): renumber DG-02 migrations to V47/V48 and recompute migration inventories`
+   - Tệp: `V47__create_self_assessments.sql`, `V48__dev_self_assessment_seed.sql` (và xóa `V35`/`V36`), `DefaultProfileIntegrationTest.java`, `ProfileSeparationIntegrationTest.java`, `SecurityHardeningIntegrationTest.java`, `InternshipMigrationIntegrationTest.java`, `AiGovernanceIntegrationTest.java`, `SelfAssessmentMigrationIntegrationTest.java`, `docs/dg02/README.md`.
+2. `T022DB0: fix(e2e): switch test_self_assessment logins to loginUser to stay within SSO rate limit`
+   - Tệp: `e2e/tier1-features/test_self_assessment.test.mjs`.
+3. `T022DB0: style(frontend): format DG-02 files with Prettier and add PR description`
+   - Tệp: `CandidateSelfAssessment.tsx`, `CandidateSkillComparison.tsx`, `CandidateSelfAssessment.test.tsx`, `CandidateSkillAssessment.test.tsx`, `CandidateSkillComparison.test.tsx`, `docs/dg02/PR_DESCRIPTION.md`.
+4. `T022DB0: refactor(backend): clean IDE Problems warnings and prove JPA repository exception translation`
+   - Tệp: `33` interface gỡ `@Repository`, `3` class 1-constructor gỡ `@Autowired`, `27` tệp `main` + `5` tệp `test` đổi `parameter 'this'` sang lambda, sửa rò rỉ tài nguyên / mã thừa trong `test`, `RepositoryExceptionTranslationIntegrationTest.java`.
+5. `T022DB0: chore(deps): upgrade Spring Boot from 4.1.2 to 4.2.0 and sync version tables and docs`
+   - Tệp: `backend/pom.xml`, `backend/Dockerfile`, `.env.example`, `docs/03-version-table.md`, `scripts/check-version-drift.mjs`, `agent-config/**`, `.claude/**`, `.gemini/**`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/dg02/PHASE0_ACK.md`, `docs/dg02/ROUND_REPORT.md`.

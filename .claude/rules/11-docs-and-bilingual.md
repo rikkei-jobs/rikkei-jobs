@@ -20,7 +20,7 @@ Enforce specific languages based on the target audience and document classificat
 Treat docs/03-version-table.md as the Single Source of Truth for all technology versions:
 
 - Automated Verification Script: Execute scripts/check-version-drift.mjs to perform exact token matching across both English and Vietnamese sections against real manifests:
-  - backend/pom.xml (Java 25, Spring Boot 4.1.2, Flyway 12.4.0, PostgreSQL JDBC 42.7.14, Spotless 3.11.0, SpotBugs 4.10.5.0, Testcontainers 2.0.5, Springdoc 3.2.0).
+  - backend/pom.xml (Java 25, Spring Boot 4.2.0, Flyway 12.11.0, PostgreSQL JDBC 42.7.14, Spotless 3.11.0, SpotBugs 4.10.5.0, Testcontainers 2.0.5, Springdoc 3.2.0).
   - frontend/package.json (React 19.3.1, TypeScript 6.0.3, Vite 8.3.7, Vitest 5.1.0, ESLint 10.14.0, Prettier 3.9.10).
   - mock/package.json (Express 5.3.0).
   - scripts/tool-versions.env (Hadolint v2.15.1, Yamllint 1-0.14, Actionlint 1.7.12, SQLFluff 4.5.0, Markdownlint 0.24.0, CSpell 10.4.1, Dict Vi 3.0.7).

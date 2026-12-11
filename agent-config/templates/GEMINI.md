@@ -11,7 +11,7 @@ Rikkei Jobs is an enterprise education and recruitment platform engineered as a 
 
 ## 2. Verified Technology Stack
 
-- Backend: Java 25 LTS (Eclipse Temurin 25.0.5_8), Spring Boot 4.1.2, Flyway 12.4.0, PostgreSQL 18.6-alpine, Testcontainers 2.0.5.
+- Backend: Java 25 LTS (Eclipse Temurin 25.0.5_8), Spring Boot 4.2.0, Flyway 12.11.0, PostgreSQL 18.6-alpine, Testcontainers 2.0.5.
 - Frontend: React 19.3.1, Vite 8.3.7, TypeScript 6.0.3 (strict), Vitest 5.1.0, ESLint 10.14.0, Prettier 3.9.10.
 - Linters & Static Analysis: Spotless 3.11.0, Google Java Format 1.30.0, SpotBugs 4.10.5.0, Markdownlint 0.24.0, CSpell 10.4.1.
 - External Mock Server: Express 5.3.0 on Node.js 24 Alpine, shared header X-Service-Key: dev-key (development profile only).
