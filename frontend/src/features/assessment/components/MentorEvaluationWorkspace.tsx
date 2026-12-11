@@ -9,7 +9,11 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError } from '../../../shared/api/auth';
+import { UserAvatar } from '../../../shared/components/Avatar';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { Select } from '../../../shared/components/Select';
 import { useUnsavedChanges } from '../../../shared/context/useUnsavedChanges';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
@@ -191,7 +195,7 @@ const SubmitConfirmModal: React.FC<SubmitConfirmModalProps> = ({
 
   return createPortal(
     <div
-      className="me-confirm-backdrop"
+      className="rj-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget && !submitting) {
           onCancel();
@@ -200,27 +204,27 @@ const SubmitConfirmModal: React.FC<SubmitConfirmModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="me-confirm-dialog"
+        className="rj-dialog"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="me-confirm-header">
-          <span className="me-confirm-icon" aria-hidden="true">
+        <div className="rj-row-start">
+          <span className="rj-unsaved-dialog-icon" aria-hidden="true">
             <Icon name="send" size={20} />
           </span>
-          <div>
-            <h3 id={titleId} className="me-confirm-title">
+          <div className="rj-min-w-0">
+            <h3 id={titleId} className="rj-dialog-title">
               Xác nhận gửi phiếu?
             </h3>
-            <p id={descId} className="me-confirm-desc">
+            <p id={descId} className="rj-dialog-subtitle">
               Gửi xong không sửa được.
             </p>
           </div>
         </div>
 
-        <div className="me-confirm-actions">
+        <div className="rj-dialog-actions">
           <button
             ref={cancelBtnRef}
             type="button"
@@ -239,7 +243,7 @@ const SubmitConfirmModal: React.FC<SubmitConfirmModalProps> = ({
           >
             {submitting ? (
               <>
-                <Icon name="spinner" size={16} className="me-spinner" />
+                <Icon name="spinner" size={16} className="rj-spin" />
                 <span>Đang gửi...</span>
               </>
             ) : (
@@ -300,7 +304,7 @@ const StandaloneLeaveModal: React.FC<StandaloneLeaveModalProps> = ({ onStay, onL
 
   return createPortal(
     <div
-      className="rj-unsaved-backdrop"
+      className="rj-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onStay();
@@ -309,28 +313,28 @@ const StandaloneLeaveModal: React.FC<StandaloneLeaveModalProps> = ({ onStay, onL
     >
       <div
         ref={dialogRef}
-        className="rj-unsaved-dialog"
+        className="rj-dialog rj-unsaved-dialog"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="rj-unsaved-dialog-header">
+        <div className="rj-row-start">
           <span className="rj-unsaved-dialog-icon" aria-hidden="true">
             <Icon name="alert-circle" size={20} />
           </span>
-          <div>
-            <h3 id={titleId} className="rj-unsaved-dialog-title">
+          <div className="rj-min-w-0">
+            <h3 id={titleId} className="rj-dialog-title">
               Rời trang khi chưa lưu thay đổi?
             </h3>
-            <p id={descId} className="rj-unsaved-dialog-desc">
+            <p id={descId} className="rj-dialog-subtitle">
               Bạn có thay đổi chưa được lưu. Nếu rời trang lúc này, các chỉnh sửa chưa lưu sẽ bị
               mất.
             </p>
           </div>
         </div>
 
-        <div className="rj-unsaved-dialog-actions">
+        <div className="rj-dialog-actions">
           <button
             ref={stayBtnRef}
             type="button"
@@ -339,7 +343,7 @@ const StandaloneLeaveModal: React.FC<StandaloneLeaveModalProps> = ({ onStay, onL
           >
             Ở lại
           </button>
-          <button type="button" className="rj-btn rj-unsaved-leave-btn" onClick={onLeave}>
+          <button type="button" className="rj-btn rj-btn-destructive" onClick={onLeave}>
             Rời trang
           </button>
         </div>
@@ -951,136 +955,158 @@ export const MentorEvaluationWorkspace: React.FC<MentorEvaluationWorkspaceProps>
       !summaryLoading && !summaryError && summary !== null && !hasSkills && !hasTasks;
 
     return (
-      <section className="me-candidate-summary" aria-labelledby="me-candidate-summary-heading">
-        <div className="me-summary-head">
-          <SectionHeadingTag id="me-candidate-summary-heading" className="me-section-heading">
-            Tóm tắt ứng viên
-          </SectionHeadingTag>
-          <span className="me-summary-caption">
-            {context === 'INTERNSHIP'
-              ? 'Năng lực hiện tại và hạng mục thực tập trong đợt'
-              : 'Năng lực hiện tại của ứng viên'}
-          </span>
+      <section
+        className="rj-docked-panel me-candidate-summary"
+        aria-labelledby="me-candidate-summary-heading"
+      >
+        <div className="rj-docked-panel-head">
+          <div className="rj-row rj-min-w-0 rj-flex-1">
+            <UserAvatar name={task.fullName} size="md" />
+            <div className="rj-min-w-0 rj-flex-1">
+              <SectionHeadingTag
+                id="me-candidate-summary-heading"
+                className="rj-docked-panel-title"
+              >
+                Tóm tắt ứng viên
+              </SectionHeadingTag>
+              <p className="rj-cmd-sub">
+                {context === 'INTERNSHIP'
+                  ? 'Năng lực hiện tại và hạng mục thực tập trong đợt'
+                  : 'Năng lực hiện tại của ứng viên'}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {summaryLoading && (
-          <div className="me-summary-skeleton" role="status" aria-label="Đang tải tóm tắt ứng viên">
-            <div className="rj-skeleton rj-skeleton-title" />
-            <div className="rj-skeleton rj-skeleton-text" />
-          </div>
-        )}
+        <div className="rj-docked-panel-body rj-stack-md">
+          {summaryLoading && (
+            <ListSkeleton variant="card" count={2} label="Đang tải tóm tắt ứng viên" />
+          )}
 
-        {!summaryLoading && summaryError && (
-          <div
-            className="rj-alert rj-alert-danger me-summary-error"
-            role={hasWorkspaceAlert ? 'status' : 'alert'}
-          >
-            <Icon name="alert-circle" size={18} />
-            <span className="me-summary-error-text">{summaryError}</span>
-            <button
-              type="button"
-              className="rj-btn rj-btn-secondary me-summary-retry-btn"
-              onClick={() => setSummaryRetry((prev) => prev + 1)}
+          {!summaryLoading && summaryError && (
+            <div
+              className="rj-alert rj-alert-danger rj-row me-summary-error"
+              role={hasWorkspaceAlert ? 'status' : 'alert'}
             >
-              <Icon name="refresh" size={16} />
-              <span>Thử lại</span>
-            </button>
-          </div>
-        )}
-
-        {isSummaryEmpty && (
-          <div className="rj-empty-state me-summary-empty" role="status">
-            <Icon name="file-check" size={20} />
-            <p>Chưa có dữ liệu kỹ năng hoặc hạng mục thực tập cho ứng viên này.</p>
-          </div>
-        )}
-
-        {!summaryLoading && !summaryError && summary && !isSummaryEmpty && (
-          <div className="me-summary-grid">
-            <div className="me-summary-block">
-              <h3 className="me-summary-subheading">Kỹ năng hiện có</h3>
-              {hasSkills ? (
-                <ul className="me-skill-summary-list">
-                  {summary.skills.map((skill) => (
-                    <li key={skill.skillId} className="me-skill-summary-item">
-                      <div className="me-skill-summary-top">
-                        <strong className="me-skill-name">{skill.skillName}</strong>
-                        {skill.level !== null && skill.level !== undefined && (
-                          <span className="rj-cand-skill-tag">
-                            {getSkillLevelLabel(skill.level)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="me-skill-scores rj-tabular-nums">
-                        <span>
-                          Xác thực:{' '}
-                          {skill.verifiedScore !== null
-                            ? formatSkillScore(skill.verifiedScore)
-                            : 'Chưa có'}
-                        </span>
-                        <span>
-                          Tự đánh giá:{' '}
-                          {skill.selfScore !== null ? formatSkillScore(skill.selfScore) : 'Chưa có'}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="me-summary-muted">Chưa có hồ sơ kỹ năng được ghi nhận.</p>
-              )}
+              <Icon name="alert-circle" size={18} />
+              <span className="rj-flex-1">
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{summaryError}</span>
+              </span>
+              <button
+                type="button"
+                className="rj-btn rj-btn-secondary rj-btn-sm me-summary-retry-btn"
+                onClick={() => setSummaryRetry((prev) => prev + 1)}
+              >
+                <Icon name="refresh" size={16} />
+                <span>Thử lại</span>
+              </button>
             </div>
+          )}
 
-            {context === 'INTERNSHIP' && (
-              <div className="me-summary-block">
-                <h3 className="me-summary-subheading">Công việc thực tập ({contextLabel})</h3>
-                {hasTasks ? (
-                  <ul className="me-task-summary-list">
-                    {summary.internshipTasks.map((internTask) => (
-                      <li key={internTask.id} className="me-task-summary-item">
-                        <span className="me-task-title">{internTask.title}</span>
-                        <span className="me-task-meta rj-tabular-nums">
-                          {internTask.acceptedScore !== null
-                            ? `${formatSkillScore(internTask.acceptedScore)} điểm`
-                            : 'Chưa nghiệm thu'}
-                          {internTask.acceptedAt
-                            ? ` · ${formatAcceptedAt(internTask.acceptedAt)}`
-                            : ''}
-                        </span>
+          {isSummaryEmpty && (
+            <EmptyState
+              compact
+              icon="file-check"
+              headingLevel={headingLevel === 1 ? 3 : 4}
+              title="Chưa có dữ liệu tóm tắt"
+              description="Chưa có dữ liệu kỹ năng hoặc hạng mục thực tập cho ứng viên này."
+            />
+          )}
+
+          {!summaryLoading && !summaryError && summary && !isSummaryEmpty && (
+            <div className="me-summary-grid">
+              <div className="rj-min-w-0 rj-stack-sm">
+                <h3 className="rj-kpi-label rj-mb-0">Kỹ năng hiện có</h3>
+                {hasSkills ? (
+                  <ul className="rj-list-reset rj-stack-2">
+                    {summary.skills.map((skill) => (
+                      <li
+                        key={skill.skillId}
+                        className="rj-surface-card--inset rj-stack-xs me-summary-item"
+                      >
+                        <div className="rj-row-between">
+                          <strong className="me-skill-name">{skill.skillName}</strong>
+                          {skill.level !== null && skill.level !== undefined && (
+                            <span className="rj-badge rj-badge-neutral">
+                              {getSkillLevelLabel(skill.level)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="me-skill-scores rj-tabular-nums">
+                          <span>
+                            Xác thực:{' '}
+                            {skill.verifiedScore !== null
+                              ? formatSkillScore(skill.verifiedScore)
+                              : 'Chưa có'}
+                          </span>
+                          <span>
+                            Tự đánh giá:{' '}
+                            {skill.selfScore !== null
+                              ? formatSkillScore(skill.selfScore)
+                              : 'Chưa có'}
+                          </span>
+                        </div>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="me-summary-muted">
-                    Chưa có công việc thực tập nào được ghi nhận trong đợt này.
-                  </p>
+                  <p className="rj-role-card-desc">Chưa có hồ sơ kỹ năng được ghi nhận.</p>
                 )}
               </div>
-            )}
-          </div>
-        )}
+
+              {context === 'INTERNSHIP' && (
+                <div className="rj-min-w-0 rj-stack-sm">
+                  <h3 className="rj-kpi-label rj-mb-0">Công việc thực tập ({contextLabel})</h3>
+                  {hasTasks ? (
+                    <ul className="rj-list-reset rj-stack-2">
+                      {summary.internshipTasks.map((internTask) => (
+                        <li
+                          key={internTask.id}
+                          className="rj-surface-card--inset rj-stack-xs me-summary-item"
+                        >
+                          <span className="me-task-title">{internTask.title}</span>
+                          <span className="me-task-meta rj-tabular-nums">
+                            {internTask.acceptedScore !== null
+                              ? `${formatSkillScore(internTask.acceptedScore)} điểm`
+                              : 'Chưa nghiệm thu'}
+                            {internTask.acceptedAt
+                              ? ` · ${formatAcceptedAt(internTask.acceptedAt)}`
+                              : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="rj-role-card-desc">
+                      Chưa có công việc thực tập nào được ghi nhận trong đợt này.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </section>
     );
   };
 
   if (loading) {
     return (
-      <section className="me-form-page" aria-busy="true" aria-label="Đang tải phiếu đánh giá">
-        <div className="me-state-panel me-state-panel--loading" role="status">
-          <div className="rj-skeleton rj-skeleton-title" />
-          <div className="rj-skeleton rj-skeleton-text" />
-          <div className="rj-skeleton rj-skeleton-card" />
-        </div>
+      <section className="me-page" aria-busy="true" aria-label="Đang tải phiếu đánh giá">
+        <ListSkeleton variant="card" count={2} label="Đang tải phiếu đánh giá" />
       </section>
     );
   }
 
   if (error && mode !== 'CREATE' && !evaluation) {
     return (
-      <section className="me-form-page">
-        <div className="rj-alert rj-alert-danger me-state-panel me-state-panel--error" role="alert">
-          <Icon name="alert-circle" size={24} />
-          <p className="me-state-description">{error}</p>
+      <section className="me-page rj-stack-md">
+        <ErrorState
+          headingLevel={headingLevel}
+          title="Không thể tải phiếu đánh giá"
+          message={error}
+        />
+        <div>
           <button type="button" className="rj-btn rj-btn-secondary" onClick={onClose}>
             <Icon name="arrow-left" size={16} />
             <span>Quay lại danh sách</span>
@@ -1091,97 +1117,153 @@ export const MentorEvaluationWorkspace: React.FC<MentorEvaluationWorkspaceProps>
   }
 
   return (
-    <section className="me-form-page" aria-labelledby="me-workspace-title">
-      <div className="me-form-topbar">
-        <button
-          type="button"
-          className="rj-btn rj-btn-secondary me-back-btn"
-          onClick={handleRequestClose}
-        >
-          <Icon name="arrow-left" size={18} />
-          <span>Quay lại danh sách</span>
-        </button>
+    <section className="me-page me-workspace rj-stack-md" aria-labelledby="me-workspace-title">
+      <header className="rj-cmd-header me-studio-header">
+        <div className="me-studio-header-left">
+          <button
+            type="button"
+            className="rj-btn rj-btn-secondary me-back-btn"
+            onClick={handleRequestClose}
+          >
+            <Icon name="arrow-left" size={18} />
+            <span>Quay lại danh sách</span>
+          </button>
 
-        <button
-          type="button"
-          className="me-workspace-close"
-          onClick={handleRequestClose}
-          aria-label="Đóng phiếu đánh giá"
-        >
-          <Icon name="x" size={20} />
-        </button>
-      </div>
-
-      <article className="rj-surface-card me-workspace">
-        <header className="me-workspace-header">
-          <div>
-            <HeadingTag id="me-workspace-title" className="me-workspace-title">
-              {isReadOnly ? 'Chi tiết phiếu đánh giá' : 'Phiếu đánh giá'}
+          <div className="rj-min-w-0">
+            <div className="rj-cmd-kicker">
+              <Icon name={context === 'INTERNSHIP' ? 'graduation-cap' : 'briefcase'} size={14} />
+              <span>
+                {context === 'INTERNSHIP' ? 'Đánh giá thực tập IOC' : 'Đánh giá phỏng vấn'} ·{' '}
+                {contextLabel}
+              </span>
+            </div>
+            <HeadingTag id="me-workspace-title" className="rj-cmd-title">
+              {isReadOnly ? 'Chi tiết phiếu đánh giá' : 'Phiếu đánh giá'}: {task.fullName}
             </HeadingTag>
-            <p className="me-workspace-subtitle">
-              <strong>{task.fullName}</strong> · {contextLabel} ·{' '}
-              <span className="rj-tabular-nums">Hạn: {deadlineLabel}</span>
+            <p className="rj-cmd-sub rj-tabular-nums">
+              Hạn: {deadlineLabel}
+              {task.email ? ` · ${task.email}` : ''}
             </p>
           </div>
-        </header>
+        </div>
 
-        {error && (
-          <div className="rj-alert rj-alert-danger me-workspace-error" role="alert">
-            <Icon name="alert-circle" size={18} />
-            <span>{error}</span>
-          </div>
-        )}
+        <div className="rj-cmd-actions">
+          {evaluation && (
+            <span
+              className={`rj-badge ${
+                evaluation.status === 'SUBMITTED' || conflictLocked
+                  ? 'rj-badge-success'
+                  : 'rj-badge-warning'
+              }`}
+            >
+              <Icon
+                name={
+                  evaluation.status === 'SUBMITTED' || conflictLocked ? 'check-circle' : 'pencil'
+                }
+                size={14}
+              />
+              <span>{evaluation.status === 'SUBMITTED' || conflictLocked ? 'Đã gửi' : 'Nháp'}</span>
+            </span>
+          )}
 
+          {!isReadOnly && template && evaluation && (
+            <span className="me-save-status rj-tabular-nums" aria-live="polite">
+              {saving
+                ? 'Đang lưu...'
+                : dirty
+                  ? 'Có thay đổi chưa lưu'
+                  : savedLabel
+                    ? `Đã lưu lúc ${savedLabel}`
+                    : 'Chưa có thay đổi'}
+            </span>
+          )}
+
+          <button
+            type="button"
+            className="rj-btn rj-btn-secondary rj-btn-icon"
+            onClick={handleRequestClose}
+            aria-label="Đóng phiếu đánh giá"
+          >
+            <Icon name="x" size={20} />
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="rj-alert rj-alert-danger rj-mb-0" role="alert">
+          <Icon name="alert-circle" size={18} />
+          <span>
+            <span className="rj-error-state-prefix">Lỗi:</span> <span>{error}</span>
+          </span>
+        </div>
+      )}
+
+      <div className="me-workspace-grid">
         {!template && mode === 'CREATE' && (
-          <div className="me-template-picker">
-            <SectionHeadingTag className="me-section-heading">Chọn mẫu đánh giá</SectionHeadingTag>
-
-            {templates.length === 0 ? (
-              <div className="rj-empty-state" role="status">
-                <Icon name="file-check" size={20} />
-                <p>Không có mẫu đánh giá phù hợp.</p>
+          <section
+            className="rj-docked-panel me-template-picker"
+            aria-labelledby="me-picker-heading"
+          >
+            <div className="rj-docked-panel-head">
+              <div>
+                <SectionHeadingTag id="me-picker-heading" className="rj-docked-panel-title">
+                  Chọn mẫu đánh giá
+                </SectionHeadingTag>
+                <p className="rj-cmd-sub">Chọn bộ tiêu chí phù hợp trước khi bắt đầu chấm điểm.</p>
               </div>
-            ) : (
-              <Select
-                id="me-template-select"
-                label="Mẫu đánh giá"
-                placeholder="-- Chọn mẫu đánh giá --"
-                value={selectedTemplateId}
-                onChange={(event) => setSelectedTemplateId(event.target.value)}
-              >
-                {templates.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </Select>
-            )}
+            </div>
 
-            <footer className="me-workspace-footer">
-              <button
-                type="button"
-                className="rj-btn rj-btn-secondary"
-                onClick={handleRequestClose}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                className="rj-btn rj-btn-primary"
-                disabled={!selectedTemplateId || creating}
-                onClick={() => void handleCreate()}
-              >
-                {creating ? 'Đang tạo...' : 'Tạo phiếu'}
-              </button>
-            </footer>
-          </div>
+            <div className="rj-docked-panel-body rj-stack-md">
+              {templates.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon="file-check"
+                  headingLevel={headingLevel === 1 ? 3 : 4}
+                  title="Không có mẫu đánh giá"
+                  description="Không có mẫu đánh giá phù hợp."
+                />
+              ) : (
+                <Select
+                  id="me-template-select"
+                  label="Mẫu đánh giá"
+                  placeholder="-- Chọn mẫu đánh giá --"
+                  value={selectedTemplateId}
+                  onChange={(event) => setSelectedTemplateId(event.target.value)}
+                >
+                  {templates.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+
+              <footer className="rj-row me-picker-footer">
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-secondary"
+                  onClick={handleRequestClose}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-primary"
+                  disabled={!selectedTemplateId || creating}
+                  onClick={() => void handleCreate()}
+                >
+                  {creating ? 'Đang tạo...' : 'Tạo phiếu'}
+                </button>
+              </footer>
+            </div>
+          </section>
         )}
 
         {renderCandidateSummary()}
 
         {template && evaluation && (
-          <>
-            <div className="me-workspace-meta">
+          <div className="rj-stack-md me-scoring-panel">
+            <div className="rj-docked-panel rj-docked-panel-body me-workspace-meta">
               <div>
                 <span>Mẫu đánh giá</span>
                 <strong>{template.name}</strong>
@@ -1202,204 +1284,212 @@ export const MentorEvaluationWorkspace: React.FC<MentorEvaluationWorkspaceProps>
               )}
             </div>
 
-            <div className="me-criteria-list">
-              {template.criteria.map((criterion) => {
-                const current = scores.find((item) => item.criterionId === criterion.id);
-                const currentScore = current?.score ?? null;
-                const sliderId = `criterion-slider-${criterion.id}`;
-                const numInputId = `criterion-score-${criterion.id}`;
-                const commentId = `criterion-comment-${criterion.id}`;
-                const isUnscored = currentScore === null;
+            <section
+              className="rj-docked-panel me-rubric-panel"
+              aria-labelledby="me-rubric-heading"
+            >
+              <div className="rj-docked-panel-head">
+                <SectionHeadingTag id="me-rubric-heading" className="rj-docked-panel-title">
+                  Bảng tiêu chí chấm điểm
+                </SectionHeadingTag>
+                <span className="me-rubric-scale rj-tabular-nums">
+                  Thang 0–100 · {template.criteria.length} tiêu chí
+                </span>
+              </div>
 
-                return (
-                  <article className="me-criterion" key={criterion.id}>
-                    <div className="me-criterion-heading">
-                      <strong>{criterion.description}</strong>
-                      <span className="rj-tabular-nums">Trọng số: {criterion.weight}%</span>
-                    </div>
+              <div className="me-criteria-list">
+                {template.criteria.map((criterion) => {
+                  const current = scores.find((item) => item.criterionId === criterion.id);
+                  const currentScore = current?.score ?? null;
+                  const sliderId = `criterion-slider-${criterion.id}`;
+                  const numInputId = `criterion-score-${criterion.id}`;
+                  const commentId = `criterion-comment-${criterion.id}`;
+                  const isUnscored = currentScore === null;
 
-                    <div className="me-score-row">
-                      <label htmlFor={numInputId} className="me-score-label">
-                        Điểm
+                  return (
+                    <article className="me-criterion" key={criterion.id}>
+                      <div className="rj-row-between rj-items-start me-criterion-heading">
+                        <strong>{criterion.description}</strong>
+                        <span className="rj-badge rj-badge-neutral rj-tabular-nums">
+                          Trọng số: {criterion.weight}%
+                        </span>
+                      </div>
+
+                      <div className="me-score-row">
+                        <label htmlFor={numInputId} className="me-score-label">
+                          Điểm
+                        </label>
+                        <span aria-hidden="true">:</span>{' '}
+                        <span className="me-score-value-text rj-tabular-nums">
+                          {isUnscored ? 'Chưa chấm' : `${currentScore} / 100`}
+                        </span>
+                      </div>
+
+                      {missingCriteriaNotice &&
+                        missingCriteriaNotice.firstCriterionId === criterion.id && (
+                          <div
+                            ref={missingAlertRef}
+                            className="rj-alert rj-alert-danger me-criterion-alert"
+                            role="alert"
+                          >
+                            <Icon name="alert-circle" size={18} />
+                            <span>{missingCriteriaNotice.message}</span>
+                          </div>
+                        )}
+
+                      <div className="me-score-controls">
+                        <input
+                          id={sliderId}
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={currentScore ?? 0}
+                          disabled={isReadOnly}
+                          className={`me-score-slider${isUnscored ? ' is-unscored' : ''}`}
+                          aria-label={`Thanh trượt điểm ${criterion.description}`}
+                          aria-valuetext={isUnscored ? 'Chưa chấm' : `${currentScore} trên 100`}
+                          onChange={(event) =>
+                            handleScoreChange(criterion.id, Number(event.target.value))
+                          }
+                          onKeyDown={(event) => {
+                            if (
+                              !isReadOnly &&
+                              isUnscored &&
+                              (event.key === 'Home' ||
+                                event.key === '0' ||
+                                event.key === 'ArrowLeft' ||
+                                event.key === 'ArrowDown' ||
+                                event.key === 'PageDown')
+                            ) {
+                              event.preventDefault();
+                              handleScoreChange(criterion.id, 0);
+                            }
+                          }}
+                          onPointerUp={(event) => {
+                            if (
+                              !isReadOnly &&
+                              isUnscored &&
+                              Number(event.currentTarget.value) === 0
+                            ) {
+                              handleScoreChange(criterion.id, 0);
+                            }
+                          }}
+                          onClick={(event) => {
+                            if (
+                              !isReadOnly &&
+                              isUnscored &&
+                              Number(event.currentTarget.value) === 0
+                            ) {
+                              handleScoreChange(criterion.id, 0);
+                            }
+                          }}
+                          onBlur={() => void flushSaves()}
+                        />
+
+                        <input
+                          ref={(el) => {
+                            if (el) {
+                              scoreInputRefs.current.set(criterion.id, el);
+                            } else {
+                              scoreInputRefs.current.delete(criterion.id);
+                            }
+                          }}
+                          id={numInputId}
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={100}
+                          step={1}
+                          disabled={isReadOnly}
+                          className="rj-input me-score-number rj-tabular-nums"
+                          value={currentScore === null ? '' : String(currentScore)}
+                          placeholder="Chưa chấm"
+                          aria-label={`Điểm ${criterion.description}`}
+                          onKeyDown={(event) => {
+                            if (
+                              !event.ctrlKey &&
+                              !event.metaKey &&
+                              !event.altKey &&
+                              ['e', 'E', '+', '-', '.', ','].includes(event.key)
+                            ) {
+                              event.preventDefault();
+                            }
+                          }}
+                          onChange={(event) => {
+                            if (event.target.validity?.badInput) {
+                              return;
+                            }
+                            const raw = event.target.value.trim();
+                            if (raw === '') {
+                              handleScoreChange(criterion.id, null);
+                              return;
+                            }
+                            const parsed = Number(raw);
+                            if (!Number.isFinite(parsed)) {
+                              return;
+                            }
+                            const clamped = Math.max(0, Math.min(100, Math.round(parsed)));
+                            handleScoreChange(criterion.id, clamped);
+                          }}
+                          onBlur={(event) => {
+                            if (event.currentTarget.validity?.badInput) {
+                              event.currentTarget.value =
+                                currentScore === null ? '' : String(currentScore);
+                            }
+                            void flushSaves();
+                          }}
+                        />
+                      </div>
+
+                      <label htmlFor={commentId} className="me-field-label">
+                        Nhận xét
                       </label>
-                      <span aria-hidden="true">:</span>{' '}
-                      <span className="me-score-value-text rj-tabular-nums">
-                        {isUnscored ? 'Chưa chấm' : `${currentScore} / 100`}
-                      </span>
-                    </div>
 
-                    {missingCriteriaNotice &&
-                      missingCriteriaNotice.firstCriterionId === criterion.id && (
-                        <div
-                          ref={missingAlertRef}
-                          className="rj-alert rj-alert-danger me-criterion-alert"
-                          role="alert"
-                        >
-                          <Icon name="alert-circle" size={18} />
-                          <span>{missingCriteriaNotice.message}</span>
-                        </div>
-                      )}
-
-                    <div className="me-score-controls">
-                      <input
-                        id={sliderId}
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={currentScore ?? 0}
+                      <textarea
+                        id={commentId}
+                        className="rj-input me-textarea"
+                        aria-label={`Nhận xét (${criterion.description})`}
+                        value={current?.comment ?? ''}
                         disabled={isReadOnly}
-                        className={`me-score-slider${isUnscored ? ' is-unscored' : ''}`}
-                        aria-label={`Thanh trượt điểm ${criterion.description}`}
-                        aria-valuetext={isUnscored ? 'Chưa chấm' : `${currentScore} trên 100`}
-                        onChange={(event) =>
-                          handleScoreChange(criterion.id, Number(event.target.value))
-                        }
-                        onKeyDown={(event) => {
-                          if (
-                            !isReadOnly &&
-                            isUnscored &&
-                            (event.key === 'Home' ||
-                              event.key === '0' ||
-                              event.key === 'ArrowLeft' ||
-                              event.key === 'ArrowDown' ||
-                              event.key === 'PageDown')
-                          ) {
-                            event.preventDefault();
-                            handleScoreChange(criterion.id, 0);
-                          }
-                        }}
-                        onPointerUp={(event) => {
-                          if (
-                            !isReadOnly &&
-                            isUnscored &&
-                            Number(event.currentTarget.value) === 0
-                          ) {
-                            handleScoreChange(criterion.id, 0);
-                          }
-                        }}
-                        onClick={(event) => {
-                          if (
-                            !isReadOnly &&
-                            isUnscored &&
-                            Number(event.currentTarget.value) === 0
-                          ) {
-                            handleScoreChange(criterion.id, 0);
-                          }
-                        }}
+                        maxLength={2000}
+                        rows={3}
+                        onChange={(event) => handleCommentChange(criterion.id, event.target.value)}
                         onBlur={() => void flushSaves()}
                       />
-
-                      <input
-                        ref={(el) => {
-                          if (el) {
-                            scoreInputRefs.current.set(criterion.id, el);
-                          } else {
-                            scoreInputRefs.current.delete(criterion.id);
-                          }
-                        }}
-                        id={numInputId}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={100}
-                        step={1}
-                        disabled={isReadOnly}
-                        className="me-score-number rj-tabular-nums"
-                        value={currentScore === null ? '' : String(currentScore)}
-                        placeholder="Chưa chấm"
-                        aria-label={`Điểm ${criterion.description}`}
-                        onKeyDown={(event) => {
-                          if (
-                            !event.ctrlKey &&
-                            !event.metaKey &&
-                            !event.altKey &&
-                            ['e', 'E', '+', '-', '.', ','].includes(event.key)
-                          ) {
-                            event.preventDefault();
-                          }
-                        }}
-                        onChange={(event) => {
-                          if (event.target.validity?.badInput) {
-                            return;
-                          }
-                          const raw = event.target.value.trim();
-                          if (raw === '') {
-                            handleScoreChange(criterion.id, null);
-                            return;
-                          }
-                          const parsed = Number(raw);
-                          if (!Number.isFinite(parsed)) {
-                            return;
-                          }
-                          const clamped = Math.max(0, Math.min(100, Math.round(parsed)));
-                          handleScoreChange(criterion.id, clamped);
-                        }}
-                        onBlur={(event) => {
-                          if (event.currentTarget.validity?.badInput) {
-                            event.currentTarget.value =
-                              currentScore === null ? '' : String(currentScore);
-                          }
-                          void flushSaves();
-                        }}
-                      />
-                    </div>
-
-                    <label htmlFor={commentId} className="me-field-label">
-                      Nhận xét
-                    </label>
-
-                    <textarea
-                      id={commentId}
-                      aria-label={`Nhận xét (${criterion.description})`}
-                      value={current?.comment ?? ''}
-                      disabled={isReadOnly}
-                      maxLength={2000}
-                      rows={3}
-                      onChange={(event) => handleCommentChange(criterion.id, event.target.value)}
-                      onBlur={() => void flushSaves()}
-                    />
-                  </article>
-                );
-              })}
-            </div>
-
-            <div className="me-overall-comment">
-              <label htmlFor="me-overall-comment" className="me-field-label">
-                Nhận xét chung
-              </label>
-
-              <textarea
-                id="me-overall-comment"
-                value={overallComment}
-                disabled={isReadOnly}
-                maxLength={5000}
-                rows={4}
-                onChange={(event) => handleOverallCommentChange(event.target.value)}
-                onBlur={() => void flushSaves()}
-              />
-            </div>
-
-            {!isReadOnly && (
-              <div className="me-save-status rj-tabular-nums" aria-live="polite">
-                {saving
-                  ? 'Đang lưu...'
-                  : dirty
-                    ? 'Có thay đổi chưa lưu'
-                    : savedLabel
-                      ? `Đã lưu lúc ${savedLabel}`
-                      : 'Chưa có thay đổi'}
+                    </article>
+                  );
+                })}
               </div>
-            )}
+
+              <div className="me-overall-comment">
+                <label htmlFor="me-overall-comment" className="me-field-label">
+                  Nhận xét chung
+                </label>
+
+                <textarea
+                  id="me-overall-comment"
+                  className="rj-input me-textarea"
+                  value={overallComment}
+                  disabled={isReadOnly}
+                  maxLength={5000}
+                  rows={4}
+                  onChange={(event) => handleOverallCommentChange(event.target.value)}
+                  onBlur={() => void flushSaves()}
+                />
+              </div>
+            </section>
 
             {!isReadOnly && saveError && (
               <div className="me-save-error">
-                <div className="rj-alert rj-alert-danger me-save-error-alert" role="alert">
+                <div className="rj-alert rj-alert-danger rj-row rj-mb-0" role="alert">
                   <Icon name="alert-circle" size={18} />
-                  <span className="me-save-error-text">{saveError}</span>
+                  <span className="rj-flex-1">
+                    <span className="rj-error-state-prefix">Lỗi:</span> <span>{saveError}</span>
+                  </span>
                   <button
                     type="button"
-                    className="rj-btn rj-btn-secondary me-save-retry-btn"
+                    className="rj-btn rj-btn-secondary rj-btn-sm me-save-retry-btn"
                     disabled={saving}
                     onClick={handleManualRetrySave}
                   >
@@ -1410,40 +1500,47 @@ export const MentorEvaluationWorkspace: React.FC<MentorEvaluationWorkspaceProps>
               </div>
             )}
 
-            <footer className="me-workspace-footer">
-              <button
-                type="button"
-                className="rj-btn rj-btn-secondary"
-                onClick={handleRequestClose}
-              >
-                Đóng
-              </button>
+            <footer className="rj-sticky-bar me-workspace-footer">
+              <span className="me-footer-hint">
+                {isReadOnly
+                  ? 'Phiếu đã gửi chỉ hỗ trợ chế độ xem.'
+                  : 'Dữ liệu nháp tự động lưu định kỳ mỗi 30 giây.'}
+              </span>
+              <div className="rj-row me-footer-actions">
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-secondary"
+                  onClick={handleRequestClose}
+                >
+                  Đóng
+                </button>
 
-              {!isReadOnly && (
-                <>
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-secondary"
-                    disabled={saving || !dirty}
-                    onClick={handleManualRetrySave}
-                  >
-                    Lưu nháp
-                  </button>
+                {!isReadOnly && (
+                  <>
+                    <button
+                      type="button"
+                      className="rj-btn rj-btn-secondary"
+                      disabled={saving || !dirty}
+                      onClick={handleManualRetrySave}
+                    >
+                      Lưu nháp
+                    </button>
 
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-primary"
-                    disabled={submitting}
-                    onClick={handleRequestSubmit}
-                  >
-                    Gửi phiếu
-                  </button>
-                </>
-              )}
+                    <button
+                      type="button"
+                      className="rj-btn rj-btn-primary"
+                      disabled={submitting}
+                      onClick={handleRequestSubmit}
+                    >
+                      Gửi phiếu
+                    </button>
+                  </>
+                )}
+              </div>
             </footer>
-          </>
+          </div>
         )}
-      </article>
+      </div>
 
       {showSubmitConfirm && (
         <SubmitConfirmModal

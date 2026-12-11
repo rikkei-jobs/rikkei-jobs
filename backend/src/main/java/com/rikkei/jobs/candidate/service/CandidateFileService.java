@@ -4,6 +4,7 @@ import com.rikkei.jobs.candidate.model.CandidateFile;
 import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.repository.CandidateFileRepository;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
+import com.rikkei.jobs.candidate.repository.PortfolioProjectRepository;
 import com.rikkei.jobs.candidate.service.CandidateFileValidator.ValidatedFile;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.security.OwnershipGuard;
@@ -18,7 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
  * user's file id resolves to 404 rather than 403 so ids are not enumerable.
  *
  * <p>HR may download a file only when it belongs to a recruiter-visible candidate profile ({@code
- * is_public = true AND visibility = PUBLIC}); every other cross-user download also resolves to 404.
+ * is_public = true AND visibility = PUBLIC}) and the file is attached to one of that candidate's
+ * visible portfolio projects, which is the only file HR can discover through the API. Files of
+ * hidden projects, certificates and orphaned uploads stay private; every other cross-user download
+ * also resolves to 404.
  */
 @Service
 public class CandidateFileService {
@@ -27,14 +31,17 @@ public class CandidateFileService {
 
     private final CandidateFileRepository fileRepository;
     private final CandidateProfileRepository profileRepository;
+    private final PortfolioProjectRepository projectRepository;
     private final Clock clock;
 
     public CandidateFileService(
             CandidateFileRepository fileRepository,
             CandidateProfileRepository profileRepository,
+            PortfolioProjectRepository projectRepository,
             Clock clock) {
         this.fileRepository = fileRepository;
         this.profileRepository = profileRepository;
+        this.projectRepository = projectRepository;
         this.clock = clock;
     }
 
@@ -84,7 +91,8 @@ public class CandidateFileService {
         }
         return OwnershipGuard.hasRole(viewerRole, OwnershipGuard.ROLE_HR)
                 && profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
-                        file.getUserId(), ProfileVisibility.PUBLIC);
+                        file.getUserId(), ProfileVisibility.PUBLIC)
+                && projectRepository.existsVisibleMediaUrl(file.getUserId(), fileUrl(file.getId()));
     }
 
     private static String fileUrl(Long fileId) {

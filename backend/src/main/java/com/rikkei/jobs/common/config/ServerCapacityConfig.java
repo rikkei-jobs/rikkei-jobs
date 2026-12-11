@@ -26,7 +26,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * POST} requests.
  *
  * <p>Tomcat {@code connectionTimeout} defaults to {@code 5000 ms} (per-socket-read timeout with
- * {@code disableUploadTimeout=true}, while Nginx buffers {@code client_max_body_size 3m} uploads).
+ * {@code disableUploadTimeout=true}, while Nginx buffers {@code client_max_body_size 6m} uploads).
  * JPA {@code jakarta.persistence.query.timeout} defaults to {@code 5000 ms} via {@code
  * app.server.persistence.query-timeout-ms}, safely above the {@code < 1 ms} core queries measured
  * in {@code docs/platform1/BASELINE.md} section 2.4.

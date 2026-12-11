@@ -98,7 +98,7 @@ describe('CandidateEvaluations Component', () => {
       () =>
         new Promise<Response>((resolve) => {
           resolveFetch = resolve;
-        })
+        }),
     );
 
     render(<CandidateEvaluations userId={10} />);
@@ -119,7 +119,7 @@ describe('CandidateEvaluations Component', () => {
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.getByText('Không tìm thấy tài khoản')).toBeInTheDocument();
     expect(
-      screen.getByText('Không tìm thấy thông tin tài khoản ứng viên. Vui lòng đăng nhập lại.')
+      screen.getByText('Không tìm thấy thông tin tài khoản ứng viên. Vui lòng đăng nhập lại.'),
     ).toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe('CandidateEvaluations Component', () => {
     });
 
     expect(
-      screen.getByText('Các phiếu đánh giá từ mentor sẽ xuất hiện tại đây sau khi được gửi.')
+      screen.getByText('Các phiếu đánh giá từ mentor sẽ xuất hiện tại đây sau khi được gửi.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('status')).toBeInTheDocument();
   });
@@ -150,8 +150,8 @@ describe('CandidateEvaluations Component', () => {
 
     expect(
       screen.getByText(
-        'Theo dõi kết quả đánh giá và nhận xét từ mentor dành cho ứng viên Lê Văn Ứng Viên.'
-      )
+        'Theo dõi kết quả đánh giá và nhận xét từ mentor dành cho ứng viên Lê Văn Ứng Viên.',
+      ),
     ).toBeInTheDocument();
 
     // Overview total count
@@ -181,9 +181,7 @@ describe('CandidateEvaluations Component', () => {
     expect(toggleButtons[0]).toHaveAttribute('aria-expanded', 'false');
 
     // Initially details should not be rendered
-    expect(
-      screen.queryByText('Kiến thức Java Core và OOP')
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Kiến thức Java Core và OOP')).not.toBeInTheDocument();
 
     // Click to expand first evaluation
     fireEvent.click(toggleButtons[0]);
@@ -197,7 +195,7 @@ describe('CandidateEvaluations Component', () => {
     expect(screen.getByText('JAVA_CORE')).toBeInTheDocument();
     expect(screen.getByText('Xây dựng REST API với Spring Boot')).toBeInTheDocument();
     expect(
-      screen.getByText('Thực tập sinh có tinh thần học hỏi tốt, nắm vững Spring Boot.')
+      screen.getByText('Thực tập sinh có tinh thần học hỏi tốt, nắm vững Spring Boot.'),
     ).toBeInTheDocument();
 
     // Score numbers and badges
@@ -209,9 +207,7 @@ describe('CandidateEvaluations Component', () => {
     // Click to collapse
     fireEvent.click(toggleButtons[0]);
     expect(toggleButtons[0]).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      screen.queryByText('Kiến thức Java Core và OOP')
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Kiến thức Java Core và OOP')).not.toBeInTheDocument();
   });
 
   it('renders error state when API call fails and allows retry', async () => {
@@ -227,7 +223,7 @@ describe('CandidateEvaluations Component', () => {
     });
 
     expect(screen.getByText('Không thể tải dữ liệu')).toBeInTheDocument();
-    expect(screen.getByText('Máy chủ nội bộ gặp sự cố')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Lỗi:\s*Máy chủ nội bộ gặp sự cố/);
 
     // Click retry button
     const retryBtn = screen.getByRole('button', { name: /Thử lại/i });

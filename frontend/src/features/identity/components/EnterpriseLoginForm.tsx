@@ -3,9 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../../../shared/components/Icon';
 import { navigateWithTransition } from '../../../shared/utils/motion';
 import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
+import { ApiError } from '../../../shared/api/auth';
 import { useAuth } from '../context/useAuth';
-import { AuthApiError } from '../types';
-import { extractFromPathname, resolvePostLoginPath } from '../utils/roleUtils';
+import {
+  extractFromPathname,
+  resolvePostLoginPath,
+  resolveRedirectInput,
+} from '../utils/roleUtils';
 import { PasswordField } from './PasswordField';
 import { LockoutCountdown } from './LockoutCountdown';
 
@@ -22,8 +26,8 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
   const [isLocked, setIsLocked] = useState(
     Boolean(
       import.meta.env.DEV &&
-        typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).get('locked') === 'true',
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('locked') === 'true',
     ),
   );
   const [lockoutSeconds, setLockoutSeconds] = useState(900);
@@ -31,7 +35,18 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
     if (import.meta.env.DEV && typeof window !== 'undefined') {
       const q = new URLSearchParams(window.location.search);
       if (q.get('mockError') === 'true' || q.get('error')) {
-        return q.get('error') || 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin.';
+        return (
+          q.get('error') || 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin.'
+        );
+      }
+    }
+    return null;
+  });
+  const [errorField, setErrorField] = useState<'email' | 'password' | 'both' | null>(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search);
+      if (q.get('mockError') === 'true' || q.get('error')) {
+        return 'both';
       }
     }
     return null;
@@ -46,22 +61,39 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
   const { login, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const fromPathname = extractFromPathname(location.state);
+  const fromPathname = resolveRedirectInput(location.state, location.search);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLoading) {
       return;
     }
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setErrorMessage('Vui lòng nhập email doanh nghiệp.');
+      setErrorField(!password ? 'both' : 'email');
+      return;
+    }
+    if (!password) {
+      setErrorMessage('Vui lòng nhập mật khẩu.');
+      setErrorField('password');
+      return;
+    }
     setErrorMessage(null);
+    setErrorField(null);
 
     try {
-      const response = await login({ email: email.trim(), password });
+      const response = await login({ email: trimmedEmail, password });
 
       if (response.mustChangePassword || response.user.mustChangePassword) {
+        const nextState = extractFromPathname(location.state)
+          ? location.state
+          : fromPathname
+            ? { from: fromPathname }
+            : location.state;
         void navigateWithTransition(
           () => {
-            navigate('/change-password', { state: location.state, replace: true });
+            navigate('/change-password', { state: nextState, replace: true });
           },
           () => preloadRouteForPath('/change-password'),
         );
@@ -75,20 +107,24 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
         );
       }
     } catch (err: unknown) {
-      if (err instanceof AuthApiError) {
+      if (err instanceof ApiError) {
         if (err.code === 'ACCOUNT_LOCKED') {
           setIsLocked(true);
           const match = err.message.match(/sau\s+(\d+)\s+phút/i);
           const minutes = match ? parseInt(match[1], 10) : 15;
           setLockoutSeconds(minutes * 60);
           setErrorMessage(err.message);
+          setErrorField('both');
           return;
         }
         setErrorMessage(err.message);
+        setErrorField('both');
       } else if (err instanceof Error) {
         setErrorMessage(err.message);
+        setErrorField('both');
       } else {
         setErrorMessage('Đăng nhập không thành công');
+        setErrorField('both');
       }
     }
   };
@@ -98,13 +134,15 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
       <div className="rj-locked-container">
         <LockoutCountdown
           initialSeconds={lockoutSeconds}
-          message={errorMessage || 'Tài khoản của bạn đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.'}
+          message={
+            errorMessage || 'Tài khoản của bạn đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.'
+          }
           onComplete={() => {
             setIsLocked(false);
             setErrorMessage(null);
           }}
         />
-        <div style={{ marginTop: '16px', textAlign: 'center' }}>
+        <div style={{ marginTop: '1rem', textAlign: 'center' }}>
           <button
             type="button"
             className="rj-btn rj-btn-secondary rj-btn-block"
@@ -122,17 +160,29 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
   }
 
   const isBusy = isLoading || mockLoading;
+  const isEmailInvalid = errorField === 'email' || errorField === 'both';
+  const isPasswordInvalid = errorField === 'password' || errorField === 'both';
 
   return (
-    <form onSubmit={handleSubmit} className="rj-form">
+    <form onSubmit={handleSubmit} className="rj-form" noValidate>
       {errorMessage && (
-        <div id="enterprise-login-error" className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
+        <div
+          id="enterprise-login-error"
+          className="rj-alert rj-alert-danger"
+          role="alert"
+          aria-live="assertive"
+        >
           <Icon name="alert-circle" size={20} />
-          <span>{errorMessage}</span>
+          <span>
+            <span className="rj-error-state-prefix">Lỗi:</span> {errorMessage}
+          </span>
         </div>
       )}
 
-      <div className={`rj-form-group${seqClass}`} style={{ '--stagger-index': 0 } as React.CSSProperties}>
+      <div
+        className={`rj-form-group${seqClass}`}
+        style={{ '--stagger-index': 0 } as React.CSSProperties}
+      >
         <label htmlFor="enterprise-email" className="rj-label">
           Email doanh nghiệp
         </label>
@@ -146,16 +196,26 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
             className="rj-input has-left-icon"
             placeholder="hr@company.com"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (errorField === 'email') {
+                setErrorField(null);
+              } else if (errorField === 'both') {
+                setErrorField('password');
+              }
+            }}
             required
             autoComplete="email"
-            aria-invalid={Boolean(errorMessage)}
-            aria-describedby={errorMessage ? 'enterprise-login-error' : undefined}
+            aria-invalid={isEmailInvalid}
+            aria-describedby={errorMessage && isEmailInvalid ? 'enterprise-login-error' : undefined}
           />
         </div>
       </div>
 
-      <div className={seqClass.trim() || undefined} style={{ '--stagger-index': 1 } as React.CSSProperties}>
+      <div
+        className={seqClass.trim() || undefined}
+        style={{ '--stagger-index': 1 } as React.CSSProperties}
+      >
         <PasswordField
           id="enterprise-password"
           label="Mật khẩu"
@@ -166,10 +226,19 @@ export const EnterpriseLoginForm: React.FC<EnterpriseLoginFormProps> = ({
           }
           placeholder="Nhập mật khẩu"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (errorField === 'password') {
+              setErrorField(null);
+            } else if (errorField === 'both') {
+              setErrorField('email');
+            }
+          }}
           required
-          aria-invalid={Boolean(errorMessage)}
-          aria-describedby={errorMessage ? 'enterprise-login-error' : undefined}
+          aria-invalid={isPasswordInvalid}
+          aria-describedby={
+            errorMessage && isPasswordInvalid ? 'enterprise-login-error' : undefined
+          }
         />
       </div>
 

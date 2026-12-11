@@ -160,8 +160,7 @@ describe('motion utilities (M4b)', () => {
     });
 
     const button = document.createElement('button');
-    button.getBoundingClientRect = () =>
-      ({ left: 100, top: 20, width: 56, height: 44 }) as DOMRect;
+    button.getBoundingClientRect = () => ({ left: 100, top: 20, width: 56, height: 44 }) as DOMRect;
     const applyTheme = vi.fn();
 
     await startThemeTransition(button, applyTheme);
@@ -695,6 +694,40 @@ describe('motion utilities (M4b)', () => {
       expect(tracker.unhandled).toHaveLength(0);
     } finally {
       tracker.dispose();
+    }
+  });
+
+  it('applies theme synchronously without calling startViewTransition when document.visibilityState is hidden', async () => {
+    const originalVisibilityDescriptor = Object.getOwnPropertyDescriptor(
+      document,
+      'visibilityState',
+    );
+    const startVtSpy = vi.fn();
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: startVtSpy,
+    });
+
+    try {
+      const button = document.createElement('button');
+      const applyTheme = vi.fn();
+
+      await startThemeTransition(button, applyTheme);
+
+      expect(applyTheme).toHaveBeenCalledTimes(1);
+      expect(startVtSpy).not.toHaveBeenCalled();
+      expect(document.documentElement.classList.contains('rj-theme-transition')).toBe(false);
+    } finally {
+      if (originalVisibilityDescriptor) {
+        Object.defineProperty(document, 'visibilityState', originalVisibilityDescriptor);
+      } else {
+        delete (document as unknown as Record<string, unknown>).visibilityState;
+      }
     }
   });
 });

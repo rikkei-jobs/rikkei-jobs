@@ -2,10 +2,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/auth';
+import { readFrontendSrcFile } from '../../../shared/styles/__tests__/cssRuleParser';
 import { resetMotionRegistry } from '../../../shared/utils/motion';
 import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
+import { portfolioApi } from '../../candidate/api/portfolioApi';
+import type { PortfolioProject } from '../../candidate/api/portfolioTypes';
 import { recruitmentApi } from '../api/recruitmentApi';
 import { ApplicationDetailPage } from '../pages/ApplicationDetailPage';
 import type {
@@ -100,6 +103,16 @@ describe('ApplicationDetailPage', () => {
     resetMotionRegistry();
     resetScrollLockForTests();
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockImplementation(
+      (_userId, signal) =>
+        new Promise<PortfolioProject[]>((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          resolve([]);
+        }),
+    );
   });
 
   afterEach(() => {
@@ -215,7 +228,7 @@ describe('ApplicationDetailPage', () => {
         await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' }),
       ).toBeInTheDocument();
       expect(screen.getByText('an@rikkeijobs.test')).toBeInTheDocument();
-      expect(screen.getByText('92%')).toBeInTheDocument();
+      expect(screen.getByText('92% · Phù hợp cao')).toBeInTheDocument();
       expect(screen.getByText(/Đủ điều kiện đề nghị nhận việc/i)).toBeInTheDocument();
       expect(container.textContent).not.toMatch(/\b(INTERVIEW|SCREENING|SUBMITTED|PASS)\b/);
 
@@ -583,14 +596,22 @@ describe('ApplicationDetailPage', () => {
       target: { value: 'Thử lại chuyển phỏng vấn' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận chuyển trạng thái/i }));
-    const reloadBtn = await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
+    const reloadBtn = await within(dialog).findByRole('button', {
+      name: 'Tải lại dữ liệu mới nhất',
+    });
     fireEvent.click(reloadBtn);
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i }),
+      ).not.toBeInTheDocument();
       const alerts = screen.getAllByRole('alert');
-      expect(alerts.some((el) => /không còn bước chuyển trạng thái nào khả dụng/i.test(el.textContent ?? ''))).toBe(true);
+      expect(
+        alerts.some((el) =>
+          /không còn bước chuyển trạng thái nào khả dụng/i.test(el.textContent ?? ''),
+        ),
+      ).toBe(true);
       expect(document.activeElement).toHaveAttribute('role', 'alert');
     });
   });
@@ -631,7 +652,9 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(await dialogScope.findByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
     const backBtn = await dialogScope.findByRole('button', { name: 'Về danh sách' });
-    expect(dialogScope.getByLabelText(/Ghi chú chuyển trạng thái/i)).toHaveValue('Giữ nguyên ghi chú');
+    expect(dialogScope.getByLabelText(/Ghi chú chuyển trạng thái/i)).toHaveValue(
+      'Giữ nguyên ghi chú',
+    );
 
     fireEvent.click(dialogScope.getByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
     await waitFor(() => {
@@ -705,7 +728,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.click(dialogScope.getByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
     await waitFor(() => {
       expect(getSpy).toHaveBeenCalledTimes(3);
-      expect(dialogScope.queryByRole('button', { name: 'Tải lại dữ liệu mới nhất' })).not.toBeInTheDocument();
+      expect(
+        dialogScope.queryByRole('button', { name: 'Tải lại dữ liệu mới nhất' }),
+      ).not.toBeInTheDocument();
     });
     expect(dialogScope.getByLabelText(/Tên vòng phỏng vấn/i)).toHaveValue('Vòng 1 System');
 
@@ -761,7 +786,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Tạo vòng phỏng vấn/i }));
     await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng hộp thoại thêm vòng phỏng vấn' }));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Đóng hộp thoại thêm vòng phỏng vấn' }),
+    );
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(getSpy).toHaveBeenCalledTimes(2);
@@ -777,13 +804,17 @@ describe('ApplicationDetailPage', () => {
       target: { value: 'lead@company.vn' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: /Tạo vòng phỏng vấn/i }));
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' }));
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' }),
+    );
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Thêm vòng phỏng vấn/i })).toBeDisabled();
       const alerts = screen.getAllByRole('alert');
-      expect(alerts.some((el) => /không còn cho phép thêm vòng phỏng vấn/i.test(el.textContent ?? ''))).toBe(true);
+      expect(
+        alerts.some((el) => /không còn cho phép thêm vòng phỏng vấn/i.test(el.textContent ?? '')),
+      ).toBe(true);
     });
   });
 
@@ -794,7 +825,9 @@ describe('ApplicationDetailPage', () => {
     });
     const freshDetail = makeDetail({
       status: 'INTERVIEW',
-      rounds: [{ ...sampleRound, result: 'PASS', score: 82.5, note: 'Phiên khác đã chấm', version: 1 }],
+      rounds: [
+        { ...sampleRound, result: 'PASS', score: 82.5, note: 'Phiên khác đã chấm', version: 1 },
+      ],
     });
     const savedRound: InterviewRoundResponse = {
       ...sampleRound,
@@ -928,7 +961,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.click(editBtn);
     dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu kết quả' }));
-    const reloadBtn = await within(dialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
+    const reloadBtn = await within(dialog).findByRole('button', {
+      name: 'Tải lại dữ liệu mới nhất',
+    });
     fireEvent.click(reloadBtn);
 
     expect(await within(dialog).findByRole('button', { name: 'Về danh sách' })).toBeInTheDocument();
@@ -975,11 +1010,16 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy bỏ' }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Không thể tải chi tiết hồ sơ ứng tuyển' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Không thể tải chi tiết hồ sơ ứng tuyển',
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Về danh sách' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' }),
+    ).toBeInTheDocument();
   });
 
   it('StatusTransitionModal close after 409 moves focus to main heading when async refetch resolves to REJECTED', async () => {
@@ -1037,7 +1077,9 @@ describe('ApplicationDetailPage', () => {
 
     resolveRefresh(rejectedDetail);
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Chuyển trạng thái đơn/i }),
+      ).not.toBeInTheDocument();
       const heading = screen.getByRole('heading', { level: 1, name: 'Nguyễn Văn An' });
       expect(document.activeElement).not.toBe(document.body);
       expect(heading).toHaveFocus();
@@ -1289,7 +1331,9 @@ describe('ApplicationDetailPage', () => {
 
     // Clicking retry reloads cleanly without popping the 2nd modal back open
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn An' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -1831,7 +1875,9 @@ describe('ApplicationDetailPage', () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ứng viên 10' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ứng viên 10' }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Chuyển trạng thái đơn/i }));
     const transDialog = await screen.findByRole('dialog');
@@ -1851,7 +1897,9 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Sang hồ sơ 11' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ứng viên 11' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ứng viên 11' }),
+    ).toBeInTheDocument();
     expect(signalRefresh10?.aborted).toBe(true);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -1923,9 +1971,7 @@ describe('ApplicationDetailPage', () => {
 
     fireEvent.click(transScope.getByRole('button', { name: /Xác nhận chuyển trạng thái/i }));
 
-    expect(
-      await transScope.findByText('Vui lòng chọn trạng thái tiếp theo.'),
-    ).toBeInTheDocument();
+    expect(await transScope.findByText('Vui lòng chọn trạng thái tiếp theo.')).toBeInTheDocument();
     expect(transSpy).not.toHaveBeenCalled();
   });
 
@@ -2249,7 +2295,9 @@ describe('ApplicationDetailPage', () => {
     fireEvent.change(within(transDialog).getByLabelText(/Ghi chú chuyển trạng thái/i), {
       target: { value: 'Kiểm tra nền' },
     });
-    fireEvent.click(within(transDialog).getByRole('button', { name: /Xác nhận chuyển trạng thái/i }));
+    fireEvent.click(
+      within(transDialog).getByRole('button', { name: /Xác nhận chuyển trạng thái/i }),
+    );
     await within(transDialog).findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
     fireEvent.click(within(transDialog).getByRole('button', { name: 'Hủy bỏ' }));
     await waitFor(() => {
@@ -2374,6 +2422,720 @@ describe('ApplicationDetailPage', () => {
         expect.any(AbortSignal),
       );
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('renders InterviewRoundsSection scheduledAt as two-line rec-date-cell and fallback Chưa lên lịch when null', async () => {
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(
+      makeDetail({
+        rounds: [
+          sampleRound,
+          {
+            ...sampleRound,
+            id: 92,
+            roundNo: 2,
+            name: 'Vòng 2 Văn hóa',
+            scheduledAt: null,
+            result: 'PENDING',
+            score: null,
+            note: null,
+          },
+        ],
+      }),
+    );
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Phỏng vấn kỹ thuật Java')).toBeInTheDocument();
+    const dateCells = container.querySelectorAll('.rec-dense-table .rec-date-cell');
+    expect(dateCells).toHaveLength(1);
+    expect(dateCells[0]?.textContent).toBe('16:00 26/11/2026');
+    expect(dateCells[0]?.firstElementChild).toHaveClass('rec-date-cell-time');
+    expect(dateCells[0]?.lastElementChild).toHaveClass('rec-date-cell-date');
+    expect(dateCells[0]?.querySelector('.rec-date-cell-time')).toHaveTextContent('16:00');
+    expect(dateCells[0]?.querySelector('.rec-date-cell-date')).toHaveTextContent('26/11/2026');
+    expect(screen.getByText('Chưa lên lịch')).toBeInTheDocument();
+
+    const roundsTable = container.querySelector('table.rec-rounds-table');
+    expect(roundsTable).toBeInTheDocument();
+    expect(roundsTable?.closest('.rec-process-grid')).toBeNull();
+    expect(container.querySelector('.rj-avatar')).toBeInTheDocument();
+  });
+
+  it('F10: renders TruncatedCellText tooltips on InterviewRoundsSection name, interviewerEmail, and note via hover and keyboard focus with Escape dismissal', async () => {
+    const longRoundName =
+      'Vòng phỏng vấn Chuyên sâu Kiến trúc Hệ thống Phân tán và Bảo mật Doanh nghiệp';
+    const longEmail =
+      'truong.nhom.kien.truc.he.thong.doanh.nghiep.rikkeisoft@enterprise-partner.vn';
+    const longNote =
+      'Ứng viên nắm vững mô hình phân tán, tối ưu truy vấn PostgreSQL và xử lý giao dịch phân tán trong môi trường tải cao.';
+
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(
+      makeDetail({
+        rounds: [
+          {
+            ...sampleRound,
+            id: 93,
+            name: longRoundName,
+            interviewerEmail: longEmail,
+            note: longNote,
+          },
+          {
+            ...sampleRound,
+            id: 94,
+            roundNo: 2,
+            name: 'Vòng 2 Văn hóa',
+            interviewerEmail: 'hr@rikkeisoft.vn',
+            note: null,
+          },
+        ],
+      }),
+    );
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const main = container.querySelector('main') as HTMLElement;
+    const roundNameCell = await within(main).findByText(longRoundName);
+    const emailCell = within(main).getByText(longEmail);
+    const noteCell = within(main).getByText(longNote);
+    const emptyNotePlaceholder = within(main).getByText('—');
+
+    expect(roundNameCell).toHaveAttribute('tabindex', '0');
+    expect(emailCell).toHaveAttribute('tabindex', '0');
+    expect(noteCell).toHaveAttribute('tabindex', '0');
+    expect(emptyNotePlaceholder).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Keyboard focus reveals tooltip outside <main> and Escape dismisses it
+    fireEvent.focus(roundNameCell);
+    const nameTooltip = await screen.findByRole('tooltip');
+    expect(nameTooltip).toHaveTextContent(longRoundName);
+    expect(main.contains(nameTooltip)).toBe(false);
+    expect(roundNameCell).toHaveAttribute('aria-describedby', nameTooltip.id);
+    fireEvent.keyDown(roundNameCell, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.blur(roundNameCell);
+
+    fireEvent.focus(emailCell);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longEmail);
+    fireEvent.keyDown(emailCell, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.blur(emailCell);
+
+    // Hover reveals note tooltip without focusing it, and window capture Escape dismisses it even if focus is elsewhere
+    fireEvent.mouseEnter(noteCell);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longNote);
+    const stopPropChild = document.createElement('button');
+    stopPropChild.type = 'button';
+    stopPropChild.addEventListener('keydown', (e) => e.stopPropagation());
+    document.body.appendChild(stopPropChild);
+    stopPropChild.focus();
+    fireEvent.keyDown(stopPropChild, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    stopPropChild.remove();
+    fireEvent.mouseLeave(noteCell);
+
+    // Re-hover still works cleanly and mouseLeave hides tooltip
+    fireEvent.mouseEnter(noteCell);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longNote);
+    fireEvent.mouseLeave(noteCell);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Defect #4: .rec-inspector-dl wraps rows and keeps normal emails from breaking mid-TLD while still wrapping unbroken 200-char values
+    const recruitmentCss = readFrontendSrcFile('features/recruitment/styles/recruitment.css');
+    expect(recruitmentCss).toMatch(
+      /\.rec-inspector-dl\s+\.rj-spec-row\s*\{[^}]*flex-wrap\s*:\s*wrap/,
+    );
+    expect(recruitmentCss).toMatch(
+      /\.rec-inspector-email\s*\{[^}]*overflow-wrap\s*:\s*break-word[^}]*word-break\s*:\s*normal/,
+    );
+  });
+
+  it('HR view renders read-only candidate public portfolio projects, IOC badge, gallery modal, and zero raw enums or edit actions', async () => {
+    const sampleProjects: PortfolioProject[] = [
+      {
+        id: 11,
+        source: 'IOC',
+        internshipId: 7,
+        name: 'Hệ thống Quản lý Đơn hàng IOC',
+        role: 'Backend Developer',
+        description: 'Xây dựng API Spring Boot và PostgreSQL.',
+        techStack: 'Java, Spring Boot',
+        repoUrl: 'https://github.com/demo/ioc-orders',
+        demoUrl: 'https://demo.rikkei.vn/orders',
+        startDate: '2026-09-01',
+        endDate: '2026-12-01',
+        visible: true,
+        sortOrder: 0,
+        verified: true,
+        editable: true,
+        deletable: false,
+        media: [
+          { id: 101, type: 'IMAGE', url: '/api/v1/files/101', caption: null, sortOrder: 0 },
+          { id: 102, type: 'IMAGE', url: '/api/v1/files/102', caption: null, sortOrder: 1 },
+        ],
+      },
+      {
+        id: 12,
+        source: 'PERSONAL',
+        internshipId: null,
+        name: 'Ứng dụng Theo dõi Chi tiêu',
+        role: 'Fullstack Developer',
+        description: 'Ứng dụng cá nhân với React.',
+        techStack: 'React, TypeScript',
+        repoUrl: null,
+        demoUrl: null,
+        startDate: '2026-05-01',
+        endDate: '2026-07-01',
+        visible: true,
+        sortOrder: 1,
+        verified: false,
+        editable: true,
+        deletable: true,
+        media: [],
+      },
+    ];
+
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(makeDetail());
+    const portfolioSpy = vi
+      .spyOn(portfolioApi, 'getCandidatePortfolio')
+      .mockResolvedValueOnce(sampleProjects);
+
+    const originalFetch = globalThis.fetch;
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:portfolio-img');
+    URL.revokeObjectURL = vi.fn();
+    globalThis.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), {
+          status: 200,
+          headers: { 'Content-Type': 'image/png' },
+        }),
+      ),
+    );
+
+    try {
+      const { container } = render(
+        <AuthProvider initialToken="jwt" initialUser={hrUser}>
+          <MemoryRouter>
+            <ApplicationDetailPage applicationId={10} userRole="HR" />
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const main = container.querySelector('main') as HTMLElement;
+      expect(await within(main).findByText('Hệ thống Quản lý Đơn hàng IOC')).toBeInTheDocument();
+      expect(portfolioSpy).toHaveBeenCalledWith(7, expect.any(AbortSignal));
+      expect(within(main).getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(
+        within(main).getByRole('heading', { level: 2, name: 'Portfolio công khai của ứng viên' }),
+      ).toBeInTheDocument();
+      expect(within(main).getByText('Công khai · 2 dự án')).toBeInTheDocument();
+      expect(within(main).getByText('Thực tập IOC – đã xác thực')).toBeInTheDocument();
+      expect(within(main).getByText('Ứng dụng Theo dõi Chi tiêu')).toBeInTheDocument();
+      expect(within(main).getByText('01/09/2026 – 01/12/2026')).toBeInTheDocument();
+      expect(within(main).getByText('01/05/2026 – 01/07/2026')).toBeInTheDocument();
+      expect(within(main).getByRole('link', { name: 'Xem demo' })).toHaveAttribute(
+        'href',
+        'https://demo.rikkei.vn/orders',
+      );
+      expect(within(main).getByRole('link', { name: 'Mã nguồn' })).toHaveAttribute(
+        'href',
+        'https://github.com/demo/ioc-orders',
+      );
+
+      // F8e: project with cover keeps 16:10 .hs-cover; project with 0 images uses compact .hs-portfolio-card--no-cover + "Chưa có ảnh"
+      const portfolioCards = within(main)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.closest('li.hs-portfolio-card') as HTMLElement);
+      expect(portfolioCards).toHaveLength(2);
+      expect(portfolioCards[0]).not.toHaveClass('hs-portfolio-card--no-cover');
+      expect(portfolioCards[0].querySelector('.hs-cover')).not.toBeNull();
+      expect(within(portfolioCards[0]).queryByText('Chưa có ảnh')).not.toBeInTheDocument();
+
+      expect(portfolioCards[1]).toHaveClass('hs-portfolio-card--no-cover');
+      expect(portfolioCards[1].querySelector('.hs-cover')).toBeNull();
+      expect(portfolioCards[1].querySelector('.hs-order-chip')).toBeNull();
+      expect(within(portfolioCards[1]).getByText('#2')).toBeInTheDocument();
+      expect(within(portfolioCards[1]).getByText('Chưa có ảnh')).toBeInTheDocument();
+
+      // Read-only: no edit, delete, upload, or reorder controls rendered for HR
+      expect(within(main).queryByRole('button', { name: /^Sửa$/ })).not.toBeInTheDocument();
+      expect(within(main).queryByRole('button', { name: /^Xoá$/ })).not.toBeInTheDocument();
+      expect(within(main).queryByRole('button', { name: /Thêm dự án/i })).not.toBeInTheDocument();
+      expect(within(main).queryByRole('button', { name: /^Lên$/ })).not.toBeInTheDocument();
+      expect(within(main).queryByRole('button', { name: /^Xuống$/ })).not.toBeInTheDocument();
+
+      // Zero raw enum leaks
+      expect(container.textContent).not.toMatch(
+        /\b(INTERVIEW|SCREENING|SUBMITTED|PASS|PERSONAL|IMAGE)\b/,
+      );
+
+      // Wait for AuthenticatedImage fetches inside card to settle before opening gallery modal
+      await waitFor(() => {
+        expect(
+          within(main).getByAltText('Ảnh bìa dự án Hệ thống Quản lý Đơn hàng IOC'),
+        ).toBeInTheDocument();
+      });
+
+      const viewImagesBtn = within(main).getByRole('button', { name: 'Xem 2 ảnh' });
+
+      // 1) Open gallery modal and dismiss via Escape -> focus restores synchronously to "Xem 2 ảnh"
+      viewImagesBtn.focus();
+      fireEvent.click(viewImagesBtn);
+      let galleryDialog = await screen.findByRole('dialog', {
+        name: 'Ảnh dự án: Hệ thống Quản lý Đơn hàng IOC',
+      });
+      expect(galleryDialog).toHaveAttribute('tabindex', '-1');
+      expect(galleryDialog.contains(document.activeElement)).toBe(true);
+      expect(
+        await within(galleryDialog).findByAltText('Ảnh 2 của Hệ thống Quản lý Đơn hàng IOC'),
+      ).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(viewImagesBtn).toHaveFocus();
+
+      // 2) Re-open gallery modal and dismiss via close X button -> focus restores to "Xem 2 ảnh"
+      fireEvent.click(viewImagesBtn);
+      galleryDialog = await screen.findByRole('dialog', {
+        name: 'Ảnh dự án: Hệ thống Quản lý Đơn hàng IOC',
+      });
+      expect(
+        await within(galleryDialog).findByAltText('Ảnh 2 của Hệ thống Quản lý Đơn hàng IOC'),
+      ).toBeInTheDocument();
+      fireEvent.click(
+        within(galleryDialog).getByRole('button', { name: 'Đóng hộp thoại xem ảnh dự án' }),
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(viewImagesBtn).toHaveFocus();
+
+      // 3) Re-open gallery modal and dismiss via backdrop click -> focus restores to "Xem 2 ảnh"
+      fireEvent.click(viewImagesBtn);
+      galleryDialog = await screen.findByRole('dialog', {
+        name: 'Ảnh dự án: Hệ thống Quản lý Đơn hàng IOC',
+      });
+      expect(
+        await within(galleryDialog).findByAltText('Ảnh 2 của Hệ thống Quản lý Đơn hàng IOC'),
+      ).toBeInTheDocument();
+      const backdrop = galleryDialog.parentElement as HTMLElement;
+      fireEvent.click(backdrop);
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(viewImagesBtn).toHaveFocus();
+    } finally {
+      globalThis.fetch = originalFetch;
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
+  });
+
+  it('HR view renders calm private state on 404 from getCandidatePortfolio', async () => {
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(makeDetail());
+    vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockRejectedValueOnce(
+      new ApiError(404, 'Profile is private', 'NOT_FOUND'),
+    );
+
+    render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Ứng viên chưa công khai hồ sơ')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Ứng viên đang đặt hồ sơ ở chế độ riêng tư nên các dự án portfolio không hiển thị.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('HR view renders empty state when public portfolio returns [] and recovers from non-404 error on retry', async () => {
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(makeDetail());
+    const portfolioSpy = vi
+      .spyOn(portfolioApi, 'getCandidatePortfolio')
+      .mockRejectedValueOnce(new ApiError(500, 'Server error', 'INTERNAL_ERROR'))
+      .mockResolvedValueOnce([]);
+
+    render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const retryBtn = await screen.findByRole('button', { name: /Thử lại/i });
+    expect(
+      screen.getByText('Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(retryBtn);
+    expect(await screen.findByText('Ứng viên chưa có dự án công khai')).toBeInTheDocument();
+    expect(portfolioSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('STAFF view never calls getCandidatePortfolio and hides the HR portfolio section', async () => {
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(makeDetail());
+    const portfolioSpy = vi.spyOn(portfolioApi, 'getCandidatePortfolio');
+
+    render(
+      <AuthProvider initialToken="jwt" initialUser={staffUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="STAFF" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Chế độ theo dõi chỉ đọc')).toBeInTheDocument();
+    expect(portfolioSpy).not.toHaveBeenCalled();
+    expect(screen.queryByText('Portfolio công khai của ứng viên')).not.toBeInTheDocument();
+  });
+
+  it('HR view aborts in-flight getCandidatePortfolio on rapid candidate transition and unmount without stale updates or act() warnings', async () => {
+    let signal7: AbortSignal | undefined;
+    let reject7!: (err: unknown) => void;
+    let signal8: AbortSignal | undefined;
+    let resolve8!: (projects: PortfolioProject[]) => void;
+
+    const project8: PortfolioProject = {
+      id: 21,
+      source: 'PERSONAL',
+      internshipId: null,
+      name: 'Dự án Ứng viên 8',
+      role: 'Frontend',
+      description: 'React App',
+      techStack: 'React',
+      repoUrl: null,
+      demoUrl: null,
+      startDate: null,
+      endDate: null,
+      visible: true,
+      sortOrder: 0,
+      verified: false,
+      editable: true,
+      deletable: true,
+      media: [],
+    };
+
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail')
+      .mockResolvedValueOnce(
+        makeDetail({ id: 10, candidateUserId: 7, candidateName: 'Ứng viên 7' }),
+      )
+      .mockResolvedValueOnce(
+        makeDetail({ id: 11, candidateUserId: 8, candidateName: 'Ứng viên 8' }),
+      );
+
+    vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockImplementation((userId, signal) => {
+      if (userId === 7) {
+        signal7 = signal;
+        return new Promise<PortfolioProject[]>((_resolve, reject) => {
+          reject7 = reject;
+        });
+      }
+      signal8 = signal;
+      return new Promise<PortfolioProject[]>((resolve) => {
+        resolve8 = resolve;
+      });
+    });
+
+    const { rerender, unmount } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ứng viên 7' }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(signal7).toBeDefined());
+    expect(signal7?.aborted).toBe(false);
+
+    // Rapidly transition to candidate 8 while candidate 7's portfolio request is still pending
+    rerender(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={11} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ứng viên 8' }),
+    ).toBeInTheDocument();
+    expect(signal7?.aborted).toBe(true);
+    await waitFor(() => expect(signal8).toBeDefined());
+
+    // Stale candidate 7 non-AbortError rejection must be ignored
+    await act(async () => {
+      reject7(new ApiError(500, 'Stale error', 'INTERNAL_ERROR'));
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      resolve8([project8]);
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText('Dự án Ứng viên 8')).toBeInTheDocument();
+    expect(signal8?.aborted).toBe(false);
+
+    // Unmount aborts active signal cleanly
+    rerender(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={11} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    unmount();
+    expect(signal8?.aborted).toBe(true);
+  });
+
+  it('HR view formats ongoing project endDate as "Hiện tại" alongside dd/MM/yyyy startDate', async () => {
+    const ongoingProject: PortfolioProject = {
+      id: 31,
+      source: 'PERSONAL',
+      internshipId: null,
+      name: 'Dự án đang thực hiện',
+      role: 'Developer',
+      description: 'Đang phát triển.',
+      techStack: 'TypeScript',
+      repoUrl: null,
+      demoUrl: null,
+      startDate: '2026-01-15',
+      endDate: null,
+      visible: true,
+      sortOrder: 0,
+      verified: false,
+      editable: true,
+      deletable: true,
+      media: [],
+    };
+
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(makeDetail());
+    vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockResolvedValueOnce([ongoingProject]);
+
+    render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Dự án đang thực hiện')).toBeInTheDocument();
+    expect(screen.getByText('15/01/2026 – Hiện tại')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có ảnh')).toBeInTheDocument();
+  });
+
+  it('F1: HR action dialogs (StatusTransition, AddInterviewRound, UpdateRound) restore focus on Escape, X, backdrop, Hủy bỏ, and Save without landing on BODY', async () => {
+    const initialDetail = makeDetail({
+      status: 'INTERVIEW',
+      allowedTransitions: ['OFFER', 'REJECTED'],
+      rounds: [sampleRound],
+    });
+    const createdRound: InterviewRoundResponse = {
+      ...sampleRound,
+      id: 102,
+      roundNo: 2,
+      name: 'Vòng hệ thống',
+      interviewerEmail: 'arch@company.vn',
+      result: 'PENDING',
+      score: null,
+      note: null,
+      version: 0,
+    };
+    const updatedRound: InterviewRoundResponse = {
+      ...sampleRound,
+      result: 'PASS',
+      score: 90,
+      version: 1,
+    };
+    const transitionedDetail = makeDetail({
+      status: 'OFFER',
+      allowedTransitions: ['HIRED', 'REJECTED'],
+      rounds: [updatedRound],
+    });
+
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail')
+      .mockResolvedValueOnce(initialDetail)
+      .mockResolvedValueOnce({ ...initialDetail, rounds: [sampleRound, createdRound] })
+      .mockResolvedValueOnce({ ...initialDetail, rounds: [updatedRound, createdRound] });
+    vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockResolvedValue([]);
+    vi.spyOn(recruitmentApi, 'addInterviewRound').mockResolvedValueOnce(createdRound);
+    vi.spyOn(recruitmentApi, 'updateInterviewRound').mockResolvedValueOnce(updatedRound);
+    vi.spyOn(recruitmentApi, 'transitionApplicationStatus').mockResolvedValueOnce(
+      transitionedDetail,
+    );
+
+    render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    // 1. StatusTransitionModal: Escape, X, backdrop, Hủy bỏ
+    const transitionBtn = await screen.findByRole('button', { name: /Chuyển trạng thái đơn/i });
+    transitionBtn.focus();
+    fireEvent.click(transitionBtn);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(transitionBtn).toHaveFocus();
+
+    fireEvent.click(transitionBtn);
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Đóng hộp thoại chuyển trạng thái' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(transitionBtn).toHaveFocus();
+
+    fireEvent.click(transitionBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(dialog.parentElement as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(transitionBtn).toHaveFocus();
+
+    fireEvent.click(transitionBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy bỏ' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(transitionBtn).toHaveFocus();
+
+    // 2. AddInterviewRoundModal: Escape, X, backdrop, Hủy bỏ, Save
+    const addBtn = screen.getByRole('button', { name: /Thêm vòng phỏng vấn/i });
+    addBtn.focus();
+    fireEvent.click(addBtn);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(addBtn).toHaveFocus();
+
+    fireEvent.click(addBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Đóng hộp thoại thêm vòng phỏng vấn' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(addBtn).toHaveFocus();
+
+    fireEvent.click(addBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(dialog.parentElement as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(addBtn).toHaveFocus();
+
+    fireEvent.click(addBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy bỏ' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(addBtn).toHaveFocus();
+
+    fireEvent.click(addBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Tên vòng phỏng vấn/i), {
+      target: { value: 'Vòng hệ thống' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Email người phỏng vấn/i), {
+      target: { value: 'arch@company.vn' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Tạo vòng phỏng vấn/i }));
+    const addSuccessText = await screen.findByText('Đã thêm vòng phỏng vấn thành công.');
+    const addSuccessStatus = addSuccessText.closest('[role="status"]') as HTMLElement;
+    expect(addSuccessStatus).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+      expect(addSuccessStatus).toHaveFocus();
+    });
+
+    // 3. UpdateRoundModal: Escape, X, backdrop, Hủy bỏ, Save
+    const updateBtns = screen.getAllByRole('button', { name: /Cập nhật kết quả/i });
+    const firstUpdateBtn = updateBtns[0];
+    firstUpdateBtn.focus();
+    fireEvent.click(firstUpdateBtn);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(firstUpdateBtn).toHaveFocus();
+
+    fireEvent.click(firstUpdateBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Đóng hộp thoại cập nhật kết quả vòng phỏng vấn',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(firstUpdateBtn).toHaveFocus();
+
+    fireEvent.click(firstUpdateBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(dialog.parentElement as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(firstUpdateBtn).toHaveFocus();
+
+    fireEvent.click(firstUpdateBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy bỏ' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(firstUpdateBtn).toHaveFocus();
+
+    fireEvent.click(firstUpdateBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu kết quả' }));
+    const updateSuccessText = await screen.findByText(
+      'Đã cập nhật kết quả vòng phỏng vấn thành công.',
+    );
+    const updateSuccessStatus = updateSuccessText.closest('[role="status"]') as HTMLElement;
+    expect(updateSuccessStatus).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+      expect(updateSuccessStatus).toHaveFocus();
+    });
+
+    // 4. StatusTransitionModal Save -> focus moves to success banner (not BODY)
+    transitionBtn.focus();
+    fireEvent.click(transitionBtn);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(dialog.querySelector('input[value="OFFER"]')!);
+    fireEvent.change(within(dialog).getByLabelText(/Ghi chú chuyển trạng thái/i), {
+      target: { value: 'Đạt vòng phỏng vấn' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận chuyển trạng thái/i }));
+    const transitionSuccessText = await screen.findByText(
+      'Đã cập nhật trạng thái hồ sơ thành công.',
+    );
+    const transitionSuccessStatus = transitionSuccessText.closest('[role="status"]') as HTMLElement;
+    expect(transitionSuccessStatus).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+      expect(transitionSuccessStatus).toHaveFocus();
     });
   });
 });

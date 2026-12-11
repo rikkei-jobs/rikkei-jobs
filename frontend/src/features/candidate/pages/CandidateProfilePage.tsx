@@ -1,4 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { ErrorState } from '../../../shared/components/ErrorState';
+import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
+import { formatDisplayDate } from '../../../shared/utils/dateFormat';
 import { fetchMySkills, type SkillProfileItem } from '../api/skillProfile';
 import {
   createCertificate,
@@ -30,7 +36,6 @@ import { EducationSection } from '../components/profile/EducationSection';
 import { ProfileInfoSection } from '../components/profile/ProfileInfoSection';
 import { ProfileVisibilitySection } from '../components/profile/ProfileVisibilitySection';
 import { SelfSkillsSection } from '../components/profile/SelfSkillsSection';
-import '../profile.css';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -43,8 +48,9 @@ type LoadState =
       readonly skills: readonly SkillProfileItem[];
     };
 
-/** HS-02 "Hồ sơ của tôi" screen: info, education, self-assessed skills and certificates. */
+/** HS-02 "Hồ sơ của tôi" screen: identity summary, sticky LMS rail, and 4 profile sections. */
 export const CandidateProfilePage: React.FC = () => {
+  const inRouter = useInRouterContext();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [infoError, setInfoError] = useState<string | null>(null);
@@ -91,14 +97,19 @@ export const CandidateProfilePage: React.FC = () => {
   }, []);
 
   const runAction = useCallback(
-    async (action: () => Promise<unknown>, setError: (message: string | null) => void) => {
+    async (
+      action: () => Promise<unknown>,
+      setError: (message: string | null) => void,
+    ): Promise<boolean> => {
       setBusy(true);
       setError(null);
       try {
         await action();
         await refreshLists();
+        return true;
       } catch (err: unknown) {
         setError(mapProfileError(err) || 'Thao tác không thành công. Vui lòng thử lại.');
+        return false;
       } finally {
         setBusy(false);
       }
@@ -108,106 +119,223 @@ export const CandidateProfilePage: React.FC = () => {
 
   if (state.kind === 'loading') {
     return (
-      <section className="hs02-page" aria-busy="true">
-        <p className="hs02-empty">Đang tải hồ sơ...</p>
+      <section className="rj-page rj-stack-lg" aria-busy="true">
+        <ListSkeleton variant="card" count={3} label="Đang tải hồ sơ..." />
       </section>
     );
   }
 
   if (state.kind === 'error') {
     return (
-      <section className="hs02-page">
-        <p className="hs02-alert" role="alert">
-          {state.message}
-        </p>
-        <button
-          type="button"
-          className="rj-btn rj-btn-secondary"
-          onClick={() => {
+      <section className="rj-page rj-stack-lg">
+        <ErrorState
+          headingLevel={1}
+          message={state.message}
+          onRetry={() => {
             setState({ kind: 'loading' });
             void load();
           }}
-        >
-          Thử lại
-        </button>
+        />
       </section>
     );
   }
 
   const { profile, educations, certificates, skills } = state;
 
-  const handleSaveInfo = (payload: UpdateProfilePayload) =>
-    void runAction(() => updateMyProfile(payload), setInfoError);
+  const hasPersonalInfo = Boolean(
+    profile.fullName?.trim() && profile.email?.trim() && profile.phone?.trim() && profile.dob,
+  );
+  const hasEducation = educations.length > 0;
+  const hasSkills = skills.some((s) => s.selfScore !== null || s.verifiedScore !== null);
+  const hasCertificates = certificates.length > 0;
+  const completedCount = [hasPersonalInfo, hasEducation, hasSkills, hasCertificates].filter(
+    Boolean,
+  ).length;
+  const completenessPercent = Math.round((completedCount / 4) * 100);
+  const hasLmsData = Boolean(
+    profile.program?.trim() || profile.classCode?.trim() || profile.courseName?.trim(),
+  );
 
-  const handleCreateEducation = (payload: EducationPayload) =>
-    void runAction(() => createEducation(payload), setEducationError);
+  // Fallback to a plain anchor when rendered outside Router in isolated unit tests.
+  const portfolioAction = inRouter ? (
+    <Link to="/candidate/portfolio" className="rj-btn rj-btn-secondary">
+      Mở Portfolio
+    </Link>
+  ) : (
+    <a href="/candidate/portfolio" className="rj-btn rj-btn-secondary">
+      Mở Portfolio
+    </a>
+  );
 
-  const handleUpdateEducation = (id: number, payload: EducationPayload) =>
-    void runAction(() => updateEducation(id, payload), setEducationError);
+  const handleSaveInfo = (payload: UpdateProfilePayload): Promise<boolean> =>
+    runAction(() => updateMyProfile(payload), setInfoError);
 
-  const handleDeleteEducation = (id: number) =>
-    void runAction(() => deleteEducation(id), setEducationError);
+  const handleCreateEducation = (payload: EducationPayload): Promise<boolean> =>
+    runAction(() => createEducation(payload), setEducationError);
 
-  const handleCertificateCreate = (payload: CertificatePayload) =>
-    void runAction(() => createCertificate(payload), setCertificateError);
+  const handleUpdateEducation = (id: number, payload: EducationPayload): Promise<boolean> =>
+    runAction(() => updateEducation(id, payload), setEducationError);
 
-  const handleCertificateUpdate = (id: number, payload: CertificatePayload) =>
-    void runAction(() => updateCertificate(id, payload), setCertificateError);
+  const handleDeleteEducation = (id: number): Promise<boolean> =>
+    runAction(() => deleteEducation(id), setEducationError);
 
-  const handleCertificateDelete = (id: number) =>
-    void runAction(() => deleteCertificate(id), setCertificateError);
+  const handleCertificateCreate = (payload: CertificatePayload): Promise<boolean> =>
+    runAction(() => createCertificate(payload), setCertificateError);
 
-  const handleSelfSkills = (payload: readonly SelfSkillPayload[]) =>
-    void runAction(() => updateSelfSkills(payload), setSkillError);
+  const handleCertificateUpdate = (id: number, payload: CertificatePayload): Promise<boolean> =>
+    runAction(() => updateCertificate(id, payload), setCertificateError);
+
+  const handleCertificateDelete = (id: number): Promise<boolean> =>
+    runAction(() => deleteCertificate(id), setCertificateError);
+
+  const handleSelfSkills = (payload: readonly SelfSkillPayload[]): Promise<boolean> =>
+    runAction(() => updateSelfSkills(payload), setSkillError);
 
   const handleUpload = async (file: File): Promise<UploadedFile> => uploadCandidateFile(file);
 
   return (
-    <section className="hs02-page" aria-labelledby="hs02-heading">
-      <header className="hs02-page-head">
-        <h1 id="hs02-heading" className="hs02-heading">
-          Hồ sơ của tôi
-        </h1>
-        <p className="hs02-subtitle">
-          Quản lý thông tin cá nhân, học vấn, kỹ năng tự đánh giá và chứng chỉ của bạn.
-        </p>
-      </header>
+    <section className="rj-page rj-stack-lg" aria-label="Hồ sơ của tôi">
+      <PageHeader
+        headingLevel={1}
+        title="Hồ sơ của tôi"
+        subtitle="Quản lý thông tin cá nhân, học vấn, kỹ năng tự đánh giá và chứng chỉ của bạn."
+        actions={portfolioAction}
+      />
 
       <ProfileVisibilitySection />
 
-      <ProfileInfoSection
-        key={profile.updatedAt ?? 'profile'}
-        profile={profile}
-        saving={busy}
-        error={infoError}
-        onSave={handleSaveInfo}
-      />
+      <section
+        className="rj-surface-card rj-card-accent-top rj-row-between"
+        aria-label="Tóm tắt hồ sơ và mức độ hoàn thiện"
+      >
+        <div className="rj-stack-xs rj-flex-1 rj-min-w-0">
+          <div className="rj-row">
+            <strong className="rj-section-title-heading">
+              {profile.fullName?.trim() || 'Ứng viên'}
+            </strong>
+            <span
+              className={`rj-badge ${profile.publicProfile ? 'rj-badge-success' : 'rj-badge-neutral'}`}
+            >
+              {profile.publicProfile ? 'Công khai' : 'Riêng tư'}
+            </span>
+            <span className={`rj-badge ${hasLmsData ? 'rj-badge-info' : 'rj-badge-neutral'}`}>
+              {hasLmsData ? 'Đã đồng bộ LMS' : 'Chưa có dữ liệu LMS'}
+            </span>
+          </div>
+          {profile.headline ? (
+            <p className="rj-section-title-subtitle">{profile.headline}</p>
+          ) : null}
+          <p className="rj-form-hint rj-tabular-nums">
+            Hoàn thiện hồ sơ: <strong>{completedCount}/4 mục</strong> ({completenessPercent}%)
+          </p>
+          <div
+            className="rj-progress-track"
+            role="progressbar"
+            aria-label="Mức độ hoàn thiện hồ sơ"
+            aria-valuemin={0}
+            aria-valuemax={4}
+            aria-valuenow={completedCount}
+          >
+            <div
+              className="rj-progress-fill"
+              style={{ transform: `scaleX(${completenessPercent / 100})` }}
+            />
+          </div>
+        </div>
+      </section>
 
-      <EducationSection
-        items={educations}
-        busy={busy}
-        error={educationError}
-        onCreate={handleCreateEducation}
-        onUpdate={handleUpdateEducation}
-        onDelete={handleDeleteEducation}
-      />
+      <div className="hs-profile-split">
+        <aside className="rj-sticky-pane rj-stack-md" aria-label="Thông tin cố định và tóm tắt">
+          <section
+            className="rj-surface-card rj-surface-card--inset hs-lms-box hs-spec-stack rj-stack-sm"
+            aria-label="Thông tin LMS"
+          >
+            <p className="rj-row rj-form-hint">
+              <Icon name="lock" size={16} aria-hidden />
+              <span>Lấy từ LMS</span>
+            </p>
+            <dl className="rj-spec-dl">
+              <div className="rj-spec-row">
+                <dt>Hệ</dt>
+                <dd>{profile.program ?? 'Chưa có'}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Lớp</dt>
+                <dd>{profile.classCode ?? 'Chưa có'}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Khoá</dt>
+                <dd>{profile.courseName ?? 'Chưa có'}</dd>
+              </div>
+            </dl>
+          </section>
 
-      <SelfSkillsSection
-        items={skills}
-        busy={busy}
-        error={skillError}
-        onSave={handleSelfSkills}
-      />
+          <section
+            className="rj-surface-card hs-spec-stack rj-stack-sm"
+            aria-label="Tóm tắt liên hệ"
+          >
+            <h2 className="rj-section-title-heading">Tóm tắt liên hệ</h2>
+            <dl className="rj-spec-dl">
+              <div className="rj-spec-row">
+                <dt>Email</dt>
+                <dd>{profile.email?.trim() || 'Chưa cập nhật'}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Số điện thoại</dt>
+                <dd className="rj-tabular-nums">{profile.phone?.trim() || 'Chưa cập nhật'}</dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Ngày sinh</dt>
+                <dd className="rj-tabular-nums">
+                  {profile.dob ? formatDisplayDate(profile.dob) : 'Chưa cập nhật'}
+                </dd>
+              </div>
+              <div className="rj-spec-row">
+                <dt>Hiển thị với HR</dt>
+                <dd>{profile.publicProfile ? 'Đang công khai' : 'Đang riêng tư'}</dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
 
-      <CertificateSection
-        items={certificates}
-        busy={busy}
-        error={certificateError}
-        onCreate={handleCertificateCreate}
-        onUpdate={handleCertificateUpdate}
-        onDelete={handleCertificateDelete}
-        onUpload={handleUpload}
-      />
+        <div className="rj-stack-md rj-min-w-0">
+          <ProfileInfoSection
+            key={profile.updatedAt ?? 'profile'}
+            profile={profile}
+            saving={busy}
+            error={infoError}
+            onSave={handleSaveInfo}
+          />
+
+          <EducationSection
+            items={educations}
+            busy={busy}
+            error={educationError}
+            onCreate={handleCreateEducation}
+            onUpdate={handleUpdateEducation}
+            onDelete={handleDeleteEducation}
+            onClearError={() => setEducationError(null)}
+          />
+
+          <SelfSkillsSection
+            items={skills}
+            busy={busy}
+            error={skillError}
+            onSave={handleSelfSkills}
+          />
+
+          <CertificateSection
+            items={certificates}
+            busy={busy}
+            error={certificateError}
+            onCreate={handleCertificateCreate}
+            onUpdate={handleCertificateUpdate}
+            onDelete={handleCertificateDelete}
+            onUpload={handleUpload}
+            onClearError={() => setCertificateError(null)}
+          />
+        </div>
+      </div>
     </section>
   );
 };

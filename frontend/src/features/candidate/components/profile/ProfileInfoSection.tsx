@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
-import { Icon } from '../../../../shared/components/Icon';
+import React, { useRef, useState } from 'react';
+import { SectionTitle } from '../../../../shared/components/SectionTitle';
+import { Select } from '../../../../shared/components/Select';
+import {
+  getEffectiveMaxPastDateIso,
+  isValidIsoCalendarDate,
+} from '../../../../shared/utils/dateFormat';
 import { EMAIL_PATTERN, VN_PHONE_PATTERN } from '../../api/profileApi';
 import type { CandidateProfile, UpdateProfilePayload } from '../../api/profileTypes';
 
@@ -7,7 +12,7 @@ export interface ProfileInfoSectionProps {
   readonly profile: CandidateProfile;
   readonly saving: boolean;
   readonly error: string | null;
-  readonly onSave: (payload: UpdateProfilePayload) => void;
+  readonly onSave: (payload: UpdateProfilePayload) => Promise<boolean> | void;
 }
 
 interface FormState {
@@ -32,7 +37,7 @@ const toFormState = (profile: CandidateProfile): FormState => ({
   summary: profile.summary ?? '',
 });
 
-/** HS-02 "Thông tin" block; LMS-owned fields render as locked read-only rows. */
+/** HS-02 "Thông tin" block; LMS-owned fields stay locked in the left rail. */
 export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
   profile,
   saving,
@@ -42,11 +47,16 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
   const [form, setForm] = useState<FormState>(() => toFormState(profile));
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
 
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const dobRef = useRef<HTMLInputElement>(null);
+
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
-  const validate = (): boolean => {
+  const validateAndFocus = (): boolean => {
     const next: Partial<Record<keyof FormState, string>> = {};
     if (!form.fullName.trim()) {
       next.fullName = 'Họ và tên không được để trống';
@@ -58,21 +68,32 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
       next.phone = 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0';
     }
     if (form.dob) {
-      const dob = new Date(form.dob);
-      if (Number.isNaN(dob.getTime()) || dob.getTime() > Date.now()) {
+      // Match backend @Past LocalDate (evaluated in UTC) by rejecting dates >= min(localToday, utcToday).
+      if (!isValidIsoCalendarDate(form.dob) || form.dob >= getEffectiveMaxPastDateIso()) {
         next.dob = 'Ngày sinh phải là ngày trong quá khứ';
       }
     }
     setErrors(next);
+
+    if (next.fullName) {
+      fullNameRef.current?.focus();
+    } else if (next.email) {
+      emailRef.current?.focus();
+    } else if (next.phone) {
+      phoneRef.current?.focus();
+    } else if (next.dob) {
+      dobRef.current?.focus();
+    }
+
     return Object.keys(next).length === 0;
   };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!validate()) {
+    if (!validateAndFocus()) {
       return;
     }
-    onSave({
+    void onSave({
       fullName: form.fullName.trim(),
       dob: form.dob || null,
       gender: form.gender || null,
@@ -86,106 +107,112 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
   };
 
   return (
-    <section className="hs02-card" aria-labelledby="hs02-info-heading">
-      <header className="hs02-card-head">
-        <h2 id="hs02-info-heading" className="hs02-card-title">
-          Thông tin
-        </h2>
-      </header>
+    <section className="rj-surface-card rj-stack-md" aria-labelledby="hs02-info-heading">
+      <SectionTitle id="hs02-info-heading" title="Thông tin" headingLevel={2} />
 
-      <div className="hs02-lms-block">
-        <p className="hs02-lms-label">
-          <Icon name="lock" size={16} aria-hidden />
-          Lấy từ LMS
-        </p>
-        <dl className="hs02-lms-list">
-          <div>
-            <dt>Hệ</dt>
-            <dd>{profile.program ?? 'Chưa có'}</dd>
-          </div>
-          <div>
-            <dt>Lớp</dt>
-            <dd>{profile.classCode ?? 'Chưa có'}</dd>
-          </div>
-          <div>
-            <dt>Khoá</dt>
-            <dd>{profile.courseName ?? 'Chưa có'}</dd>
-          </div>
-        </dl>
-      </div>
-
-      <form className="hs02-form" onSubmit={handleSubmit} noValidate>
-        <div className="hs02-field">
-          <label htmlFor="hs02-fullname">Họ và tên</label>
+      <form className="hs-form-grid" onSubmit={handleSubmit} noValidate>
+        <div className="rj-form-group">
+          <label htmlFor="hs02-fullname" className="rj-label">
+            Họ và tên
+          </label>
           <input
+            ref={fullNameRef}
             id="hs02-fullname"
             className="rj-input"
             value={form.fullName}
             onChange={(event) => update('fullName', event.target.value)}
             aria-invalid={errors.fullName ? 'true' : undefined}
+            aria-describedby={errors.fullName ? 'hs02-fullname-error' : undefined}
             autoComplete="name"
           />
-          {errors.fullName ? <p className="hs02-field-error">{errors.fullName}</p> : null}
+          {errors.fullName ? (
+            <p id="hs02-fullname-error" className="rj-field-error">
+              {errors.fullName}
+            </p>
+          ) : null}
         </div>
 
-        <div className="hs02-field">
-          <label htmlFor="hs02-email">Email</label>
+        <div className="rj-form-group">
+          <label htmlFor="hs02-email" className="rj-label">
+            Email
+          </label>
           <input
+            ref={emailRef}
             id="hs02-email"
             className="rj-input"
             type="email"
             value={form.email}
             onChange={(event) => update('email', event.target.value)}
             aria-invalid={errors.email ? 'true' : undefined}
+            aria-describedby={errors.email ? 'hs02-email-error' : undefined}
             autoComplete="email"
           />
-          {errors.email ? <p className="hs02-field-error">{errors.email}</p> : null}
+          {errors.email ? (
+            <p id="hs02-email-error" className="rj-field-error">
+              {errors.email}
+            </p>
+          ) : null}
         </div>
 
-        <div className="hs02-field">
-          <label htmlFor="hs02-phone">Số điện thoại</label>
+        <div className="rj-form-group">
+          <label htmlFor="hs02-phone" className="rj-label">
+            Số điện thoại
+          </label>
           <input
+            ref={phoneRef}
             id="hs02-phone"
             className="rj-input"
             inputMode="numeric"
             value={form.phone}
             onChange={(event) => update('phone', event.target.value)}
             aria-invalid={errors.phone ? 'true' : undefined}
+            aria-describedby={errors.phone ? 'hs02-phone-error' : undefined}
             autoComplete="tel"
           />
-          {errors.phone ? <p className="hs02-field-error">{errors.phone}</p> : null}
+          {errors.phone ? (
+            <p id="hs02-phone-error" className="rj-field-error">
+              {errors.phone}
+            </p>
+          ) : null}
         </div>
 
-        <div className="hs02-field">
-          <label htmlFor="hs02-dob">Ngày sinh</label>
+        <div className="rj-form-group">
+          <label htmlFor="hs02-dob" className="rj-label">
+            Ngày sinh
+          </label>
           <input
+            ref={dobRef}
             id="hs02-dob"
             className="rj-input"
             type="date"
             value={form.dob}
             onChange={(event) => update('dob', event.target.value)}
             aria-invalid={errors.dob ? 'true' : undefined}
+            aria-describedby={errors.dob ? 'hs02-dob-error' : undefined}
           />
-          {errors.dob ? <p className="hs02-field-error">{errors.dob}</p> : null}
+          {errors.dob ? (
+            <p id="hs02-dob-error" className="rj-field-error">
+              {errors.dob}
+            </p>
+          ) : null}
         </div>
 
-        <div className="hs02-field">
-          <label htmlFor="hs02-gender">Giới tính</label>
-          <select
-            id="hs02-gender"
-            className="rj-input"
-            value={form.gender}
-            onChange={(event) => update('gender', event.target.value as FormState['gender'])}
-          >
-            <option value="">Chưa chọn</option>
-            <option value="MALE">Nam</option>
-            <option value="FEMALE">Nữ</option>
-            <option value="OTHER">Khác</option>
-          </select>
-        </div>
+        <Select
+          id="hs02-gender"
+          label="Giới tính"
+          value={form.gender}
+          onChange={(event) => update('gender', event.target.value as FormState['gender'])}
+        >
+          <option value="">Chưa chọn</option>
+          <option value="MALE">Nam</option>
+          <option value="FEMALE">Nữ</option>
+          <option value="OTHER">Khác</option>
+        </Select>
 
-        <div className="hs02-field hs02-field-wide">
-          <label htmlFor="hs02-address">Địa chỉ</label>
+        <div className="rj-form-group hs-field-wide">
+          <label htmlFor="hs02-address" className="rj-label">
+            Địa chỉ
+          </label>
           <input
             id="hs02-address"
             className="rj-input"
@@ -195,8 +222,10 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
           />
         </div>
 
-        <div className="hs02-field hs02-field-wide">
-          <label htmlFor="hs02-headline">Tiêu đề nghề nghiệp</label>
+        <div className="rj-form-group hs-field-wide">
+          <label htmlFor="hs02-headline" className="rj-label">
+            Tiêu đề nghề nghiệp
+          </label>
           <input
             id="hs02-headline"
             className="rj-input"
@@ -206,11 +235,13 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
           />
         </div>
 
-        <div className="hs02-field hs02-field-wide">
-          <label htmlFor="hs02-summary">Giới thiệu</label>
+        <div className="rj-form-group hs-field-wide">
+          <label htmlFor="hs02-summary" className="rj-label">
+            Giới thiệu
+          </label>
           <textarea
             id="hs02-summary"
-            className="rj-input hs02-textarea"
+            className="rj-input hs-textarea"
             rows={4}
             value={form.summary}
             onChange={(event) => update('summary', event.target.value)}
@@ -218,12 +249,12 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
         </div>
 
         {error ? (
-          <p className="hs02-alert" role="alert">
+          <p className="rj-alert rj-alert-danger hs-field-wide" role="alert">
             {error}
           </p>
         ) : null}
 
-        <div className="hs02-actions hs02-field-wide">
+        <div className="rj-row hs-field-wide">
           <button type="submit" className="rj-btn rj-btn-primary" disabled={saving}>
             {saving ? 'Đang lưu...' : 'Lưu thông tin'}
           </button>

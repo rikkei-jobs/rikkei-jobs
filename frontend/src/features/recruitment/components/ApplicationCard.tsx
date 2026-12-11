@@ -29,10 +29,12 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
   return (
     <article
       className={cardClasses}
-      style={animateEntrance ? ({ '--rec-index': String(index) } as React.CSSProperties) : undefined}
+      style={
+        animateEntrance ? ({ '--rec-index': String(index) } as React.CSSProperties) : undefined
+      }
     >
-      <div className="rec-card-header">
-        <div className="rec-card-title-group">
+      <div className="rj-row-between rec-card-header">
+        <div className="rj-min-w-0 rj-flex-1">
           <h2 className="rec-card-title">{application.jobTitle}</h2>
           <p className="rec-card-company">
             <Icon name="building" size={16} />
@@ -43,8 +45,8 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
         <ApplicationStatusBadge status={application.status} />
       </div>
 
-      <div className="rec-card-footer">
-        <div className="rec-card-meta">
+      <div className="rj-row-between rec-card-footer">
+        <div className="rj-row rec-card-meta">
           <span className="rec-meta-item">
             <Icon name="calendar" size={14} />
             <span>

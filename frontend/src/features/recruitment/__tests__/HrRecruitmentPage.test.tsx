@@ -119,9 +119,7 @@ describe('HrRecruitmentPage', () => {
     expect(within(main).getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(await within(main).findByText('Backend Java Developer')).toBeInTheDocument();
     expect(await within(main).findByText('Ứng viên #11')).toBeInTheDocument();
-    const coverLetterCell = within(main).getByText(
-      'Tôi có kinh nghiệm Spring Boot và PostgreSQL.',
-    );
+    const coverLetterCell = within(main).getByText('Tôi có kinh nghiệm Spring Boot và PostgreSQL.');
     expect(coverLetterCell).toHaveClass('rec-cell-ellipsis');
     expect(coverLetterCell).toHaveAttribute(
       'title',
@@ -197,6 +195,9 @@ describe('HrRecruitmentPage', () => {
         expect.any(AbortSignal),
       );
     });
+    expect(
+      await within(appsPanel).findByText('Không có hồ sơ ở trạng thái này'),
+    ).toBeInTheDocument();
   });
 
   it('navigates to /hr/applications/:id when clicking a row and handles pagination & API errors', async () => {
@@ -253,6 +254,10 @@ describe('HrRecruitmentPage', () => {
       );
     });
     const rowCell = await screen.findByText('Ứng viên #12');
+    expect(screen.getByRole('link', { name: 'Xem chi tiết hồ sơ #502' })).toHaveAttribute(
+      'href',
+      '/hr/applications/502',
+    );
     fireEvent.click(rowCell.closest('tr')!);
 
     expect(await screen.findByTestId('location-echo')).toHaveTextContent('/hr/applications/502');
@@ -350,6 +355,7 @@ describe('HrRecruitmentPage', () => {
         expect.any(AbortSignal),
       );
     });
+    expect(await screen.findByText('Chưa có ứng viên nào nộp đơn')).toBeInTheDocument();
   });
 
   it('displays Hết hạn, Đang mở tuyển, and Đã đóng from backend status/expired with non-color icon badges', async () => {
@@ -398,8 +404,13 @@ describe('HrRecruitmentPage', () => {
       expect(badge).not.toBeNull();
       expect(badge?.querySelector('svg.rj-icon')).not.toBeNull();
     }
-    expect(screen.getByText('Đang mở tuyển').closest('.rec-round-badge')?.querySelector('svg.rj-icon')).not.toBeNull();
-    expect(screen.getByText('Đã đóng').closest('.rec-round-badge')?.querySelector('svg.rj-icon')).not.toBeNull();
+    expect(
+      screen.getByText('Đang mở tuyển').closest('.rec-round-badge')?.querySelector('svg.rj-icon'),
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Đã đóng').closest('.rec-round-badge')?.querySelector('svg.rj-icon'),
+    ).not.toBeNull();
+    expect(await screen.findByText('Chưa có ứng viên nào nộp đơn')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\b(APPROVED|CLOSED|EXPIRED)\b/);
   });
 
@@ -476,6 +487,236 @@ describe('HrRecruitmentPage', () => {
     }
     expect(screen.queryByText('Đang hoạt động')).not.toBeInTheDocument();
     expect(screen.queryByText('Đang mở tuyển')).not.toBeInTheDocument();
+    expect(await screen.findByText('Chưa có ứng viên nào nộp đơn')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\b(REJECTED|ARCHIVED)\b/);
+  });
+
+  it('renders two-line date/time cells, longest status badge, and fallback title on empty coverLetter', async () => {
+    vi.spyOn(recruitmentApi, 'listHrJobs').mockResolvedValueOnce({
+      items: sampleJobs,
+      page: 1,
+      size: 20,
+      totalItems: 2,
+      totalPages: 1,
+    });
+    vi.spyOn(recruitmentApi, 'listHrJobApplications').mockResolvedValueOnce({
+      items: [
+        {
+          id: 599,
+          candidateUserId: 19,
+          cvSnapshotUrl: '/api/v1/applications/599/cv-snapshot',
+          coverLetter: null,
+          status: 'OFFER',
+          createdAt: '2026-11-10T09:00:00Z',
+          updatedAt: '2026-11-11T10:30:00Z',
+        },
+      ],
+      page: 1,
+      size: 20,
+      totalItems: 1,
+      totalPages: 1,
+    });
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter initialEntries={['/hr/recruitment']}>
+          <HrRecruitmentPage />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Ứng viên #19')).toBeInTheDocument();
+    const table = container.querySelector('table') as HTMLElement;
+    const candidateCell = within(table).getByText('Ứng viên #19');
+    expect(candidateCell).toHaveClass('rec-hr-candidate-cell');
+    expect(candidateCell.closest('td')).toHaveClass('rec-cell-two-line');
+    expect(within(table).getByText('Đề nghị nhận việc')).toBeInTheDocument();
+    const fallbackCoverCell = within(table).getByText('Không có thư giới thiệu');
+    expect(fallbackCoverCell).toHaveClass('rec-cell-ellipsis');
+    expect(fallbackCoverCell).toHaveAttribute('title', 'Không có thư giới thiệu');
+    expect(fallbackCoverCell.closest('td')).toHaveClass('rec-cell-two-line');
+
+    // Keyboard focus reveals tooltip even for short non-truncated cell text
+    Object.defineProperty(fallbackCoverCell, 'clientWidth', { configurable: true, value: 240 });
+    Object.defineProperty(fallbackCoverCell, 'scrollWidth', { configurable: true, value: 180 });
+    fireEvent.focus(fallbackCoverCell);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Không có thư giới thiệu');
+    fireEvent.keyDown(fallbackCoverCell, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    const dateCells = container.querySelectorAll('.rec-dense-table .rec-date-cell');
+    expect(dateCells).toHaveLength(2);
+    expect(dateCells[0]?.textContent).toBe('16:00 10/11/2026');
+    expect(dateCells[0]?.firstElementChild).toHaveClass('rec-date-cell-time');
+    expect(dateCells[0]?.lastElementChild).toHaveClass('rec-date-cell-date');
+    expect(dateCells[0]?.querySelector('.rec-date-cell-time')).toHaveTextContent('16:00');
+    expect(dateCells[0]?.querySelector('.rec-date-cell-date')).toHaveTextContent('10/11/2026');
+    expect(dateCells[1]?.textContent).toBe('17:30 11/11/2026');
+    expect(dateCells[1]?.firstElementChild).toHaveClass('rec-date-cell-time');
+    expect(dateCells[1]?.lastElementChild).toHaveClass('rec-date-cell-date');
+    expect(dateCells[1]?.querySelector('.rec-date-cell-time')).toHaveTextContent('17:30');
+    expect(dateCells[1]?.querySelector('.rec-date-cell-date')).toHaveTextContent('11/11/2026');
+  });
+
+  it('filters applications via .rj-tabs without fake counts and supports keyboard tab navigation', async () => {
+    vi.spyOn(recruitmentApi, 'listHrJobs').mockResolvedValueOnce({
+      items: sampleJobs,
+      page: 1,
+      size: 20,
+      totalItems: 2,
+      totalPages: 1,
+    });
+    const appsSpy = vi.spyOn(recruitmentApi, 'listHrJobApplications').mockResolvedValue({
+      items: [],
+      page: 1,
+      size: 20,
+      totalItems: 0,
+      totalPages: 1,
+    });
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter initialEntries={['/hr/recruitment']}>
+          <HrRecruitmentPage />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const tablist = await screen.findByRole('tablist');
+    expect(tablist).toHaveClass('rj-tabs');
+    const tabs = within(tablist).getAllByRole('tab');
+    expect(tabs.length).toBeGreaterThanOrEqual(4);
+    for (const tab of tabs) {
+      expect(tab.textContent ?? '').not.toMatch(/\d/);
+    }
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+
+    tabs[0].focus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tabs[1]);
+
+    fireEvent.click(tabs[1]);
+    await waitFor(() => {
+      expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+      expect(appsSpy).toHaveBeenLastCalledWith(
+        sampleJobs[0].id,
+        expect.objectContaining({ status: expect.any(String), page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(appsSpy.mock.calls.at(-1)?.[1]?.status).toBeTruthy();
+    });
+    expect(await screen.findByText('Không có hồ sơ ở trạng thái này')).toBeInTheDocument();
+
+    expect(container.querySelector('.rec-hr-job-strip')).toBeInTheDocument();
+  });
+
+  it('shows full-width job context strip on /hr/jobs/:jobId/applications and Lỗi: prefix on invalid jobId', async () => {
+    vi.spyOn(recruitmentApi, 'listHrJobs').mockResolvedValueOnce({
+      items: sampleJobs,
+      page: 1,
+      size: 20,
+      totalItems: 2,
+      totalPages: 1,
+    });
+    vi.spyOn(recruitmentApi, 'listHrJobApplications').mockResolvedValueOnce({
+      items: [],
+      page: 1,
+      size: 20,
+      totalItems: 0,
+      totalPages: 1,
+    });
+
+    const { container, unmount } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter initialEntries={[`/hr/jobs/${sampleJobs[0].id}/applications`]}>
+          <Routes>
+            <Route path="/hr/jobs/:jobId/applications" element={<HrRecruitmentPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const strip = await waitFor(() => {
+      const el = container.querySelector('.rec-hr-context-strip');
+      expect(el).toBeInTheDocument();
+      return el as HTMLElement;
+    });
+    expect(within(strip).getByText(sampleJobs[0].title)).toBeInTheDocument();
+    expect(strip.textContent).toContain(`${sampleJobs[0].companyName} · ${sampleJobs[0].title}`);
+    expect(container.querySelector('.rec-hr-apps-panel')).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có ứng viên nào nộp đơn')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter initialEntries={['/hr/jobs/abc/applications']}>
+          <Routes>
+            <Route path="/hr/jobs/:jobId/applications" element={<HrRecruitmentPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/Lỗi:/);
+  });
+
+  it('F10: reveals full cover letter text via portaled tooltip on hover and keyboard focus in HR table', async () => {
+    const longCoverLetter =
+      'Kính gửi anh chị bộ phận tuyển dụng Rikkei Digital, em có 2 năm kinh nghiệm phát triển backend Java Spring Boot và PostgreSQL, rất mong được tham gia phỏng vấn.';
+    vi.spyOn(recruitmentApi, 'listHrJobs').mockResolvedValueOnce({
+      items: sampleJobs,
+      page: 1,
+      size: 20,
+      totalItems: 2,
+      totalPages: 1,
+    });
+    vi.spyOn(recruitmentApi, 'listHrJobApplications').mockResolvedValueOnce({
+      items: [
+        {
+          id: 710,
+          candidateUserId: 25,
+          cvSnapshotUrl: '/api/v1/applications/710/cv-snapshot',
+          coverLetter: longCoverLetter,
+          status: 'SCREENING',
+          createdAt: '2026-11-10T09:00:00Z',
+          updatedAt: '2026-11-11T10:30:00Z',
+        },
+      ],
+      page: 1,
+      size: 20,
+      totalItems: 1,
+      totalPages: 1,
+    });
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter initialEntries={['/hr/recruitment']}>
+          <HrRecruitmentPage />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const table = await within(container).findByRole('table');
+    const summaryEl = await within(table).findByText(/^Kính gửi anh chị.*\.\.\.$/);
+    expect(summaryEl).toHaveAttribute('tabindex', '0');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    fireEvent.focus(summaryEl);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent(longCoverLetter);
+    expect(table.contains(tooltip)).toBe(false);
+
+    fireEvent.keyDown(summaryEl, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Keyboard focus reveals tooltip even when clientWidth >= scrollWidth
+    Object.defineProperty(summaryEl, 'clientWidth', { configurable: true, value: 240 });
+    Object.defineProperty(summaryEl, 'scrollWidth', { configurable: true, value: 180 });
+    fireEvent.focus(summaryEl);
+    const nonTruncatedTooltip = await screen.findByRole('tooltip');
+    expect(nonTruncatedTooltip).toHaveTextContent(longCoverLetter);
+    fireEvent.keyDown(summaryEl, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });

@@ -8,7 +8,10 @@ import React, {
   useState,
 } from 'react';
 import { ApiError } from '../../../shared/api/auth';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { fetchMySkills, recomputeMySkills, type SkillProfileItem } from '../api/skillProfile';
 import { GROUP_LABELS, GROUP_ORDER, LEVEL_LABELS, LEVEL_RANGES } from '../skillLabels';
 import { SkillItem } from './SkillItem';
@@ -179,176 +182,169 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
 
   return (
     <section className="sp-page" aria-labelledby="sp-heading">
-      <header className="sp-page-head">
-        <div>
-          <HeadingTag id="sp-heading" className="sp-heading">
-            Hồ sơ năng lực
-          </HeadingTag>
-          <p className="sp-lead">
-            Chỉ số 0 - 100 theo từng kỹ năng, tách rõ phần đã xác thực từ LMS, bài thi, thực tập và
-            phần tự khai.
-          </p>
-        </div>
-        {showLogout && (
-          <button type="button" className="sp-btn sp-btn-quiet" onClick={() => handleLogout()}>
-            <Icon name="log-out" size={18} />
-            Đăng xuất
-          </button>
-        )}
-      </header>
-
-      {state.kind === 'loading' && (
-        <div
-          className="sp-layout"
-          role="status"
-          aria-busy="true"
-          aria-live="polite"
-          aria-label="Đang tải hồ sơ kỹ năng"
-        >
-          <span className="sp-sr-only">Đang tải hồ sơ kỹ năng...</span>
-          <div className="sp-main" aria-hidden="true">
-            <div className="sp-group">
-              <div className="sp-skeleton sp-skeleton-heading" />
-              <div className="sp-skeleton sp-skeleton-row" />
-              <div className="sp-skeleton sp-skeleton-row" />
-              <div className="sp-skeleton sp-skeleton-row" />
-            </div>
-            <div className="sp-group">
-              <div className="sp-skeleton sp-skeleton-heading" />
-              <div className="sp-skeleton sp-skeleton-row" />
-              <div className="sp-skeleton sp-skeleton-row" />
-            </div>
+      <div className="rj-surface-card rj-card-accent-top rj-sp-identity-banner">
+        <div className="rj-row-between rj-items-start">
+          <div>
+            <HeadingTag id="sp-heading" className="rj-page-title rj-mb-0">
+              Hồ sơ năng lực
+            </HeadingTag>
+            <p className="rj-page-subtitle">
+              Chỉ số 0 - 100 theo từng kỹ năng, tách rõ phần đã xác thực từ LMS, bài thi, thực tập
+              và phần tự khai.
+            </p>
           </div>
-          <div className="sp-aside" aria-hidden="true">
-            <div className="sp-card sp-skeleton-card">
-              <div className="sp-skeleton sp-skeleton-heading" />
-              <div className="sp-skeleton sp-skeleton-line" />
-              <div className="sp-skeleton sp-skeleton-line" />
-              <div className="sp-skeleton sp-skeleton-btn" />
-            </div>
-            <div className="sp-card sp-skeleton-card">
-              <div className="sp-skeleton sp-skeleton-heading" />
-              <div className="sp-skeleton sp-skeleton-line" />
-              <div className="sp-skeleton sp-skeleton-line" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {state.kind === 'error' && (
-        <div className="sp-status sp-status-error sp-status-alert" role="alert">
-          <Icon name="alert-circle" size={20} />
-          <div className="sp-status-body">
-            <p className="sp-status-message">{state.message}</p>
-            <button type="button" className="sp-btn" onClick={handleRetry}>
-              <Icon name="refresh" size={16} />
-              <span>Thử lại</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {state.kind === 'ready' && (
-        <div className="sp-layout">
-          <div className="sp-main">
-            {groups.length === 0 && (
-              <p className="sp-status">
-                Chưa có kỹ năng nào. Nhấn &quot;Tính lại từ dữ liệu học tập&quot; để tổng hợp từ
-                kết quả học tập.
-              </p>
-            )}
-            {groups.map(({ group, items: groupSkills }) => (
-              <section key={group} className="sp-group" aria-labelledby={`sp-group-${group}`}>
-                <SectionHeadingTag id={`sp-group-${group}`} className="sp-group-title">
-                  {GROUP_LABELS[group] ?? group}
-                </SectionHeadingTag>
-                <ul className="sp-skill-list">
-                  {groupSkills.map((item) => (
-                    <SkillItem
-                      key={item.skill.code}
-                      item={item}
-                      headingLevel={headingLevel === 1 ? 3 : 4}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
-
-            {showEvaluations && (
-              <CandidateEvaluations
-                userId={resolvedUserId}
-                candidateName={resolvedCandidateName}
-                headingLevel={2}
-              />
-            )}
-          </div>
-
-          <aside className="sp-aside" aria-label="Tóm tắt hồ sơ">
-            <div className="sp-card">
-              <SectionHeadingTag className="sp-card-title">Tóm tắt</SectionHeadingTag>
-              <dl className="sp-summary">
-                <div>
-                  <dt>Tổng số kỹ năng</dt>
-                  <dd data-testid="summary-total">{items.length}</dd>
-                </div>
-                <div>
-                  <dt>Đã xác thực</dt>
-                  <dd data-testid="summary-verified">{verifiedCount}</dd>
-                </div>
-                <div>
-                  <dt>Chỉ tự khai</dt>
-                  <dd data-testid="summary-self">{items.length - verifiedCount}</dd>
-                </div>
-              </dl>
+          <div className="rj-row">
+            {state.kind === 'ready' && (
               <button
                 ref={recomputeBtnRef}
                 type="button"
-                className="sp-btn"
+                className="rj-btn rj-btn-primary"
                 onClick={() => void recompute(false)}
                 disabled={recomputing}
               >
                 <Icon name="refresh" size={18} />
                 {recomputing ? 'Đang tính lại...' : 'Tính lại từ dữ liệu học tập'}
               </button>
-              {recomputeError && (
-                <div
-                  className="sp-status sp-status-error sp-status-alert sp-recompute-alert"
-                  role="alert"
-                >
-                  <Icon name="alert-circle" size={20} />
-                  <div className="sp-status-body">
-                    <p className="sp-status-message">{recomputeError}</p>
-                    <button
-                      ref={recomputeRetryBtnRef}
-                      type="button"
-                      className="sp-btn"
-                      onClick={() => void recompute(true)}
-                      disabled={recomputing}
-                    >
-                      <Icon name="refresh" size={16} />
-                      <span>Thử lại</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
+            {showLogout && (
+              <button type="button" className="rj-btn rj-btn-quiet" onClick={() => handleLogout()}>
+                <Icon name="log-out" size={18} />
+                Đăng xuất
+              </button>
+            )}
+          </div>
+        </div>
 
-            <div className="sp-card">
-              <SectionHeadingTag className="sp-card-title">Thang bậc</SectionHeadingTag>
-              <ul className="sp-bands">
-                {LEVEL_RANGES.map(({ level, range }) => (
-                  <li key={level}>
-                    <span>{LEVEL_LABELS[level]}</span>
-                    <span className="sp-band-range">{range}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="sp-note">
-                Chỉ số xác thực là trung bình có trọng số của bằng chứng; bằng chứng cũ hơn 1 năm
-                được tính nửa trọng số.
-              </p>
+        {state.kind === 'ready' && (
+          <div className="rj-sp-summary-bar" aria-label="Tóm tắt hồ sơ">
+            <SectionHeadingTag className="rj-sr-only">Tóm tắt</SectionHeadingTag>
+            <dl className="rj-row rj-mb-0">
+              <div className="rj-sp-summary-pill">
+                <dt>Tổng số kỹ năng</dt>
+                <dd data-testid="summary-total">{items.length}</dd>
+              </div>
+              <div className="rj-sp-summary-pill">
+                <dt>Đã xác thực</dt>
+                <dd data-testid="summary-verified">{verifiedCount}</dd>
+              </div>
+              <div className="rj-sp-summary-pill">
+                <dt>Chỉ tự khai</dt>
+                <dd data-testid="summary-self">{items.length - verifiedCount}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+
+        {state.kind === 'ready' && recomputeError && (
+          <div className="rj-error-state" role="alert">
+            <div className="rj-error-state-body">
+              <Icon name="alert-circle" size={20} className="rj-error-state-icon" />
+              <div className="rj-error-state-content">
+                <p className="rj-error-state-message">
+                  <span className="rj-error-state-prefix">Lỗi:</span> {recomputeError}
+                </p>
+              </div>
             </div>
-          </aside>
+            <div className="rj-error-state-actions">
+              <button
+                ref={recomputeRetryBtnRef}
+                type="button"
+                className="rj-btn rj-btn-secondary rj-btn-sm"
+                onClick={() => void recompute(true)}
+                disabled={recomputing}
+              >
+                <Icon name="refresh" size={16} />
+                <span>Thử lại</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {state.kind === 'loading' && (
+        <ListSkeleton variant="card" count={3} label="Đang tải hồ sơ kỹ năng..." />
+      )}
+
+      {state.kind === 'error' && (
+        <ErrorState
+          message={state.message}
+          headingLevel={headingLevel === 1 ? 2 : 3}
+          onRetry={handleRetry}
+        />
+      )}
+
+      {state.kind === 'ready' && (
+        <div>
+          <section className="rj-surface-card rj-sp-scale-bar" aria-label="Thang bậc và chú giải">
+            <div className="rj-row-between">
+              <SectionHeadingTag className="rj-role-card-title">Thang bậc</SectionHeadingTag>
+              <div className="rj-sp-scale-legend">
+                <span className="rj-sp-legend-item">
+                  <span
+                    className="rj-sp-legend-dot rj-sp-legend-dot--verified"
+                    aria-hidden="true"
+                  />
+                  <span>Điểm đã xác thực</span>
+                </span>
+                <span className="rj-sp-legend-item">
+                  <span className="rj-sp-legend-dot rj-sp-legend-dot--self" aria-hidden="true" />
+                  <span>Điểm tự khai</span>
+                </span>
+              </div>
+            </div>
+            <ul className="rj-list-reset rj-sp-bands-row">
+              {LEVEL_RANGES.map(({ level, range }) => (
+                <li key={level}>
+                  <span>{LEVEL_LABELS[level]}</span>
+                  <span className="sp-band-range">({range})</span>
+                </li>
+              ))}
+            </ul>
+            <p className="rj-role-card-desc">
+              Chỉ số xác thực là trung bình có trọng số của bằng chứng; bằng chứng cũ hơn 1 năm được
+              tính nửa trọng số.
+            </p>
+          </section>
+
+          {groups.length === 0 ? (
+            <EmptyState
+              icon="award"
+              headingLevel={headingLevel === 1 ? 2 : 3}
+              title="Chưa có kỹ năng nào"
+              description='Nhấn "Tính lại từ dữ liệu học tập" để tổng hợp hồ sơ năng lực từ kết quả học tập.'
+            />
+          ) : (
+            <div className="rj-skill-clusters-grid">
+              {groups.map(({ group, items: groupSkills }) => (
+                <section
+                  key={group}
+                  className="rj-surface-card sp-group"
+                  aria-labelledby={`sp-group-${group}`}
+                >
+                  <SectionHeadingTag id={`sp-group-${group}`} className="sp-group-title">
+                    {GROUP_LABELS[group] ?? group}
+                  </SectionHeadingTag>
+                  <ul className="rj-list-reset">
+                    {groupSkills.map((item) => (
+                      <SkillItem
+                        key={item.skill.code}
+                        item={item}
+                        headingLevel={headingLevel === 1 ? 3 : 4}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+
+          {showEvaluations && (
+            <CandidateEvaluations
+              userId={resolvedUserId}
+              candidateName={resolvedCandidateName}
+              headingLevel={2}
+            />
+          )}
         </div>
       )}
     </section>

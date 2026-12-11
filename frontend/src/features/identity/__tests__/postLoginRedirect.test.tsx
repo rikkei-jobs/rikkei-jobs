@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AppRoutes } from '../../../App';
@@ -14,6 +14,7 @@ import {
   setAuthSessionHandlers,
   setAuthToken,
 } from '../../../shared/api/httpClient';
+import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 
 vi.mock('../api/authApi', () => ({
   authApi: {
@@ -61,6 +62,21 @@ const createJsonResponse = (status: number, body: unknown): Response =>
 
 describe('Post-Login state.from Redirect Integration (F1)', () => {
   const originalFetch = globalThis.fetch;
+
+  beforeAll(async () => {
+    await Promise.all([
+      preloadRouteForPath('/sso-callback'),
+      preloadRouteForPath('/change-password'),
+      preloadRouteForPath('/candidate'),
+      preloadRouteForPath('/candidate/skills'),
+      preloadRouteForPath('/candidate/jobs/42'),
+      preloadRouteForPath('/hr'),
+      preloadRouteForPath('/hr/company'),
+      preloadRouteForPath('/staff'),
+      preloadRouteForPath('/mentor'),
+      preloadRouteForPath('/admin'),
+    ]);
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -284,7 +300,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
       await waitFor(
         () => {
           expect(screen.getByTestId('current-pathname')).toHaveTextContent('/change-password');
-          expect(screen.getByRole('heading', { level: 1, name: /Đổi Mật Khẩu/i })).toBeInTheDocument();
+          expect(
+            screen.getByRole('heading', { level: 1, name: /Đổi Mật Khẩu/i }),
+          ).toBeInTheDocument();
         },
         { timeout: 8000 },
       );
@@ -568,7 +586,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
       await waitFor(
         () => {
           expect(screen.getByTestId('current-pathname')).toHaveTextContent('/candidate/skills');
-          expect(screen.getByRole('heading', { level: 1, name: /Hồ sơ năng lực/i })).toBeInTheDocument();
+          expect(
+            screen.getByRole('heading', { level: 1, name: /Hồ sơ năng lực/i }),
+          ).toBeInTheDocument();
         },
         { timeout: 8000 },
       );
@@ -661,7 +681,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
       await waitFor(
         () => {
           expect(screen.getByTestId('current-pathname')).toHaveTextContent('/hr/company');
-          expect(screen.getByRole('heading', { level: 1, name: /Hồ sơ công ty/i })).toBeInTheDocument();
+          expect(
+            screen.getByRole('heading', { level: 1, name: /Hồ sơ công ty/i }),
+          ).toBeInTheDocument();
         },
         { timeout: 8000 },
       );
@@ -867,7 +889,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('current-pathname')).toHaveTextContent('/login');
-        expect(JSON.parse(screen.getByTestId('location-state').textContent || 'null')).toMatchObject({
+        expect(
+          JSON.parse(screen.getByTestId('location-state').textContent || 'null'),
+        ).toMatchObject({
           from: { pathname: '/hr' },
         });
       });
@@ -918,7 +942,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('current-pathname')).toHaveTextContent('/login');
-        expect(JSON.parse(screen.getByTestId('location-state').textContent || 'null')).toMatchObject({
+        expect(
+          JSON.parse(screen.getByTestId('location-state').textContent || 'null'),
+        ).toMatchObject({
           from: { pathname: '/hr/company' },
         });
       });
@@ -935,7 +961,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
       await waitFor(
         () => {
           expect(screen.getByTestId('current-pathname')).toHaveTextContent('/hr/company');
-          expect(screen.getByRole('heading', { level: 1, name: /Hồ sơ công ty/i })).toBeInTheDocument();
+          expect(
+            screen.getByRole('heading', { level: 1, name: /Hồ sơ công ty/i }),
+          ).toBeInTheDocument();
         },
         { timeout: 8000 },
       );
@@ -975,7 +1003,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('current-pathname')).toHaveTextContent('/login');
-        expect(JSON.parse(screen.getByTestId('location-state').textContent || 'null')).toMatchObject({
+        expect(
+          JSON.parse(screen.getByTestId('location-state').textContent || 'null'),
+        ).toMatchObject({
           from: { pathname: '/candidate/skills' },
         });
       });
@@ -988,7 +1018,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
       await waitFor(
         () => {
           expect(screen.getByTestId('current-pathname')).toHaveTextContent('/candidate/skills');
-          expect(screen.getByRole('heading', { level: 1, name: /Hồ sơ năng lực/i })).toBeInTheDocument();
+          expect(
+            screen.getByRole('heading', { level: 1, name: /Hồ sơ năng lực/i }),
+          ).toBeInTheDocument();
         },
         { timeout: 8000 },
       );
@@ -1036,7 +1068,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('current-pathname')).toHaveTextContent('/login');
-        expect(JSON.parse(screen.getByTestId('location-state').textContent || 'null')).toMatchObject({
+        expect(
+          JSON.parse(screen.getByTestId('location-state').textContent || 'null'),
+        ).toMatchObject({
           from: { pathname: '/candidate/jobs/42' },
         });
       });
@@ -1097,7 +1131,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('current-pathname')).toHaveTextContent('/login');
-        expect(JSON.parse(screen.getByTestId('location-state').textContent || 'null')).toMatchObject({
+        expect(
+          JSON.parse(screen.getByTestId('location-state').textContent || 'null'),
+        ).toMatchObject({
           from: { pathname: '/candidate/jobs/42', search: '?tab=details' },
         });
       });
@@ -1144,7 +1180,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('current-pathname')).toHaveTextContent('/login');
-        expect(JSON.parse(screen.getByTestId('location-state').textContent || 'null')).toMatchObject({
+        expect(
+          JSON.parse(screen.getByTestId('location-state').textContent || 'null'),
+        ).toMatchObject({
           from: { pathname: '/hr/company' },
         });
       });
@@ -1221,7 +1259,9 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
       await waitFor(
         () => {
           expect(screen.getByTestId('current-pathname')).toHaveTextContent('/hr/company');
-          expect(screen.getByRole('heading', { level: 1, name: /Hồ sơ công ty/i })).toBeInTheDocument();
+          expect(
+            screen.getByRole('heading', { level: 1, name: /Hồ sơ công ty/i }),
+          ).toBeInTheDocument();
         },
         { timeout: 8000 },
       );
@@ -1339,7 +1379,10 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
           () => {
             expect(screen.getByTestId('current-pathname')).toHaveTextContent('/403');
             expect(
-              screen.getByRole('heading', { level: 1, name: /Bạn không có quyền truy cập trang này/i }),
+              screen.getByRole('heading', {
+                level: 1,
+                name: /Bạn không có quyền truy cập trang này/i,
+              }),
             ).toBeInTheDocument();
           },
           { timeout: 8000 },
@@ -1372,7 +1415,10 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
         () => {
           expect(screen.getByTestId('current-pathname')).toHaveTextContent('/403');
           expect(
-            screen.getByRole('heading', { level: 1, name: /Bạn không có quyền truy cập trang này/i }),
+            screen.getByRole('heading', {
+              level: 1,
+              name: /Bạn không có quyền truy cập trang này/i,
+            }),
           ).toBeInTheDocument();
         },
         { timeout: 8000 },

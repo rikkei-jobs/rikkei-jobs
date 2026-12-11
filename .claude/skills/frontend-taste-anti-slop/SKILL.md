@@ -44,10 +44,11 @@ All existing frontend domain skills in this repository follow the kebab-case `fr
 ### Step 1: Enforce Project Precedence Before Any Polish
 
 1. Verify every proposed change against [conflict-table.md](references/conflict-table.md) so upstream marketing heuristics never override Rikkei Jobs rules:
-   - Use only `--rj-*` semantic tokens from `frontend/src/shared/styles/design-tokens.css` (Confident Royal Cobalt & Iron Obsidian; never swap palettes or ban Mentor purple badges).
-   - Keep self-hosted WOFF2 fonts (`Plus Jakarta Sans`, `Be Vietnam Pro`, `JetBrains Mono`) with `font-display: optional` and `line-height >= 1.5` (never load Google Fonts CDN).
+   - Use only `--rj-*` semantic tokens from `frontend/src/shared/styles/design-tokens.css` (**Direction A Rikkei Vivid Career**: Crimson `#C8161D`/`#FF5C62` used with restraint, `#F0F2F5`/`#0A111E` canvas, Emerald `#047857`/`#34D399` salary/match figures, Vermilion `#B42318`/`#FCA5A5` error + icon + `"Lỗi:"` separate from Burgundy `#881337`/`#FDA4AF` outline/subtle destructive actions; never swap palettes or ban Mentor purple badges).
+   - Keep `TopNav` + `MobileBottomNav`/`MobileDrawer` for Public (`/`, `/jobs`, `/jobs/:jobId`) & `CANDIDATE` (zero desktop left sidebar) and `ConsoleSidebar` (`17.5rem` expanded, `2.75rem` `44px` nav links `<= 1023px`) with Part 2 console primitives (`.rj-cmd-header*`, `.rj-kpi-ribbon`, `.rj-docked-panel*`, `.rj-docked-tabs`, `.rj-docked-toolbar`, `.rj-sticky-bar`, `.rj-split-*`, `.rj-inspector-rail`) for `HR`/`STAFF`/`MENTOR`/`ADMIN`, `.rj-workflow-shell`/`.rj-auth-stepper*` + `--rj-obsidian-*` for auth flows, and `.rj-diagnostic-strip` for `/403`.
+   - Keep self-hosted WOFF2 fonts (`Plus Jakarta Sans`, `Be Vietnam Pro`, `JetBrains Mono`) with `font-display: optional` and `line-height >= 1.5` for body copy (only dense table cells under `@media (min-width: 1024px) and (pointer: fine)` may use `line-height: 1.25`, paired with mandatory F1 clipping headroom `padding-top: 3px; margin-top: -3px` on `overflow: hidden`/`clip` text boxes; never load Google Fonts CDN).
    - Keep Showcase Motion Tier, `/login` `CompetencyRadarVisual` auto-cycle + explanatory caption, and `0.001ms` reduced-motion cross-fade intact.
-   - Keep Dense mode (`36-38px` rows, `13-14px` body text) on `HR`, `STAFF`, and `ADMIN` tables while keeping Airy mode (`56px` rows, `>= 44px` controls) on `CANDIDATE` and `MENTOR` views.
+   - Under `@media (min-width: 1024px) and (pointer: fine)` (`87.5%` root scale, `1360px` container, `12px` text floor via `max(rem, 12px)`, `.rec-card-stepper-node >= 12px`, and `UsageChart` `.ai-usage-chart text` `14px` desktop / `12px` base), keep Dense mode (`34px` controls with `28px` `.rec-table-action-btn` compact exception, `36-38px` single-line / `<= 44px` two-line rows, `6-8px x 12px` cell padding, `12-16px` card padding, `13-14px` text, and F1 headroom on `.rj-cell-ellipsis`, `.rj-cell-clamp-2`, `.rec-cell-ellipsis`, `.ds-cell-ellipsis`, `.rj-role-nav-label`, `.rj-select-value`) on `HR`, `STAFF`, and `ADMIN` views (propagated to `document.body` portals via `html[data-vt-density="dense"]`), while keeping Airy mode (`~38.5px` controls, `14px` body text, `~21px` card padding, `~49px` row height) on `CANDIDATE` and `MENTOR` views; preserve `100%` root, `1200px` container, and `>= 44px` touch targets below `1024px` (including `768px` sidebar links) and on `pointer: coarse`.
 
 ### Step 2: Audit Copy for Anti-Slop Discipline & Honest Content
 
@@ -62,7 +63,7 @@ All existing frontend domain skills in this repository follow the kebab-case `fr
 
 ### Step 3: Enforce Visual Restraint, Box Depth & Render Integrity
 
-1. **Maximum Two Box Nesting Levels**: Keep container hierarchy shallow (page ground -> card -> inner panel at most). Avoid triple-nested bordered boxes, heavy resting drop shadows where tonal contrast suffices, or uncalibrated glassmorphism.
+1. **Maximum Two Box Nesting Levels & Anti-Paper Elevation**: Keep container hierarchy shallow (`Canvas #F0F2F5/#0A111E` -> `Card #FFFFFF/#182338` with `--rj-shadow-1` -> optional `.rj-surface-card--inset` at most). Never stack 3 bordered boxes or leave flat white cards indistinguishable from a pale paper page. Never flood large areas behind body prose with saturated red.
 2. **One Moment Per Page & Section Rhythm**: Preserve one primary focal interaction or visual anchor per screen (e.g., `CompetencyRadarVisual` on `/login`, match breakdown on candidate home) without repeating identical card structures back-to-back.
 3. **Every Visual Must Render**: Verify zero empty frames, zero broken `<img>` or `<svg>` elements, explicit `width`/`height` or `aspect-ratio` to maintain `CLS = 0`, and zero text baked into images.
 4. **Caption Restraint**: Do not place explanatory captions under decorative logos or company marks (the `/login` `CompetencyRadarVisual` explanatory caption is an explicit Owner-approved WCAG 2.2.2 exception and must remain intact).
@@ -78,8 +79,8 @@ All existing frontend domain skills in this repository follow the kebab-case `fr
 ### Step 5: Verify Heading Hierarchy, Forms & 375px Mobile Hygiene
 
 1. **Single Visible `<h1>`**: Confirm every routed page renders exactly one visible `<h1>` describing the page purpose, followed by sequential `<h2>`/`<h3>` levels without skipped heading tiers.
-2. **Form Clarity & Mobile Input Sizing**: Ensure every form field has a visible `<label htmlFor>`, `aria-invalid`/`aria-describedby` error wiring, confirmation only after real API success, and `>= 16px` input font size on mobile where zoom prevention applies.
-3. **375px Zero-Overflow & Touch Targets**: Verify across `375px`, `768px`, `1024px`, and `1440px` (Light & Dark modes) that `scrollWidth <= innerWidth` (`0px` sideways bleed), equal left/right content edges align cleanly, and interactive controls meet `>= 44x44px` on touch/Airy breakpoints.
+2. **Form Clarity & Mobile Input Sizing**: Ensure every form field has a visible `<label htmlFor>`, `aria-invalid`/`aria-describedby` error wiring, confirmation only after real API success, and preserved `.rj-input`/`.rj-select` `0.9375rem` sizing (`15px` on `< 1024px` & `pointer: coarse` at `100%` root; `>= 12px` on `87.5%` desktop).
+3. **375px Zero-Overflow & Target Discipline**: Verify across `375px`, `768px`, `1024px`, `1440px`, `1536px`, and `1920px` (Light & Dark modes) that `scrollWidth <= innerWidth` (`0px` sideways bleed), equal left/right content edges align cleanly within the `1200px` mobile/coarse or `1360px` desktop fine-pointer container, interactive controls preserve `>= 44x44px` on `< 1024px` / `pointer: coarse` and `>= 24x24px` on desktop fine-pointer, and no rendered text falls below `12px`.
 
 ## 4. Iron Laws
 
@@ -114,7 +115,7 @@ All existing frontend domain skills in this repository follow the kebab-case `fr
 - [ ] Role labels match `frontend/src/shared/i18n/enumLabels.ts` and never mislabel non-candidate roles.
 - [ ] Box nesting is `<= 2` levels; every visual/image/SVG renders cleanly with `CLS = 0`.
 - [ ] Hover animations use `@media (hover: hover) and (pointer: fine)` with `:focus-visible` parity and stay within Rule `09` motion budgets (`<= 150ms` micro, `0.001ms` reduced-motion fallback).
-- [ ] Zero horizontal overflow (`scrollWidth <= innerWidth`) and `>= 44x44px` touch targets verified at `375px`, `768px`, `1024px`, and `1440px` in Light and Dark modes.
+- [ ] Zero horizontal overflow (`scrollWidth <= innerWidth`), `1360px` desktop / `1200px` mobile-coarse container balance, `>= 44x44px` touch targets on `< 1024px` / `pointer: coarse`, `>= 24x24px` targets on desktop fine-pointer (`87.5%` root), and `>= 12px` rendered text verified across `375px`, `768px`, `1024px`, `1440px`, `1536px`, and `1920px` in Light and Dark modes.
 - [ ] Zero upstream hooks, scripts, or network fetch steps exist in the repository.
 
 ## 8. Rikkei Jobs Specifics

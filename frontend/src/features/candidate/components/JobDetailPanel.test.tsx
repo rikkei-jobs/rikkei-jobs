@@ -88,7 +88,9 @@ describe('JobDetailPanel (DT-01)', () => {
     });
     expect(gapSpy).toHaveBeenCalled();
     expect(await screen.findByTestId('gap-DOCKER')).toBeInTheDocument();
-    expect(screen.getByTestId('jd-gap-readiness')).toHaveTextContent('Sẵn sàng 80%');
+    const readinessEl = screen.getByTestId('jd-gap-readiness');
+    expect(readinessEl).toHaveTextContent('Sẵn sàng 80%');
+    expect(readinessEl).toHaveClass('rj-badge', 'rj-badge-success', 'gap-readiness');
     expect(screen.getByText('Trung bình', { selector: '.gap-priority' })).toBeInTheDocument();
   });
 
@@ -102,6 +104,9 @@ describe('JobDetailPanel (DT-01)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /Không tìm thấy JD đang tuyển dụng/i,
     );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Không thể tải chi tiết JD' }),
+    ).toBeInTheDocument();
   });
 
   it('shows an analysis error without dropping the JD', async () => {
@@ -133,6 +138,7 @@ describe('JobDetailPanel (DT-01)', () => {
     await screen.findByRole('heading', { name: 'Kỹ sư Java Backend' });
     const applyButton = screen.getByRole('button', { name: /^Ứng tuyển$/i });
     expect(applyButton).toBeEnabled();
+    expect(applyButton.closest('.jd-header-card')).not.toBeNull();
 
     fireEvent.click(applyButton);
 
