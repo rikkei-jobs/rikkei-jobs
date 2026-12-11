@@ -1,4 +1,10 @@
 // Tier 1: Feature Coverage — DG-02 Candidate Self-Assessment & Skill Comparison
+// IMPORTANT: This suite REQUIRES a fresh stack per run:
+//   docker compose -p rikkei-jobs --env-file .env.example down -v
+//   APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
+// Why: TC-T1-DG02-02 submits a self-assessment for candidate1 (and TC-T1-DG02-01 submits for candidate2),
+// placing both candidates in the 7-day cooldown so an immediate re-run on the same DB would receive 409 SELF_ASSESSMENT_TOO_SOON.
+// Uses loginUser (POST /api/v1/auth/login) instead of mock SSO to avoid consuming the shared 60 req/60s /api/v1/auth/sso IP budget.
 // Verifies DG-02 opaque-box contract across :8080 and :3000:
 // 1. Seeded candidate2 skill comparison (vi-VN order, OVER/UNDER/MATCH at +15, self-only, measured-only) + 201 submit + 409 SELF_ASSESSMENT_TOO_SOON
 // 2. candidate1 validation matrix (400 VALIDATION_ERROR) before submit, 201 submit with 0/100 markers, and POST /profiles/me/skills/recompute durability
@@ -11,7 +17,6 @@ import {
   BACKEND_BASE_URL,
   FRONTEND_BASE_URL,
   MOCK_BASE_URL,
-  SERVICE_KEY,
   isReachable
 } from '../config.mjs';
 import { http } from '../helpers/http-client.mjs';
@@ -23,26 +28,6 @@ import {
   loginUser,
   assertUnifiedErrorResponse
 } from '../helpers/company-fixtures.mjs';
-
-async function loginViaMockSso(lmsUserId) {
-  const ticketRes = await http.post(
-    `${MOCK_BASE_URL}/lms/sso/tickets`,
-    { lmsUserId },
-    { headers: { 'X-Service-Key': SERVICE_KEY } }
-  );
-  assert.strictEqual(ticketRes.status, 201, `Mock SSO ticket failed for ${lmsUserId}: ${ticketRes.status}`);
-  assert.ok(ticketRes.body?.ticket, `Missing ticket for ${lmsUserId}`);
-
-  const ssoRes = await http.post(`${BACKEND_BASE_URL}/api/v1/auth/sso`, {
-    ticket: ticketRes.body.ticket
-  });
-  assert.strictEqual(ssoRes.status, 200, `Backend SSO login failed for ${lmsUserId}: ${ssoRes.status}`);
-  assert.ok(ssoRes.body?.accessToken, `Missing accessToken for ${lmsUserId}`);
-  return {
-    token: ssoRes.body.accessToken,
-    user: ssoRes.body.user
-  };
-}
 
 function assertErrorContract(res, expectedStatus, expectedCode, label) {
   assert.strictEqual(
@@ -88,11 +73,11 @@ describe('Tier 1: DG-02 Candidate Self-Assessment & Skill Comparison', () => {
 
     if (backendOnline && mockOnline) {
       [candidate1Auth, candidate2Auth, mentor1Auth, staff1Auth, admin1Auth, hr2Auth] = await Promise.all([
-        loginViaMockSso('lms-sv-001'),
-        loginViaMockSso('lms-sv-002'),
-        loginViaMockSso('lms-mt-001'),
-        loginViaMockSso('lms-st-001'),
-        loginViaMockSso('lms-ad-001'),
+        loginUser(BACKEND_BASE_URL, 'candidate1@rikkeijobs.test', DEV_SEED_PASSWORD),
+        loginUser(BACKEND_BASE_URL, 'candidate2@rikkeijobs.test', DEV_SEED_PASSWORD),
+        loginUser(BACKEND_BASE_URL, 'mentor1@rikkeijobs.test', DEV_SEED_PASSWORD),
+        loginUser(BACKEND_BASE_URL, 'staff1@rikkeijobs.test', DEV_SEED_PASSWORD),
+        loginUser(BACKEND_BASE_URL, 'admin1@rikkeijobs.test', DEV_SEED_PASSWORD),
         loginUser(BACKEND_BASE_URL, 'hr2@rikkeijobs.test', DEV_SEED_PASSWORD)
       ]);
     }
