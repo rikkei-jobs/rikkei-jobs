@@ -1,4 +1,4 @@
--- Migration V35: Self Assessment (DG-02)
+-- Migration V47: Self Assessment (DG-02)
 -- Module Assessment: evaluation_templates context widening, self_assessments, self_assessment_scores
 -- Cross-module reference: user_id is a plain BIGINT scalar (no physical FK).
 -- Intra-module references: template_id -> evaluation_templates(id), skill_id -> skills(id),

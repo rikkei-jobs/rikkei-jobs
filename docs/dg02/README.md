@@ -20,11 +20,11 @@ Round **DG-02** enables candidates to rate their own proficiency across the same
 
 ### 1.2. Database Schema & Durability Contract
 
-#### Schema Migrations (`V35` & `V36`)
+#### Schema Migrations (`V47` & `V48`)
 
 Production migrations use odd numbers and development seed migrations use even numbers (`V7__evaluation.sql` remains immutable):
 
-1. **`V35__create_self_assessments.sql`** (`backend/src/main/resources/db/migration/`):
+1. **`V47__create_self_assessments.sql`** (`backend/src/main/resources/db/migration/`):
    - **Widens `evaluation_templates.context`**: Drops and recreates `chk_evaluation_templates_context` idempotently to allow `'INTERNSHIP'`, `'INTERVIEW'`, and `'SELF_ASSESSMENT'`.
    - **`self_assessments` table** (Module: `assessment`):
      - `id BIGSERIAL PRIMARY KEY`
@@ -40,8 +40,10 @@ Production migrations use odd numbers and development seed migrations use even n
      - `note TEXT` (`chk_self_assessment_scores_note_length`: `CHECK (note IS NULL OR char_length(note) <= 500)`)
      - `CONSTRAINT uq_self_assessment_scores_assessment_skill UNIQUE (assessment_id, skill_id)`
      - Indexes: `idx_self_assessment_scores_assessment_id (assessment_id)`, `idx_self_assessment_scores_skill_id (skill_id)`.
-2. **`V36__dev_self_assessment_seed.sql`** (`backend/src/main/resources/db/migration-dev/`):
-   - Loaded only in the `dev` profile; seeds the `DEFAULT` `SELF_ASSESSMENT` template and historical comparison data for `candidate2` (see [Section 1.6](#16-sample-data-v36__dev_self_assessment_seedsql)).
+2. **`V48__dev_self_assessment_seed.sql`** (`backend/src/main/resources/db/migration-dev/`):
+   - Loaded only in the `dev` profile; seeds the `DEFAULT` `SELF_ASSESSMENT` template and historical comparison data for `candidate2` (see [Section 1.6](#16-sample-data-v48__dev_self_assessment_seedsql)).
+
+> **Migration Numbering & Merge Order Note (F1)**: Open pull requests reserve versions `V35..V46` (`PR 32 HS-05` `V35/V36`, `PR 36 HS-04` `V37/V38`, `PR 37 AI-02` `V39/V40`, `PR 40 DT-02` `V41/V42`, `PR 41 HS-06` `V43/V44`, `PR 43 DT-03` `V45/V46`). Therefore, DG-02 uses `V47`/`V48` and **must be merged after those lower-numbered PRs**, or renumbered again by the Team Lead if another PR claims `V47`/`V48` first. Because Flyway runs without out-of-order migration, the `V35..V46` gap is harmless on a fresh database.
 
 #### Durability & "Latest SELF Evidence Wins" Contract (`SELF` `skill_evidences` -> `SkillRecomputeService` -> `skill_scores.self_score`)
 
@@ -217,9 +219,9 @@ Do **not** hardcode or duplicate passwords here. Refer to the root [README — D
 
 ---
 
-### 1.6. Sample Data (`V36__dev_self_assessment_seed.sql`)
+### 1.6. Sample Data (`V48__dev_self_assessment_seed.sql`)
 
-`V36__dev_self_assessment_seed.sql` seeds the `DEFAULT` `SELF_ASSESSMENT` template (`'Tự đánh giá năng lực – Mặc định'`, criteria: `JAVA` 30%, `SPRING_BOOT` 25%, `SQL` 20%, `GIT` 10%, `TEAMWORK` 15%) and establishes two complementary candidate demo profiles derived from `V4__dev_skill_profile_seed.sql`:
+`V48__dev_self_assessment_seed.sql` seeds the `DEFAULT` `SELF_ASSESSMENT` template (`'Tự đánh giá năng lực – Mặc định'`, criteria: `JAVA` 30%, `SPRING_BOOT` 25%, `SQL` 20%, `GIT` 10%, `TEAMWORK` 15%) and establishes two complementary candidate demo profiles derived from `V4__dev_skill_profile_seed.sql`:
 
 | Account | Seeded DG-02 History | `canSubmit` | What It Demonstrates |
 |---|---|---|---|
@@ -228,7 +230,7 @@ Do **not** hardcode or duplicate passwords here. Refer to the root [README — D
 
 #### `candidate2` Seeded Comparison Breakdown
 
-| Skill | `measured` (`V4`) | `self` (`V36`) | `gap` | `flag` | Comparison State Demonstrated |
+| Skill | `measured` (`V4`) | `self` (`V48`) | `gap` | `flag` | Comparison State Demonstrated |
 |---|---:|---:|---:|---|---|
 | `JAVA` | `65.00` | `85.00` | `+20.00` | `OVER` | Over-rated (`> +15.00`): `"Tự đánh giá cao hơn thực tế"` |
 | `TEAMWORK` | `80.00` | `55.00` | `-25.00` | `UNDER` | Under-rated (`< -15.00`): `"Tự đánh giá thấp hơn thực tế"` |
@@ -283,16 +285,18 @@ Phân hệ **DG-02** cho phép ứng viên tự chấm điểm năng lực của
 
 ### 2.2. Lược Đồ Cơ Sở Dữ Liệu & Hợp Đồng Bền Vững Dữ Liệu
 
-#### Di Trú Flyway (`V35` & `V36`)
+#### Di Trú Flyway (`V47` & `V48`)
 
 Quy ước đánh số của dự án: migration production dùng số lẻ, seed dev dùng số chẵn (`V7__evaluation.sql` giữ nguyên bất biến):
 
-1. **`V35__create_self_assessments.sql`** (`backend/src/main/resources/db/migration/`):
+1. **`V47__create_self_assessments.sql`** (`backend/src/main/resources/db/migration/`):
    - **Mở rộng `evaluation_templates.context`**: Xóa và tạo lại ràng buộc `chk_evaluation_templates_context` theo kiểu idempotent để chấp nhận `'INTERNSHIP'`, `'INTERVIEW'` và `'SELF_ASSESSMENT'`.
    - **Bảng `self_assessments`**: Lưu thông tin lượt nộp (`id`, `user_id BIGINT NOT NULL` vô hướng không tạo FK sang `users`, `template_id` FK tới `evaluation_templates(id)`, `submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`), cùng chỉ mục `(user_id, submitted_at DESC)`.
    - **Bảng `self_assessment_scores`**: Lưu điểm từng kỹ năng (`id`, `assessment_id` FK `ON DELETE CASCADE`, `skill_id` FK nội module tới `skills(id)`, `score INTEGER CHECK (0..100)`, `note TEXT CHECK (note IS NULL OR char_length(note) <= 500)`, ràng buộc duy nhất `(assessment_id, skill_id)`).
-2. **`V36__dev_self_assessment_seed.sql`** (`backend/src/main/resources/db/migration-dev/`):
+2. **`V48__dev_self_assessment_seed.sql`** (`backend/src/main/resources/db/migration-dev/`):
    - Chỉ nạp ở profile `dev`, tạo mẫu mặc định `DEFAULT` `SELF_ASSESSMENT` và dữ liệu lịch sử mẫu cho `candidate2`.
+
+> **Lưu ý về đánh số migration & thứ tự merge (F1)**: Các PR đang mở đã giữ chỗ dải `V35..V46` (`PR 32 HS-05` `V35/V36`, `PR 36 HS-04` `V37/V38`, `PR 37 AI-02` `V39/V40`, `PR 40 DT-02` `V41/V42`, `PR 41 HS-06` `V43/V44`, `PR 43 DT-03` `V45/V46`). Vì vậy DG-02 dùng cặp `V47`/`V48` và **phải được merge sau các PR có số thứ tự thấp hơn**, hoặc được Team Lead đánh số lại nếu có PR khác lấy `V47`/`V48` trước. Do Flyway chạy ở chế độ không cho phép out-of-order, khoảng trống `V35..V46` hoàn toàn vô hại trên cơ sở dữ liệu sạch.
 
 #### Hợp Đồng Bền Vững `SELF` `skill_evidences` -> `SkillRecomputeService` -> `skill_scores.self_score`
 
@@ -355,7 +359,7 @@ docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
 - **Swagger / OpenAPI**: [http://127.0.0.1:8080/api/docs](http://127.0.0.1:8080/api/docs) (hoặc [http://127.0.0.1:3000/api/docs](http://127.0.0.1:3000/api/docs))
 - **Tài khoản seed**: Không ghi mật khẩu trực tiếp trong tài liệu này; xem đầy đủ danh sách tài khoản và mật khẩu dev mặc định tại [README gốc](../../README.md#-default-sample-accounts-dev-profile).
 
-#### Dữ Liệu Mẫu (`V36__dev_self_assessment_seed.sql`)
+#### Dữ Liệu Mẫu (`V48__dev_self_assessment_seed.sql`)
 
 - **`candidate1` (`candidate1@rikkeijobs.test`, `user_id = 1`)**: Không có bản ghi `self_assessments` nào $\rightarrow$ `canSubmit = true` để kiểm thử nộp lần đầu (mọi thanh trượt khởi tạo ở trạng thái `"Chưa chấm"`).
 - **`candidate2` (`candidate2@rikkeijobs.test`, `user_id = 2`)**: Có 1 bản ghi lịch sử cách đây `10 ngày` (`> 7 ngày` nên vẫn `canSubmit = true`), thể hiện đầy đủ mọi trạng thái so sánh ngay lập tức:

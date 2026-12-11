@@ -1,4 +1,4 @@
--- Migration V36: Dev seed for self-assessment default template and historical demo comparison (DG-02).
+-- Migration V48: Dev seed for self-assessment default template and historical demo comparison (DG-02).
 -- Loaded only in the 'dev' profile.
 -- candidate1 (user_id = 1) is left with zero self_assessments so first-time submission can be tested.
 -- candidate2 (user_id = 2) gets one historical assessment (10 days ago) covering OVER, UNDER, MATCH (gap = +15),
