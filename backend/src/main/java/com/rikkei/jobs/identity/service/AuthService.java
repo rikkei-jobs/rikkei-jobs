@@ -46,7 +46,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -85,7 +84,6 @@ public class AuthService {
     private final Clock clock;
     private final ObjectMapper objectMapper;
 
-    @Autowired
     public AuthService(
             UserRepository userRepository,
             RoleRepository roleRepository,

@@ -16,7 +16,6 @@ import com.rikkei.jobs.company.repository.JobRepository;
 import com.rikkei.jobs.company.repository.JobSkillRepository;
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -76,7 +75,7 @@ public class JobQueryService {
         List<JobSkill> jobSkills = jobSkillRepository.findByJobId(job.getId());
         Map<String, SkillDto> skills =
                 skillCatalogService.findByCodes(
-                        jobSkills.stream().map(JobSkill::getSkillCode).distinct().toList());
+                        jobSkills.stream().map(skill -> skill.getSkillCode()).distinct().toList());
 
         return new JobDetailDto(
                 job.getId(),
@@ -98,15 +97,15 @@ public class JobQueryService {
             return List.of();
         }
 
-        List<Long> jobIds = jobs.stream().map(Job::getId).toList();
+        List<Long> jobIds = jobs.stream().map(job -> job.getId()).toList();
         Map<Long, List<JobSkill>> skillsByJobId =
                 jobSkillRepository.findByJobIdIn(jobIds).stream()
-                        .collect(Collectors.groupingBy(JobSkill::getJobId));
+                        .collect(Collectors.groupingBy(skill -> skill.getJobId()));
 
         Set<String> skillCodes =
                 skillsByJobId.values().stream()
-                        .flatMap(Collection::stream)
-                        .map(JobSkill::getSkillCode)
+                        .flatMap(list -> list.stream())
+                        .map(skill -> skill.getSkillCode())
                         .collect(Collectors.toSet());
         Map<String, SkillDto> catalogue = skillCatalogService.findByCodes(skillCodes);
 
@@ -148,9 +147,7 @@ public class JobQueryService {
             return Map.of();
         }
         return jobRepository.findApplicationInfoByIds(jobIds).stream()
-                .collect(
-                        Collectors.toMap(
-                                JobApplicationInfoDto::id, dto -> dto, (first, second) -> first));
+                .collect(Collectors.toMap(info -> info.id(), dto -> dto, (first, second) -> first));
     }
 
     /** Checks whether the given job belongs to the specified company. */
@@ -211,7 +208,7 @@ public class JobQueryService {
         }
         Map<String, SkillDto> catalogue =
                 skillCatalogService.findByCodes(
-                        jobSkills.stream().map(JobSkill::getSkillCode).distinct().toList());
+                        jobSkills.stream().map(skill -> skill.getSkillCode()).distinct().toList());
         return toRequirements(jobSkills, catalogue);
     }
 
@@ -226,12 +223,12 @@ public class JobQueryService {
             return Map.of();
         }
         Set<String> skillCodes =
-                allSkills.stream().map(JobSkill::getSkillCode).collect(Collectors.toSet());
+                allSkills.stream().map(skill -> skill.getSkillCode()).collect(Collectors.toSet());
         Map<String, SkillDto> catalogue = skillCatalogService.findByCodes(skillCodes);
         return allSkills.stream()
                 .collect(
                         Collectors.groupingBy(
-                                JobSkill::getJobId,
+                                skill -> skill.getJobId(),
                                 Collectors.collectingAndThen(
                                         Collectors.toList(),
                                         list -> toRequirements(list, catalogue))));

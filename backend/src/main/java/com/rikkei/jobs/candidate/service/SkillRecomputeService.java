@@ -130,7 +130,7 @@ public class SkillRecomputeService {
 
         Map<Integer, List<SkillEvidence>> bySkill =
                 skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId).stream()
-                        .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
+                        .collect(Collectors.groupingBy(evidence -> evidence.getSkillId()));
 
         Set<Integer> existingSkillIds =
                 new HashSet<>(
@@ -205,7 +205,7 @@ public class SkillRecomputeService {
             SkillScore score, List<SkillEvidence> evidences, OffsetDateTime now) {
         List<SkillScoreCalculator.Input> verified =
                 evidences.stream()
-                        .filter(SkillEvidence::isVerified)
+                        .filter(evidence -> evidence.isVerified())
                         .map(
                                 e ->
                                         new SkillScoreCalculator.Input(
@@ -216,8 +216,8 @@ public class SkillRecomputeService {
         BigDecimal selfScore =
                 evidences.stream()
                         .filter(e -> e.getSource() == EvidenceSource.SELF)
-                        .max(Comparator.comparing(SkillEvidence::getRecordedAt))
-                        .map(SkillEvidence::getScore)
+                        .max(Comparator.comparing(evidence -> evidence.getRecordedAt()))
+                        .map(evidence -> evidence.getScore())
                         .orElse(null);
 
         SkillLevel level = verifiedScore.map(SkillLevel::fromScore).orElse(null);

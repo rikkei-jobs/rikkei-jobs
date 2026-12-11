@@ -26,7 +26,6 @@ import jakarta.persistence.criteria.Subquery;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -163,7 +162,7 @@ public class PublicJobService {
 
         List<JobSkill> primarySkills = jobSkillRepository.findByJobId(job.getId());
         List<String> primarySkillCodes =
-                primarySkills.stream().map(JobSkill::getSkillCode).distinct().toList();
+                primarySkills.stream().map(skill -> skill.getSkillCode()).distinct().toList();
         String trimmedLocation =
                 job.getLocation() != null && !job.getLocation().trim().isEmpty()
                         ? job.getLocation().trim()
@@ -196,19 +195,21 @@ public class PublicJobService {
                 companyIds.isEmpty()
                         ? Map.of()
                         : companyRepository.findAllById(companyIds).stream()
-                                .collect(Collectors.toMap(Company::getId, Function.identity()));
+                                .collect(
+                                        Collectors.toMap(
+                                                company -> company.getId(), Function.identity()));
 
-        List<Long> relatedIds = relatedEntities.stream().map(Job::getId).toList();
+        List<Long> relatedIds = relatedEntities.stream().map(rel -> rel.getId()).toList();
         Map<Long, List<JobSkill>> relatedSkillsByJobId =
                 relatedIds.isEmpty()
                         ? Map.of()
                         : jobSkillRepository.findByJobIdIn(relatedIds).stream()
-                                .collect(Collectors.groupingBy(JobSkill::getJobId));
+                                .collect(Collectors.groupingBy(skill -> skill.getJobId()));
 
         Set<String> allSkillCodes = new LinkedHashSet<>(primarySkillCodes);
         relatedSkillsByJobId.values().stream()
-                .flatMap(Collection::stream)
-                .map(JobSkill::getSkillCode)
+                .flatMap(list -> list.stream())
+                .map(skill -> skill.getSkillCode())
                 .forEach(allSkillCodes::add);
         Map<String, SkillDto> catalogue =
                 allSkillCodes.isEmpty() ? Map.of() : skillCatalogService.findByCodes(allSkillCodes);
@@ -249,10 +250,10 @@ public class PublicJobService {
         if (jobs.isEmpty()) {
             return List.of();
         }
-        List<Long> jobIds = jobs.stream().map(Job::getId).toList();
+        List<Long> jobIds = jobs.stream().map(job -> job.getId()).toList();
         Set<Long> companyIds =
                 jobs.stream()
-                        .map(Job::getCompanyId)
+                        .map(job -> job.getCompanyId())
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
 
@@ -260,16 +261,18 @@ public class PublicJobService {
                 companyIds.isEmpty()
                         ? Map.of()
                         : companyRepository.findAllById(companyIds).stream()
-                                .collect(Collectors.toMap(Company::getId, Function.identity()));
+                                .collect(
+                                        Collectors.toMap(
+                                                company -> company.getId(), Function.identity()));
 
         Map<Long, List<JobSkill>> skillsByJobId =
                 jobSkillRepository.findByJobIdIn(jobIds).stream()
-                        .collect(Collectors.groupingBy(JobSkill::getJobId));
+                        .collect(Collectors.groupingBy(skill -> skill.getJobId()));
 
         Set<String> skillCodes =
                 skillsByJobId.values().stream()
-                        .flatMap(Collection::stream)
-                        .map(JobSkill::getSkillCode)
+                        .flatMap(list -> list.stream())
+                        .map(skill -> skill.getSkillCode())
                         .collect(Collectors.toSet());
         Map<String, SkillDto> catalogue =
                 skillCodes.isEmpty() ? Map.of() : skillCatalogService.findByCodes(skillCodes);

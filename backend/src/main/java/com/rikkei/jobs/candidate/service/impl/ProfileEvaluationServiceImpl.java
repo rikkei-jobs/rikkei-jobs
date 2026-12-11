@@ -77,7 +77,7 @@ public class ProfileEvaluationServiceImpl implements ProfileEvaluationService {
         // Batch fetch thông tin mentor qua IdentityPublicService trong O(1) query SQL
         Set<Long> mentorIds =
                 evaluations.stream()
-                        .map(ProfileEvaluationDto::mentorId)
+                        .map(evaluation -> evaluation.mentorId())
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
 

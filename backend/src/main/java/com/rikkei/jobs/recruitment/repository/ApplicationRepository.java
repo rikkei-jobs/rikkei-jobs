@@ -12,10 +12,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
 /** Spring Data JPA Repository for Application entities. */
-@Repository
 public interface ApplicationRepository
         extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
 

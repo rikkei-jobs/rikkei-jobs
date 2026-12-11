@@ -79,7 +79,7 @@ public class SelfAssessmentServiceImpl implements SelfAssessmentService {
         OffsetDateTime lastSubmittedAt =
                 selfAssessmentRepository
                         .findTopByUserIdOrderBySubmittedAtDesc(userId)
-                        .map(SelfAssessment::getSubmittedAt)
+                        .map(assessment -> assessment.getSubmittedAt())
                         .orElse(null);
 
         OffsetDateTime nextAvailableAt = null;
@@ -94,7 +94,7 @@ public class SelfAssessmentServiceImpl implements SelfAssessmentService {
 
         List<SelfAssessmentTemplateResponse.SkillCriteriaResponse> criteria =
                 template.getCriteria().stream()
-                        .sorted(Comparator.comparing(EvaluationCriteria::getId))
+                        .sorted(Comparator.comparing(criterion -> criterion.getId()))
                         .map(SelfAssessmentServiceImpl::toSkillCriteriaResponse)
                         .toList();
 
@@ -213,8 +213,10 @@ public class SelfAssessmentServiceImpl implements SelfAssessmentService {
         return scores.stream()
                 .map(SelfAssessmentServiceImpl::toComparisonResponse)
                 .sorted(
-                        Comparator.comparing(SkillComparisonResponse::skill, viCollator)
-                                .thenComparing(SkillComparisonResponse::skillId))
+                        Comparator.comparing(
+                                        (SkillComparisonResponse response) -> response.skill(),
+                                        viCollator)
+                                .thenComparing(response -> response.skillId()))
                 .toList();
     }
 
@@ -243,7 +245,8 @@ public class SelfAssessmentServiceImpl implements SelfAssessmentService {
                                                                     .length())
                                             .thenComparing(
                                                     Comparator.comparingLong(
-                                                                    EvaluationTemplate::getId)
+                                                                    (EvaluationTemplate t) ->
+                                                                            t.getId())
                                                             .reversed()));
             if (matchedInternship.isPresent()) {
                 return matchedInternship.get();
@@ -259,7 +262,7 @@ public class SelfAssessmentServiceImpl implements SelfAssessmentService {
                         t ->
                                 t.getPosition() != null
                                         && "DEFAULT".equalsIgnoreCase(t.getPosition().trim()))
-                .min(Comparator.comparingLong(EvaluationTemplate::getId))
+                .min(Comparator.comparingLong(template -> template.getId()))
                 .orElseThrow(
                         () ->
                                 new ConflictException(

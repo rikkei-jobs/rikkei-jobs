@@ -35,7 +35,6 @@ import com.rikkei.jobs.recruitment.model.InterviewRound;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
-import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository.RoundCountProjection;
 import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
@@ -285,16 +284,16 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                     applications.getTotalPages());
         }
 
-        Set<Long> appIds = content.stream().map(Application::getId).collect(Collectors.toSet());
-        Set<Long> jobIds = content.stream().map(Application::getJobId).collect(Collectors.toSet());
+        Set<Long> appIds = content.stream().map(app -> app.getId()).collect(Collectors.toSet());
+        Set<Long> jobIds = content.stream().map(app -> app.getJobId()).collect(Collectors.toSet());
         Set<Long> userIds =
-                content.stream().map(Application::getUserId).collect(Collectors.toSet());
+                content.stream().map(app -> app.getUserId()).collect(Collectors.toSet());
 
         Map<Long, Integer> roundCounts =
                 interviewRoundRepository.countByApplicationIds(appIds).stream()
                         .collect(
                                 Collectors.toMap(
-                                        RoundCountProjection::getApplicationId,
+                                        proj -> proj.getApplicationId(),
                                         proj -> Math.toIntExact(proj.getRoundCount()),
                                         Integer::sum));
         Map<Long, JobSummaryDto> jobsById = jobVerificationClient.getJobSummaries(jobIds);
@@ -368,7 +367,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
         }
         InterviewRound lastRound =
                 rounds.stream()
-                        .max(Comparator.comparingInt(InterviewRound::getRoundNo))
+                        .max(Comparator.comparingInt(round -> round.getRoundNo()))
                         .orElse(null);
         return lastRound != null && lastRound.getResult() == InterviewResult.PASS;
     }

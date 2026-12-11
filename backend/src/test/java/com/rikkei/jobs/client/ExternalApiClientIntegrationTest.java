@@ -153,17 +153,20 @@ public class ExternalApiClientIntegrationTest {
     @DisplayName("Real Mock: Verify SSO Ticket wiring with live Mock server")
     void testLiveMockSsoTicketWiring() throws Exception {
         // Step 1: Request a new ticket from Mock on port 9000
-        HttpClient client = HttpClient.newHttpClient();
-        HttpRequest ticketReq =
-                HttpRequest.newBuilder()
-                        .uri(URI.create(properties.getBaseUrl() + "/lms/sso/tickets"))
-                        .header("Content-Type", "application/json")
-                        .header("X-Service-Key", properties.getServiceKey())
-                        .POST(HttpRequest.BodyPublishers.ofString("{\"lmsUserId\":\"lms-sv-001\"}"))
-                        .build();
+        HttpResponse<String> ticketResp;
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest ticketReq =
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(properties.getBaseUrl() + "/lms/sso/tickets"))
+                            .header("Content-Type", "application/json")
+                            .header("X-Service-Key", properties.getServiceKey())
+                            .POST(
+                                    HttpRequest.BodyPublishers.ofString(
+                                            "{\"lmsUserId\":\"lms-sv-001\"}"))
+                            .build();
 
-        HttpResponse<String> ticketResp =
-                client.send(ticketReq, HttpResponse.BodyHandlers.ofString());
+            ticketResp = client.send(ticketReq, HttpResponse.BodyHandlers.ofString());
+        }
         assertEquals(201, ticketResp.statusCode());
 
         JsonNode jsonNode = objectMapper.readTree(ticketResp.body());

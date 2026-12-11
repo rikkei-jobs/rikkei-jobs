@@ -7,10 +7,8 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
 /** Spring Data JPA repository for {@link InterviewRound} entities (UT-02). */
-@Repository
 public interface InterviewRoundRepository extends JpaRepository<InterviewRound, Long> {
 
     /** Projection for batch-counting interview rounds per application without N+1 queries. */

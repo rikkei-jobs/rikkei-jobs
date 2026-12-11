@@ -27,7 +27,6 @@ import com.rikkei.jobs.company.model.Company;
 import com.rikkei.jobs.company.model.CompanyStatus;
 import com.rikkei.jobs.company.repository.CompanyRepository;
 import com.rikkei.jobs.company.service.CompanyLogoValidator.ValidatedLogo;
-import com.rikkei.jobs.company.service.LogoStorage.StoredLogo;
 import com.rikkei.jobs.company.service.impl.CompanyServiceImpl;
 import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.dto.CreateHrUserCommand;

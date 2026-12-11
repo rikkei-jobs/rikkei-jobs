@@ -633,45 +633,50 @@ class MentorEvaluationIntegrationTest {
                             .formatted(internshipTemplateId, candidate1.getId(), batchId);
 
             int threads = 10;
-            ExecutorService pool = Executors.newFixedThreadPool(threads);
             CountDownLatch start = new CountDownLatch(1);
             CountDownLatch done = new CountDownLatch(threads);
             AtomicInteger createdCount = new AtomicInteger();
             AtomicInteger conflictCount = new AtomicInteger();
             AtomicInteger otherCount = new AtomicInteger();
 
-            for (int i = 0; i < threads; i++) {
-                pool.submit(
-                        () -> {
-                            try {
-                                start.await();
-                                MvcResult res =
-                                        mockMvc.perform(
-                                                        post("/api/v1/evaluations")
-                                                                .with(asUser(mentor1))
-                                                                .contentType(
-                                                                        MediaType.APPLICATION_JSON)
-                                                                .content(payload))
-                                                .andReturn();
-                                int status = res.getResponse().getStatus();
-                                if (status == 201) {
-                                    createdCount.incrementAndGet();
-                                } else if (status == 409) {
-                                    conflictCount.incrementAndGet();
-                                } else {
-                                    otherCount.incrementAndGet();
-                                }
-                            } catch (Exception ex) {
-                                otherCount.incrementAndGet();
-                            } finally {
-                                done.countDown();
-                            }
-                        });
-            }
+            try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+                try {
+                    for (int i = 0; i < threads; i++) {
+                        pool.submit(
+                                () -> {
+                                    try {
+                                        start.await();
+                                        MvcResult res =
+                                                mockMvc.perform(
+                                                                post("/api/v1/evaluations")
+                                                                        .with(asUser(mentor1))
+                                                                        .contentType(
+                                                                                MediaType
+                                                                                        .APPLICATION_JSON)
+                                                                        .content(payload))
+                                                        .andReturn();
+                                        int status = res.getResponse().getStatus();
+                                        if (status == 201) {
+                                            createdCount.incrementAndGet();
+                                        } else if (status == 409) {
+                                            conflictCount.incrementAndGet();
+                                        } else {
+                                            otherCount.incrementAndGet();
+                                        }
+                                    } catch (Exception ex) {
+                                        otherCount.incrementAndGet();
+                                    } finally {
+                                        done.countDown();
+                                    }
+                                });
+                    }
 
-            start.countDown();
-            done.await(15, TimeUnit.SECONDS);
-            pool.shutdown();
+                    start.countDown();
+                    done.await(15, TimeUnit.SECONDS);
+                } finally {
+                    pool.shutdownNow();
+                }
+            }
 
             assertEquals(0, otherCount.get(), "No unexpected status codes allowed");
             assertEquals(1, createdCount.get(), "Exactly 1 create must succeed with 201");

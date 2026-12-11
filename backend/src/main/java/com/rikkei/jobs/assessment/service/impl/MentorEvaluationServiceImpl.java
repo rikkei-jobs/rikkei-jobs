@@ -170,7 +170,7 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
 
         Set<Long> candidateIds =
                 assignments.stream()
-                        .map(MentorInternshipAssignmentDto::userId)
+                        .map(assignment -> assignment.userId())
                         .collect(Collectors.toSet());
         Map<Long, UserSummaryDto> userMap = identityPublicService.getUsersByIds(candidateIds);
 
@@ -236,9 +236,7 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
         }
 
         Set<Long> candidateIds =
-                rounds.stream()
-                        .map(MentorInterviewRoundDto::candidateUserId)
-                        .collect(Collectors.toSet());
+                rounds.stream().map(round -> round.candidateUserId()).collect(Collectors.toSet());
         Map<Long, UserSummaryDto> candidateMap = identityPublicService.getUsersByIds(candidateIds);
 
         List<Evaluation> evaluations =

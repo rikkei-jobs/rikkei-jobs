@@ -474,44 +474,45 @@ class SelfAssessmentIntegrationTest {
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        try {
-            List<Future<Integer>> futures = new ArrayList<>();
-            for (int i = 0; i < 2; i++) {
-                futures.add(
-                        pool.submit(
-                                () -> {
-                                    ready.countDown();
-                                    start.await(5, TimeUnit.SECONDS);
-                                    MvcResult r =
-                                            mockMvc.perform(
-                                                            post("/api/v1/me/self-assessments")
-                                                                    .with(asUser(candidate1))
-                                                                    .contentType(
-                                                                            MediaType
-                                                                                    .APPLICATION_JSON)
-                                                                    .content(payload))
-                                                    .andReturn();
-                                    return r.getResponse().getStatus();
-                                }));
-            }
-            assertTrue(ready.await(5, TimeUnit.SECONDS));
-            start.countDown();
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            try {
+                List<Future<Integer>> futures = new ArrayList<>();
+                for (int i = 0; i < 2; i++) {
+                    futures.add(
+                            pool.submit(
+                                    () -> {
+                                        ready.countDown();
+                                        start.await(5, TimeUnit.SECONDS);
+                                        MvcResult r =
+                                                mockMvc.perform(
+                                                                post("/api/v1/me/self-assessments")
+                                                                        .with(asUser(candidate1))
+                                                                        .contentType(
+                                                                                MediaType
+                                                                                        .APPLICATION_JSON)
+                                                                        .content(payload))
+                                                        .andReturn();
+                                        return r.getResponse().getStatus();
+                                    }));
+                }
+                assertTrue(ready.await(5, TimeUnit.SECONDS));
+                start.countDown();
 
-            List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> f : futures) {
-                statuses.add(f.get(10, TimeUnit.SECONDS));
+                List<Integer> statuses = new ArrayList<>();
+                for (Future<Integer> f : futures) {
+                    statuses.add(f.get(10, TimeUnit.SECONDS));
+                }
+                assertEquals(1, statuses.stream().filter(s -> s == 201).count());
+                assertEquals(1, statuses.stream().filter(s -> s == 409).count());
+                Integer count =
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM self_assessments WHERE user_id = ?",
+                                Integer.class,
+                                candidate1.getId());
+                assertEquals(1, count);
+            } finally {
+                pool.shutdownNow();
             }
-            assertEquals(1, statuses.stream().filter(s -> s == 201).count());
-            assertEquals(1, statuses.stream().filter(s -> s == 409).count());
-            Integer count =
-                    jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM self_assessments WHERE user_id = ?",
-                            Integer.class,
-                            candidate1.getId());
-            assertEquals(1, count);
-        } finally {
-            pool.shutdownNow();
         }
     }
 
@@ -579,7 +580,7 @@ class SelfAssessmentIntegrationTest {
 
         // 2. Duplicate skillId (must not echo raw ID)
         List<Map<String, Object>> dupScores = new ArrayList<>();
-        for (JsonNode c : criteria) {
+        for (int i = 0; i < criteria.size(); i++) {
             dupScores.add(Map.of("skillId", firstSkillId, "score", 70));
         }
         String dupJson =

@@ -658,47 +658,55 @@ class RecruitmentProcessIntegrationTest {
     void testConcurrentTransitionsAndRoundCreation() throws Exception {
         Long transAppId = insertTempApplication(2L, 2L, "SUBMITTED");
         int transitionThreads = 12;
-        ExecutorService transPool = Executors.newFixedThreadPool(transitionThreads);
         CountDownLatch transStart = new CountDownLatch(1);
         CountDownLatch transDone = new CountDownLatch(transitionThreads);
         AtomicInteger trans200 = new AtomicInteger();
         AtomicInteger trans409 = new AtomicInteger();
         AtomicInteger transOther = new AtomicInteger();
 
-        for (int i = 0; i < transitionThreads; i++) {
-            transPool.submit(
-                    () -> {
-                        try {
-                            transStart.await();
-                            int status =
-                                    mockMvc.perform(
-                                                    post("/api/v1/applications/"
-                                                                    + transAppId
-                                                                    + "/transition")
-                                                            .with(asEmail("hr2@rikkeijobs.test"))
-                                                            .contentType(MediaType.APPLICATION_JSON)
-                                                            .content(
-                                                                    "{\"toStatus\":\"SCREENING\",\"note\":\"Concurrent transition\"}"))
-                                            .andReturn()
-                                            .getResponse()
-                                            .getStatus();
-                            if (status == 200) {
-                                trans200.incrementAndGet();
-                            } else if (status == 409) {
-                                trans409.incrementAndGet();
-                            } else {
-                                transOther.incrementAndGet();
-                            }
-                        } catch (Exception ex) {
-                            transOther.incrementAndGet();
-                        } finally {
-                            transDone.countDown();
-                        }
-                    });
+        try (ExecutorService transPool = Executors.newFixedThreadPool(transitionThreads)) {
+            try {
+                for (int i = 0; i < transitionThreads; i++) {
+                    transPool.submit(
+                            () -> {
+                                try {
+                                    transStart.await();
+                                    int status =
+                                            mockMvc.perform(
+                                                            post("/api/v1/applications/"
+                                                                            + transAppId
+                                                                            + "/transition")
+                                                                    .with(
+                                                                            asEmail(
+                                                                                    "hr2@rikkeijobs.test"))
+                                                                    .contentType(
+                                                                            MediaType
+                                                                                    .APPLICATION_JSON)
+                                                                    .content(
+                                                                            "{\"toStatus\":\"SCREENING\",\"note\":\"Concurrent transition\"}"))
+                                                    .andReturn()
+                                                    .getResponse()
+                                                    .getStatus();
+                                    if (status == 200) {
+                                        trans200.incrementAndGet();
+                                    } else if (status == 409) {
+                                        trans409.incrementAndGet();
+                                    } else {
+                                        transOther.incrementAndGet();
+                                    }
+                                } catch (Exception ex) {
+                                    transOther.incrementAndGet();
+                                } finally {
+                                    transDone.countDown();
+                                }
+                            });
+                }
+                transStart.countDown();
+                assertTrue(transDone.await(20, TimeUnit.SECONDS));
+            } finally {
+                transPool.shutdownNow();
+            }
         }
-        transStart.countDown();
-        assertTrue(transDone.await(20, TimeUnit.SECONDS));
-        transPool.shutdown();
 
         assertEquals(1, trans200.get(), "Exactly 1 parallel transition must succeed");
         assertEquals(
@@ -708,53 +716,63 @@ class RecruitmentProcessIntegrationTest {
         // Concurrent round creation
         Long roundAppId = insertTempApplication(8L, 2L, "SCREENING");
         int roundThreads = 8;
-        ExecutorService roundPool = Executors.newFixedThreadPool(roundThreads);
         CountDownLatch roundStart = new CountDownLatch(1);
         CountDownLatch roundDone = new CountDownLatch(roundThreads);
         AtomicInteger round201 = new AtomicInteger();
         AtomicInteger roundOther = new AtomicInteger();
         List<Integer> roundNos = java.util.Collections.synchronizedList(new ArrayList<>());
 
-        for (int i = 0; i < roundThreads; i++) {
-            final int idx = i + 1;
-            roundPool.submit(
-                    () -> {
-                        try {
-                            roundStart.await();
-                            MvcResult res =
-                                    mockMvc.perform(
-                                                    post("/api/v1/applications/"
-                                                                    + roundAppId
-                                                                    + "/rounds")
-                                                            .with(asEmail("hr2@rikkeijobs.test"))
-                                                            .contentType(MediaType.APPLICATION_JSON)
-                                                            .content(
-                                                                    "{\"name\":\"Round "
-                                                                            + idx
-                                                                            + "\",\"interviewerEmail\":\"panel"
-                                                                            + idx
-                                                                            + "@fpt.test\"}"))
-                                            .andReturn();
-                            if (res.getResponse().getStatus() == 201) {
-                                round201.incrementAndGet();
-                                roundNos.add(
-                                        objectMapper
-                                                .readTree(res.getResponse().getContentAsString())
-                                                .path("roundNo")
-                                                .asInt());
-                            } else {
-                                roundOther.incrementAndGet();
-                            }
-                        } catch (Exception ex) {
-                            roundOther.incrementAndGet();
-                        } finally {
-                            roundDone.countDown();
-                        }
-                    });
+        try (ExecutorService roundPool = Executors.newFixedThreadPool(roundThreads)) {
+            try {
+                for (int i = 0; i < roundThreads; i++) {
+                    final int idx = i + 1;
+                    roundPool.submit(
+                            () -> {
+                                try {
+                                    roundStart.await();
+                                    MvcResult res =
+                                            mockMvc.perform(
+                                                            post("/api/v1/applications/"
+                                                                            + roundAppId
+                                                                            + "/rounds")
+                                                                    .with(
+                                                                            asEmail(
+                                                                                    "hr2@rikkeijobs.test"))
+                                                                    .contentType(
+                                                                            MediaType
+                                                                                    .APPLICATION_JSON)
+                                                                    .content(
+                                                                            "{\"name\":\"Round "
+                                                                                    + idx
+                                                                                    + "\",\"interviewerEmail\":\"panel"
+                                                                                    + idx
+                                                                                    + "@fpt.test\"}"))
+                                                    .andReturn();
+                                    if (res.getResponse().getStatus() == 201) {
+                                        round201.incrementAndGet();
+                                        roundNos.add(
+                                                objectMapper
+                                                        .readTree(
+                                                                res.getResponse()
+                                                                        .getContentAsString())
+                                                        .path("roundNo")
+                                                        .asInt());
+                                    } else {
+                                        roundOther.incrementAndGet();
+                                    }
+                                } catch (Exception ex) {
+                                    roundOther.incrementAndGet();
+                                } finally {
+                                    roundDone.countDown();
+                                }
+                            });
+                }
+                roundStart.countDown();
+                assertTrue(roundDone.await(20, TimeUnit.SECONDS));
+            } finally {
+                roundPool.shutdownNow();
+            }
         }
-        roundStart.countDown();
-        assertTrue(roundDone.await(20, TimeUnit.SECONDS));
-        roundPool.shutdown();
 
         assertEquals(roundThreads, round201.get());
         assertEquals(0, roundOther.get());

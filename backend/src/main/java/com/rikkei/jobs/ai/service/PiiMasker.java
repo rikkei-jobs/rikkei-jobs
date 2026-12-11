@@ -318,7 +318,7 @@ public class PiiMasker {
             return text;
         }
 
-        state.spans.sort(Comparator.comparingInt(Span::origStart));
+        state.spans.sort(Comparator.comparingInt(span -> span.origStart()));
         StringBuilder out = new StringBuilder(len);
         int cursor = 0;
         for (Span span : state.spans) {

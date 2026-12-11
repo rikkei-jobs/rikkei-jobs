@@ -8,11 +8,9 @@ import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
 import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
-import com.rikkei.jobs.candidate.model.CandidateTarget;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
-import com.rikkei.jobs.candidate.model.TargetPosition;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.candidate.repository.CandidateTargetRepository;
 import com.rikkei.jobs.candidate.repository.SkillEvidenceRepository;
@@ -205,7 +203,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         }
 
         Map<Integer, SkillDto> catalogue =
-                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+                skillCatalogService.findByIds(
+                        scores.stream().map(score -> score.getSkillId()).toList());
 
         return scores.stream()
                 .map(score -> toCandidateSkillScoreDto(score, catalogue))
@@ -230,12 +229,12 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
 
         Map<Integer, SkillDto> catalogue =
                 skillCatalogService.findByIds(
-                        scores.stream().map(SkillScore::getSkillId).distinct().toList());
+                        scores.stream().map(score -> score.getSkillId()).distinct().toList());
 
         return scores.stream()
                 .collect(
                         Collectors.groupingBy(
-                                SkillScore::getUserId,
+                                score -> score.getUserId(),
                                 Collectors.collectingAndThen(
                                         Collectors.toList(),
                                         userScores ->
@@ -262,7 +261,7 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     @Transactional(readOnly = true)
     public OffsetDateTime getSkillsUpdatedAt(Long candidateUserId) {
         return skillScoreRepository.findByUserId(candidateUserId).stream()
-                .map(SkillScore::getUpdatedAt)
+                .map(score -> score.getUpdatedAt())
                 .filter(updatedAt -> updatedAt != null)
                 .max(Comparator.naturalOrder())
                 .orElse(null);
@@ -279,7 +278,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             return List.of();
         }
         Map<Integer, SkillDto> catalogue =
-                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+                skillCatalogService.findByIds(
+                        scores.stream().map(score -> score.getSkillId()).toList());
 
         return scores.stream()
                 .filter(score -> catalogue.containsKey(score.getSkillId()))
@@ -287,7 +287,7 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                         Comparator.comparing(
                                         (SkillScore s) -> catalogue.get(s.getSkillId()).group())
                                 .thenComparing(
-                                        SkillScore::getVerifiedScore,
+                                        (SkillScore score) -> score.getVerifiedScore(),
                                         Comparator.nullsLast(Comparator.reverseOrder()))
                                 .thenComparing(s -> catalogue.get(s.getSkillId()).code()))
                 .map(
@@ -315,9 +315,9 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         }
         return candidateTargetRepository
                 .findById(candidateUserId)
-                .map(CandidateTarget::getPositionId)
+                .map(target -> target.getPositionId())
                 .flatMap(targetPositionRepository::findById)
-                .map(TargetPosition::getName);
+                .map(position -> position.getName());
     }
 
     @Override
@@ -337,7 +337,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             return List.of();
         }
         Map<Integer, SkillDto> catalogue =
-                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+                skillCatalogService.findByIds(
+                        scores.stream().map(score -> score.getSkillId()).toList());
 
         return scores.stream()
                 .filter(score -> catalogue.containsKey(score.getSkillId()))

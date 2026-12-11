@@ -114,7 +114,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
         Set<Long> jobIds =
                 applications.getContent().stream()
-                        .map(Application::getJobId)
+                        .map(app -> app.getJobId())
                         .collect(Collectors.toSet());
         Map<Long, JobSummaryDto> jobsById = jobVerificationClient.getJobSummaries(jobIds);
 

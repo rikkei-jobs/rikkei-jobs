@@ -281,7 +281,6 @@ class M1SanitizationAdversarialTest {
         void testMultithreadedConcurrencyStress() throws Exception {
             int threadCount = 10;
             int iterationsPerThread = 1000;
-            ExecutorService executor = Executors.newFixedThreadPool(threadCount);
             List<Callable<Boolean>> tasks = new ArrayList<>();
 
             for (int t = 0; t < threadCount; t++) {
@@ -307,8 +306,14 @@ class M1SanitizationAdversarialTest {
                         });
             }
 
-            List<Future<Boolean>> futures = executor.invokeAll(tasks, 10, TimeUnit.SECONDS);
-            executor.shutdown();
+            List<Future<Boolean>> futures;
+            try (ExecutorService executor = Executors.newFixedThreadPool(threadCount)) {
+                try {
+                    futures = executor.invokeAll(tasks, 10, TimeUnit.SECONDS);
+                } finally {
+                    executor.shutdownNow();
+                }
+            }
 
             for (Future<Boolean> future : futures) {
                 assertTrue(future.get(), "Concurrent sanitization iteration failed assertion");
@@ -450,7 +455,6 @@ class M1SanitizationAdversarialTest {
                             objectMapper);
 
             String ticket = "sso-ticket-attack-123";
-            OffsetDateTime now = OffsetDateTime.now(clock);
 
             // Mock consumeTicket to succeed (ticket burned)
             when(ssoTicketService.consumeTicket(eq(ticket), any(OffsetDateTime.class)))
