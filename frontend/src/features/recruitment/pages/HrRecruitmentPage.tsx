@@ -1,6 +1,10 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon, type IconName } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { Pagination } from '../../../shared/components/Pagination';
 import { Select } from '../../../shared/components/Select';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
@@ -8,11 +12,13 @@ import {
   APPLICATION_STATUS_ORDER,
   formatApplicationDate,
   formatApplicationDateTime,
+  formatApplicationTime,
   isAbortError,
   mapRecruitmentError,
   recruitmentApi,
 } from '../api/recruitmentApi';
 import { ApplicationStatusBadge } from '../components/ApplicationStatusBadge';
+import { TruncatedCellText } from '../components/TruncatedCellText';
 import type {
   ApplicationStatus,
   HrApplicationSummaryResponse,
@@ -22,6 +28,17 @@ import type {
 import '../styles/recruitment.css';
 
 const PAGE_SIZE = 20;
+
+const HR_STATUS_TABS: readonly {
+  readonly value: ApplicationStatus | '';
+  readonly label: string;
+}[] = [
+  { value: '', label: 'Tất cả' },
+  ...APPLICATION_STATUS_ORDER.map((status) => ({
+    value: status,
+    label: APPLICATION_STATUS_META[status].label,
+  })),
+];
 
 interface JobStatusMeta {
   readonly label: string;
@@ -92,6 +109,7 @@ export const HrRecruitmentPage: React.FC = () => {
   const { jobId: jobIdParam } = useParams<{ jobId?: string }>();
   const navigate = useNavigate();
   const statusFilterId = useId();
+  const tablistId = useId();
 
   const hasRouteJobId = jobIdParam !== undefined;
   const parsedRouteJobId = hasRouteJobId ? Number(jobIdParam) : null;
@@ -208,14 +226,21 @@ export const HrRecruitmentPage: React.FC = () => {
         density="dense"
         hideAccountCard
       >
-        <section className="rj-stack-lg rec-page" aria-labelledby="rec-hr-heading">
-          <div className="rj-alert rj-alert-danger" role="alert">
-            <Icon name="alert-circle" size={20} />
-            <div className="rj-stack-xs">
-              <h1 id="rec-hr-heading" className="rec-detail-title rec-alert-heading">
-                Mã vị trí tuyển dụng không hợp lệ
-              </h1>
-              <p>Vui lòng chọn lại vị trí tuyển dụng từ danh sách của doanh nghiệp.</p>
+        <section className="rj-stack-lg rj-page" aria-labelledby="rec-hr-heading">
+          <div className="rj-error-state" role="alert">
+            <div className="rj-error-state-body">
+              <Icon name="alert-circle" size={20} className="rj-error-state-icon" />
+              <div className="rj-error-state-content rj-stack-xs">
+                <h1 id="rec-hr-heading" className="rj-error-state-title">
+                  Mã vị trí tuyển dụng không hợp lệ
+                </h1>
+                <p className="rj-error-state-message">
+                  <span className="rj-error-state-prefix">Lỗi:</span> Vui lòng chọn lại vị trí tuyển
+                  dụng từ danh sách của doanh nghiệp.
+                </p>
+              </div>
+            </div>
+            <div className="rj-error-state-actions">
               <Link to="/hr/recruitment" className="rj-btn rj-btn-primary">
                 <span>Về trang tuyển dụng</span>
               </Link>
@@ -237,6 +262,11 @@ export const HrRecruitmentPage: React.FC = () => {
     ? `/hr/jobs/${selectedJobId}/applications`
     : '/hr/recruitment';
 
+  const handleStatusChange = (nextStatus: ApplicationStatus | '') => {
+    setStatusFilter(nextStatus);
+    setAppsPage(1);
+  };
+
   return (
     <RoleHomeLayout
       roleTitle="HR"
@@ -245,18 +275,29 @@ export const HrRecruitmentPage: React.FC = () => {
       density="dense"
       hideAccountCard
     >
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-hr-heading">
-        <header className="rj-page-header">
-          <div className="rj-row-between">
-            <div className="rj-stack-xs">
-              <h1 id="rec-hr-heading" className="rj-page-title">
-                Quản lý quy trình tuyển dụng
-              </h1>
-              <p className="rj-page-subtitle">
-                Chọn vị trí tuyển dụng của doanh nghiệp để sàng lọc hồ sơ, thiết lập vòng phỏng vấn
-                và theo dõi tiến trình ứng viên.
-              </p>
-            </div>
+      <section className="rj-stack-md rj-page" aria-labelledby="rec-hr-heading">
+        <header className="rj-cmd-header">
+          <div className="rj-cmd-header-main">
+            <div className="rj-cmd-kicker">Doanh nghiệp • Pipeline ứng tuyển</div>
+            <h1 id="rec-hr-heading" className="rj-cmd-title">
+              Quản lý quy trình tuyển dụng
+            </h1>
+            <p className="rj-cmd-sub">
+              Chọn vị trí tuyển dụng trên dải ngang để sàng lọc hồ sơ, thiết lập vòng phỏng vấn và
+              theo dõi tiến trình ứng viên.
+            </p>
+          </div>
+          <div className="rj-cmd-actions">
+            {hasRouteJobId && (
+              <Link to="/hr/recruitment" className="rj-btn rj-btn-secondary">
+                <Icon name="arrow-left" size={16} />
+                <span>Tất cả vị trí</span>
+              </Link>
+            )}
+            <Link to="/hr/company" className="rj-btn rj-btn-secondary">
+              <Icon name="building" size={16} />
+              <span>Hồ sơ công ty</span>
+            </Link>
             <span className="rj-role-badge rj-role-hr">
               <Icon name="building" size={14} />
               <span>Không gian HR</span>
@@ -264,51 +305,73 @@ export const HrRecruitmentPage: React.FC = () => {
           </div>
         </header>
 
-        <div className="rec-hr-jobs-grid">
-          <aside className="rj-surface-card rj-stack-md" aria-labelledby="rec-hr-jobs-heading">
+        {hasRouteJobId && selectedJob && (
+          <div
+            className="rj-docked-panel rj-docked-panel-head rec-hr-context-strip"
+            aria-label="Thông tin vị trí tuyển dụng đang chọn"
+          >
+            <div className="rj-row rj-min-w-0">
+              <span className="rec-total-summary">{selectedJob.companyName}</span>
+              <span aria-hidden="true" className="rec-total-summary">
+                {' · '}
+              </span>
+              <strong className="rec-hr-context-title">{selectedJob.title}</strong>
+            </div>
+            <div className="rj-row">
+              {(() => {
+                const selectedJobStatusMeta = getJobStatusMeta(
+                  selectedJob.status,
+                  selectedJob.expired,
+                );
+                return (
+                  <span className={`rec-round-badge ${selectedJobStatusMeta.toneClass}`}>
+                    <Icon name={selectedJobStatusMeta.icon} size={13} />
+                    <span>{selectedJobStatusMeta.label}</span>
+                  </span>
+                );
+              })()}
+              <span className="rec-total-summary rj-tabular-nums">
+                Hạn nộp:{' '}
+                {selectedJob.deadline
+                  ? formatApplicationDate(selectedJob.deadline)
+                  : 'Không giới hạn'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="rj-docked-panel rec-hr-apps-panel">
+          <section className="rj-stack-sm rec-hr-jobs-bar" aria-labelledby="rec-hr-jobs-heading">
             <div className="rj-row-between">
-              <h2 id="rec-hr-jobs-heading" className="rec-section-heading">
-                Vị trí tuyển dụng
+              <h2 id="rec-hr-jobs-heading" className="rj-docked-panel-title">
+                {hasRouteJobId ? 'Chuyển nhanh vị trí tuyển dụng' : 'Vị trí tuyển dụng'}
               </h2>
               {jobsData && (
-                <span className="rec-total-summary rj-tabular-nums">{jobsData.totalItems} tin</span>
+                <span className="rj-badge rj-badge-neutral rj-tabular-nums">
+                  {jobsData.totalItems} tin
+                </span>
               )}
             </div>
 
             {jobsLoading ? (
-              <div
-                className="rj-stack-sm"
-                role="status"
-                aria-live="polite"
-                aria-label="Đang tải danh sách vị trí tuyển dụng"
-              >
-                <span className="rj-sr-only">Đang tải danh sách vị trí tuyển dụng...</span>
-                <div className="rj-skeleton rj-skeleton-card" aria-hidden="true" />
-                <div className="rj-skeleton rj-skeleton-card" aria-hidden="true" />
-              </div>
+              <ListSkeleton variant="card" count={2} label="Đang tải danh sách vị trí tuyển dụng" />
             ) : jobsError ? (
-              <div className="rj-alert rj-alert-danger" role="alert">
-                <Icon name="alert-circle" size={18} />
-                <div className="rj-stack-xs">
-                  <p>{jobsError}</p>
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-secondary"
-                    onClick={() => setJobsReloadCount((c) => c + 1)}
-                  >
-                    <Icon name="refresh" size={16} />
-                    <span>Thử lại</span>
-                  </button>
-                </div>
-              </div>
+              <ErrorState
+                title="Không thể tải danh sách vị trí tuyển dụng"
+                headingLevel={3}
+                message={jobsError}
+                onRetry={() => setJobsReloadCount((c) => c + 1)}
+              />
             ) : jobs.length === 0 ? (
-              <div className="rj-empty-state">
-                <Icon name="briefcase" size={24} />
-                <p>Doanh nghiệp hiện chưa có vị trí tuyển dụng nào.</p>
-              </div>
+              <EmptyState
+                icon="briefcase"
+                compact
+                headingLevel={3}
+                title="Doanh nghiệp hiện chưa có vị trí tuyển dụng nào."
+              />
             ) : (
               <>
-                <ul className="rec-hr-job-list">
+                <ul className="rec-hr-job-strip">
                   {jobs.map((job) => {
                     const isSelected = job.id === selectedJobId;
                     const jobStatusMeta = getJobStatusMeta(job.status, job.expired);
@@ -348,56 +411,81 @@ export const HrRecruitmentPage: React.FC = () => {
                   })}
                 </ul>
 
-                {jobsTotalPages > 1 && (
-                  <nav className="rec-pagination" aria-label="Phân trang vị trí tuyển dụng">
-                    <span className="rec-page-indicator rj-tabular-nums">
-                      Trang {jobsPage} / {jobsTotalPages}
-                    </span>
-                    <div className="rec-pagination-controls">
-                      <button
-                        type="button"
-                        className="rj-btn rj-btn-secondary rec-table-action-btn"
-                        disabled={jobsPage <= 1}
-                        onClick={() => setJobsPage((current) => Math.max(1, current - 1))}
-                      >
-                        <Icon name="arrow-left" size={14} />
-                        <span>Trước</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="rj-btn rj-btn-secondary rec-table-action-btn"
-                        disabled={jobsPage >= jobsTotalPages}
-                        onClick={() =>
-                          setJobsPage((current) => Math.min(jobsTotalPages, current + 1))
-                        }
-                      >
-                        <span>Sau</span>
-                        <Icon name="arrow-right" size={14} />
-                      </button>
-                    </div>
-                  </nav>
-                )}
+                <Pagination
+                  currentPage={jobsPage}
+                  totalPages={jobsTotalPages}
+                  onPageChange={setJobsPage}
+                  ariaLabel="Phân trang vị trí tuyển dụng"
+                />
               </>
             )}
-          </aside>
+          </section>
 
-          <div className="rj-surface-card rj-stack-md rec-hr-apps-panel">
-            <div className="rec-toolbar">
-              <div className="rj-stack-xs">
-                <h2 className="rec-section-heading">
-                  {selectedJob
-                    ? `Hồ sơ ứng tuyển: ${selectedJob.title}`
-                    : selectedJobId !== null
-                      ? `Hồ sơ ứng tuyển vị trí #${selectedJobId}`
-                      : 'Danh sách hồ sơ ứng tuyển'}
-                </h2>
-                {selectedJob && (() => {
+          {selectedJobId !== null && (
+            <div
+              id={tablistId}
+              role="tablist"
+              aria-label="Lọc nhanh theo trạng thái hồ sơ"
+              className="rj-tabs rj-docked-tabs"
+            >
+              {HR_STATUS_TABS.map((tab, tabIndex) => {
+                const selected = statusFilter === tab.value;
+                return (
+                  <button
+                    key={tab.value || 'ALL'}
+                    type="button"
+                    role="tab"
+                    id={`${tablistId}-tab-${tab.value || 'all'}`}
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    className="rj-tab rj-docked-tab"
+                    onClick={() => handleStatusChange(tab.value)}
+                    onKeyDown={(event) => {
+                      let nextIndex: number;
+                      if (event.key === 'ArrowRight') {
+                        nextIndex = (tabIndex + 1) % HR_STATUS_TABS.length;
+                      } else if (event.key === 'ArrowLeft') {
+                        nextIndex = (tabIndex - 1 + HR_STATUS_TABS.length) % HR_STATUS_TABS.length;
+                      } else if (event.key === 'Home') {
+                        nextIndex = 0;
+                      } else if (event.key === 'End') {
+                        nextIndex = HR_STATUS_TABS.length - 1;
+                      } else {
+                        return;
+                      }
+                      event.preventDefault();
+                      const nextTab = HR_STATUS_TABS[nextIndex];
+                      handleStatusChange(nextTab.value);
+                      document
+                        .getElementById(`${tablistId}-tab-${nextTab.value || 'all'}`)
+                        ?.focus();
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="rj-docked-toolbar rec-toolbar">
+            <div className="rj-stack-xs rec-hr-panel-summary">
+              <h2 className="rec-section-heading">
+                {selectedJob
+                  ? `Hồ sơ ứng tuyển: ${selectedJob.title}`
+                  : selectedJobId !== null
+                    ? `Hồ sơ ứng tuyển vị trí #${selectedJobId}`
+                    : 'Danh sách hồ sơ ứng tuyển'}
+              </h2>
+              {selectedJob &&
+                !hasRouteJobId &&
+                (() => {
                   const selectedJobStatusMeta = getJobStatusMeta(
                     selectedJob.status,
                     selectedJob.expired,
                   );
                   return (
-                    <div className="rec-current-status-row">
+                    <div className="rj-row">
                       <span className="rec-total-summary">{selectedJob.companyName}</span>
                       <span className={`rec-round-badge ${selectedJobStatusMeta.toneClass}`}>
                         <Icon name={selectedJobStatusMeta.icon} size={13} />
@@ -412,197 +500,207 @@ export const HrRecruitmentPage: React.FC = () => {
                     </div>
                   );
                 })()}
-              </div>
-
-              {selectedJobId !== null && (
-                <div className="rec-filter-control">
-                  <Select
-                    id={statusFilterId}
-                    label="Lọc theo trạng thái"
-                    value={statusFilter}
-                    onChange={(event) => {
-                      setStatusFilter(event.target.value as ApplicationStatus | '');
-                      setAppsPage(1);
-                    }}
-                  >
-                    <option value="">Tất cả trạng thái</option>
-                    {APPLICATION_STATUS_ORDER.map((status) => (
-                      <option key={status} value={status}>
-                        {APPLICATION_STATUS_META[status].label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              )}
-            </div>
-
-            {selectedJobId === null ? (
-              <div className="rj-empty-state">
-                <Icon name="file-text" size={24} />
-                <p>Chọn một vị trí tuyển dụng để xem danh sách hồ sơ ứng tuyển.</p>
-              </div>
-            ) : appsLoading ? (
-              <div
-                className="rj-stack-sm"
-                role="status"
-                aria-live="polite"
-                aria-label="Đang tải danh sách hồ sơ ứng tuyển"
-              >
-                <span className="rj-sr-only">Đang tải danh sách hồ sơ ứng tuyển...</span>
-                <div className="rj-skeleton rj-skeleton-title" aria-hidden="true" />
-                <div className="rj-skeleton rj-skeleton-card" aria-hidden="true" />
-                <div className="rj-skeleton rj-skeleton-card" aria-hidden="true" />
-              </div>
-            ) : appsError ? (
-              <div className="rj-alert rj-alert-danger" role="alert">
-                <Icon name="alert-circle" size={20} />
-                <div className="rj-stack-xs">
-                  <strong>Không thể tải danh sách hồ sơ ứng tuyển</strong>
-                  <p>{appsError}</p>
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-primary"
-                    onClick={() => setAppsReloadCount((c) => c + 1)}
-                  >
-                    <Icon name="refresh" size={16} />
-                    <span>Thử lại</span>
-                  </button>
-                </div>
-              </div>
-            ) : applications.length === 0 ? (
-              <div className="rj-empty-state">
-                <Icon name="file-check" size={24} />
-                {statusFilter ? (
-                  <>
-                    <h3 className="rj-role-card-title">Không có hồ sơ ở trạng thái này</h3>
-                    <p>Thử chọn trạng thái khác để xem toàn bộ ứng viên đã nộp đơn.</p>
-                    <button
-                      type="button"
-                      className="rj-btn rj-btn-secondary"
-                      onClick={() => {
-                        setStatusFilter('');
-                        setAppsPage(1);
-                      }}
-                    >
-                      Xem tất cả trạng thái
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <h3 className="rj-role-card-title">Chưa có ứng viên nào nộp đơn</h3>
-                    <p>Các hồ sơ mới nộp vào vị trí này sẽ hiển thị tại đây.</p>
-                  </>
-                )}
-              </div>
-            ) : (
-              <>
+              {selectedJobId !== null && !appsLoading && !appsError && applications.length > 0 && (
                 <p className="rec-total-summary rj-tabular-nums">
                   Hiển thị {applications.length} / {appsTotalItems} hồ sơ
                 </p>
+              )}
+            </div>
 
-                <div className="rec-table-scroll">
-                  <table className="rec-dense-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Mã đơn</th>
-                        <th scope="col">Ứng viên</th>
-                        <th scope="col">Trạng thái</th>
-                        <th scope="col">Thư giới thiệu</th>
-                        <th scope="col">Ngày nộp</th>
-                        <th scope="col">Cập nhật</th>
-                        <th scope="col">Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {applications.map((app) => {
-                        const detailUrl = `/hr/applications/${app.id}`;
-                        return (
-                          <tr
-                            key={app.id}
-                            className="rec-table-row-clickable"
-                            onClick={(event) => {
-                              const target = event.target as HTMLElement;
-                              if (target.closest('a, button')) {
-                                return;
-                              }
-                              navigate(detailUrl, { state: { backTo: currentBackTo } });
-                            }}
-                          >
-                            <td className="rj-tabular-nums">
-                              <Link
-                                to={detailUrl}
-                                state={{ backTo: currentBackTo }}
-                                className="rj-link"
-                              >
-                                #{app.id}
-                              </Link>
-                            </td>
-                            <td className="rj-tabular-nums">Ứng viên #{app.candidateUserId}</td>
-                            <td>
-                              <ApplicationStatusBadge status={app.status} />
-                            </td>
-                            <td>
-                              <span
-                                className="rec-cell-subtext rec-cell-ellipsis"
-                                title={app.coverLetter || undefined}
-                              >
-                                {summarizeCoverLetter(app.coverLetter)}
-                              </span>
-                            </td>
-                            <td className="rj-tabular-nums">
-                              {formatApplicationDateTime(app.createdAt)}
-                            </td>
-                            <td className="rj-tabular-nums">
-                              {formatApplicationDateTime(app.updatedAt)}
-                            </td>
-                            <td>
-                              <Link
-                                to={detailUrl}
-                                state={{ backTo: currentBackTo }}
-                                className="rj-btn rj-btn-secondary rec-table-action-btn"
-                              >
-                                Xem chi tiết
-                              </Link>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                {appsTotalPages > 1 && (
-                  <nav className="rec-pagination" aria-label="Phân trang danh sách ứng viên">
-                    <span className="rec-page-indicator rj-tabular-nums">
-                      Trang {appsPage} / {appsTotalPages}
-                    </span>
-                    <div className="rec-pagination-controls">
-                      <button
-                        type="button"
-                        className="rj-btn rj-btn-secondary"
-                        disabled={appsPage <= 1}
-                        onClick={() => setAppsPage((current) => Math.max(1, current - 1))}
-                      >
-                        <Icon name="arrow-left" size={16} />
-                        <span>Trang trước</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="rj-btn rj-btn-secondary"
-                        disabled={appsPage >= appsTotalPages}
-                        onClick={() =>
-                          setAppsPage((current) => Math.min(appsTotalPages, current + 1))
-                        }
-                      >
-                        <span>Trang sau</span>
-                        <Icon name="arrow-right" size={16} />
-                      </button>
-                    </div>
-                  </nav>
-                )}
-              </>
+            {selectedJobId !== null && (
+              <div className="rec-filter-control">
+                <Select
+                  id={statusFilterId}
+                  label="Lọc theo trạng thái"
+                  value={statusFilter}
+                  onChange={(event) => {
+                    handleStatusChange(event.target.value as ApplicationStatus | '');
+                  }}
+                >
+                  <option value="">Tất cả trạng thái</option>
+                  {APPLICATION_STATUS_ORDER.map((status) => (
+                    <option key={status} value={status}>
+                      {APPLICATION_STATUS_META[status].label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             )}
           </div>
+
+          {selectedJobId === null ? (
+            <div className="rj-docked-panel-body">
+              <EmptyState
+                icon="file-text"
+                compact
+                headingLevel={3}
+                title="Chọn một vị trí tuyển dụng để xem danh sách hồ sơ ứng tuyển."
+              />
+            </div>
+          ) : appsLoading ? (
+            <div className="rj-docked-panel-body">
+              <ListSkeleton
+                variant="table-row"
+                count={5}
+                columns={6}
+                label="Đang tải danh sách hồ sơ ứng tuyển"
+              />
+            </div>
+          ) : appsError ? (
+            <div className="rj-docked-panel-body">
+              <ErrorState
+                title="Không thể tải danh sách hồ sơ ứng tuyển"
+                headingLevel={3}
+                message={appsError}
+                onRetry={() => setAppsReloadCount((c) => c + 1)}
+              />
+            </div>
+          ) : applications.length === 0 ? (
+            <div className="rj-docked-panel-body">
+              <EmptyState
+                icon="file-check"
+                headingLevel={3}
+                title={
+                  statusFilter ? 'Không có hồ sơ ở trạng thái này' : 'Chưa có ứng viên nào nộp đơn'
+                }
+                description={
+                  statusFilter
+                    ? 'Thử chọn trạng thái khác để xem toàn bộ ứng viên đã nộp đơn.'
+                    : 'Các hồ sơ mới nộp vào vị trí này sẽ hiển thị tại đây.'
+                }
+                action={
+                  statusFilter ? (
+                    <button
+                      type="button"
+                      className="rj-btn rj-btn-secondary"
+                      onClick={() => handleStatusChange('')}
+                    >
+                      Xem tất cả trạng thái
+                    </button>
+                  ) : undefined
+                }
+              />
+            </div>
+          ) : (
+            <>
+              <div className="rec-table-scroll">
+                <table className="rec-dense-table rec-hr-apps-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Mã đơn</th>
+                      <th scope="col">Ứng viên</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col">Thư giới thiệu</th>
+                      <th scope="col">Ngày nộp / Cập nhật</th>
+                      <th scope="col">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {applications.map((app) => {
+                      const detailUrl = `/hr/applications/${app.id}`;
+                      return (
+                        <tr
+                          key={app.id}
+                          className="rec-table-row-clickable"
+                          onClick={(event) => {
+                            const target = event.target as HTMLElement;
+                            if (target.closest('a, button')) {
+                              return;
+                            }
+                            navigate(detailUrl, { state: { backTo: currentBackTo } });
+                          }}
+                        >
+                          <td className="rj-tabular-nums">
+                            <Link
+                              to={detailUrl}
+                              state={{ backTo: currentBackTo }}
+                              className="rj-link"
+                            >
+                              #{app.id}
+                            </Link>
+                          </td>
+                          <td className="rj-tabular-nums rec-cell-two-line">
+                            <span className="rec-hr-candidate-cell">
+                              Ứng viên #{app.candidateUserId}
+                            </span>
+                          </td>
+                          <td>
+                            <ApplicationStatusBadge status={app.status} />
+                          </td>
+                          <td className="rec-cell-two-line">
+                            <TruncatedCellText
+                              text={
+                                app.coverLetter?.trim()
+                                  ? app.coverLetter
+                                  : 'Không có thư giới thiệu'
+                              }
+                              displayText={summarizeCoverLetter(app.coverLetter)}
+                              className="rec-cell-subtext rec-cell-ellipsis"
+                            />
+                          </td>
+                          <td className="rj-tabular-nums rec-cell-two-line">
+                            <div className="rj-stack-2xs">
+                              <div className="rec-date-line">
+                                <span className="rec-date-prefix">Nộp:</span>
+                                {formatApplicationTime(app.createdAt) ? (
+                                  <span className="rec-date-cell">
+                                    <span className="rec-date-cell-time">
+                                      {formatApplicationTime(app.createdAt)}
+                                    </span>{' '}
+                                    <span className="rec-date-cell-date">
+                                      {formatApplicationDate(app.createdAt)}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span>{formatApplicationDateTime(app.createdAt)}</span>
+                                )}
+                              </div>
+                              <div className="rec-date-line">
+                                <span className="rec-date-prefix">Sửa:</span>
+                                {formatApplicationTime(app.updatedAt) ? (
+                                  <span className="rec-date-cell">
+                                    <span className="rec-date-cell-time">
+                                      {formatApplicationTime(app.updatedAt)}
+                                    </span>{' '}
+                                    <span className="rec-date-cell-date">
+                                      {formatApplicationDate(app.updatedAt)}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span>{formatApplicationDateTime(app.updatedAt)}</span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <Link
+                              to={detailUrl}
+                              state={{ backTo: currentBackTo }}
+                              className="rj-btn rj-btn-secondary rec-table-action-btn"
+                              aria-label={`Xem chi tiết hồ sơ #${app.id}`}
+                            >
+                              Xem chi tiết
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {appsTotalPages > 1 && (
+                <div className="rj-docked-panel-body rec-table-pagination-wrap">
+                  <Pagination
+                    currentPage={appsPage}
+                    totalPages={appsTotalPages}
+                    onPageChange={setAppsPage}
+                    ariaLabel="Phân trang danh sách ứng viên"
+                  />
+                </div>
+              )}
+            </>
+          )}
         </div>
       </section>
     </RoleHomeLayout>

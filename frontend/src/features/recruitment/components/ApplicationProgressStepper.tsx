@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../../shared/components/Icon';
-import { hasPlayedMotionOnce, markMotionPlayed, prefersReducedMotion } from '../../../shared/utils/motion';
+import {
+  hasPlayedMotionOnce,
+  markMotionPlayed,
+  prefersReducedMotion,
+} from '../../../shared/utils/motion';
 import { getStatusMeta, MAIN_PIPELINE_STATUSES } from '../api/recruitmentApi';
 import type { ApplicationStatus, ApplicationStatusHistoryResponse } from '../types';
 
@@ -52,7 +56,7 @@ export const ApplicationProgressStepper: React.FC<ApplicationProgressStepperProp
   const ratio = reachedIndex / (MAIN_PIPELINE_STATUSES.length - 1);
 
   const stepperClass = [
-    'rec-stepper-wrap',
+    'rec-stepper-wrap rj-stack-sm',
     animateReveal ? 'is-animated' : '',
     isHired ? 'rec-stepper--hired' : '',
     isEndedBranch ? 'rec-stepper--ended' : '',
@@ -106,7 +110,7 @@ export const ApplicationProgressStepper: React.FC<ApplicationProgressStepperProp
 
       {isEndedBranch && (
         <div
-          className={`rj-alert ${status === 'REJECTED' ? 'rj-alert-danger' : 'rj-alert-warning'} rec-stepper-branch`}
+          className={`rj-alert rj-mb-0 ${status === 'REJECTED' ? 'rj-alert-danger' : 'rj-alert-warning'}`}
           role="note"
         >
           <Icon name={statusMeta.icon} size={18} />

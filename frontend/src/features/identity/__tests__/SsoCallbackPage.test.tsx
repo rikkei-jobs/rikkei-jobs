@@ -101,7 +101,11 @@ describe('SsoCallbackPage', () => {
 
   it('displays error message when ticket is expired or invalid', async () => {
     vi.mocked(authApi.ssoLogin).mockRejectedValueOnce(
-      new AuthApiError('TICKET_EXPIRED', 'Vé SSO đã hết hạn (quá 60 giây). Vui lòng đăng nhập lại từ LMS.', 401),
+      new AuthApiError(
+        'TICKET_EXPIRED',
+        'Vé SSO đã hết hạn (quá 60 giây). Vui lòng đăng nhập lại từ LMS.',
+        401,
+      ),
     );
 
     render(
@@ -190,5 +194,56 @@ describe('SsoCallbackPage', () => {
       expect(screen.getByText('Xác thực không thành công')).toBeInTheDocument();
     });
     expect(errorContainer.querySelector('.rj-auth-card.rj-sso-card')).toBe(errorCardLoading);
+  });
+
+  it('renders 1-time 60s SSO guide in story panel (zero TTL jargon) and uses semantic .rj-auth-status-circle classes', async () => {
+    vi.mocked(authApi.ssoLogin).mockResolvedValueOnce({
+      accessToken: 'valid-sso-jwt',
+      user: {
+        id: 5,
+        email: 'student@lms.rikkei.edu.vn',
+        fullName: 'Nguyen Van An',
+        role: 'CANDIDATE',
+        companyId: null,
+        lmsUserId: 'lms-sv-001',
+        status: 'ACTIVE',
+        mustChangePassword: false,
+      },
+    });
+
+    const { container, unmount } = render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/sso-callback?ticket=valid-ticket']}>
+          <Routes>
+            <Route path="/sso-callback" element={<SsoCallbackPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Đăng nhập thành công')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Cơ chế vé xác thực LMS một lần')).toBeInTheDocument();
+    expect(container.innerHTML).not.toMatch(/\bTTL\b/i);
+    expect(
+      container.querySelector('.rj-auth-status-circle.rj-auth-status-circle--success'),
+    ).toBeInTheDocument();
+    expect(container.querySelector('.rj-auth-title.rj-auth-title--success')).toBeInTheDocument();
+    unmount();
+
+    const { container: errContainer } = render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/sso-callback']}>
+          <Routes>
+            <Route path="/sso-callback" element={<SsoCallbackPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    expect(
+      errContainer.querySelector('.rj-auth-status-circle.rj-auth-status-circle--error'),
+    ).toBeInTheDocument();
+    expect(errContainer.querySelector('.rj-auth-title.rj-auth-title--error')).toBeInTheDocument();
   });
 });

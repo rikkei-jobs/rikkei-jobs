@@ -4,6 +4,7 @@ import { Icon } from '../../../shared/components/Icon';
 import { navigateWithTransition } from '../../../shared/utils/motion';
 import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { requestDevLmsTicket } from '../api/mockLmsApi';
+import { extractFromPathname, resolveRedirectInput } from '../utils/roleUtils';
 
 export interface LmsLoginFormProps {
   readonly skipEntrance?: boolean;
@@ -25,22 +26,31 @@ const DEV_USERS: DevUserSample[] = [
 
 export const LmsLoginForm: React.FC<LmsLoginFormProps> = ({ skipEntrance = false }) => {
   const [ticketInput, setTicketInput] = useState('');
+  const [ticketError, setTicketError] = useState<string | null>(null);
   const [loadingUser, setLoadingUser] = useState<string | null>(null);
   const [devError, setDevError] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const seqClass = skipEntrance ? '' : ' rj-form-seq';
+  const redirectInput = resolveRedirectInput(location.state, location.search);
+  const callbackState = extractFromPathname(location.state)
+    ? location.state
+    : redirectInput
+      ? { from: redirectInput }
+      : location.state;
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanTicket = ticketInput.trim();
     if (!cleanTicket) {
+      setTicketError('Vui lòng nhập mã vé đăng nhập từ LMS.');
       return;
     }
+    setTicketError(null);
     void navigateWithTransition(
       () => {
         navigate(`/sso-callback?ticket=${encodeURIComponent(cleanTicket)}`, {
-          state: location.state,
+          state: callbackState,
         });
       },
       () => preloadRouteForPath('/sso-callback'),
@@ -56,7 +66,7 @@ export const LmsLoginForm: React.FC<LmsLoginFormProps> = ({ skipEntrance = false
       void navigateWithTransition(
         () => {
           navigate(`/sso-callback?ticket=${encodeURIComponent(ticket)}`, {
-            state: location.state,
+            state: callbackState,
           });
         },
         () => preloadRouteForPath('/sso-callback'),
@@ -71,8 +81,25 @@ export const LmsLoginForm: React.FC<LmsLoginFormProps> = ({ skipEntrance = false
 
   return (
     <div className="rj-lms-form">
-      <form onSubmit={handleManualSubmit} className="rj-form">
-        <div className={`rj-form-group${seqClass}`} style={{ '--stagger-index': 0 } as React.CSSProperties}>
+      <form onSubmit={handleManualSubmit} className="rj-form" noValidate>
+        {ticketError && (
+          <div
+            id="sso-ticket-error"
+            className="rj-alert rj-alert-danger"
+            role="alert"
+            aria-live="assertive"
+          >
+            <Icon name="alert-circle" size={18} />
+            <span>
+              <span className="rj-error-state-prefix">Lỗi:</span> {ticketError}
+            </span>
+          </div>
+        )}
+
+        <div
+          className={`rj-form-group${seqClass}`}
+          style={{ '--stagger-index': 0 } as React.CSSProperties}
+        >
           <label htmlFor="sso-ticket" className="rj-label">
             Mã vé đăng nhập từ LMS
           </label>
@@ -86,9 +113,20 @@ export const LmsLoginForm: React.FC<LmsLoginFormProps> = ({ skipEntrance = false
               className="rj-input has-left-icon"
               placeholder="Dán mã vé được cấp từ LMS"
               value={ticketInput}
-              onChange={(e) => setTicketInput(e.target.value)}
-              aria-describedby={['sso-ticket-hint', devError ? 'sso-ticket-error' : null].filter(Boolean).join(' ')}
-              aria-invalid={Boolean(devError)}
+              onChange={(e) => {
+                setTicketInput(e.target.value);
+                if (ticketError) {
+                  setTicketError(null);
+                }
+              }}
+              aria-describedby={[
+                'sso-ticket-hint',
+                ticketError ? 'sso-ticket-error' : null,
+                devError ? 'sso-dev-ticket-error' : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              aria-invalid={Boolean(ticketError || devError)}
               required
             />
           </div>
@@ -101,7 +139,6 @@ export const LmsLoginForm: React.FC<LmsLoginFormProps> = ({ skipEntrance = false
           type="submit"
           className={`rj-btn rj-btn-primary rj-btn-block${seqClass}`}
           style={{ '--stagger-index': 1 } as React.CSSProperties}
-          disabled={!ticketInput.trim()}
         >
           <Icon name="graduation-cap" size={20} />
           Đăng nhập qua LMS
@@ -116,7 +153,7 @@ export const LmsLoginForm: React.FC<LmsLoginFormProps> = ({ skipEntrance = false
             <span>Công cụ kiểm thử nhanh (Dev)</span>
           </summary>
           <div className="rj-dev-tools-body">
-            <div className="rj-ticket-chips">
+            <div className="rj-row">
               {DEV_USERS.map((u) => (
                 <button
                   key={u.userId}
@@ -131,15 +168,24 @@ export const LmsLoginForm: React.FC<LmsLoginFormProps> = ({ skipEntrance = false
                   ) : (
                     <Icon name="user" size={14} />
                   )}
-                  <span>{u.name} ({u.role})</span>
+                  <span>
+                    {u.name} ({u.role})
+                  </span>
                 </button>
               ))}
             </div>
 
             {devError && (
-              <div id="sso-ticket-error" className="rj-alert rj-alert-danger rj-dev-tools-alert" role="alert" aria-live="assertive">
+              <div
+                id="sso-dev-ticket-error"
+                className="rj-alert rj-alert-danger rj-mb-0"
+                role="alert"
+                aria-live="assertive"
+              >
                 <Icon name="alert-circle" size={16} />
-                <span>{devError}</span>
+                <span>
+                  <span className="rj-error-state-prefix">Lỗi:</span> {devError}
+                </span>
               </div>
             )}
           </div>

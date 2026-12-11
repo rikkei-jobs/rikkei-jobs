@@ -419,6 +419,7 @@ export const MyCvsPage: React.FC = () => {
           <label className="hs04-field">
             <span>Tên CV</span>
             <input
+              className="rj-input"
               type="text"
               value={newName}
               maxLength={120}
@@ -429,6 +430,7 @@ export const MyCvsPage: React.FC = () => {
           <label className="hs04-field">
             <span>Vị trí ứng tuyển</span>
             <input
+              className="rj-input"
               type="text"
               value={newPosition}
               maxLength={200}

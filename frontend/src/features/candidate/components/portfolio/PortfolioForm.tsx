@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { Icon } from '../../../../shared/components/Icon';
 import { HTTP_URL_PATTERN } from '../../api/portfolioApi';
 import type { PortfolioProject, PortfolioProjectPayload } from '../../api/portfolioTypes';
 
@@ -44,8 +45,21 @@ export const PortfolioForm: React.FC<PortfolioFormProps> = ({
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const locked = initial?.source === 'IOC';
 
-  const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+  const nameRef = useRef<HTMLInputElement>(null);
+  const repoRef = useRef<HTMLInputElement>(null);
+  const demoRef = useRef<HTMLInputElement>(null);
+  const endDateRef = useRef<HTMLInputElement>(null);
+
+  const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
+    if (errors[key]) {
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    }
+  };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -64,6 +78,13 @@ export const PortfolioForm: React.FC<PortfolioFormProps> = ({
     }
     setErrors(next);
     if (Object.keys(next).length > 0) {
+      const firstInvalid = [
+        { key: 'name' as const, ref: nameRef },
+        { key: 'repoUrl' as const, ref: repoRef },
+        { key: 'demoUrl' as const, ref: demoRef },
+        { key: 'endDate' as const, ref: endDateRef },
+      ].find(({ key, ref }) => Boolean(next[key]) && ref.current && !ref.current.disabled);
+      firstInvalid?.ref.current?.focus();
       return;
     }
     onSubmit({
@@ -79,131 +100,187 @@ export const PortfolioForm: React.FC<PortfolioFormProps> = ({
     });
   };
 
+  const nameDescribedBy = [locked ? 'hs03-name-hint' : null, errors.name ? 'hs03-name-error' : null]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <form className="hs03-form" onSubmit={submit} noValidate>
-      <div className="hs03-field">
-        <label htmlFor="hs03-name">Tên dự án</label>
+    <form className="hs-form-grid" onSubmit={submit} noValidate>
+      <div className="rj-stack-xs">
+        <label htmlFor="hs03-name" className="rj-label">
+          Tên dự án
+        </label>
         <input
+          ref={nameRef}
           id="hs03-name"
           className="rj-input"
           value={form.name}
           onChange={(event) => update('name', event.target.value)}
-          disabled={locked}
+          disabled={locked || busy}
           aria-invalid={errors.name ? 'true' : undefined}
+          aria-describedby={nameDescribedBy || undefined}
         />
         {locked ? (
-          <p className="hs03-hint">
+          <p id="hs03-name-hint" className="rj-form-hint">
             Tên dự án thực tập IOC lấy từ dữ liệu đã xác thực và không sửa được.
           </p>
         ) : null}
-        {errors.name ? <p className="hs03-error">{errors.name}</p> : null}
+        {errors.name ? (
+          <p id="hs03-name-error" className="rj-field-error">
+            <Icon name="alert-circle" size={14} aria-hidden />
+            <span>{errors.name}</span>
+          </p>
+        ) : null}
       </div>
 
-      <div className="hs03-field">
-        <label htmlFor="hs03-role">Vai trò</label>
+      <div className="rj-stack-xs">
+        <label htmlFor="hs03-role" className="rj-label">
+          Vai trò
+        </label>
         <input
           id="hs03-role"
           className="rj-input"
           value={form.role}
           onChange={(event) => update('role', event.target.value)}
+          disabled={busy}
         />
       </div>
 
-      <div className="hs03-field hs03-field-wide">
-        <label htmlFor="hs03-description">Mô tả</label>
+      <div className="rj-stack-xs hs-field-wide">
+        <label htmlFor="hs03-description" className="rj-label">
+          Mô tả
+        </label>
         <textarea
           id="hs03-description"
-          className="rj-input hs03-textarea"
+          className="rj-input hs-textarea"
           rows={4}
           value={form.description}
           onChange={(event) => update('description', event.target.value)}
+          disabled={busy}
         />
       </div>
 
-      <div className="hs03-field">
-        <label htmlFor="hs03-tech">Công nghệ</label>
+      <div className="rj-stack-xs">
+        <label htmlFor="hs03-tech" className="rj-label">
+          Công nghệ
+        </label>
         <input
           id="hs03-tech"
           className="rj-input"
           value={form.techStack}
           onChange={(event) => update('techStack', event.target.value)}
           placeholder="React, TypeScript, Node.js"
-          disabled={locked}
+          disabled={locked || busy}
         />
       </div>
 
-      <div className="hs03-field">
-        <label htmlFor="hs03-repo">Repository</label>
+      <div className="rj-stack-xs">
+        <label htmlFor="hs03-repo" className="rj-label">
+          Repository
+        </label>
         <input
+          ref={repoRef}
           id="hs03-repo"
           className="rj-input"
           value={form.repoUrl}
           onChange={(event) => update('repoUrl', event.target.value)}
           placeholder="https://github.com/..."
-          disabled={locked}
+          disabled={locked || busy}
           aria-invalid={errors.repoUrl ? 'true' : undefined}
+          aria-describedby={errors.repoUrl ? 'hs03-repo-error' : undefined}
         />
-        {errors.repoUrl ? <p className="hs03-error">{errors.repoUrl}</p> : null}
+        {errors.repoUrl ? (
+          <p id="hs03-repo-error" className="rj-field-error">
+            <Icon name="alert-circle" size={14} aria-hidden />
+            <span>{errors.repoUrl}</span>
+          </p>
+        ) : null}
       </div>
 
-      <div className="hs03-field">
-        <label htmlFor="hs03-demo">Demo</label>
+      <div className="rj-stack-xs">
+        <label htmlFor="hs03-demo" className="rj-label">
+          Demo
+        </label>
         <input
+          ref={demoRef}
           id="hs03-demo"
           className="rj-input"
           value={form.demoUrl}
           onChange={(event) => update('demoUrl', event.target.value)}
           placeholder="https://..."
-          disabled={locked}
+          disabled={locked || busy}
           aria-invalid={errors.demoUrl ? 'true' : undefined}
+          aria-describedby={errors.demoUrl ? 'hs03-demo-error' : undefined}
         />
-        {errors.demoUrl ? <p className="hs03-error">{errors.demoUrl}</p> : null}
+        {errors.demoUrl ? (
+          <p id="hs03-demo-error" className="rj-field-error">
+            <Icon name="alert-circle" size={14} aria-hidden />
+            <span>{errors.demoUrl}</span>
+          </p>
+        ) : null}
       </div>
 
-      <div className="hs03-field">
-        <label htmlFor="hs03-start">Bắt đầu</label>
+      <div className="rj-stack-xs">
+        <label htmlFor="hs03-start" className="rj-label">
+          Bắt đầu
+        </label>
         <input
           id="hs03-start"
           className="rj-input"
           type="date"
           value={form.startDate}
           onChange={(event) => update('startDate', event.target.value)}
-          disabled={locked}
+          disabled={locked || busy}
         />
       </div>
 
-      <div className="hs03-field">
-        <label htmlFor="hs03-end">Kết thúc</label>
+      <div className="rj-stack-xs">
+        <label htmlFor="hs03-end" className="rj-label">
+          Kết thúc
+        </label>
         <input
+          ref={endDateRef}
           id="hs03-end"
           className="rj-input"
           type="date"
           value={form.endDate}
           onChange={(event) => update('endDate', event.target.value)}
-          disabled={locked}
+          disabled={locked || busy}
           aria-invalid={errors.endDate ? 'true' : undefined}
+          aria-describedby={errors.endDate ? 'hs03-end-error' : undefined}
         />
-        {errors.endDate ? <p className="hs03-error">{errors.endDate}</p> : null}
+        {errors.endDate ? (
+          <p id="hs03-end-error" className="rj-field-error">
+            <Icon name="alert-circle" size={14} aria-hidden />
+            <span>{errors.endDate}</span>
+          </p>
+        ) : null}
       </div>
 
-      <div className="hs03-field hs03-field-wide hs03-toggle">
-        <label htmlFor="hs03-visible">
+      <div className="hs-field-wide">
+        <label htmlFor="hs03-visible" className="rj-row hs-checkbox-row">
           <input
             id="hs03-visible"
             type="checkbox"
             checked={form.visible}
             onChange={(event) => update('visible', event.target.checked)}
+            disabled={busy}
           />
-          Hiển thị dự án trên portfolio công khai
+          <span>Hiển thị dự án trên portfolio công khai</span>
         </label>
       </div>
 
-      <div className="hs03-actions hs03-field-wide">
+      <div className="rj-dialog-actions hs-field-wide">
+        <button
+          type="button"
+          className="rj-btn rj-btn-secondary"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          Huỷ
+        </button>
         <button type="submit" className="rj-btn rj-btn-primary" disabled={busy}>
           {initial ? 'Lưu dự án' : 'Thêm dự án'}
-        </button>
-        <button type="button" className="rj-btn rj-btn-secondary" onClick={onCancel} disabled={busy}>
-          Huỷ
         </button>
       </div>
     </form>

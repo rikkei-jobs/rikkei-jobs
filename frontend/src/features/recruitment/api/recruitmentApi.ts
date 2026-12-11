@@ -26,14 +26,7 @@ import type {
 } from '../types';
 
 export type RecruitmentErrorContext =
-  | 'apply'
-  | 'list'
-  | 'detail'
-  | 'withdraw'
-  | 'download'
-  | 'transition'
-  | 'round'
-  | 'jobs';
+  'apply' | 'list' | 'detail' | 'withdraw' | 'download' | 'transition' | 'round' | 'jobs';
 
 export interface StatusMeta {
   readonly status: ApplicationStatus;
@@ -209,6 +202,25 @@ export function formatApplicationDate(iso: string | null | undefined): string {
   }
 }
 
+export function formatApplicationTime(iso: string | null | undefined): string {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  try {
+    return new Intl.DateTimeFormat('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(date);
+  } catch {
+    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  }
+}
+
 export function mapRecruitmentError(
   err: unknown,
   context: RecruitmentErrorContext = 'list',
@@ -342,13 +354,10 @@ export async function getMyApplicationDetail(
   applicationId: number,
   signal?: AbortSignal,
 ): Promise<ApplicationDetailResponse> {
-  return httpClient.request<ApplicationDetailResponse>(
-    `/api/v1/me/applications/${applicationId}`,
-    {
-      method: 'GET',
-      signal,
-    },
-  );
+  return httpClient.request<ApplicationDetailResponse>(`/api/v1/me/applications/${applicationId}`, {
+    method: 'GET',
+    signal,
+  });
 }
 
 export async function withdrawApplication(
@@ -387,7 +396,10 @@ export async function fetchCandidateCvs(signal?: AbortSignal): Promise<Candidate
 
     const items: readonly CandidateCvItem[] = Array.isArray(response)
       ? response
-      : response && typeof response === 'object' && 'items' in response && Array.isArray(response.items)
+      : response &&
+          typeof response === 'object' &&
+          'items' in response &&
+          Array.isArray(response.items)
         ? response.items
         : [];
 
@@ -554,7 +566,11 @@ export async function listStaffApplications(
   query.set('page', String(safePage));
   query.set('size', String(safeSize));
 
-  if (typeof params.companyId === 'number' && Number.isInteger(params.companyId) && params.companyId > 0) {
+  if (
+    typeof params.companyId === 'number' &&
+    Number.isInteger(params.companyId) &&
+    params.companyId > 0
+  ) {
     query.set('companyId', String(params.companyId));
   }
   if (typeof params.jobId === 'number' && Number.isInteger(params.jobId) && params.jobId > 0) {

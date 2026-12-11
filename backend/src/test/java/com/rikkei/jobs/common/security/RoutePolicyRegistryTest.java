@@ -244,6 +244,59 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName(
+            "Round A2 public job routes are PUBLIC, methodScoped=false, devOnly=false, with /facets strictly BEFORE /{jobId}")
+    void publicJobPoliciesDeclaredWithFacetsBeforeJobId() {
+        List<RoutePolicy> policies = registry.policies();
+
+        int jobsListIdx = indexOf(policies, HttpMethod.GET, "/api/v1/public/jobs");
+        int facetsIdx = indexOf(policies, HttpMethod.GET, "/api/v1/public/jobs/facets");
+        int jobDetailIdx = indexOf(policies, HttpMethod.GET, "/api/v1/public/jobs/{jobId}");
+
+        assertTrue(jobsListIdx >= 0, "Missing GET /api/v1/public/jobs");
+        assertTrue(facetsIdx >= 0, "Missing GET /api/v1/public/jobs/facets");
+        assertTrue(jobDetailIdx >= 0, "Missing GET /api/v1/public/jobs/{jobId}");
+        assertTrue(
+                facetsIdx < jobDetailIdx,
+                "/api/v1/public/jobs/facets MUST be declared strictly BEFORE /api/v1/public/jobs/{jobId}");
+
+        for (String path :
+                List.of(
+                        "/api/v1/public/jobs",
+                        "/api/v1/public/jobs/facets",
+                        "/api/v1/public/jobs/{jobId}")) {
+            RoutePolicy policy = registry.findExactPolicy(HttpMethod.GET, path).orElseThrow();
+            assertEquals(PolicyAccessType.PUBLIC, policy.accessType());
+            assertTrue(!policy.devOnly());
+            assertTrue(!policy.methodScoped());
+            assertTrue(!policy.infra());
+        }
+
+        assertEquals(
+                "/api/v1/public/jobs/facets",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/public/jobs/facets")
+                        .orElseThrow()
+                        .pattern());
+        assertEquals(
+                "/api/v1/public/jobs/{jobId}",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/public/jobs/1")
+                        .orElseThrow()
+                        .pattern());
+
+        RoutePolicy groupedDocsPolicy =
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/api-docs/public-jobs")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, groupedDocsPolicy.accessType());
+        assertTrue(groupedDocsPolicy.infra());
+
+        RoutePolicy groupedYamlPolicy =
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/api-docs.yaml/public-jobs")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, groupedYamlPolicy.accessType());
+        assertTrue(groupedYamlPolicy.infra());
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

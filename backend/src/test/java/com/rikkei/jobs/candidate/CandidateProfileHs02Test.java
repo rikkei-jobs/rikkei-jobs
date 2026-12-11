@@ -137,6 +137,69 @@ class CandidateProfileHs02Test {
     }
 
     @Test
+    @DisplayName("An existing row without LMS data is back-filled on read")
+    void existingRowWithoutLmsDataIsBackFilled() {
+        CandidateProfileService service =
+                new CandidateProfileService(
+                        profileRepository,
+                        identityPublicService,
+                        externalApiClient,
+                        new ObjectMapper(),
+                        FIXED_CLOCK);
+        CandidateProfile empty = new CandidateProfile(1L);
+        CandidateProfile filled = new CandidateProfile(1L);
+        filled.applyLmsData(
+                "Nguyễn Văn An",
+                "candidate1@rikkeijobs.test",
+                "Kỹ sư phần mềm",
+                "KS25-CNTT1",
+                "K25");
+
+        when(profileRepository.findById(1L))
+                .thenReturn(Optional.of(empty))
+                .thenReturn(Optional.of(filled));
+        when(identityPublicService.findLmsUserIdByUserId(1L)).thenReturn(Optional.of("lms-sv-001"));
+        when(externalApiClient.getStudentProfile("lms-sv-001"))
+                .thenReturn(
+                        "{\"fullName\":\"Nguyễn Văn An\",\"email\":\"candidate1@rikkeijobs.test\","
+                                + "\"program\":\"Kỹ sư phần mềm\",\"classCode\":\"KS25-CNTT1\","
+                                + "\"courseName\":\"K25\"}");
+
+        var response = service.getOrBootstrap(1L);
+
+        verify(profileRepository)
+                .fillMissingLmsData(
+                        1L,
+                        "Nguyễn Văn An",
+                        "candidate1@rikkeijobs.test",
+                        "Kỹ sư phần mềm",
+                        "KS25-CNTT1",
+                        "K25");
+        verify(profileRepository, never()).save(any(CandidateProfile.class));
+        assertEquals("KS25-CNTT1", response.classCode());
+    }
+
+    @Test
+    @DisplayName("A complete existing row is returned without calling the LMS")
+    void completeRowSkipsLms() {
+        CandidateProfileService service =
+                new CandidateProfileService(
+                        profileRepository,
+                        identityPublicService,
+                        externalApiClient,
+                        new ObjectMapper(),
+                        FIXED_CLOCK);
+        CandidateProfile complete = new CandidateProfile(1L);
+        complete.applyLmsData("A", "a@rikkeijobs.test", "P", "C", "K");
+        when(profileRepository.findById(1L)).thenReturn(Optional.of(complete));
+
+        assertEquals("P", service.getOrBootstrap(1L).program());
+
+        verify(identityPublicService, never()).findLmsUserIdByUserId(any());
+        verify(externalApiClient, never()).getStudentProfile(anyString());
+    }
+
+    @Test
     @DisplayName("Update never calls the LMS and never writes LMS-owned fields")
     void updateDoesNotTouchLmsFields() {
         ObjectMapper objectMapper = new ObjectMapper();

@@ -34,4 +34,10 @@ public interface PortfolioProjectRepository extends JpaRepository<PortfolioProje
     /** Next free sort position; {@code -1} when the candidate has no projects yet. */
     @Query("select coalesce(max(p.sortOrder), -1) from PortfolioProject p where p.userId = :userId")
     int findMaxSortOrderByUserId(@Param("userId") Long userId);
+
+    /** True when {@code url} is attached to a visible project of {@code userId}. */
+    @Query(
+            "select count(m) > 0 from PortfolioProject p join p.media m"
+                    + " where p.userId = :userId and p.visible = true and m.url = :url")
+    boolean existsVisibleMediaUrl(@Param("userId") Long userId, @Param("url") String url);
 }

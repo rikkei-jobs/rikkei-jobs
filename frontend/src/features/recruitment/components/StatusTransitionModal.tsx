@@ -306,7 +306,7 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
 
   const dialogTree = (
     <div
-      className="rec-dialog-backdrop"
+      className="rj-dialog-backdrop rec-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isBusy) {
           handleRequestClose();
@@ -315,25 +315,25 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
     >
       <div
         ref={dialogRef}
-        className="rec-dialog"
+        className="rj-dialog rec-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="rec-dialog-header">
-          <div>
-            <h2 id={titleId} className="rec-dialog-title">
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
               Chuyển trạng thái hồ sơ
             </h2>
-            <p id={descId} className="rec-dialog-subtitle">
+            <p id={descId} className="rj-dialog-subtitle">
               Ứng viên {detail.candidateName || `#${detail.candidateUserId}`} • {detail.jobTitle}
             </p>
           </div>
 
           <button
             type="button"
-            className="rj-btn rj-btn-ghost rec-dialog-close"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
             onClick={handleRequestClose}
             disabled={isBusy}
             aria-label="Đóng hộp thoại chuyển trạng thái"
@@ -342,18 +342,21 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
           </button>
         </div>
 
-        <form className="rj-stack-md" onSubmit={handleSubmit} noValidate>
+        <form className="rj-dialog-body" onSubmit={handleSubmit} noValidate>
           {(submitError || refreshError) && (
             <div className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
               <Icon name="alert-circle" size={18} />
-              <div className="rec-alert-content">
-                <span>{refreshError || submitError}</span>
+              <div className="rj-stack-2 rj-min-w-0">
+                <span>
+                  <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+                  <span>{refreshError || submitError}</span>
+                </span>
                 {(hasConflict || Boolean(refreshError)) && (
-                  <div className="rec-alert-actions">
+                  <div className="rj-row rec-alert-actions">
                     <button
                       ref={reloadBtnRef}
                       type="button"
-                      className="rj-btn rj-btn-secondary rec-reload-btn"
+                      className="rj-btn rj-btn-secondary"
                       onClick={() => void handleRefreshLatest()}
                       disabled={isBusy}
                     >
@@ -367,7 +370,7 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
                     {refreshError && onNavigateBack && (
                       <button
                         type="button"
-                        className="rj-btn rj-btn-ghost rec-reload-btn"
+                        className="rj-btn rj-btn-ghost"
                         onClick={onNavigateBack}
                         disabled={isBusy}
                       >
@@ -387,23 +390,23 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
             </div>
           )}
 
-          <div className="rec-current-status-row">
+          <div className="rj-row">
             <span className="rj-label">Trạng thái hiện tại:</span>
             <ApplicationStatusBadge status={detail.status} />
           </div>
 
           <fieldset
-            className="rec-cv-fieldset"
+            className="rj-stack-2 rec-cv-fieldset"
             aria-invalid={statusError ? 'true' : undefined}
             aria-describedby={statusError ? statusErrorId : undefined}
           >
             <legend className="rec-cv-legend">Trạng thái tiếp theo *</legend>
             {orderedTransitions.length === 0 ? (
-              <p className="rec-withdraw-note">
+              <p className="rj-role-card-desc">
                 Hồ sơ đang ở trạng thái không có bước chuyển tiếp theo.
               </p>
             ) : (
-              <div className="rec-choice-group">
+              <div className="rj-stack-2">
                 {orderedTransitions.map((targetStatus) => {
                   const meta = getStatusMeta(targetStatus);
                   const selected = effectiveToStatus === targetStatus;
@@ -440,13 +443,13 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
             {statusError && (
               <p id={statusErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{statusError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{statusError}</span>
               </p>
             )}
           </fieldset>
 
           <div className="rj-stack-xs">
-            <div className="rec-field-header">
+            <div className="rj-row-between">
               <label htmlFor={noteId} className="rj-label">
                 Ghi chú chuyển trạng thái *
               </label>
@@ -479,7 +482,7 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
             {noteError && (
               <p id={noteErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{noteError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{noteError}</span>
               </p>
             )}
           </div>
@@ -492,7 +495,7 @@ const StatusTransitionModalContent: React.FC<StatusTransitionModalContentProps> 
             </span>
           </div>
 
-          <div className="rec-dialog-actions">
+          <div className="rj-dialog-actions">
             <button
               type="button"
               className="rj-btn rj-btn-secondary"

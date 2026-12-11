@@ -543,5 +543,302 @@ describe('WCAG 2.2 AA & Responsive Remediations (Iteration 2)', () => {
         });
       }
     });
+
+    it('updates aria-checked synchronously on first click before deferred startViewTransition callback executes', async () => {
+      installMatchMediaMock(false);
+      const originalStartVT = (document as unknown as Record<string, unknown>).startViewTransition;
+      const unhandled: unknown[] = [];
+      const onWindowRejection = (event: PromiseRejectionEvent) => {
+        unhandled.push(event.reason);
+      };
+      window.addEventListener('unhandledrejection', onWindowRejection);
+
+      const pendingCallbacks: Array<{
+        cb: () => void;
+        resolveReady: () => void;
+        resolveFinished: () => void;
+      }> = [];
+
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((cb: () => void) => {
+          let resolveReady!: () => void;
+          let resolveFinished!: () => void;
+          const ready = new Promise<void>((res) => {
+            resolveReady = res;
+          });
+          const finished = new Promise<void>((res) => {
+            resolveFinished = res;
+          });
+          pendingCallbacks.push({ cb, resolveReady, resolveFinished });
+          return {
+            ready,
+            updateCallbackDone: Promise.resolve(),
+            finished,
+          };
+        }),
+      });
+
+      try {
+        renderRoleHome();
+        const switchControl = screen.getByRole('switch', { name: 'Chế độ tối' });
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+        expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+
+        fireEvent.click(switchControl);
+
+        // Synchronous WCAG 4.1.2 state update before deferred ViewTransition callback runs
+        expect(switchControl).toHaveAttribute('aria-checked', 'true');
+        expect(pendingCallbacks).toHaveLength(1);
+
+        await act(async () => {
+          pendingCallbacks[0].cb();
+          pendingCallbacks[0].resolveReady();
+          pendingCallbacks[0].resolveFinished();
+          await Promise.resolve();
+        });
+
+        expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+        expect(switchControl).toHaveAttribute('aria-checked', 'true');
+        expect(document.documentElement.classList.contains('rj-theme-transition')).toBe(false);
+        expect(unhandled).toHaveLength(0);
+      } finally {
+        window.removeEventListener('unhandledrejection', onWindowRejection);
+        Object.defineProperty(document, 'startViewTransition', {
+          configurable: true,
+          writable: true,
+          value: originalStartVT,
+        });
+      }
+    });
+
+    it('handles three rapid clicks cleanly so data-theme matches aria-checked (light -> dark -> light -> dark)', async () => {
+      installMatchMediaMock(false);
+      const originalStartVT = (document as unknown as Record<string, unknown>).startViewTransition;
+      const unhandled: unknown[] = [];
+      const onWindowRejection = (event: PromiseRejectionEvent) => {
+        unhandled.push(event.reason);
+      };
+      window.addEventListener('unhandledrejection', onWindowRejection);
+
+      const pendingCallbacks: Array<{
+        cb: () => void;
+        resolveReady: () => void;
+        resolveFinished: () => void;
+      }> = [];
+
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((cb: () => void) => {
+          let resolveReady!: () => void;
+          let resolveFinished!: () => void;
+          const ready = new Promise<void>((res) => {
+            resolveReady = res;
+          });
+          const finished = new Promise<void>((res) => {
+            resolveFinished = res;
+          });
+          pendingCallbacks.push({ cb, resolveReady, resolveFinished });
+          return {
+            ready,
+            updateCallbackDone: Promise.resolve(),
+            finished,
+          };
+        }),
+      });
+
+      try {
+        renderRoleHome();
+        const switchControl = screen.getByRole('switch', { name: 'Chế độ tối' });
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+
+        fireEvent.click(switchControl);
+        expect(switchControl).toHaveAttribute('aria-checked', 'true');
+
+        fireEvent.click(switchControl);
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+
+        fireEvent.click(switchControl);
+        expect(switchControl).toHaveAttribute('aria-checked', 'true');
+        expect(pendingCallbacks).toHaveLength(3);
+
+        await act(async () => {
+          pendingCallbacks.forEach((entry) => {
+            entry.cb();
+            entry.resolveReady();
+            entry.resolveFinished();
+          });
+          await Promise.resolve();
+        });
+
+        expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+        expect(switchControl).toHaveAttribute('aria-checked', 'true');
+        expect(document.documentElement.classList.contains('rj-theme-transition')).toBe(false);
+        expect(unhandled).toHaveLength(0);
+      } finally {
+        window.removeEventListener('unhandledrejection', onWindowRejection);
+        Object.defineProperty(document, 'startViewTransition', {
+          configurable: true,
+          writable: true,
+          value: originalStartVT,
+        });
+      }
+    });
+
+    it('flips aria-checked synchronously on 2nd click while 1st transition is still pending and settles data-theme to match aria-checked', async () => {
+      installMatchMediaMock(false);
+      const originalStartVT = (document as unknown as Record<string, unknown>).startViewTransition;
+      const unhandled: unknown[] = [];
+      const onWindowRejection = (event: PromiseRejectionEvent) => {
+        unhandled.push(event.reason);
+      };
+      window.addEventListener('unhandledrejection', onWindowRejection);
+
+      const pendingCallbacks: Array<{
+        cb: () => void;
+        resolveReady: () => void;
+        resolveFinished: () => void;
+      }> = [];
+
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((cb: () => void) => {
+          let resolveReady!: () => void;
+          let resolveFinished!: () => void;
+          const ready = new Promise<void>((res) => {
+            resolveReady = res;
+          });
+          const finished = new Promise<void>((res) => {
+            resolveFinished = res;
+          });
+          pendingCallbacks.push({ cb, resolveReady, resolveFinished });
+          return {
+            ready,
+            updateCallbackDone: Promise.resolve(),
+            finished,
+          };
+        }),
+      });
+
+      try {
+        renderRoleHome();
+        const switchControl = screen.getByRole('switch', { name: 'Chế độ tối' });
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+        expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+
+        fireEvent.click(switchControl);
+        expect(switchControl).toHaveAttribute('aria-checked', 'true');
+        expect(document.documentElement.classList.contains('rj-theme-transition')).toBe(true);
+        expect(pendingCallbacks).toHaveLength(1);
+
+        // Click a 2nd time while the 1st transition is still pending (callback & promises unresolved)
+        fireEvent.click(switchControl);
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+        expect(pendingCallbacks).toHaveLength(2);
+
+        await act(async () => {
+          pendingCallbacks.forEach((entry) => {
+            entry.cb();
+            entry.resolveReady();
+            entry.resolveFinished();
+          });
+          await Promise.resolve();
+        });
+
+        expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+        expect(document.documentElement.classList.contains('rj-theme-transition')).toBe(false);
+        expect(unhandled).toHaveLength(0);
+      } finally {
+        window.removeEventListener('unhandledrejection', onWindowRejection);
+        Object.defineProperty(document, 'startViewTransition', {
+          configurable: true,
+          writable: true,
+          value: originalStartVT,
+        });
+      }
+    });
+
+    it('ignores stale out-of-order startViewTransition callback when newer callback executes first (light -> dark -> light)', async () => {
+      installMatchMediaMock(false);
+      const originalStartVT = (document as unknown as Record<string, unknown>).startViewTransition;
+      const unhandled: unknown[] = [];
+      const onWindowRejection = (event: PromiseRejectionEvent) => {
+        unhandled.push(event.reason);
+      };
+      window.addEventListener('unhandledrejection', onWindowRejection);
+
+      const pendingCallbacks: Array<{
+        cb: () => void;
+        resolveReady: () => void;
+        resolveFinished: () => void;
+      }> = [];
+
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((cb: () => void) => {
+          let resolveReady!: () => void;
+          let resolveFinished!: () => void;
+          const ready = new Promise<void>((res) => {
+            resolveReady = res;
+          });
+          const finished = new Promise<void>((res) => {
+            resolveFinished = res;
+          });
+          pendingCallbacks.push({ cb, resolveReady, resolveFinished });
+          return {
+            ready,
+            updateCallbackDone: Promise.resolve(),
+            finished,
+          };
+        }),
+      });
+
+      try {
+        renderRoleHome();
+        const switchControl = screen.getByRole('switch', { name: 'Chế độ tối' });
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+        expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+
+        fireEvent.click(switchControl);
+        fireEvent.click(switchControl);
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+        expect(pendingCallbacks).toHaveLength(2);
+
+        // Execute newer callback (T2 -> light) BEFORE older skipped callback (T1 -> dark)
+        await act(async () => {
+          pendingCallbacks[1].cb();
+          pendingCallbacks[1].resolveReady();
+          pendingCallbacks[1].resolveFinished();
+          await Promise.resolve();
+        });
+        expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+
+        // Older T1 callback arrives out of order and must not revert to dark
+        await act(async () => {
+          pendingCallbacks[0].cb();
+          pendingCallbacks[0].resolveReady();
+          pendingCallbacks[0].resolveFinished();
+          await Promise.resolve();
+        });
+
+        expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+        expect(switchControl).toHaveAttribute('aria-checked', 'false');
+        expect(document.documentElement.classList.contains('rj-theme-transition')).toBe(false);
+        expect(unhandled).toHaveLength(0);
+      } finally {
+        window.removeEventListener('unhandledrejection', onWindowRejection);
+        Object.defineProperty(document, 'startViewTransition', {
+          configurable: true,
+          writable: true,
+          value: originalStartVT,
+        });
+      }
+    });
   });
 });

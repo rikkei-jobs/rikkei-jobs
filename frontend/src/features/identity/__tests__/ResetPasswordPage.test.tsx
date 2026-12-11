@@ -102,4 +102,48 @@ describe('ResetPasswordPage', () => {
     expect(screen.queryByLabelText(/^Mật khẩu mới$/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Lưu mật khẩu mới/i })).not.toBeInTheDocument();
   });
+
+  it('renders monospace token pill instead of disabled input, 3-step strength guide, noValidate, status circle classes, and "Lỗi:" error prefix', async () => {
+    vi.mocked(authApi.resetPassword)
+      .mockRejectedValueOnce(new Error('Mã đặt lại đã hết hạn'))
+      .mockResolvedValueOnce({ message: 'Thành công' });
+
+    const { container } = render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/reset-password/token-pill-abc']}>
+          <Routes>
+            <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const tokenEl = screen.getByLabelText(/Mã đặt lại mật khẩu/i);
+    expect(tokenEl.tagName).toBe('OUTPUT');
+    expect(tokenEl).toHaveClass('rj-badge', 'rj-mono-token');
+    expect(container.querySelector('input#reset-token')).toBeNull();
+
+    expect(screen.getByText('Tiêu chuẩn mật khẩu mới')).toBeInTheDocument();
+    expect(container.querySelector('form.rj-form')).toHaveAttribute('novalidate');
+
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới$/i), {
+      target: { value: 'StrongPass123' },
+    });
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/i), {
+      target: { value: 'StrongPass123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu mật khẩu mới/i }));
+
+    const apiAlert = await screen.findByRole('alert');
+    expect(apiAlert).toHaveTextContent('Lỗi: Mã đặt lại đã hết hạn');
+
+    fireEvent.click(screen.getByRole('button', { name: /Lưu mật khẩu mới/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Đã cập nhật mật khẩu')).toBeInTheDocument();
+    });
+    expect(
+      container.querySelector('.rj-auth-status-circle.rj-auth-status-circle--success'),
+    ).toBeInTheDocument();
+    expect(container.querySelector('.rj-auth-title.rj-auth-title--success')).toBeInTheDocument();
+  });
 });

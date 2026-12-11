@@ -138,7 +138,8 @@ To guarantee smooth rendering and eliminate jank, the browser main thread must n
 
 ### `view-transition-name` Stacking Context Discipline
 
-- Elements with `view-transition-name` (`rj-shell-header`, `rj-shell-sidebar`, `rj-main-content`) establish a CSS stacking context. Render fixed modal dialogs and popovers via `createPortal(..., document.body)` outside `view-transition-name` ancestors so backdrops dim sticky chrome without removing route or circular theme View Transitions.
+- Elements with `view-transition-name` (`rj-shell-header`, `rj-shell-sidebar`, `rj-main-content`) establish a CSS stacking context. Render fixed modal dialogs, `MobileDrawer`, and popovers via `createPortal(..., document.body)` outside `view-transition-name` ancestors so backdrops dim sticky chrome (`TopNav`, `MobileBottomNav`, `ConsoleSidebar`) without removing route or circular theme View Transitions.
+- Animate `TopNav` active indicators, `MobileBottomNav` tab feedback, and `MobileDrawer` slides strictly with compositor-only `transform` and `opacity` (keeping `ConsoleSidebar` width transition bounded to `--rj-sidebar-transition-width`).
 
 ---
 

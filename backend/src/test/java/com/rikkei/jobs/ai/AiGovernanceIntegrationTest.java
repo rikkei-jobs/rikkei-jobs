@@ -548,7 +548,9 @@ class AiGovernanceIntegrationTest {
     void openApiContainsNewAdminContracts() throws Exception {
         mvc.perform(get("/api/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths.length()").value(81))
+                // Default group keeps the core and HS-02/HS-03 paths; Round A2 public
+                // endpoints live in /api/api-docs/public-jobs.
+                .andExpect(jsonPath("$.paths.length()").value(80))
                 .andExpect(
                         jsonPath(
                                         "$.paths['/api/v1/profiles/me/portfolio/{id}/media/order'].put.responses['400']")
@@ -570,6 +572,13 @@ class AiGovernanceIntegrationTest {
                                 .exists())
                 .andExpect(jsonPath("$.paths['/api/v1/staff/external-records'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/staff/sync/candidates'].get").exists());
+
+        mvc.perform(get("/api/api-docs/public-jobs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths.length()").value(4))
+                .andExpect(jsonPath("$.paths['/api/v1/public/jobs'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/public/jobs/facets'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/public/jobs/{jobId}'].get").exists());
     }
 
     private static UpdateAiConfigRequest settings(
