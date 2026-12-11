@@ -10,17 +10,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.common.config.ServerCapacityConfig;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.jpa.autoconfigure.JpaProperties;
 import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.logging.LoggerConfiguration;
 import org.springframework.boot.logging.LoggingSystem;
@@ -184,6 +190,165 @@ class YamlConfigurationMetadataTest {
                 byName, "app.server.persistence.query-timeout-ms", "java.lang.Integer", "5000");
     }
 
+    @Test
+    @DisplayName(
+            "Generated spring-configuration-metadata.json declares all 7 @ConfigurationProperties groups and leaf keys")
+    void generatedConfigurationMetadataDeclaresAllCustomPropertyGroups() throws IOException {
+        Path metadataPath = Path.of("target/classes/META-INF/spring-configuration-metadata.json");
+        assertTrue(
+                Files.exists(metadataPath),
+                "Expected spring-boot-configuration-processor output at " + metadataPath);
+
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode root;
+        try (InputStream in = Files.newInputStream(metadataPath)) {
+            root = mapper.readTree(in);
+        }
+
+        JsonNode groups = root.get("groups");
+        assertNotNull(groups, "Missing 'groups' array in generated metadata");
+        assertTrue(groups.isArray());
+        Set<String> groupNames = new LinkedHashSet<>();
+        for (JsonNode group : groups) {
+            groupNames.add(group.get("name").asText());
+        }
+
+        List<String> expectedGroups =
+                List.of(
+                        "external.api",
+                        "cloudinary",
+                        "ai",
+                        "app.ai",
+                        "app.sync",
+                        "app.public-api.rate-limit",
+                        "app.security.rate-limit");
+        for (String expectedGroup : expectedGroups) {
+            assertTrue(
+                    groupNames.contains(expectedGroup),
+                    "Missing configuration metadata group: " + expectedGroup);
+        }
+
+        JsonNode props = root.get("properties");
+        assertNotNull(props, "Missing 'properties' array in generated metadata");
+        assertTrue(props.isArray());
+        Map<String, JsonNode> propsByName = new LinkedHashMap<>();
+        for (JsonNode prop : props) {
+            propsByName.put(prop.get("name").asText(), prop);
+        }
+
+        List<String> expectedLeafProperties =
+                List.of(
+                        "external.api.base-url",
+                        "external.api.service-key",
+                        "external.api.timeout-seconds",
+                        "external.api.max-retries",
+                        "cloudinary.cloud-name",
+                        "cloudinary.api-key",
+                        "cloudinary.api-secret",
+                        "cloudinary.api-base-url",
+                        "cloudinary.delivery-base-url",
+                        "cloudinary.timeout-seconds",
+                        "ai.provider",
+                        "ai.timeout-seconds",
+                        "ai.mock.explanation",
+                        "ai.openai.api-key",
+                        "ai.openai.model",
+                        "ai.openai.base-url",
+                        "ai.gemini.api-key",
+                        "ai.gemini.model",
+                        "ai.gemini.base-url",
+                        "ai.claude.api-key",
+                        "ai.claude.model",
+                        "ai.claude.base-url",
+                        "app.ai.config-cache-ttl-ms",
+                        "app.ai.log-retention-days",
+                        "app.ai.log-retention-batch-size",
+                        "app.ai.log-retention-time-budget-ms",
+                        "app.ai.log-retention-cron",
+                        "app.ai.log-retention-max-batches",
+                        "app.sync.nightly-cron",
+                        "app.sync.nightly-zone",
+                        "app.sync.on-open-enabled",
+                        "app.sync.on-open-staleness-minutes",
+                        "app.sync.nightly-page-size",
+                        "app.public-api.rate-limit.enabled",
+                        "app.public-api.rate-limit.window-seconds",
+                        "app.public-api.rate-limit.max-requests-per-ip",
+                        "app.public-api.rate-limit.trust-proxy-headers",
+                        "app.public-api.rate-limit.trusted-proxies",
+                        "app.security.rate-limit.enabled",
+                        "app.security.rate-limit.window-seconds",
+                        "app.security.rate-limit.login-max-requests-per-ip",
+                        "app.security.rate-limit.login-max-failures-per-ip",
+                        "app.security.rate-limit.login-max-failures-per-ip-and-email",
+                        "app.security.rate-limit.sso-max-requests-per-ip",
+                        "app.security.rate-limit.forgot-password-max-requests-per-ip",
+                        "app.security.rate-limit.forgot-password-max-requests-per-email",
+                        "app.security.rate-limit.reset-password-max-requests-per-ip",
+                        "app.security.rate-limit.trust-proxy-headers",
+                        "app.security.rate-limit.trusted-proxies");
+        for (String expectedProperty : expectedLeafProperties) {
+            JsonNode propNode = propsByName.get(expectedProperty);
+            assertNotNull(propNode, "Missing generated metadata property: " + expectedProperty);
+            assertNotNull(propNode.get("type"), "Missing type for property: " + expectedProperty);
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "spring.jpa.properties binds hibernate.format_sql cleanly without brackets via Binder and JpaProperties")
+    void jpaPropertiesBindWithoutBracketsAcrossBinderAndJpaProperties() throws IOException {
+        ConfigurableEnvironment baseEnv = loadBaseYamlEnvironment();
+        assertJpaPropertiesMapClean(
+                Binder.get(baseEnv)
+                        .bind("spring.jpa.properties", Bindable.mapOf(String.class, String.class))
+                        .get());
+
+        JpaProperties boundJpaProperties =
+                Binder.get(baseEnv).bind("spring.jpa", JpaProperties.class).get();
+        assertJpaPropertiesMapClean(boundJpaProperties.getProperties());
+
+        ConfigurableEnvironment devEnv = loadYamlEnvironment("application-dev.yml");
+        assertJpaPropertiesMapClean(
+                Binder.get(devEnv)
+                        .bind("spring.jpa.properties", Bindable.mapOf(String.class, String.class))
+                        .get());
+
+        ConfigurableEnvironment prodEnv = loadYamlEnvironment("application-prod.yml");
+        assertJpaPropertiesMapClean(
+                Binder.get(prodEnv)
+                        .bind("spring.jpa.properties", Bindable.mapOf(String.class, String.class))
+                        .get());
+
+        try (ConfigurableApplicationContext context =
+                new SpringApplicationBuilder(MinimalJpaConfig.class)
+                        .web(WebApplicationType.NONE)
+                        .profiles("dev")
+                        .properties("spring.main.banner-mode=off")
+                        .run()) {
+            JpaProperties contextJpaProperties = context.getBean(JpaProperties.class);
+            assertJpaPropertiesMapClean(contextJpaProperties.getProperties());
+        }
+    }
+
+    private static void assertJpaPropertiesMapClean(Map<String, String> jpaMap) {
+        assertEquals("false", jpaMap.get("hibernate.format_sql"));
+        for (String key : jpaMap.keySet()) {
+            assertFalse(
+                    key.contains("[") || key.contains("]"),
+                    "Unexpected literal bracket in spring.jpa.properties key: " + key);
+        }
+    }
+
+    private static ConfigurableEnvironment loadBaseYamlEnvironment() throws IOException {
+        StandardEnvironment env = new StandardEnvironment();
+        YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
+        for (PropertySource<?> ps : loader.load("base", new ClassPathResource("application.yml"))) {
+            env.getPropertySources().addLast(ps);
+        }
+        return env;
+    }
+
     private static void assertMetadataEntry(
             Map<String, JsonNode> byName,
             String name,
@@ -250,4 +415,8 @@ class YamlConfigurationMetadataTest {
             this.queryTimeoutMs = queryTimeoutMs;
         }
     }
+
+    @Configuration
+    @EnableConfigurationProperties(JpaProperties.class)
+    static class MinimalJpaConfig {}
 }
