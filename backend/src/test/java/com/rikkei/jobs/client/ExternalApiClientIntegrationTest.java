@@ -76,27 +76,33 @@ public class ExternalApiClientIntegrationTest {
     @Container
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
-    @Container
-    static GenericContainer<?> mockContainer =
-            new GenericContainer<>(
-                            new ImageFromDockerfile()
-                                    .withFileFromPath("Dockerfile", MOCK_DIR.resolve("Dockerfile"))
-                                    .withFileFromPath(
-                                            "package.json", MOCK_DIR.resolve("package.json"))
-                                    .withFileFromPath(
-                                            "package-lock.json",
-                                            MOCK_DIR.resolve("package-lock.json"))
-                                    .withFileFromPath("server.js", MOCK_DIR.resolve("server.js"))
-                                    .withFileFromPath("data.json", MOCK_DIR.resolve("data.json"))
-                                    .withFileFromPath(
-                                            "send-evaluation-links.js",
-                                            MOCK_DIR.resolve("send-evaluation-links.js")))
-                    .withExposedPorts(9000)
-                    .withLogConsumer(
-                            frame -> System.out.print("[MOCK-LOG] " + frame.getUtf8String()))
-                    .waitingFor(
-                            Wait.forLogMessage(".*Mock chạy ở.*\\n", 1)
-                                    .withStartupTimeout(Duration.ofSeconds(60)));
+    @Container static GenericContainer<?> mockContainer = createMockContainer();
+
+    /**
+     * Builds the mock external service container in a local variable that is returned, so the
+     * Eclipse resource analysis sees the closeable handed to the caller (managed by
+     * {@code @Testcontainers}) instead of an unassigned fluent-chain value.
+     */
+    private static GenericContainer<?> createMockContainer() {
+        ImageFromDockerfile image =
+                new ImageFromDockerfile()
+                        .withFileFromPath("Dockerfile", MOCK_DIR.resolve("Dockerfile"))
+                        .withFileFromPath("package.json", MOCK_DIR.resolve("package.json"))
+                        .withFileFromPath(
+                                "package-lock.json", MOCK_DIR.resolve("package-lock.json"))
+                        .withFileFromPath("server.js", MOCK_DIR.resolve("server.js"))
+                        .withFileFromPath("data.json", MOCK_DIR.resolve("data.json"))
+                        .withFileFromPath(
+                                "send-evaluation-links.js",
+                                MOCK_DIR.resolve("send-evaluation-links.js"));
+        GenericContainer<?> container = new GenericContainer<>(image);
+        container.withExposedPorts(9000);
+        container.withLogConsumer(frame -> System.out.print("[MOCK-LOG] " + frame.getUtf8String()));
+        container.waitingFor(
+                Wait.forLogMessage(".*Mock chạy ở.*\\n", 1)
+                        .withStartupTimeout(Duration.ofSeconds(60)));
+        return container;
+    }
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
