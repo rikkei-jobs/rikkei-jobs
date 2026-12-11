@@ -463,16 +463,17 @@ class OpenApiCoverageIntegrationTest {
             // 52 paths / 56 operations before HS-02/HS-03; those add 15 paths (profile 6,
             // files 2, portfolio 7) and 22 operations (11 + 2 + 9). HS-05 adds 7 visibility /
             // review paths and 7 operations (profile visibility 3 + staff review queue 4).
-            assertEquals(74, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(85, operationCount, "Default /api/api-docs operation count mismatch");
+            // HS-04 (CV builder) adds 6 more default-group paths and 9 operations on top.
+            assertEquals(80, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(94, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;
             for (var pathEntry : publicPaths.properties()) {
                 publicOperationCount += pathEntry.getValue().size();
             }
-            assertEquals(3, publicPathCount, "public-jobs OpenAPI path count mismatch");
-            assertEquals(3, publicOperationCount, "public-jobs OpenAPI operation count mismatch");
+            assertEquals(4, publicPathCount, "public-jobs OpenAPI path count mismatch");
+            assertEquals(4, publicOperationCount, "public-jobs OpenAPI operation count mismatch");
         }
 
         private void assertErrorResponsesAnd403(
