@@ -461,3 +461,167 @@ Thực hiện trên stack Docker Compose cuối cùng (`--env-file .env.example`
    - Tệp: `docker-compose.yml` (cụm dòng `9` & `91` cập nhật `Spring Boot 4.2.0`), `docs/agent-config/README.md`, `docs/agent-config/SOURCES.md`.
 3. `T022DB0: refactor(backend): clear remaining IDE problems (null-safety lambdas, PiiMasker flow, type-safe Sort, yaml metadata)`
    - Tệp: `12` tệp `backend/src/main/java/**`, `3` tệp `backend/src/main/resources/application*.yml`, `backend/src/main/resources/META-INF/additional-spring-configuration-metadata.json`, `6` tệp `backend/src/test/java/**` (gồm `YamlConfigurationMetadataTest.java`), và các mục kết quả Task C trong `docs/dg02/PR_DESCRIPTION.md` & `docs/dg02/ROUND_REPORT.md`.
+
+---
+
+## Round DG-02-FIX3 — Tái hiện và xử lý dứt điểm `11` IDE Problems bằng Language Servers thật (`T022DB0`)
+
+- **Nhiệm vụ**: Round DG-02-FIX3 (`T022DB0`, nhánh `feature/t023bc4-self-assement`)
+- **Trạng thái Git (READ-ONLY)**:
+  - Lúc bắt đầu: nhánh `feature/t023bc4-self-assement`, `HEAD = 380f542`, `.git/MERGE_HEAD` không tồn tại (`False`), `git status --porcelain -uall` = **`0`** mục.
+  - Lúc kết thúc: nhánh `feature/t023bc4-self-assement`, `HEAD = 380f542` (giữ nguyên 100%, không chạy bất kỳ lệnh ghi Git nào), toàn bộ thay đổi giữ **uncommitted**; `0` thay đổi trong `frontend/` (`git diff --stat HEAD -- frontend/` = `0` dòng), `0` thay đổi trong `db/migration*`, `AuthRateLimitProperties`, `RoutePolicyRegistry`, `SecurityConfig`, `docs/03-version-table.md`, hoặc `scripts/check-version-drift.mjs`.
+- **Kết luận tổng thể**: **PASS** — Tái hiện đủ `11/11` IDE Problems (`P1..P11`) bằng `Java` (`JDT.LS`, `redhat.java-1.59.0-win32-x64`) và `vscode-spring-boot` (`SpringBoot.LS`, `vmware.vscode-spring-boot-2.5.0`) thật ở chế độ read-only; xử lý sạch `P1..P11` về **`0` errors, `0` warnings/info trên toàn bộ `src/main` & `src/main/resources`, `0` diagnostics kể cả `HINT` trên cả 4 tệp Java đã sửa và 3 tệp YAML**; Backend full suite **`1,590` tests / `126` classes** (`0` failures/errors/skipped); Frontend confirming run (`72` files / `898` tests, CSS `31,164 B` `gzip -9n`); Fresh Docker E2E lúc `:00` **`33/33` suites PASS** (`53.39s`); Gate 2 Independent Verification (`teamwork_reviewer` **PASS**, `teamwork_challenger` **`5/5` probes PASS**); `/browser` Smoke Test (**ALL PASS**); Docker teardown `0/0/0` và `$env:TEMP\dg02_fix3_lsp` đã xóa (`False`).
+
+---
+
+### 1. Tái hiện bằng Language Server thật (`Task A1/A2`) & Bảng BEFORE / AFTER theo Nguồn và theo Tệp
+
+- **Công cụ thật (read-only từ `%USERPROFILE%\.vscode\extensions\`)**:
+  1. `Java` (`JDT.LS`): `redhat.java-1.59.0-win32-x64` (`org.eclipse.equinox.launcher_*.jar`, cấu hình owner `"java.compile.nullAnalysis.mode": "automatic"`, `"java.configuration.updateBuildConfiguration": "automatic"`).
+  2. `vscode-spring-boot` (`SpringBoot.LS`): `vmware.vscode-spring-boot-2.5.0` (`spring-boot-language-server-2.5.0-SNAPSHOT-exec.jar` với đầy đủ JVM args của `dist/extension.js` và cầu nối hai chiều `sts4.classpath.*` với `JDT.LS`).
+  3. Client LSP tạm đặt tại `$env:TEMP\dg02_fix3_lsp` trong quá trình tái hiện và đã xóa sạch sau khi thu thập bảng AFTER.
+
+#### 1.1. Tổng hợp số lượng theo Nguồn (`Source` x `Severity`)
+
+| Nguồn (`Source`) | Mức độ (`Severity`) | BEFORE (`before_full.json`) | AFTER (`after_m2.json`) | Ghi chú |
+|---|---|---:|---:|---|
+| `Java` (`JDT.LS`) | `WARNING` | `3` (`P1`, `P2`, `X1`) | `1` (`X1`) | `P1`, `P2` đã sửa (`0`); còn `1` false positive Testcontainers `X1` ở `src/test` |
+| `vscode-spring-boot` (`SpringBoot.LS`) | `WARNING` | `7` (`P3..P9`) | `0` | `P3` (`YAML_SHOULD_ESCAPE`) + `P4..P9` (`YAML_UNKNOWN_PROPERTY`) hết hoàn toàn |
+| `vscode-spring-boot` (`SpringBoot.LS`) | `INFO` | `2` (`P10`, `P11`) | `0` | `EXTRACT_REQUEST_MAPPING_PARENT_PATH` hết hoàn toàn |
+| `vscode-spring-boot` (`SpringBoot.LS`) | `HINT` (severity `4`) | `19` (`H1..H19`) | `19` (`H1..H19`) | Chỉ là `HINT` trên các tệp `@Configuration`/controller không chạm; giữ nguyên |
+| **Tổng cộng** | **Tất cả (`src/main` + `src/test` + `resources`)** | **`31`** | **`20`** | **`0` errors, `0` warnings/info trên toàn `src/main` & `src/main/resources`** |
+
+#### 1.2. Bảng đối chiếu chi tiết BEFORE / AFTER theo từng Mục và từng Tệp
+
+| ID | Nguồn | Mức độ | Mã / Rule ID | Tệp & Vị trí (`Ln:Col`) | Thông điệp từ Real Language Server (BEFORE) | Trạng thái AFTER & Bằng chứng |
+|---|---|---|---|---|---|---|
+| **P1** | `Java` (`JDT.LS`) | `WARNING` | `536871547` | `backend/src/main/java/com/rikkei/jobs/identity/service/AuthService.java:125:23` | `Unnecessary @SuppressWarnings("removal")` | **FIXED (B3)** — Gỡ `finalize()` & `@SuppressWarnings("removal")`, thêm targeted exclusion `CT_CONSTRUCTOR_THROW`; `0` diagnostics |
+| **P2** | `Java` (`JDT.LS`) | `WARNING` | `536871547` | `backend/src/main/java/com/rikkei/jobs/recruitment/model/ApplicationCvSnapshot.java:112:23` | `Unnecessary @SuppressWarnings("removal")` | **FIXED (B3)** — Gỡ `finalize()` & `@SuppressWarnings("removal")`, thêm targeted exclusion `CT_CONSTRUCTOR_THROW`; `0` diagnostics |
+| **P3** | `vscode-spring-boot` | `WARNING` | `YAML_SHOULD_ESCAPE` | `backend/src/main/resources/application.yml:27:9` | `This key is used in a map and contains special characters. It is recommended to escape it by surrounding it with '[]'` (`format_sql: false`) | **FIXED (B2)** — Đổi thành `"[format_sql]": false`; `0` diagnostics & test `Binder` + `JpaProperties` PASS |
+| **P4** | `vscode-spring-boot` | `WARNING` | `YAML_UNKNOWN_PROPERTY` | `backend/src/main/resources/application.yml:52:1` | `Unknown property 'external'` | **FIXED (B1)** — Sinh `spring-configuration-metadata.json` (`external.api`); `0` diagnostics |
+| **P5** | `vscode-spring-boot` | `WARNING` | `YAML_UNKNOWN_PROPERTY` | `backend/src/main/resources/application.yml:59:1` | `Unknown property 'cloudinary'` | **FIXED (B1)** — Sinh `spring-configuration-metadata.json` (`cloudinary`); `0` diagnostics |
+| **P6** | `vscode-spring-boot` | `WARNING` | `YAML_UNKNOWN_PROPERTY` | `backend/src/main/resources/application.yml:67:1` | `Unknown property 'ai'` | **FIXED (B1)** — Sinh `spring-configuration-metadata.json` (`ai` + `ai.*`); `0` diagnostics |
+| **P7** | `vscode-spring-boot` | `WARNING` | `YAML_UNKNOWN_PROPERTY` | `backend/src/main/resources/application.yml:89:3` | `Unknown property 'app.ai'` | **FIXED (B1)** — Sinh `spring-configuration-metadata.json` (`app.ai`); `0` diagnostics |
+| **P8** | `vscode-spring-boot` | `WARNING` | `YAML_UNKNOWN_PROPERTY` | `backend/src/main/resources/application.yml:96:3` | `Unknown property 'app.sync'` | **FIXED (B1)** — Sinh `spring-configuration-metadata.json` (`app.sync`); `0` diagnostics |
+| **P9** | `vscode-spring-boot` | `WARNING` | `YAML_UNKNOWN_PROPERTY` | `backend/src/main/resources/application.yml:112:3` | `Unknown property 'app.public-api'` | **FIXED (B1)** — Sinh `spring-configuration-metadata.json` (`app.public-api.rate-limit`); `0` diagnostics |
+| **P10** | `vscode-spring-boot` | `INFO` | `EXTRACT_REQUEST_MAPPING_PARENT_PATH` | `backend/src/main/java/com/rikkei/jobs/assessment/controller/MentorEvaluationController.java:26:1` | `All request mappings share the additional common parent path '/evaluation-tasks', which can be merged into the existing class-level '@RequestMapping' ('/api/v1/mentor' -> '/api/v1/mentor/evaluation-tasks')` | **FIXED (B4)** — Gộp vào `@RequestMapping("/api/v1/mentor/evaluation-tasks")`; `0` diagnostics (kể cả `HINT`) |
+| **P11** | `vscode-spring-boot` | `INFO` | `EXTRACT_REQUEST_MAPPING_PARENT_PATH` | `backend/src/main/java/com/rikkei/jobs/recruitment/controller/RecruitmentProcessController.java:39:1` | `All request mappings share the additional common parent path '/{id}', which can be merged into the existing class-level '@RequestMapping' ('/api/v1/applications' -> '/api/v1/applications/{id}')` | **FIXED (B4)** — Gộp vào `@RequestMapping("/api/v1/applications/{id}")`; `0` diagnostics (kể cả `HINT`) |
+| **X1** | `Java` (`JDT.LS`) | `WARNING` | `536871799` | `backend/src/test/java/com/rikkei/jobs/client/ExternalApiClientIntegrationTest.java:81:13` | `Resource leak: '<unassigned Closeable value>' is never closed` | **FALSE POSITIVE (B5)** — Testcontainers `@Container static GenericContainer<?>`, lifecycle do `@Testcontainers` quản lý |
+| **H1..H15** | `vscode-spring-boot` | `HINT` (`4`) | `JAVA_PUBLIC_BEAN_METHOD` | `9` tệp `@Configuration` (`AiSchedulingConfig`:18, `SyncExecutorConfig`:18, `AsyncConfig`:22, `ClockConfig`:12, `JacksonConfig`:18, `OpenApiConfig`:50/65, `ServerCapacityConfig`:71/92/97/111, `SecurityConfig`:76/120/159, `RecruitmentCvPortConfig`:17) | `public '@Bean' method` | **Giữ nguyên (B5)** — `HINT` trên mã cấu hình không thuộc phạm vi sửa |
+| **H16..H19** | `vscode-spring-boot` | `HINT` (`4`) | `WEB_ANNOTATION_NAMES` | `JobRecommendationController`:78/81, `CandidateApplicationController`:81, `HrApplicationController`:82 | `Unnecessary path variable definition` | **Giữ nguyên (B5)** — `HINT` trên các controller không chạm |
+
+- `application-dev.yml` và `application-prod.yml`: **`0` diagnostics** cả trước (`before_full.json`) và sau (`after_m2.json`).
+- Cả 4 tệp Java đã sửa (`AuthService.java`, `ApplicationCvSnapshot.java`, `MentorEvaluationController.java`, `RecruitmentProcessController.java`) và cả 3 tệp YAML (`application.yml`, `application-dev.yml`, `application-prod.yml`) đều đạt **`0` diagnostics (kể cả `HINT`)** ở trạng thái AFTER.
+
+---
+
+### 2. Chi tiết Triển khai & Bằng chứng cho từng Hạng mục (`B1..B5`)
+
+#### 2.1. B1 — Sinh `spring-configuration-metadata.json` (`P4..P9`)
+
+- **Tài liệu chính thức Spring Boot `4.2` đã kiểm tra (`HTTP 200`, ngày truy cập `2026-12-11`)**:
+  - `<https://docs.spring.io/spring-boot/4.2/specification/configuration-metadata/annotation-processor.html>`:
+    > *"When building with Maven, configure the compiler plugin (3.12.0 or later) to add `spring-boot-configuration-processor` to the annotation processor paths:"*
+    > `<annotationProcessorPaths><path><groupId>org.springframework.boot</groupId><artifactId>spring-boot-configuration-processor</artifactId></path></annotationProcessorPaths>`
+  - `<https://docs.spring.io/spring-boot/4.2/maven-plugin/packaging.html>`:
+    > *"excludes: Collection of artifact definitions to exclude. The Exclude element defines mandatory groupId and artifactId components and an optional classifier component."*
+    > *"includeOptional: Include optional dependencies. Name includeOptional Type boolean Default value false"*
+- **Thay đổi trong `backend/pom.xml`**:
+  - Thêm `org.springframework.boot:spring-boot-configuration-processor` (phiên bản do BOM Spring Boot `4.2.0` quản lý) với `<optional>true</optional>`, khai báo trong `<annotationProcessorPaths>` của `maven-compiler-plugin` và loại trừ qua `<excludes>` của `spring-boot-maven-plugin`.
+- **Kiểm chứng thực tế**:
+  - `backend/target/classes/META-INF/spring-configuration-metadata.json` chứa đủ **`11` groups** (`ai`, `ai.claude`, `ai.gemini`, `ai.mock`, `ai.openai`, `app.ai`, `app.public-api.rate-limit`, `app.security.rate-limit`, `app.sync`, `cloudinary`, `external.api`) và **`49` leaf properties** (cộng thêm `6` khóa `@Value` trong `additional-spring-configuration-metadata.json` = **`55`** khóa cấu hình được mô tả đầy đủ).
+  - Kiểm tra repackaged JAR (`jar.exe tf backend\target\rikkei-jobs-backend-1.0.0-SNAPSHOT.jar`) cho **`0` matches** `configuration-processor`.
+  - Kiểm tra trong container `rikkei-backend` (`/app`, `/app/app.jar`, `/app/lib`) cho **`0` matches** `configuration-processor`.
+  - Không sửa `docs/03-version-table.md` và `scripts/check-version-drift.mjs` vì `check-version-drift.mjs` không theo dõi artifact build-time này (`32/32` PASS).
+  - `YamlConfigurationMetadataTest`: **`5/5` PASS** (đã mở rộng xác minh đủ `7` nhóm prefix chính và `49` leaf keys).
+
+#### 2.2. B2 — Sửa khóa map có ký tự đặc biệt trong `application.yml` (`P3`)
+
+- Đổi `backend/src/main/resources/application.yml:27` từ `format_sql: false` thành `"[format_sql]": false` dưới `spring.jpa.properties.hibernate`.
+- Xác minh trực tiếp với real `SpringBoot.LS`: `YAML_SHOULD_ESCAPE` tại `application.yml:27:9` biến mất hoàn toàn (**`0` diagnostics** trên `application*.yml`).
+- Xác minh binding thật qua `YamlConfigurationMetadataTest.jpaPropertiesBindWithoutBracketsAcrossBinderAndJpaProperties`: cả `Binder` trên base/dev/prod YAML và bean `JpaProperties` trong Spring context đều phân giải `hibernate.format_sql == "false"` và không tồn tại bất kỳ khóa nào chứa `[` hoặc `]`.
+
+#### 2.3. B3 — Gỡ `finalize()` workaround & Targeted SpotBugs Exclusion (`P1`, `P2`)
+
+- **Lý do chọn hướng targeted exclusion (Option 2 của B3) thay cho dời validation khỏi constructor**:
+  - `AuthServiceTest:849` và `CvSnapshotServiceTest:127` kiểm thử trực tiếp việc `new AuthService(...)` và `new ApplicationCvSnapshot(...)` ném `NullPointerException` ngay tại constructor; đồng thời `AuthService` là Spring `@Service` có `@Transactional` (cần CGLIB proxy, không thể đặt `final`) và `ApplicationCvSnapshot` là JPA `@Entity` (cần Hibernate proxy với `protected ApplicationCvSnapshot() {}`, không thể đặt `final`). Cả hai lớp không bao giờ bị lộ cho kế thừa từ mã nguồn không tin cậy.
+- **Thay đổi**:
+  - Xóa `finalize()` và `@SuppressWarnings("removal")` khỏi `AuthService.java` và `ApplicationCvSnapshot.java` (`0` `@SuppressWarnings` mới trong toàn repo).
+  - Bổ sung `<Match>` có chủ đích cho `CT_CONSTRUCTOR_THROW` trong `backend/spotbugs-exclude.xml` **chỉ áp dụng cho đúng 2 lớp** `com.rikkei.jobs.identity.service.AuthService` và `com.rikkei.jobs.recruitment.model.ApplicationCvSnapshot`, kèm chú thích giải thích chi tiết.
+- **Kiểm chứng**: `SpotBugs` `0` bugs / `0` errors, `javac --release 25 -Xlint:all -Werror` sạch, real `JDT.LS` không còn `P1`/`P2`, và **`355/355`** tests mục tiêu ở Milestone M2 PASS.
+
+#### 2.4. B4 — Gộp Parent Path chung vào `@RequestMapping` ở 2 Controller (`P10`, `P11`)
+
+- `MentorEvaluationController.java`: gộp `/evaluation-tasks` lên `@RequestMapping("/api/v1/mentor/evaluation-tasks")` (các method còn `@GetMapping` và `@GetMapping("/candidate-summary")`).
+- `RecruitmentProcessController.java`: gộp `/{id}` lên `@RequestMapping("/api/v1/applications/{id}")` (các method còn `@GetMapping`, `@GetMapping("/cv-snapshot")`, `@PostMapping("/transition")`, `@PostMapping("/rounds")`, `@PutMapping("/rounds/{roundId}")`).
+- Đối chiếu `RoutePolicyRegistry.java` và `SecurityConfig.java`: mọi `requestMatchers` đều khớp theo đường dẫn đầy đủ, không phụ thuộc cách tách class-level/method-level.
+- **Chứng minh hợp đồng OpenAPI `/api/api-docs` BEFORE vs AFTER**:
+  - Raw JSON khớp **từng byte**: `149,706` bytes, SHA-256 `a53216c4adb962f6b7d4fc9285cb8a0778e4953930ef04840994b1d8b23cc3de` (BEFORE == AFTER).
+  - Canonicalized JSON khớp **100%**: `273,264` bytes, SHA-256 `5268fb148c7742ffb8f5320c664b8c67a8a498c1f06903cfd3a86e3b7e9f54b8`, **`70` paths / `81` operations**, **`0` mismatches**.
+  - Gate 2 Challenger kiểm chứng HTTP/RBAC trực tiếp (`401`, `403`, `200`, `404`) trên stack chạy thật: **PASS**.
+
+#### 2.5. B5 — Danh mục `FALSE POSITIVE` & `HINT`
+
+- **FALSE POSITIVE**: `ExternalApiClientIntegrationTest.java:81:13` (`Java` JDT.LS `WARNING` `536871799`: `Resource leak: '<unassigned Closeable value>' is never closed`) phát sinh do chuỗi fluent `.withExposedPorts(...)` trên field `@Container static GenericContainer<?> mockContainer`; vòng đời container được JUnit 5 `@Testcontainers` quản lý `start()/stop()`. Giữ nguyên không thêm `@SuppressWarnings`.
+- **HINT (severity `4`, ngoài `Error/Warning/Info`)**: `19` mục của `SpringBoot.LS` (`15x JAVA_PUBLIC_BEAN_METHOD` trên 9 tệp `@Configuration` và `4x WEB_ANNOTATION_NAMES` trên 3 controller không chạm) được giữ nguyên theo nguyên tắc không sửa mã nguồn không liên quan.
+
+---
+
+### 3. Bằng chứng Kiểm chứng Tổng thể (Round DG-02-FIX3)
+
+1. **Backend Full Suite (`.\mvnw.cmd spotless:check spotbugs:check clean test`)**:
+   - Exit **`0`**, thời gian `11:47 min`: Spotless `548` files clean, SpotBugs `0` bugs / `0` errors, `javac --release 25 -Xlint:all -Werror` sạch, Surefire **`1,590` tests / `126` classes**, `0` failures, `0` errors, `0` skipped.
+2. **Frontend Confirming Run (`git diff HEAD -- frontend/` = `0` dòng)**:
+   - `npm run lint --prefix frontend`: Exit `0`.
+   - `npm run typecheck --prefix frontend`: Exit `0`.
+   - `npm run test --prefix frontend -- --run`: Exit `0` (`72` files / `898` tests, `31.08s`).
+   - `npm run build --prefix frontend`: Exit `0` (`198` modules, `319ms`); CSS `gzip -9n -c` = **`31,164 B`** (`<= 31,164 B`).
+3. **Fresh Docker Stack E2E tại giây `:00` (`2026-12-11T15:56:00.104+07:00`)**:
+   - `node e2e/run-all.mjs`: Exit **`0`**, **`33/33` suites PASS**, `375` cases, `2,676` assertions, `15,748` lines, **`53.39s`** (`< 55s`).
+4. **Gate 2 Independent Verification**:
+   - `teamwork_reviewer`: **PASS**.
+   - `teamwork_challenger`: **PASS (`5/5` probes)**.
+5. **Kiểm thử Smoke Test Trực tiếp trên Trình duyệt Tích hợp Antigravity (`/browser`, `http://127.0.0.1:3000`)**:
+   - `Model: flash`, `visited_origins: http://127.0.0.1:3000`, `blocked_origins: none`, **ALL PASS**, `0 console.error`, `0 pageerror`, `0 HTTP 429`, `0 HTTP >= 500`:
+     - **Batch 1**:
+       - Sai mật khẩu (`candidate1@rikkeijobs.test`): HTTP `401`, hiển thị `"Lỗi: Email hoặc mật khẩu không chính xác"`, `0` lỗi `429`, `0` tràn ngang (`1280` & `375`, Light).
+       - `candidate1` (`/candidate/skills`): điều hướng thuần bàn phím (`Tab`/`Shift+Tab`/`Arrow*`/`Home`/`End`/`Enter`/`Escape`), `.rj-dialog` đóng bằng `Escape` khôi phục focus về nút kích hoạt (`isBody=false`), `0` tràn ngang ở `1280` & `375`, Light & Dark.
+       - `candidate2` (`/candidate/skills`): `GET /api/v1/me/skill-comparison` trả `200`, hiển thị đủ `5` trạng thái so sánh, điều hướng bàn phím + `Escape` khôi phục focus, `0` tràn ngang ở `1280` & `375`, Light & Dark. Ghi nhận 404 có sẵn: `GET http://127.0.0.1:3000/api/v1/me/target`.
+     - **Batch 2 (hai controller đã gộp parent path ở B4)**:
+       - `hr2` (`/hr/applications/2`): `GET /api/v1/applications/2` (`200`), `GET .../cv-snapshot` (`200`, `594 B` PDF), hộp thoại chuyển trạng thái (`Escape` + `POST .../transition` `200`), `POST .../rounds` (`201`, `id=7`), `PUT .../rounds/7` (`200`), `0px` tràn ngang trang ở `1280` & `375`, Light & Dark.
+       - `mentor1` (`/mentor/evaluations`): `GET /api/v1/mentor/evaluation-tasks?context=INTERNSHIP|INTERVIEW` (`200`), `GET .../candidate-summary` (`200`), `POST /api/v1/evaluations` (`201`, `id=4`), `PUT .../4` (`200`), `POST .../4/submit` (`200`), trạng thái chuyển `Chưa làm` -> `Đã gửi`, `0px` tràn ngang ở `1280` & `375`, Light & Dark (ghi nhận lỗi giao diện có sẵn đè nút footer với combobox `"Mẫu đánh giá"` tại `/mentor/evaluations/new`, ngoài phạm vi FIX3). Ghi nhận 404 có sẵn: `GET http://127.0.0.1:3000/api/v1/profiles/1/portfolio` (`"Ứng viên chưa công khai hồ sơ"`).
+6. **Dọn dẹp Docker & OS Temp**:
+   - `docker compose -p rikkei-jobs --env-file .env.example down -v`: **`0` rikkei containers / networks / volumes**.
+   - `$env:TEMP\dg02_fix3_lsp`: đã xóa sạch (`Test-Path` = `False`).
+7. **Quality Gates cuối cùng**:
+   - `markdownlint-cli2` và `cspell` được kiểm tra ngay sau khi hoàn tất tài liệu Milestone M3, và `.\check.ps1` (`26/26`) được chạy ở Gate 1 trên đúng cây mã nguồn/tài liệu cuối cùng này.
+
+---
+
+### 4. Danh mục `NOT VERIFIED` Trung thực (Round DG-02-FIX3)
+
+1. **`git add` / `git commit`**: **NOT VERIFIED** trong kho vì chế độ Git tuyệt đối READ-ONLY theo R0/R1; toàn bộ thay đổi giữ uncommitted tại `HEAD = 380f542`.
+2. **`scripts/run-ci-in-docker.ps1` / `.sh`**: **NOT VERIFIED** vì bị cấm chạy theo quy tắc R1; đã thay thế bằng `.\check.ps1` và Fresh Docker Compose E2E (`33/33`).
+3. **`./check.sh` trên Git Bash**: **NOT VERIFIED** nếu phiên kiểm định cuối chỉ chạy `.\check.ps1` trên Windows PowerShell.
+4. **`TC-T1-UT01-15` trong `e2e/tier1-features/test_applications.test.mjs`**: **SKIPPED có chủ đích** (chờ HS-04 trên `develop`).
+5. **Thực thi trực tiếp trên cụm Production**: **NOT VERIFIED** trên hạ tầng thật; đã kiểm chứng bằng profile `prod` trong `YamlConfigurationMetadataTest` (`170+` test tích hợp với Testcontainers `postgres:18.6-alpine`).
+6. **Số đếm trực tiếp trong VS Code Problems panel sau reload trên máy của chủ repo**: **NOT VERIFIED** trực tiếp trong GUI của chủ repo; chủ repo cần chạy các lệnh refresh IDE nêu ở mục 5 trước khi đọc lại bảng Problems.
+
+---
+
+### 5. Lệnh Refresh IDE cho Chủ Repo & 2 Đề xuất Commit (`T022DB0:`)
+
+#### 5.1. Lệnh Refresh IDE (xác minh từ `package.json` của `redhat.java-1.59.0-win32-x64` & `vmware.vscode-spring-boot-2.5.0`)
+
+1. **`Java: Clean Java Language Server Workspace`** (`java.clean.workspace`)
+2. **`Developer: Reload Window`** (`workbench.action.reloadWindow`)
+3. Tùy chọn bổ sung từ extension `vmware.vscode-spring-boot-2.5.0`:
+   - **`Spring Boot: Reload Shared Properties Metadata`** (`sts/common-properties/reload`)
+   - **`Spring Boot: Refresh Modulith Metadata`** (`vscode-spring-boot.spring.modulith.metadata.refresh`)
+
+#### 5.2. Đề xuất 2 Commit Tiếng Anh Tiền tố `T022DB0:`
+
+1. `T022DB0: build(backend): generate Spring configuration metadata for IDE and fix yaml key escaping`
+   - Tệp: `backend/pom.xml`, `backend/src/main/resources/application.yml`, `backend/src/test/java/com/rikkei/jobs/config/YamlConfigurationMetadataTest.java`.
+2. `T022DB0: refactor(backend): drop finalize workaround and merge common controller parent paths`
+   - Tệp: `backend/src/main/java/com/rikkei/jobs/identity/service/AuthService.java`, `backend/src/main/java/com/rikkei/jobs/recruitment/model/ApplicationCvSnapshot.java`, `backend/spotbugs-exclude.xml`, `backend/src/main/java/com/rikkei/jobs/assessment/controller/MentorEvaluationController.java`, `backend/src/main/java/com/rikkei/jobs/recruitment/controller/RecruitmentProcessController.java`, `cspell.json`, `docs/dg02/PHASE0_ACK.md`, `docs/dg02/ROUND_REPORT.md`, `docs/dg02/round_dg02_fix3_final_report.md`.

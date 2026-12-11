@@ -117,17 +117,6 @@ public class AuthService {
     }
 
     /**
-     * Prevents finalizer attacks on partially constructed instances when constructor throws
-     * exceptions (CERT ERR08-J / SpotBugs CT_CONSTRUCTOR_THROW).
-     */
-    @Override
-    // javac -Xlint:all -Werror requires "removal" for finalize(); Eclipse JDT flags it
-    @SuppressWarnings("removal")
-    protected final void finalize() {
-        // Empty final implementation ensures subclasses cannot resurrect uninitialized instances
-    }
-
-    /**
      * Authenticates an LMS student/mentor/staff/admin via SSO ticket.
      *
      * <p><b>Fail-Secure Ticket Burn Policy:</b> The SSO ticket is consumed atomically in an
