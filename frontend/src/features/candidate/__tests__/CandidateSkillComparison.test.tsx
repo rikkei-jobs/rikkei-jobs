@@ -3,7 +3,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { CandidateSkillComparison } from '../components/CandidateSkillComparison';
 import type { SkillComparisonItem } from '../types/skillComparison';
-import { resetAuthSessionState, setAuthSessionHandlers, setAuthToken } from '../../../shared/api/httpClient';
+import {
+  resetAuthSessionState,
+  setAuthSessionHandlers,
+  setAuthToken,
+} from '../../../shared/api/httpClient';
 
 const okResponse = (body: unknown): Response =>
   ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as unknown as Response;
@@ -118,11 +122,7 @@ describe('CandidateSkillComparison', () => {
       .mockResolvedValueOnce(okResponse(SAMPLE_COMPARISON));
 
     render(
-      <CandidateSkillComparison
-        refreshKey={0}
-        onGoToSelfAssessment={vi.fn()}
-        headingLevel={3}
-      />,
+      <CandidateSkillComparison refreshKey={0} onGoToSelfAssessment={vi.fn()} headingLevel={3} />,
     );
 
     const alert1 = await screen.findByRole('alert');
@@ -158,11 +158,7 @@ describe('CandidateSkillComparison', () => {
     globalThis.fetch = vi.fn().mockResolvedValue(okResponse(SAMPLE_COMPARISON));
 
     const { container } = render(
-      <CandidateSkillComparison
-        refreshKey={0}
-        onGoToSelfAssessment={vi.fn()}
-        headingLevel={3}
-      />,
+      <CandidateSkillComparison refreshKey={0} onGoToSelfAssessment={vi.fn()} headingLevel={3} />,
     );
 
     expect(await screen.findByText('Lập trình Java')).toBeInTheDocument();
@@ -206,18 +202,38 @@ describe('CandidateSkillComparison', () => {
 
   it('positions marker outside overflow-hidden track inside marker-rail with exact 0%, 50%, 100% left', async () => {
     const boundaryItems: SkillComparisonItem[] = [
-      { skillId: 10, skillCode: 'S0', skill: 'Kỹ năng 0', measured: 50, self: 0, gap: -50, flag: 'UNDER' },
-      { skillId: 11, skillCode: 'S50', skill: 'Kỹ năng 50', measured: 50, self: 50, gap: 0, flag: 'MATCH' },
-      { skillId: 12, skillCode: 'S100', skill: 'Kỹ năng 100', measured: 50, self: 100, gap: 50, flag: 'OVER' },
+      {
+        skillId: 10,
+        skillCode: 'S0',
+        skill: 'Kỹ năng 0',
+        measured: 50,
+        self: 0,
+        gap: -50,
+        flag: 'UNDER',
+      },
+      {
+        skillId: 11,
+        skillCode: 'S50',
+        skill: 'Kỹ năng 50',
+        measured: 50,
+        self: 50,
+        gap: 0,
+        flag: 'MATCH',
+      },
+      {
+        skillId: 12,
+        skillCode: 'S100',
+        skill: 'Kỹ năng 100',
+        measured: 50,
+        self: 100,
+        gap: 50,
+        flag: 'OVER',
+      },
     ];
     globalThis.fetch = vi.fn().mockResolvedValue(okResponse(boundaryItems));
 
     const { container } = render(
-      <CandidateSkillComparison
-        refreshKey={0}
-        onGoToSelfAssessment={vi.fn()}
-        headingLevel={3}
-      />,
+      <CandidateSkillComparison refreshKey={0} onGoToSelfAssessment={vi.fn()} headingLevel={3} />,
     );
 
     expect(await screen.findByText('Kỹ năng 0')).toBeInTheDocument();
@@ -239,10 +255,26 @@ describe('CandidateSkillComparison', () => {
     let resolveSecond!: (value: Response) => void;
 
     const firstData: SkillComparisonItem[] = [
-      { skillId: 1, skillCode: 'OLD', skill: 'Dữ liệu cũ', measured: 40, self: 40, gap: 0, flag: 'MATCH' },
+      {
+        skillId: 1,
+        skillCode: 'OLD',
+        skill: 'Dữ liệu cũ',
+        measured: 40,
+        self: 40,
+        gap: 0,
+        flag: 'MATCH',
+      },
     ];
     const secondData: SkillComparisonItem[] = [
-      { skillId: 2, skillCode: 'NEW', skill: 'Dữ liệu mới nhất', measured: 90, self: 90, gap: 0, flag: 'MATCH' },
+      {
+        skillId: 2,
+        skillCode: 'NEW',
+        skill: 'Dữ liệu mới nhất',
+        measured: 90,
+        self: 90,
+        gap: 0,
+        flag: 'MATCH',
+      },
     ];
 
     const fetchMock = vi
@@ -262,19 +294,11 @@ describe('CandidateSkillComparison', () => {
     globalThis.fetch = fetchMock;
 
     const { rerender } = render(
-      <CandidateSkillComparison
-        refreshKey={0}
-        onGoToSelfAssessment={vi.fn()}
-        headingLevel={3}
-      />,
+      <CandidateSkillComparison refreshKey={0} onGoToSelfAssessment={vi.fn()} headingLevel={3} />,
     );
 
     rerender(
-      <CandidateSkillComparison
-        refreshKey={1}
-        onGoToSelfAssessment={vi.fn()}
-        headingLevel={3}
-      />,
+      <CandidateSkillComparison refreshKey={1} onGoToSelfAssessment={vi.fn()} headingLevel={3} />,
     );
 
     const firstInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;

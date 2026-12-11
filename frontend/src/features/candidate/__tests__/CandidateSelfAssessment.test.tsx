@@ -258,7 +258,11 @@ describe('CandidateSelfAssessment', () => {
       .fn()
       .mockResolvedValueOnce(okResponse(TEMPLATE_READY))
       .mockResolvedValueOnce(
-        errorResponse(409, 'Bạn chỉ được tự đánh giá một lần mỗi 7 ngày.', 'SELF_ASSESSMENT_TOO_SOON'),
+        errorResponse(
+          409,
+          'Bạn chỉ được tự đánh giá một lần mỗi 7 ngày.',
+          'SELF_ASSESSMENT_TOO_SOON',
+        ),
       )
       .mockResolvedValueOnce(okResponse(TEMPLATE_BLOCKED));
     globalThis.fetch = fetchMock;
@@ -301,7 +305,11 @@ describe('CandidateSelfAssessment', () => {
       .fn()
       .mockResolvedValueOnce(okResponse(TEMPLATE_READY))
       .mockResolvedValueOnce(
-        errorResponse(400, 'Mẫu tự đánh giá không còn hiệu lực, vui lòng tải lại', 'VALIDATION_ERROR'),
+        errorResponse(
+          400,
+          'Mẫu tự đánh giá không còn hiệu lực, vui lòng tải lại',
+          'VALIDATION_ERROR',
+        ),
       );
 
     render(

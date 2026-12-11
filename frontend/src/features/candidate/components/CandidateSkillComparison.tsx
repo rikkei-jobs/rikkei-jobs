@@ -170,9 +170,7 @@ export const CandidateSkillComparison: React.FC<CandidateSkillComparisonProps> =
                           Tự đánh giá {self === null ? 'Chưa có' : `${self}/100`}
                         </span>
                         {gap !== null && (
-                          <span className="rj-mono">
-                            Chênh lệch {gap > 0 ? `+${gap}` : gap}
-                          </span>
+                          <span className="rj-mono">Chênh lệch {gap > 0 ? `+${gap}` : gap}</span>
                         )}
                         {self === null && <span>Chưa có điểm tự đánh giá</span>}
                       </div>
@@ -192,10 +190,7 @@ export const CandidateSkillComparison: React.FC<CandidateSkillComparisonProps> =
                         </div>
                         {self !== null && (
                           <div className="sp-cmp-marker-rail">
-                            <div
-                              className="sp-cmp-marker"
-                              style={{ left: `${clampPct(self)}%` }}
-                            />
+                            <div className="sp-cmp-marker" style={{ left: `${clampPct(self)}%` }} />
                           </div>
                         )}
                       </div>

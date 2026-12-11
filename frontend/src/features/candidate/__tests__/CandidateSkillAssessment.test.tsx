@@ -220,8 +220,12 @@ describe('CandidateSkillAssessment & SkillProfilePage integration', () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByRole('heading', { name: 'Đánh giá năng lực', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'So sánh kết quả đo và tự đánh giá', level: 3 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Đánh giá năng lực', level: 2 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'So sánh kết quả đo và tự đánh giá', level: 3 }),
+    ).toBeInTheDocument();
     expect(await screen.findByText('Tự đánh giá mặc định')).toBeInTheDocument();
     expect(await screen.findByText('Kết quả đo 79.07/100')).toBeInTheDocument();
 
@@ -237,7 +241,9 @@ describe('CandidateSkillAssessment & SkillProfilePage integration', () => {
         <SkillProfilePage showLogout={false} showEvaluations={false} headingLevel={2} />
       </AuthProvider>,
     );
-    expect(await screen.findByRole('heading', { name: 'Đánh giá năng lực', level: 3 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Đánh giá năng lực', level: 3 }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'So sánh kết quả đo và tự đánh giá', level: 4 }),
     ).toBeInTheDocument();
@@ -245,7 +251,12 @@ describe('CandidateSkillAssessment & SkillProfilePage integration', () => {
     // Viewing another user's profile must NOT mount CandidateSkillAssessment
     rerender(
       <AuthProvider initialToken="tok" initialUser={CANDIDATE_USER}>
-        <SkillProfilePage showLogout={false} showEvaluations={false} headingLevel={1} userId={999} />
+        <SkillProfilePage
+          showLogout={false}
+          showEvaluations={false}
+          headingLevel={1}
+          userId={999}
+        />
       </AuthProvider>,
     );
     expect(screen.queryByRole('heading', { name: 'Đánh giá năng lực' })).not.toBeInTheDocument();

@@ -525,9 +525,7 @@ export const CandidateSelfAssessment: React.FC<CandidateSelfAssessmentProps> = (
                     placeholder="Mô tả kinh nghiệm và khả năng của bạn..."
                     disabled={submitting}
                     aria-invalid={isNoteOverLimit ? 'true' : undefined}
-                    aria-describedby={
-                      isNoteOverLimit ? `${noteHintId} ${noteErrId}` : noteHintId
-                    }
+                    aria-describedby={isNoteOverLimit ? `${noteHintId} ${noteErrId}` : noteHintId}
                     onChange={(event) => {
                       setNotes((current) => ({
                         ...current,
