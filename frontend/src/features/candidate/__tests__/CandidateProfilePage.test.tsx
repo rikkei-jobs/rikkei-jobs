@@ -73,7 +73,7 @@ type FetchCall = readonly [input: RequestInfo | URL, init?: RequestInit];
 const mockFetch = () => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     void init;
-    const url = String(input);
+    const url = new URL(String(input), 'http://localhost').pathname;
     if (url.endsWith('/api/v1/profiles/me/educations')) {
       return Promise.resolve(jsonResponse(EDUCATIONS));
     }
@@ -83,8 +83,42 @@ const mockFetch = () => {
     if (url.endsWith('/api/v1/profiles/me/skills')) {
       return Promise.resolve(jsonResponse(SKILLS));
     }
+    if (url.endsWith('/api/v1/profiles/me/visibility')) {
+      return Promise.resolve(
+        jsonResponse({
+          visibility: 'PRIVATE',
+          publicProfile: false,
+          visibleToRecruiters: false,
+          lastRejectionReason: null,
+          consentAt: null,
+          consentWithdrawnAt: null,
+        }),
+      );
+    }
+    if (url.endsWith('/api/v1/profiles/me/review-history')) {
+      return Promise.resolve(
+        jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+      );
+    }
     if (url.endsWith('/api/v1/profiles/me')) {
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     }
     return Promise.resolve(jsonResponse({}));
   });
@@ -194,6 +228,7 @@ describe('CandidateProfilePage (HS-02)', () => {
       expect(body.program).toBeUndefined();
       expect(body.classCode).toBeUndefined();
       expect(body.courseName).toBeUndefined();
+      expect(body.publicProfile).toBeUndefined();
     });
   });
 
@@ -201,9 +236,43 @@ describe('CandidateProfilePage (HS-02)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        const url = String(input);
+        const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me')) {
-          return Promise.resolve(jsonResponse(PROFILE));
+          if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
+        }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
         }
         return Promise.resolve(jsonResponse([]));
       }),
@@ -262,7 +331,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     ];
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       void init;
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/profiles/me/educations')) {
         return Promise.resolve(jsonResponse(EDUCATIONS));
       }
@@ -272,6 +341,23 @@ describe('CandidateProfilePage (HS-02)', () => {
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(SKILLS));
       }
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
       if (url.endsWith('/api/v1/files/7')) {
         return Promise.resolve(
           new Response(new Blob(['%PDF-1.4'], { type: 'application/pdf' }), {
@@ -280,7 +366,24 @@ describe('CandidateProfilePage (HS-02)', () => {
           }),
         );
       }
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -327,7 +430,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        const url = String(input);
+        const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me/educations')) {
           return Promise.resolve(jsonResponse(EDUCATIONS));
         }
@@ -337,12 +440,46 @@ describe('CandidateProfilePage (HS-02)', () => {
         if (url.endsWith('/api/v1/profiles/me/skills')) {
           return Promise.resolve(jsonResponse(SKILLS));
         }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
         if (url.endsWith('/api/v1/files/9')) {
           return Promise.resolve(
             new Response(JSON.stringify({ code: 'NOT_FOUND', message: 'missing' }), {
               status: 404,
               headers: { 'Content-Type': 'application/json' },
             }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
           );
         }
         return Promise.resolve(jsonResponse(PROFILE));
@@ -403,7 +540,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
+        const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me/educations') && init?.method === 'POST') {
           return Promise.resolve(
             new Response(JSON.stringify({ code: 'BAD_REQUEST', message: 'bad' }), {
@@ -428,6 +565,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         }
         if (url.endsWith('/api/v1/profiles/me/skills')) {
           return Promise.resolve(jsonResponse(SKILLS));
+        }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
         }
         return Promise.resolve(jsonResponse(PROFILE));
       }),
@@ -516,7 +670,7 @@ describe('CandidateProfilePage (HS-02)', () => {
       },
     ];
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/profiles/me/educations')) {
         return Promise.resolve(jsonResponse(EDUCATIONS));
       }
@@ -526,7 +680,24 @@ describe('CandidateProfilePage (HS-02)', () => {
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(twoSkills));
       }
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -561,7 +732,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     let resolveUpload!: (res: Response) => void;
     let uploadAttempt = 0;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/files') && init?.method === 'POST') {
         uploadAttempt += 1;
         if (uploadAttempt === 1) {
@@ -593,7 +764,24 @@ describe('CandidateProfilePage (HS-02)', () => {
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(SKILLS));
       }
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -671,9 +859,26 @@ describe('CandidateProfilePage (HS-02)', () => {
         vi.stubGlobal(
           'fetch',
           vi.fn((input: RequestInfo | URL) => {
-            const url = String(input);
+            const url = new URL(String(input), 'http://localhost').pathname;
             if (url.endsWith('/api/v1/profiles/me')) {
               return Promise.resolve(jsonResponse({ ...PROFILE, dob: invalidCalendarDob }));
+            }
+            if (url.endsWith('/api/v1/profiles/me/visibility')) {
+              return Promise.resolve(
+                jsonResponse({
+                  visibility: 'PRIVATE',
+                  publicProfile: false,
+                  visibleToRecruiters: false,
+                  lastRejectionReason: null,
+                  consentAt: null,
+                  consentWithdrawnAt: null,
+                }),
+              );
+            }
+            if (url.endsWith('/api/v1/profiles/me/review-history')) {
+              return Promise.resolve(
+                jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+              );
             }
             return Promise.resolve(jsonResponse([]));
           }),
@@ -774,7 +979,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/files') && init?.method === 'POST') {
         uploadAttempt += 1;
         if (uploadAttempt === 1) {
@@ -801,7 +1006,24 @@ describe('CandidateProfilePage (HS-02)', () => {
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(SKILLS));
       }
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -886,7 +1108,7 @@ describe('CandidateProfilePage (HS-02)', () => {
       },
     ];
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/profiles/me/self-skills') && init?.method === 'PUT') {
         return Promise.resolve(jsonResponse(threeSkills));
       }
@@ -899,7 +1121,24 @@ describe('CandidateProfilePage (HS-02)', () => {
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(threeSkills));
       }
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -944,7 +1183,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
+        const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me/educations') && init?.method === 'POST') {
           return Promise.resolve(
             new Response(JSON.stringify({ code: 'BAD_REQUEST', message: 'bad edu' }), {
@@ -969,6 +1208,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         }
         if (url.endsWith('/api/v1/profiles/me/skills')) {
           return Promise.resolve(jsonResponse(SKILLS));
+        }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
         }
         return Promise.resolve(jsonResponse(PROFILE));
       }),
@@ -1018,7 +1274,7 @@ describe('CandidateProfilePage (HS-02)', () => {
   it('uses .rj-progress-track/.rj-progress-fill with scaleX for completeness and indeterminate upload progress without percentage (F3, F4)', async () => {
     let resolveUpload!: (res: Response) => void;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       if (url.endsWith('/api/v1/files') && init?.method === 'POST') {
         return new Promise<Response>((resolve) => {
           resolveUpload = resolve;
@@ -1033,7 +1289,24 @@ describe('CandidateProfilePage (HS-02)', () => {
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(SKILLS));
       }
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1111,7 +1384,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        const url = String(input);
+        const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me/educations')) {
           return Promise.resolve(jsonResponse(educationsWithOngoing));
         }
@@ -1120,6 +1393,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         }
         if (url.endsWith('/api/v1/profiles/me/skills')) {
           return Promise.resolve(jsonResponse(SKILLS));
+        }
+        if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
         }
         return Promise.resolve(jsonResponse(PROFILE));
       }),
@@ -1162,7 +1452,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     let nextCertId = 40;
 
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+      const url = new URL(String(input), 'http://localhost').pathname;
       const method = init?.method ?? 'GET';
       if (url.endsWith('/api/v1/profiles/me/educations') && method === 'POST') {
         const body = JSON.parse(String(init?.body)) as Omit<Education, 'id'>;
@@ -1209,7 +1499,24 @@ describe('CandidateProfilePage (HS-02)', () => {
       if (url.endsWith('/api/v1/profiles/me/skills')) {
         return Promise.resolve(jsonResponse(SKILLS));
       }
-      return Promise.resolve(jsonResponse(PROFILE));
+      if (url.endsWith('/api/v1/profiles/me/visibility')) {
+          return Promise.resolve(
+            jsonResponse({
+              visibility: 'PRIVATE',
+              publicProfile: false,
+              visibleToRecruiters: false,
+              lastRejectionReason: null,
+              consentAt: null,
+              consentWithdrawnAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/api/v1/profiles/me/review-history')) {
+          return Promise.resolve(
+            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+          );
+        }
+        return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 

@@ -500,7 +500,7 @@ class AiGovernanceIntegrationTest {
                 List.of(
                         "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                         "15", "17", "19", "21", "22", "23", "24", "25", "26", "27", "31", "32",
-                        "33", "34"),
+                        "33", "34", "35", "36", "37", "38"),
                 jdbc.queryForList(
                         "SELECT version FROM public.flyway_schema_history WHERE success = true AND version IS NOT NULL ORDER BY installed_rank",
                         String.class));
@@ -519,7 +519,7 @@ class AiGovernanceIntegrationTest {
                         latest
                                 ? List.of(
                                         "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21",
-                                        "23", "25", "27", "31", "33")
+                                        "23", "25", "27", "31", "33", "35", "37")
                                 : List.of("1", "3", "5", "7", "9", "11", "13", "15");
                 assertEquals(
                         expected,
@@ -550,7 +550,7 @@ class AiGovernanceIntegrationTest {
                 .andExpect(status().isOk())
                 // Default group keeps the core and HS-02/HS-03 paths; Round A2 public
                 // endpoints live in /api/api-docs/public-jobs.
-                .andExpect(jsonPath("$.paths.length()").value(67))
+                .andExpect(jsonPath("$.paths.length()").value(80))
                 .andExpect(
                         jsonPath(
                                         "$.paths['/api/v1/profiles/me/portfolio/{id}/media/order'].put.responses['400']")
@@ -575,7 +575,7 @@ class AiGovernanceIntegrationTest {
 
         mvc.perform(get("/api/api-docs/public-jobs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths.length()").value(3))
+                .andExpect(jsonPath("$.paths.length()").value(4))
                 .andExpect(jsonPath("$.paths['/api/v1/public/jobs'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/public/jobs/facets'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/public/jobs/{jobId}'].get").exists());

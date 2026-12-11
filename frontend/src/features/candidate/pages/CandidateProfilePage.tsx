@@ -34,6 +34,7 @@ import type {
 import { CertificateSection } from '../components/profile/CertificateSection';
 import { EducationSection } from '../components/profile/EducationSection';
 import { ProfileInfoSection } from '../components/profile/ProfileInfoSection';
+import { ProfileVisibilitySection } from '../components/profile/ProfileVisibilitySection';
 import { SelfSkillsSection } from '../components/profile/SelfSkillsSection';
 
 type LoadState =
@@ -200,6 +201,8 @@ export const CandidateProfilePage: React.FC = () => {
         subtitle="Quản lý thông tin cá nhân, học vấn, kỹ năng tự đánh giá và chứng chỉ của bạn."
         actions={portfolioAction}
       />
+
+      <ProfileVisibilitySection />
 
       <section
         className="rj-surface-card rj-card-accent-top rj-row-between"
