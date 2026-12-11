@@ -182,11 +182,12 @@ All DG-02 endpoints require an authenticated JWT with role `CANDIDATE` (`RoutePo
 
 #### 1. Start the Full Docker Stack
 
-Run from the repository root (`rikkei-jobs/`):
+Run from the repository root (`rikkei-jobs/`). Always pass `--env-file .env.example` and recreate clean volumes with `down -v` before running `test_self_assessment.test.mjs` (because `candidate1` enters the 7-day cooldown during that suite):
 
 - **Linux / macOS (Bash)**:
 
   ```bash
+  APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true docker compose -p rikkei-jobs --env-file .env.example down -v
   APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
   ```
 
@@ -194,14 +195,18 @@ Run from the repository root (`rikkei-jobs/`):
 
   ```powershell
   $env:APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS = "true"
+  docker compose -p rikkei-jobs --env-file .env.example down -v
   docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
   ```
 
-- **Stop & Clean Up Volumes**:
+- **Run Full E2E Suite & Tear Down**:
 
   ```bash
+  node e2e/run-all.mjs
   docker compose -p rikkei-jobs --env-file .env.example down -v
   ```
+
+> **Dev/E2E Rate-Limit Headroom Only**: `.env.example` sets `APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP=400` and `APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP=120` so the full 33-suite E2E run (~165 `POST /api/v1/auth/login` and ~57 `POST /api/v1/auth/sso` requests inside a single 60-second window) completes without HTTP `429`. Code and `docker-compose.yml` pass-through defaults remain `160` / `60`, and **production MUST NOT set these headroom overrides**.
 
 #### 2. Access URLs
 
@@ -347,12 +352,17 @@ Tất cả endpoint DG-02 chỉ cho phép vai trò `CANDIDATE`:
 
 #### Khởi chạy Docker Stack
 
-Chạy tại thư mục gốc `rikkei-jobs/`:
+Chạy tại thư mục gốc `rikkei-jobs/`. Luôn truyền `--env-file .env.example` và dọn sạch volume bằng `down -v` trước khi chạy `test_self_assessment.test.mjs` (do kiểm thử này nộp bài cho `candidate1`, kích hoạt chu kỳ chờ 7 ngày):
 
 ```powershell
 $env:APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS = "true"
+docker compose -p rikkei-jobs --env-file .env.example down -v
 docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
+node e2e/run-all.mjs
+docker compose -p rikkei-jobs --env-file .env.example down -v
 ```
+
+> **Lưu ý Headroom Giới hạn Tần suất (Chỉ dành cho Dev/E2E)**: Tệp `.env.example` đặt `APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP=400` và `APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP=120` để toàn bộ 33 suite E2E (~165 lượt `POST /api/v1/auth/login` và ~57 lượt `POST /api/v1/auth/sso` trong một cửa sổ 60 giây) chạy trọn vẹn không gặp `429`. Giá trị mặc định trong code (`AuthRateLimitProperties`) và `docker-compose.yml` giữ nguyên `160` / `60`; **môi trường production tuyệt đối không đặt các biến ghi đè headroom này**.
 
 - **Frontend Web**: [http://127.0.0.1:3000](http://127.0.0.1:3000)
 - **Backend API**: [http://127.0.0.1:8080](http://127.0.0.1:8080)

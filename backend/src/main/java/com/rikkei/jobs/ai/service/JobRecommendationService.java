@@ -265,7 +265,9 @@ public class JobRecommendationService {
         return candidatePublicService.getVerifiedSkillScores(userId).stream()
                 .collect(
                         Collectors.toMap(
-                                score -> score.skillCode(), score -> score.score(), Math::max));
+                                score -> score.skillCode(),
+                                score -> score.score(),
+                                (left, right) -> Math.max(left, right)));
     }
 
     private static JobRecommendationDto toDto(

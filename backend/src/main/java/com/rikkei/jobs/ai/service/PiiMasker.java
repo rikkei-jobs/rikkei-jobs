@@ -83,6 +83,7 @@ public class PiiMasker {
     private static final int LOCAL_CONVERGENCE_WINDOW = 32;
     private static final char CLAIMED_SENTINEL = '#';
     private static final char NEUTRALIZED_BOUNDARY = '\u001F';
+    private static final int[] EMPTY_POSITIONS = new int[0];
 
     private static final Pattern ID =
             Pattern.compile(
@@ -108,7 +109,7 @@ public class PiiMasker {
         int[] origStarts = new int[len];
         int[] origEnds = new int[len];
         int[] atPositions = new int[Math.min(len, 64)];
-        int[] otherNumberPositions = null;
+        int[] otherNumberPositions = EMPTY_POSITIONS;
         int normLen = 0;
         int atCount = 0;
         int otherNumberCount = 0;
@@ -178,9 +179,7 @@ public class PiiMasker {
                                 atPositions[atCount++] = normLen;
                             }
                             if (isOtherNumber) {
-                                if (otherNumberPositions == null) {
-                                    otherNumberPositions = new int[16];
-                                } else if (otherNumberCount == otherNumberPositions.length) {
+                                if (otherNumberCount == otherNumberPositions.length) {
                                     otherNumberPositions =
                                             Arrays.copyOf(
                                                     otherNumberPositions,

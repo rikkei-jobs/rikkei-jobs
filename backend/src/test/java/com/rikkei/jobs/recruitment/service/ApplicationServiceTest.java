@@ -49,6 +49,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -429,6 +430,15 @@ public class ApplicationServiceTest {
 
         PageResponse<HrApplicationSummaryResponse> hrPage =
                 applicationService.getHrApplications(2L, 2L, ApplicationStatus.SCREENING, 1, 20);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(applicationRepository)
+                .findByJobIdAndStatus(
+                        eq(2L), eq(ApplicationStatus.SCREENING), pageableCaptor.capture());
+        assertEquals(
+                List.of("createdAt:DESC", "id:DESC"),
+                pageableCaptor.getValue().getSort().stream()
+                        .map(order -> order.getProperty() + ":" + order.getDirection())
+                        .toList());
         assertEquals(1, hrPage.items().size());
         assertEquals(ApplicationStatus.SCREENING, hrPage.items().get(0).status());
     }

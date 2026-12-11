@@ -22,6 +22,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -42,7 +43,10 @@ public class JobQueryService {
     private static final int MIN_PAGE_SIZE = 1;
     private static final int MAX_PAGE_SIZE = 100;
     private static final Sort HR_JOB_SORT =
-            Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
+            Sort.by(
+                    Sort.Direction.DESC,
+                    PropertyPath.of((Job job) -> job.getCreatedAt()),
+                    PropertyPath.of((Job job) -> job.getId()));
 
     private final JobRepository jobRepository;
     private final JobSkillRepository jobSkillRepository;

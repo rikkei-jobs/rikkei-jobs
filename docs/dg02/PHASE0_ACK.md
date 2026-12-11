@@ -178,3 +178,109 @@ Quy ước bắt buộc: trước khi bắt đầu chỉnh sửa từng mileston
 - Re-read: Rules 02, 03, 04, 05, 10, 13, 14, 15 and skills using-rikkei-skills, systematic-debugging, test-driven-development, backend-module-feature, backend-persistence-performance, receiving-code-review, ci-local-and-debug, before Change Group M3 (Task D — IDE Problems cleanup: @Repository interfaces, single-constructor @Autowired, ECJ method-reference null analysis, real test leaks/unused items, and DataIntegrityViolationException proof).
 - Re-read: Rules 01, 02, 03, 04, 05, 06, 07, 10, 11, 12, 15, 16 and skills using-rikkei-skills, systematic-debugging, ci-local-and-debug, docs-bilingual-update, api-contract-and-errors, verification-before-completion, before Change Group M4 (Task E — Spring Boot 4.1.2 -> 4.2.0 upgrade, version table/agent-config sync, properties-migrator check, prod fail-fast check, and ECJ/backend full verification).
 - Re-read: Rules 01, 02, 03, 04, 10, 11, 12 and skills using-rikkei-skills, docs-bilingual-update, ci-local-and-debug, verification-before-completion, requesting-code-review, handoff-to-team-lead, before Change Group M5 (Task C PR_DESCRIPTION.md refresh, PHASE0_ACK.md CSpell fix, Gate 1/2 verification, and ROUND_REPORT.md).
+
+---
+
+## Round DG-02-FIX2: Bổ sung headroom giới hạn tần suất E2E, làm mới văn bản Spring Boot 4.2.0 / Flyway 12.11.0 và dọn sạch các IDE Problems còn lại (`T022DB0`)
+
+<!-- cspell:ignore nullanalysis -->
+
+### 1. Danh sách tài liệu, quy tắc và kỹ năng đã đọc trọn vẹn (Round DG-02-FIX2)
+
+Trước khi thực hiện bất kỳ chỉnh sửa nào trong Round DG-02-FIX2 trên nhánh `feature/t023bc4-self-assement` (`HEAD f9efc79`, `git status --porcelain -uall` bằng 0, không có `MERGE_HEAD`), toàn bộ văn bản chỉ đạo, cấu hình gốc, 16 quy tắc cốt lõi và 12 kỹ năng áp dụng đã được đọc đầy đủ:
+
+1. **Văn bản chỉ đạo**:
+   - `D:\GitHub\Rikkei\.agents\PROMPT_DG02_FIX2_EN.txt` (51 dòng): Đặc tả bắt buộc và có độ ưu tiên cao nhất cho Round DG-02-FIX2, gồm trạng thái `HEAD f9efc79`, Task A (bổ sung cấu hình headroom giới hạn tần suất đăng nhập/SSO cho môi trường dev/E2E trong `docker-compose.yml`, `.env.example` và tài liệu liên quan, chứng minh `prod` giữ nguyên `160`/`60`), Task B (cập nhật văn bản hiện tại còn sót `4.1.2` / `12.4.0` lên `4.2.0` / `12.11.0`), Task C (xử lý toàn bộ cảnh báo/thông tin IDE Problems còn lại trong `backend/` bằng kiểm chứng ECJ + Spring Boot LS), mục 4 (Verification) và mục 4B (Browser Smoke Test).
+   - `D:\GitHub\Rikkei\.agents\PROMPT_BASE_RULES_EN.txt` (54 dòng): Quy tắc nền tảng `R0`, `R1`, `R2`, `R3` áp dụng nguyên văn cho mọi round.
+   - `D:\GitHub\Rikkei\.agents\PROMPT_DG02_FIX_EN.txt` (128 dòng): Đặc tả round liền trước để đối chiếu ngữ cảnh các thay đổi DG-02-FIX đã commit tại `f805998..f9efc79`.
+   - `ORIGINAL_REQUEST.md` (10 dòng): Yêu cầu khởi tạo phiên Teamwork và kịch bản `/browser` smoke test trên stack cuối.
+   - `docs/dg02/PHASE0_ACK.md` (180 dòng): Hồ sơ Phase 0 của các round trước.
+2. **Cấu hình agent và dự án**:
+   - `CLAUDE.md` (47 dòng), `GEMINI.md` (61 dòng), `AGENTS.md` (44 dòng).
+3. **Trọn bộ 16 Quy tắc cốt lõi (`.claude/rules/`)**:
+   - `01-project-context.md` (94 dòng)
+   - `02-git-and-delivery.md` (90 dòng)
+   - `03-safety-and-secrets.md` (70 dòng)
+   - `04-honest-verification.md` (59 dòng)
+   - `05-backend-java.md` (83 dòng)
+   - `06-database-flyway.md` (73 dòng)
+   - `07-security-rbac.md` (78 dòng)
+   - `08-frontend-engineering.md` (82 dòng)
+   - `09-frontend-design-bar.md` (63 dòng)
+   - `10-testing-strategy.md` (66 dòng)
+   - `11-docs-and-bilingual.md` (53 dòng)
+   - `12-ci-and-quality-gates.md` (85 dòng)
+   - `13-backend-data-access-performance.md` (79 dòng)
+   - `14-backend-module-boundaries.md` (66 dòng)
+   - `15-backend-observability-ops.md` (80 dòng)
+   - `16-backend-integrations.md` (93 dòng)
+4. **Các Kỹ năng áp dụng (`.claude/skills/<tên-kỹ-năng>/SKILL.md`) và lý do áp dụng trong Round DG-02-FIX2**:
+   - `using-rikkei-skills` (87 dòng): Bắt buộc luôn tải đầu tiên để áp dụng thứ tự ưu tiên Rules > Skills và đọc đúng kỹ năng ở từng pha.
+   - `systematic-debugging` (90 dòng): Áp dụng để tái hiện lỗi `429` khi chạy E2E trong cùng một cửa sổ 60 giây (`160`/`60`), tái hiện đầy đủ các chẩn đoán ECJ với cấu hình `org.eclipse.jdt.core.compiler.annotation.nullanalysis=enabled` / `@NullMarked` và Spring Boot Language Server trước khi chỉnh sửa Task C.
+   - `test-driven-development` (89 dòng): Áp dụng khi bổ sung hoặc kiểm chứng test cho thứ tự `Sort` an toàn kiểu (Task C5), bất biến `PiiMasker` (Task C3), binding cấu hình `application-dev.yml` và các biến rate-limit mới (Task A2/A3).
+   - `backend-module-feature` (148 dòng): Áp dụng cho Task C khi thay thế tham chiếu phương thức bằng lambda tương đương (`C1`, `C2`), cấu trúc lại luồng gán biến ở `PiiMasker` (`C3`), rà soát `@SuppressWarnings` (`C4`) và chuyển `Sort` sang dạng an toàn kiểu (`C5`) mà không thay đổi hành vi nghiệp vụ.
+   - `backend-persistence-performance` (157 dòng): Áp dụng cho Task C5 để đối chiếu tài liệu chính thức Spring Data JPA 4.x về `Sort.sort(...)` an toàn kiểu và chứng minh SQL/thứ tự sắp xếp trả về không đổi trên PostgreSQL.
+   - `spring-security-rbac-endpoint` (160 dòng): Áp dụng cho Task A1/A3 để bảo đảm không thay đổi `AuthRateLimitProperties`, bộ lọc giới hạn tần suất hoặc `ProdEnvironmentValidator`, đồng thời chứng minh cấu hình mặc định sản xuất (`160`/`60`) không bị ảnh hưởng.
+   - `docs-bilingual-update` (137 dòng): Áp dụng cho Task A5 và Task B khi cập nhật song ngữ `docs/02-local-development-troubleshooting.md`, `e2e/README.md`, `docs/dg02/README.md`, `docs/dg02/PR_DESCRIPTION.md`, `docs/dg02/ROUND_REPORT.md`, `docs/agent-config/README.md` và `docs/agent-config/SOURCES.md` sau khi kiểm tra HTTP 200.
+   - `ci-local-and-debug` (178 dòng): Áp dụng để chạy toàn bộ 26 cổng kiểm tra (`.\check.ps1`), đồng bộ agent config, markdownlint/cspell, và chạy các vòng kiểm thử E2E Docker sạch theo đúng cửa sổ thời gian (`:00`, `:30`, `:45`), tuyệt đối không chạy `scripts/run-ci-in-docker.*`.
+   - `receiving-code-review` (129 dòng): Áp dụng để xử lý toàn bộ phát hiện từ Team Lead và ảnh chụp IDE Problems (45 mục) một cách khách quan, liệt kê đầy đủ mục tái hiện được và mục `NOT REPRODUCED / FALSE POSITIVE`.
+   - `requesting-code-review` (113 dòng): Áp dụng khi hoàn thiện `docs/dg02/PR_DESCRIPTION.md` (nêu rõ headroom chỉ dành cho dev/E2E) và đối chiếu diff cuối cùng trước khi bàn giao.
+   - `verification-before-completion` (125 dòng): Áp dụng trước khi chốt từng milestone và toàn round để bảo đảm mọi PASS đều dựa trên đầu ra thô của trạng thái cuối cùng, dọn sạch Docker và tệp tạm OS, đồng thời liệt kê trung thực mục `NOT VERIFIED` nếu có.
+   - `handoff-to-team-lead` (121 dòng): Áp dụng để giữ toàn bộ thay đổi ở trạng thái chưa commit, nêu ghi chú thao tác reload IDE cho chủ repo (Task C9) và đề xuất đúng 3 commit tiếng Anh có tiền tố `T022DB0:`.
+
+---
+
+### 2. Ràng buộc cụ thể theo từng Quy tắc và Kỹ năng & Phương án kiểm chứng (Round DG-02-FIX2)
+
+| Quy tắc / Kỹ năng | Ràng buộc cụ thể cho Round DG-02-FIX2 | Phương án kiểm chứng độc lập |
+|---|---|---|
+| `R0` (State & Scope) | Giữ nguyên nhánh `feature/t023bc4-self-assement` tại `HEAD f9efc79`, mọi thay đổi để chưa commit; không sửa UI frontend; không sửa hoặc đổi tên bất kỳ migration Flyway nào. | `git rev-parse --short HEAD` bằng `f9efc79`, `git status --porcelain -uall` không chứa file frontend hoặc migration mới/đổi tên. |
+| `R1` (Binding Rules & Re-read) | Đọc lại quy tắc và kỹ năng trước mỗi nhóm thay đổi (`M1..M4`) và ghi dòng `Re-read:` vào `docs/dg02/PHASE0_ACK.md`; giữ nguyên văn phương pháp làm việc bắt buộc; chạy clean build nếu đổi cấu trúc lớp. | Kiểm tra đầy đủ các dòng `Re-read:` trong tệp này, `.\check.ps1` exit `0`. |
+| `R2` (Frontend & Browser Testing) | Round này không sửa UI nhưng bắt buộc smoke-test stack cuối (sau Task C) bằng built-in `/browser` trên localhost với `candidate1`, `candidate2`, `hr2`, 1 lần sai mật khẩu (kiểm tra lỗi thường, không `429`), các route đã chỉ định ở `375` và `1280`, sáng/tối, kiểm tra console và network. | Nhật ký kiểm thử `/browser` có URL chính xác cho mọi lỗi console/network (ghi nhận 404 có sẵn của `/api/v1/me/target` nếu chưa có target). |
+| `R3` (Waiting for Team Lead) | Nếu gặp cổng dừng hoặc quyết định vượt phạm vi, dừng mọi tác vụ nền/subagent rồi gửi đúng một thông báo bắt đầu bằng `[CAN DUYET - DOI TEAM LEAD]`. | Tuân thủ đúng giao thức điều phối khi cần xin duyệt; báo cáo tiến độ dùng `[DANG CHAY]`. |
+| `01-project-context` | Giữ nguyên 5 vai trò, 20 kỹ năng chuẩn, không thêm/bớt dependency; làm mới văn bản dự án nói về Spring Boot `4.2.0` và Flyway `12.11.0` ở hiện tại (`docker-compose.yml`, `docs/agent-config/*`), giữ nguyên dữ liệu lịch sử và WCAG `4.1.2`. | `node scripts/check-version-drift.mjs`, `node scripts/validate-agent-config.mjs` exit `0`. |
+| `02-git-and-delivery` | Git tuyệt đối READ-ONLY (không `add`, `commit`, `push`, `reset`, `stash`, `restore`, `switch`); mọi script/file tạm cho Task A4/C7 chỉ nằm trong thư mục tạm OS (`$env:TEMP`) và xóa sau khi hoàn thành. | `git rev-parse --short HEAD` không đổi (`f9efc79`), không có tệp tạm trong repo và `$env:TEMP`. |
+| `03-safety-and-secrets` | Không đọc/in `.env`, `*.pem`, `first-key.pem`; không sửa `Tai lieu du an`, `.agents`, `.vscode` (`settings.json` chỉ ghi chú trong báo cáo); không cài gói toàn cục lên host; Docker chỉ chạy với `--env-file .env.example`. | Cổng quét secret và path cá nhân trong `.\check.ps1` PASS; không đụng `.vscode` và `.agents`. |
+| `04-honest-verification` | Tái hiện lỗi `429` với cấu hình `160`/`60` lúc `:00` và tái hiện 6 dòng ECJ đã biết trước khi kết luận danh sách Task C7; mọi kết quả dựa trên đầu ra thô thực tế. | Đầu ra thô cho Task A4 (a/b/c), bảng trước/sau Task C7, và mục `NOT VERIFIED` / `NOT REPRODUCED` trung thực. |
+| `05-backend-java` | Giữ Java 25, `-Xlint:all -Werror`, Spotless AOSP, SpotBugs clean; không thêm `@SuppressWarnings` thiếu comment giải thích cần thiết với `javac`; không đổi hành vi nghiệp vụ khi xử lý `C1..C7`. | `cd backend; .\mvnw.cmd spotless:check spotbugs:check clean test` đạt `>= 1,585` tests / `>= 125` classes và exit `0`. |
+| `06-database-flyway` | Tuyệt đối không chỉnh sửa migration; kiểm tra `V7` và `application.yml` giữ nguyên; đối chiếu URL và phiên bản Flyway `12.11.0` trong `docs/agent-config/SOURCES.md` sau khi kiểm tra HTTP 200. | Kiểm tra trạng thái không thay đổi dưới `db/migration*` và test `FlywayMigrationIntegrationTest`. |
+| `07-security-rbac` | Không sửa `AuthRateLimitProperties`, rate-limit filter hay `ProdEnvironmentValidator`; chứng minh với `SPRING_PROFILES_ACTIVE=prod` không truyền 2 biến mới thì giới hạn hiệu lực vẫn là `160`/`60` và `ProdEnvironmentValidator` / `AuthRateLimitProdValidatorTest` PASS. | Kết quả test `AuthRateLimitProdValidatorTest` + `ProdEnvironmentValidatorTest` và kiểm tra profile `prod`. |
+| `08-frontend-engineering` | Không chỉnh sửa mã nguồn UI/frontend trong round này; chạy một lần xác nhận Vitest và kích thước CSS gzip không vượt `31,164 B`. | `git diff frontend/` rỗng; `npm run test --prefix frontend` và `npm run build --prefix frontend` cùng đo CSS gzip. |
+| `09-frontend-design-bar` | Không đụng tới token, icon hoặc layout frontend; xác nhận lại không hồi quy qua smoke test `/browser` ở hai kích thước `375` và `1280`, sáng/tối. | Kết quả smoke test `/browser` ở `375` và `1280` (light/dark). |
+| `10-testing-strategy` | Không thêm `sleep` hoặc `retry` vào E2E; chạy đủ E2E 33/33 ở `:00`, `:30`, `:45` với ít nhất một lần dưới 55 giây (trọn trong một cửa sổ 60 giây); bổ sung/giữ test kiểm chứng bất biến `PiiMasker`, thứ tự `Sort`, binding YAML metadata. | Raw stdout của Task A4(a/b/c), `PiiMaskerTest` + cả package `ai`, các test `Sort`/YAML và full backend suite. |
+| `11-docs-and-bilingual` | Cập nhật `docs/02-local-development-troubleshooting.md` (Anh & Việt), `e2e/README.md`, `docs/dg02/README.md`, `docs/dg02/PR_DESCRIPTION.md`, `docs/dg02/ROUND_REPORT.md`, `docs/agent-config/README.md`, `docs/agent-config/SOURCES.md`; giữ tiếng Việt đủ dấu, 0 emoji, pass `markdownlint-cli2` và `cspell`. | `npx markdownlint-cli2`, `npx cspell`, `node scripts/sync-agent-config.mjs --check`, `node scripts/validate-agent-config.mjs`. |
+| `12-ci-and-quality-gates` | Không chạy `scripts/run-ci-in-docker.*`; giữ nguyên số lượng cổng trong `check.sh`, `check.ps1`, `.github/workflows/ci.yml`; chạy `.\check.ps1` qua toàn bộ cổng ở trạng thái cuối cùng. | `node scripts/check-gate-sync.mjs` và toàn bộ log `.\check.ps1` exit `0`. |
+| `13-backend-data-access-performance` | Khi chuyển `Sort.by(...)` sang dạng an toàn kiểu (Task C5), bảo đảm không sinh truy vấn thừa hoặc đổi thứ tự sắp xếp trả về từ PostgreSQL. | Kiểm tra tài liệu Spring Data JPA 4.x (URL, ngày, trích dẫn) và test truy vấn/thứ tự `Sort`. |
+| `14-backend-module-boundaries` | Giữ nguyên ranh giới các module khi sửa cảnh báo lambda, `PiiMasker` hoặc `Sort`; không tạo phụ thuộc chéo mới giữa các module. | `.\mvnw.cmd clean test-compile` và toàn bộ integration tests pass. |
+| `15-backend-observability-ops` | Giữ nguyên cấu hình logging, actuator ở `application.yml` và `application-prod.yml`; kiểm chứng các khóa YAML thuộc `application-dev.yml`, `application.yml`, `application-prod.yml` đều hợp lệ hoặc có metadata đúng chuẩn. | Kiểm tra binding cấu hình và metadata `additional-spring-configuration-metadata.json` (nếu cần). |
+| `16-backend-integrations` | Không đổi phiên bản dependency nào; khi cập nhật `docs/agent-config/SOURCES.md` cho Spring Boot `4.2.0` và Flyway `12.11.0`, phải kiểm tra từng URL nhận HTTP 200 trước khi ghi nhận ngày xác minh `2026-12-11`. | Bằng chứng HTTP 200 + URL cho `SOURCES.md` và `node scripts/check-version-drift.mjs` exit `0`. |
+| `using-rikkei-skills` | Tải và tuân thủ đúng kỹ năng theo từng pha; ưu tiên Rules > Skills và `PROMPT_DG02_FIX2_EN.txt` khi có xung đột. | Nhật ký đọc và `Re-read:` đầy đủ trong `PHASE0_ACK.md`. |
+| `systematic-debugging` | Chẩn đoán gốc rễ lý do ECJ lần trước bỏ sót `BiFunction` dưới `@NullMarked`, cấu hình lại tùy chọn phân tích null JDT để tái hiện trước khi sửa toàn bộ danh sách Task C. | Đầu ra ECJ tái hiện được 6 lỗi đã biết rồi mới tổng hợp danh sách đầy đủ. |
+| `test-driven-development` | Kiểm chứng hành vi không đổi bằng test tự động (bất biến `PiiMasker`, thứ tự `Sort`, cấu hình `dev`/`prod` rate-limit và tái hiện `429` ở `160`/`60`). | Raw output test ĐỎ (`429` ở `160`/`60`) -> XANH (`33/33` với `400`/`120`) và unit/integration test xanh. |
+| `backend-module-feature` | Thực hiện `C1..C7` gọn gàng theo chuẩn Java 25/Spring Boot `4.2.0`, chỉ chạy Spotless trên các file thực sự chạm vào, không reformat hàng loạt mã không liên quan. | `git diff` chỉ chạm đúng các file có vấn đề; Spotless/SpotBugs/`-Werror` sạch. |
+| `backend-persistence-performance` | Xác nhận `Sort` an toàn kiểu tương thích Spring Data `4.x` (Hibernate `7.4.15`) và tạo thứ tự bản ghi giống hệt trước khi sửa. | Test ordering/query trên Postgres Testcontainers và trích dẫn tài liệu Spring Data JPA. |
+| `spring-security-rbac-endpoint` | Bảo vệ nguyên vẹn logic `AuthRateLimitProperties`, filter và `ProdEnvironmentValidator`; xác nhận `prod` mặc định `160`/`60`. | Test `AuthRateLimitProdValidatorTest` và `ProdEnvironmentValidatorTest` PASS. |
+| `docs-bilingual-update` | Cập nhật đồng bộ tiếng Anh & tiếng Việt ở `docs/02-local-development-troubleshooting.md`, các tài liệu DG-02 và `docs/agent-config/*`, sạch `markdownlint-cli2` và `cspell`. | `markdownlint-cli2`, `cspell`, `sync-agent-config.mjs --check`, `validate-agent-config.mjs`. |
+| `ci-local-and-debug` | Tách biệt rõ kiểm chứng cục bộ (`.\check.ps1`) và stack Docker Compose (`--env-file .env.example`), dọn sạch toàn bộ container/network/volume `rikkei` sau khi hoàn thành. | `docker compose ps`, `docker volume ls`, `docker network ls` không còn tài nguyên `rikkei`; `.\check.ps1` PASS. |
+| `receiving-code-review` | Đối chiếu đầy đủ từng mục trong screenshot 45 Problems và phần cắt cụt, chứng minh bằng dòng lệnh thực tế và tách riêng phần `NOT REPRODUCED / FALSE POSITIVE`. | Bảng tổng hợp trước/sau theo từng rule và file trong báo cáo cuối. |
+| `requesting-code-review` | Ghi rõ trong `docs/dg02/PR_DESCRIPTION.md` rằng headroom rate-limit chỉ là cấu hình dev/E2E và rà soát toàn bộ diff trước bàn giao. | Kiểm tra nội dung `docs/dg02/PR_DESCRIPTION.md` và `git diff`. |
+| `verification-before-completion` | Chỉ gắn PASS cho kiểm tra vừa chạy trên cây mã cuối cùng, dọn sạch thư mục tạm OS và ghi rõ mục `NOT VERIFIED` nếu có. | Bằng chứng raw stdout cuối cùng và kiểm tra sạch thư mục tạm. |
+| `handoff-to-team-lead` | Giữ 100% thay đổi chưa commit; ghi chú thao tác reload IDE cho chủ repo (C9); đề xuất 3 commit tiếng Anh tiền tố `T022DB0:`. | `git status --porcelain -uall`, `docs/dg02/ROUND_REPORT.md` và báo cáo cuối round. |
+
+---
+
+### 3. Phương pháp làm việc bắt buộc (Mandatory Working Method — Round DG-02-FIX2)
+
+> "Hãy check thật kỹ tìm hiểu và nghiên cứu thật kỹ chuyên sâu nhất từng bước rồi search, nghiên cứu kỹ google chuyên sâu nhất song song nhiều hướng cùng lúc kiểu như GitHub uy tín hoặc diễn đàn IT uy tín, bài báo nghiên cứu uy tín trước khi tìm giải pháp tốt nhất để hoàn thiện hoàn chỉnh và chỉn chu nhất giúp tôi. Sau khi sửa xong đồng thời phải test luôn kết quả thực tế thô trung thực thay vì dựa vào lí thuyết. Nếu vẫn chưa đạt được thì quay lại workflow trên: Hãy check thật kỹ tìm hiểu và nghiên cứu thật kỹ chuyên sâu nhất từng bước rồi search, nghiên cứu kỹ google chuyên sâu nhất song song nhiều hướng cùng lúc kiểu như GitHub uy tín hoặc diễn đàn IT uy tín, bài báo nghiên cứu uy tín trước khi tìm giải pháp tốt nhất để hoàn thiện hoàn chỉnh và chỉn chu nhất giúp tôi."
+
+---
+
+### 4. Nhật ký Re-read trước mỗi nhóm thay đổi (Rule R1 — Round DG-02-FIX2)
+
+Quy ước bắt buộc: trước khi bắt đầu chỉnh sửa từng milestone mới, bổ sung đúng một dòng theo mẫu `Re-read: <rule numbers and skill names>, before <change group>` ngay bên dưới:
+
+- M0 (Phase 0 ACK & Git Precondition Check): Đã đọc trọn vẹn tất cả văn bản chỉ đạo (`PROMPT_DG02_FIX2_EN.txt`, `PROMPT_BASE_RULES_EN.txt`, `PROMPT_DG02_FIX_EN.txt`, `ORIGINAL_REQUEST.md`, `docs/dg02/PHASE0_ACK.md`), `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, trọn bộ 16 quy tắc và 12 kỹ năng áp dụng ở mục 1; đã xác minh nhánh `feature/t023bc4-self-assement`, `HEAD f9efc79`, working tree sạch và không có `MERGE_HEAD` trước mọi chỉnh sửa.
+- Re-read: Rules 01, 02, 03, 04, 07, 10, 11, 12, 16 and skills using-rikkei-skills, ci-local-and-debug, docs-bilingual-update, verification-before-completion, before Change Group M1 (Task A — docker-compose.yml/.env.example rate-limit headroom & A5 docs; Task B — Spring Boot 4.2.0 & Flyway 12.11.0 doc/comment updates after HTTP 200 URL checks).
+- Re-read: Rules 02, 03, 04, 05, 07, 10, 13, 14, 15, 16 and skills using-rikkei-skills, systematic-debugging, test-driven-development, backend-module-feature, backend-persistence-performance, spring-security-rbac-endpoint, receiving-code-review, before Change Group M2 (Task C — C1..C7 IDE problems cleanup, C4 javac -Xlint:all -Werror proof, C5 type-safe Sort after Spring Data 4.2 docs check, C6 YAML metadata & LoggingSystem verification).
+- Re-read: Rules 01, 02, 03, 04, 07, 10, 12, 15, 16 and skills using-rikkei-skills, ci-local-and-debug, systematic-debugging, verification-before-completion, before Change Group M3 (Gate 1 check.ps1/check.sh, Frontend confirming run, Task A2 relaxed-binding proof, Task A3 prod-unaffected proof, and Task A4 live Docker E2E causal + 3x rollover-free proofs).
+- Re-read: Rules 01, 02, 03, 04, 10, 11, 12 and skills using-rikkei-skills, docs-bilingual-update, verification-before-completion, requesting-code-review, handoff-to-team-lead, before Change Group M4 (Refresh docs/dg02/PR_DESCRIPTION.md with final numbers, append Round DG-02-FIX2 to docs/dg02/ROUND_REPORT.md, final .\check.ps1 confirmation, and round_dg02_fix2_final_report.md).

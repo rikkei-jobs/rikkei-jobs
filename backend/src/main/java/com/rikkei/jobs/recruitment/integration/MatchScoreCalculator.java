@@ -61,7 +61,7 @@ public class MatchScoreCalculator {
                                         Collectors.toMap(
                                                 score -> score.skillCode(),
                                                 score -> score.score(),
-                                                Math::max));
+                                                (left, right) -> Math.max(left, right)));
 
         double totalWeightedRatio = 0.0;
         double totalWeight = 0.0;

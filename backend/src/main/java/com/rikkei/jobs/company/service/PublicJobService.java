@@ -34,6 +34,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -59,9 +60,15 @@ public class PublicJobService {
     private static final int CLOSING_SOON_DAYS = 7;
 
     private static final Sort SORT_NEWEST =
-            Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
+            Sort.by(
+                    Sort.Direction.DESC,
+                    PropertyPath.of((Job job) -> job.getCreatedAt()),
+                    PropertyPath.of((Job job) -> job.getId()));
     private static final Sort SORT_DEADLINE_ASC =
-            Sort.by(Sort.Direction.ASC, "deadline").and(Sort.by(Sort.Direction.ASC, "id"));
+            Sort.by(
+                    Sort.Direction.ASC,
+                    PropertyPath.of((Job job) -> job.getDeadline()),
+                    PropertyPath.of((Job job) -> job.getId()));
 
     private final JobRepository jobRepository;
     private final JobSkillRepository jobSkillRepository;

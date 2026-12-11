@@ -141,4 +141,4 @@ management:
 logging:
   level:
     # Suppress Hibernate JDBC error log so PostgreSQL Detail: row payloads/PII never reach logs.
-    org.hibernate.orm.jdbc.error: OFF
+    "[org.hibernate.orm.jdbc.error]": OFF

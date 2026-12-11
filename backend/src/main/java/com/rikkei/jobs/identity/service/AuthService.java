@@ -121,7 +121,8 @@ public class AuthService {
      * exceptions (CERT ERR08-J / SpotBugs CT_CONSTRUCTOR_THROW).
      */
     @Override
-    @SuppressWarnings({"deprecation", "removal"})
+    // javac -Xlint:all -Werror requires "removal" for finalize(); Eclipse JDT flags it
+    @SuppressWarnings("removal")
     protected final void finalize() {
         // Empty final implementation ensures subclasses cannot resurrect uninitialized instances
     }

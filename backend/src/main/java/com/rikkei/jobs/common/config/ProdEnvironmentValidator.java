@@ -270,7 +270,7 @@ public class ProdEnvironmentValidator implements ApplicationListener<Application
         }
         Map<Character, Integer> freqMap = new HashMap<>();
         for (char c : input.toCharArray()) {
-            freqMap.merge(c, 1, Integer::sum);
+            freqMap.merge(c, 1, (current, increment) -> current + increment);
         }
         double entropy = 0.0;
         double len = input.length();

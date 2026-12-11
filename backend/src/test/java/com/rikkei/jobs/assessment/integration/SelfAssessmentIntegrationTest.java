@@ -186,7 +186,7 @@ class SelfAssessmentIntegrationTest {
         // Verify deterministic vi-VN Collator ordering + non-null skillCode/skill
         Collator viCollator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
         String prevName = null;
-        Integer prevId = null;
+        int prevId = 0;
         for (JsonNode item : arr) {
             assertNotNull(item.get("skillCode").asText());
             assertTrue(!item.get("skillCode").asText().isBlank());
