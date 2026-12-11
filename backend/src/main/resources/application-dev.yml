@@ -13,6 +13,6 @@ jwt:
 
 logging:
   level:
-    com.rikkei.jobs: DEBUG
-    org.flywaydb: INFO
-    org.springframework.security: DEBUG
+    "[com.rikkei.jobs]": DEBUG
+    "[org.flywaydb]": INFO
+    "[org.springframework.security]": DEBUG

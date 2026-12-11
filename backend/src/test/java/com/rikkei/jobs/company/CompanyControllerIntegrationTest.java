@@ -247,36 +247,41 @@ class CompanyControllerIntegrationTest {
         String payload = "{\"name\":\"Concurrent Co\",\"taxCode\":\"" + raceTaxCode + "\"}";
 
         int threads = 3;
-        ExecutorService executor = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Integer>> futures = new ArrayList<>();
 
-        for (int i = 0; i < threads; i++) {
-            futures.add(
-                    executor.submit(
-                            () -> {
-                                ready.countDown();
-                                start.await();
-                                MvcResult res =
-                                        mockMvc.perform(
-                                                        post("/api/v1/staff/companies")
-                                                                .with(asUser(staff1))
-                                                                .contentType(
-                                                                        MediaType.APPLICATION_JSON)
-                                                                .content(payload))
-                                                .andReturn();
-                                return res.getResponse().getStatus();
-                            }));
-        }
-
-        ready.await();
-        start.countDown();
         List<Integer> statuses = new ArrayList<>();
-        for (Future<Integer> f : futures) {
-            statuses.add(f.get());
+        try (ExecutorService executor = Executors.newFixedThreadPool(threads)) {
+            try {
+                for (int i = 0; i < threads; i++) {
+                    futures.add(
+                            executor.submit(
+                                    () -> {
+                                        ready.countDown();
+                                        start.await();
+                                        MvcResult res =
+                                                mockMvc.perform(
+                                                                post("/api/v1/staff/companies")
+                                                                        .with(asUser(staff1))
+                                                                        .contentType(
+                                                                                MediaType
+                                                                                        .APPLICATION_JSON)
+                                                                        .content(payload))
+                                                        .andReturn();
+                                        return res.getResponse().getStatus();
+                                    }));
+                }
+
+                ready.await();
+                start.countDown();
+                for (Future<Integer> f : futures) {
+                    statuses.add(f.get());
+                }
+            } finally {
+                executor.shutdownNow();
+            }
         }
-        executor.shutdown();
         Collections.sort(statuses);
         assertEquals(List.of(201, 409, 409), statuses);
 
@@ -383,40 +388,45 @@ class CompanyControllerIntegrationTest {
                 .andExpect(jsonPath("$.code").value("CONFLICT"));
 
         // Concurrent PUT with same version -> [200, 409]
-        ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Integer>> futures = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            final int idx = i;
-            futures.add(
-                    executor.submit(
-                            () -> {
-                                ready.countDown();
-                                start.await();
-                                MvcResult res =
-                                        mockMvc.perform(
-                                                        put("/api/v1/companies/me")
-                                                                .with(asUser(hrUser))
-                                                                .contentType(
-                                                                        MediaType.APPLICATION_JSON)
-                                                                .content(
-                                                                        "{\"name\":\"Race Update "
-                                                                                + idx
-                                                                                + "\",\"version\":"
-                                                                                + nextVersion
-                                                                                + "}"))
-                                                .andReturn();
-                                return res.getResponse().getStatus();
-                            }));
-        }
-        ready.await();
-        start.countDown();
         List<Integer> raceStatuses = new ArrayList<>();
-        for (Future<Integer> f : futures) {
-            raceStatuses.add(f.get());
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            try {
+                for (int i = 0; i < 2; i++) {
+                    final int idx = i;
+                    futures.add(
+                            executor.submit(
+                                    () -> {
+                                        ready.countDown();
+                                        start.await();
+                                        MvcResult res =
+                                                mockMvc.perform(
+                                                                put("/api/v1/companies/me")
+                                                                        .with(asUser(hrUser))
+                                                                        .contentType(
+                                                                                MediaType
+                                                                                        .APPLICATION_JSON)
+                                                                        .content(
+                                                                                "{\"name\":\"Race Update "
+                                                                                        + idx
+                                                                                        + "\",\"version\":"
+                                                                                        + nextVersion
+                                                                                        + "}"))
+                                                        .andReturn();
+                                        return res.getResponse().getStatus();
+                                    }));
+                }
+                ready.await();
+                start.countDown();
+                for (Future<Integer> f : futures) {
+                    raceStatuses.add(f.get());
+                }
+            } finally {
+                executor.shutdownNow();
+            }
         }
-        executor.shutdown();
         Collections.sort(raceStatuses);
         assertEquals(List.of(200, 409), raceStatuses);
 
@@ -1110,40 +1120,48 @@ class CompanyControllerIntegrationTest {
 
         // Concurrent 2x POST /hr-accounts with same email differing in case -> [201, 409]
         String raceEmail = "race-hr-" + UUID.randomUUID() + "@rikkeijobs.test";
-        ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Integer>> futures = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            String variant = i == 0 ? raceEmail : raceEmail.toUpperCase();
-            futures.add(
-                    executor.submit(
-                            () -> {
-                                ready.countDown();
-                                start.await();
-                                return mockMvc.perform(
-                                                post("/api/v1/staff/companies/1/hr-accounts")
-                                                        .with(asUser(staff1))
-                                                        .contentType(MediaType.APPLICATION_JSON)
-                                                        .content(
-                                                                objectMapper.writeValueAsString(
-                                                                        java.util.Map.of(
-                                                                                "email",
-                                                                                variant,
-                                                                                "fullName",
-                                                                                "Concurrent HR"))))
-                                        .andReturn()
-                                        .getResponse()
-                                        .getStatus();
-                            }));
-        }
-        ready.await();
-        start.countDown();
         List<Integer> statuses = new ArrayList<>();
-        for (Future<Integer> f : futures) {
-            statuses.add(f.get());
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            try {
+                for (int i = 0; i < 2; i++) {
+                    String variant = i == 0 ? raceEmail : raceEmail.toUpperCase();
+                    futures.add(
+                            executor.submit(
+                                    () -> {
+                                        ready.countDown();
+                                        start.await();
+                                        return mockMvc.perform(
+                                                        post("/api/v1/staff/companies/1/hr-accounts")
+                                                                .with(asUser(staff1))
+                                                                .contentType(
+                                                                        MediaType.APPLICATION_JSON)
+                                                                .content(
+                                                                        objectMapper
+                                                                                .writeValueAsString(
+                                                                                        java.util
+                                                                                                .Map
+                                                                                                .of(
+                                                                                                        "email",
+                                                                                                        variant,
+                                                                                                        "fullName",
+                                                                                                        "Concurrent HR"))))
+                                                .andReturn()
+                                                .getResponse()
+                                                .getStatus();
+                                    }));
+                }
+                ready.await();
+                start.countDown();
+                for (Future<Integer> f : futures) {
+                    statuses.add(f.get());
+                }
+            } finally {
+                executor.shutdownNow();
+            }
         }
-        executor.shutdown();
         Collections.sort(statuses);
         assertEquals(List.of(201, 409), statuses);
     }

@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -48,7 +47,6 @@ public class AiConfigService {
     private final AtomicLong invalidationGeneration = new AtomicLong();
     private volatile CachedConfig snapshot;
 
-    @Autowired
     public AiConfigService(
             AiConfigRepository repository,
             AiProperties properties,

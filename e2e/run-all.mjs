@@ -42,6 +42,7 @@ const testTiers = [
       'test_mentor_evaluation_dg04.test.mjs',
       'test_company_features.test.mjs',
       'test_openapi_docs.test.mjs',
+      'test_self_assessment.test.mjs',
       'test_internships.test.mjs',
       'test_applications.test.mjs',
       'test_recruitment_process.test.mjs',

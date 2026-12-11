@@ -6,6 +6,7 @@ import com.rikkei.jobs.assessment.model.EvaluationContext;
 import com.rikkei.jobs.assessment.model.EvaluationTemplate;
 import com.rikkei.jobs.assessment.repository.EvaluationTemplateRepository;
 import com.rikkei.jobs.assessment.service.EvaluationTemplateService;
+import com.rikkei.jobs.common.exception.ValidationException;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,9 @@ public class EvaluationTemplateServiceImpl implements EvaluationTemplateService 
     @Transactional(readOnly = true)
     public List<EvaluationTemplateResponse> getTemplates(
             String position, EvaluationContext context) {
+        if (context == EvaluationContext.SELF_ASSESSMENT) {
+            throw new ValidationException("Context đánh giá không hợp lệ");
+        }
         if (position != null && position.isBlank()) {
             position = null;
         }

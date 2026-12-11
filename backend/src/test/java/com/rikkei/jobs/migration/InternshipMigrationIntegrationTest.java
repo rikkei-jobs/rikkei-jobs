@@ -82,7 +82,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(16), appliedCount);
+                assertEquals(Integer.valueOf(17), appliedCount);
 
                 Boolean hasV14 =
                         jdbc.queryForObject(
@@ -108,7 +108,7 @@ public class InternshipMigrationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev migrations V1..V15, V17, V19, V21..V34 apply cleanly from empty DB with one seeded IOC internship")
+                "Dev migrations V1..V15, V17, V19, V21..V27, V31..V34, V47, V48 apply cleanly from empty DB with one seeded IOC internship")
         void testDevMigrationsApplyCleanlyFromEmptyDatabase() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -125,7 +125,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(28), appliedCount);
+                assertEquals(Integer.valueOf(30), appliedCount);
 
                 Boolean hasV15 =
                         jdbc.queryForObject(

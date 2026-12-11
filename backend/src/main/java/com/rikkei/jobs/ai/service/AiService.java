@@ -46,7 +46,9 @@ public class AiService {
         this.clock = clock;
         this.clients =
                 clientList.stream()
-                        .collect(Collectors.toMap(AiClient::getProvider, Function.identity()));
+                        .collect(
+                                Collectors.toMap(
+                                        client -> client.getProvider(), Function.identity()));
     }
 
     public AiProvider getActiveProvider() {

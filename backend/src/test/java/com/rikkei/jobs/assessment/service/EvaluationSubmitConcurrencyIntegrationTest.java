@@ -105,37 +105,41 @@ public class EvaluationSubmitConcurrencyIntegrationTest {
 
         // 2. Launch 2 concurrent threads to submit the same evaluation
         int threadsCount = 2;
-        ExecutorService executor = Executors.newFixedThreadPool(threadsCount);
         CountDownLatch startLatch = new CountDownLatch(1);
         CountDownLatch doneLatch = new CountDownLatch(threadsCount);
 
         AtomicInteger successCount = new AtomicInteger();
         AtomicInteger conflictCount = new AtomicInteger();
 
-        for (int i = 0; i < threadsCount; i++) {
-            executor.submit(
-                    () -> {
-                        try {
-                            startLatch.await();
-                            evaluationService.submitEvaluation(evalId, mentorId);
-                            successCount.incrementAndGet();
-                        } catch (ConflictException
-                                | EvaluationAlreadySubmittedException
-                                | ObjectOptimisticLockingFailureException ex) {
-                            conflictCount.incrementAndGet();
-                        } catch (Exception ex) {
-                            // unexpected exception
-                        } finally {
-                            doneLatch.countDown();
-                        }
-                    });
-        }
+        try (ExecutorService executor = Executors.newFixedThreadPool(threadsCount)) {
+            try {
+                for (int i = 0; i < threadsCount; i++) {
+                    executor.submit(
+                            () -> {
+                                try {
+                                    startLatch.await();
+                                    evaluationService.submitEvaluation(evalId, mentorId);
+                                    successCount.incrementAndGet();
+                                } catch (ConflictException
+                                        | EvaluationAlreadySubmittedException
+                                        | ObjectOptimisticLockingFailureException ex) {
+                                    conflictCount.incrementAndGet();
+                                } catch (Exception ex) {
+                                    // unexpected exception
+                                } finally {
+                                    doneLatch.countDown();
+                                }
+                            });
+                }
 
-        // Fire both threads simultaneously
-        startLatch.countDown();
-        boolean finished = doneLatch.await(10, TimeUnit.SECONDS);
-        assertTrue(finished);
-        executor.shutdown();
+                // Fire both threads simultaneously
+                startLatch.countDown();
+                boolean finished = doneLatch.await(10, TimeUnit.SECONDS);
+                assertTrue(finished);
+            } finally {
+                executor.shutdownNow();
+            }
+        }
 
         // 3. Verify exactly 1 success and 1 conflict
         assertEquals(1, successCount.get());

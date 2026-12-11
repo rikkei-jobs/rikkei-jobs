@@ -17,6 +17,7 @@ import { GROUP_LABELS, GROUP_ORDER, LEVEL_LABELS, LEVEL_RANGES } from '../skillL
 import { SkillItem } from './SkillItem';
 import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
+import { CandidateSkillAssessment } from './CandidateSkillAssessment';
 import '../skillProfile.css';
 
 export interface SkillProfilePageProps {
@@ -336,6 +337,11 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
                 </section>
               ))}
             </div>
+          )}
+
+          {/* Chỉ hiển thị đánh giá năng lực khi ứng viên xem hồ sơ của chính mình */}
+          {authContext?.user?.id != null && resolvedUserId === authContext.user.id && (
+            <CandidateSkillAssessment headingLevel={headingLevel === 1 ? 2 : 3} />
           )}
 
           {showEvaluations && (

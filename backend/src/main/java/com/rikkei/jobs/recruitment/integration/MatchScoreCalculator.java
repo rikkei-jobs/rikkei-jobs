@@ -59,9 +59,9 @@ public class MatchScoreCalculator {
                                                         && s.score() != null)
                                 .collect(
                                         Collectors.toMap(
-                                                CandidateSkillScoreDto::skillCode,
-                                                CandidateSkillScoreDto::score,
-                                                Math::max));
+                                                score -> score.skillCode(),
+                                                score -> score.score(),
+                                                (left, right) -> Math.max(left, right)));
 
         double totalWeightedRatio = 0.0;
         double totalWeight = 0.0;

@@ -3,7 +3,7 @@
 Welcome to the enterprise AI coding agent configuration suite for **Rikkei Jobs**. This repository implements a standardized, mechanically verified rules and skills framework designed to govern all autonomous and interactive AI coding agents (**Claude Code**, **Gemini CLI**, and **Antigravity**) working within our modular monolith codebase.
 
 - **Task Reference**: T022DB0 (Sprint 1 Milestone 5)
-- **Monorepo Architecture**: Modular Monolith (Spring Boot 4.1.2 on Java 25 LTS, React 19.3.1, PostgreSQL 18.6)
+- **Monorepo Architecture**: Modular Monolith (Spring Boot 4.2.0 on Java 25 LTS, React 19.3.1, PostgreSQL 18.6)
 - **Quality Gates**: 26 active runtime gates (29 unique gate definitions) synchronized across `check.sh`, `check.ps1`, and GitHub Actions CI.
 
 ---
@@ -81,7 +81,7 @@ When working on Rikkei Jobs, AI agents must resolve conflicting instructions usi
 | 02 | `02-git-and-delivery.md` | Branch model, Conventional Commits (`T022DB0:`), Agent Strict Read-Only Git Mandate with expanded read-only inspect whitelist (`git ls-files [-s]`, `git ls-tree`, `git check-ignore -v`, `git show HEAD:<path>`, `git rev-parse`, `git diff --stat`, `gh run list/view`). | `check.sh`, `check.ps1` |
 | 03 | `03-safety-and-secrets.md` | Secret hygiene, write directory bounds (`rikkei-jobs/`), strict prohibition on agent writes to `.agents/teamwork/` (created solely by the Antigravity Teamwork harness), forbidden destructive commands. | `docs/04-security-secrets-policy.md` |
 | 04 | `04-honest-verification.md` | Factual evidence before claims, zero fake PASS, mandatory command execution logs. | `scripts/check-gate-sync.mjs` |
-| 05 | `05-backend-java.md` | Java 25 LTS, Spring Boot 4.1.2 modular monolith, DTO records, RFC 7807/9457 ProblemDetail. | `backend/pom.xml` |
+| 05 | `05-backend-java.md` | Java 25 LTS, Spring Boot 4.2.0 modular monolith, DTO records, RFC 7807/9457 ProblemDetail. | `backend/pom.xml` |
 | 06 | `06-database-flyway.md` | PostgreSQL 18.6, Flyway migration discipline (`V<N>__*.sql`), Testcontainers. | `backend/src/main/resources/db/` |
 | 07 | `07-security-rbac.md` | Deny-by-default, 5 roles (CANDIDATE, HR, MENTOR, STAFF, ADMIN), 60s ticket expiration. EXISTS (verified in `application.yml`, `SecurityConfig.java`). TARGET: fine-grained endpoint method security. | `SecurityConfig.java` |
 | 08 | `08-frontend-engineering.md` | React 19.3.1, TypeScript 6.0.3 strict, feature-slice layout, WCAG 2.2 AA accessibility. | `frontend/package.json` |
