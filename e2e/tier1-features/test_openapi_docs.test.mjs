@@ -99,7 +99,6 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/cvs/{id}/preview", ["get"]],
   ["/api/v1/cvs/{id}/catalog", ["get"]],
   ["/api/v1/cvs/{id}/pdf", ["get"]],
-  ["/api/v1/public/profiles/{publicToken}", ["get"]],
 ]);
 
 const PUBLIC_OPERATIONS = new Set([
@@ -108,7 +107,6 @@ const PUBLIC_OPERATIONS = new Set([
   "post /api/v1/auth/forgot-password",
   "post /api/v1/auth/reset-password",
   "get /api/v1/health",
-  "get /api/v1/public/profiles/{publicToken}",
 ]);
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"];
