@@ -461,9 +461,10 @@ class OpenApiCoverageIntegrationTest {
                 operationCount += pathEntry.getValue().size();
             }
             // 52 paths / 56 operations before HS-02/HS-03; those add 15 paths (profile 6,
-            // files 2, portfolio 7) and 22 operations (11 + 2 + 9).
-            assertEquals(67, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(78, operationCount, "Default /api/api-docs operation count mismatch");
+            // files 2, portfolio 7) and 22 operations (11 + 2 + 9). HS-05 adds 7 visibility /
+            // review paths and 7 operations (profile visibility 3 + staff review queue 4).
+            assertEquals(74, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(85, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;
