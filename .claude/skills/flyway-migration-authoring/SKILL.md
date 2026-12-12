@@ -7,7 +7,7 @@ description: Use when authoring, reviewing, or testing Flyway database migration
 
 ## 1. Overview
 
-This skill governs the authoring, validation, and execution of Flyway database migrations and development seed data scripts in the Rikkei Jobs platform. The database runtime is PostgreSQL 18.6-alpine managed via Flyway 12.4.0 (Spring Boot 4.1.2 BOM).
+This skill governs the authoring, validation, and execution of Flyway database migrations and development seed data scripts in the Rikkei Jobs platform. The database runtime is PostgreSQL 18.6-alpine managed via Flyway 12.11.0 (Spring Boot 4.2.0 BOM).
 
 The platform maintains strict separation between production schema definitions and development seed data:
 
@@ -134,7 +134,7 @@ Immutability of merged migrations and modular isolation without cross-module phy
 
 ## 8. Rikkei Jobs Specifics
 
-- Flyway Version: `12.4.0` (managed via Spring Boot 4.1.2 BOM).
+- Flyway Version: `12.11.0` (managed via Spring Boot 4.2.0 BOM).
 - Database Engine: PostgreSQL `18.6-alpine`.
 - Production Migration Directory: `backend/src/main/resources/db/migration/`.
 - Development Seed Directory: `backend/src/main/resources/db/migration-dev/`.

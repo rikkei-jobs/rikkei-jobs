@@ -35,7 +35,6 @@ import com.rikkei.jobs.recruitment.model.InterviewRound;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
-import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository.RoundCountProjection;
 import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
@@ -48,6 +47,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -70,7 +70,10 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
     private static final int MIN_PAGE_SIZE = 1;
     private static final int MAX_PAGE_SIZE = 100;
     private static final Sort DEFAULT_APPLICATION_SORT =
-            Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
+            Sort.by(
+                    Sort.Direction.DESC,
+                    PropertyPath.of((Application application) -> application.getCreatedAt()),
+                    PropertyPath.of((Application application) -> application.getId()));
 
     private final ApplicationRepository applicationRepository;
     private final InterviewRoundRepository interviewRoundRepository;
@@ -285,18 +288,18 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                     applications.getTotalPages());
         }
 
-        Set<Long> appIds = content.stream().map(Application::getId).collect(Collectors.toSet());
-        Set<Long> jobIds = content.stream().map(Application::getJobId).collect(Collectors.toSet());
+        Set<Long> appIds = content.stream().map(app -> app.getId()).collect(Collectors.toSet());
+        Set<Long> jobIds = content.stream().map(app -> app.getJobId()).collect(Collectors.toSet());
         Set<Long> userIds =
-                content.stream().map(Application::getUserId).collect(Collectors.toSet());
+                content.stream().map(app -> app.getUserId()).collect(Collectors.toSet());
 
         Map<Long, Integer> roundCounts =
                 interviewRoundRepository.countByApplicationIds(appIds).stream()
                         .collect(
                                 Collectors.toMap(
-                                        RoundCountProjection::getApplicationId,
+                                        proj -> proj.getApplicationId(),
                                         proj -> Math.toIntExact(proj.getRoundCount()),
-                                        Integer::sum));
+                                        (current, increment) -> current + increment));
         Map<Long, JobSummaryDto> jobsById = jobVerificationClient.getJobSummaries(jobIds);
         Map<Long, List<JobSkillRequirementDto>> jobSkillsByJobId =
                 jobVerificationClient.getJobRequiredSkillsByJobIds(jobIds);
@@ -368,7 +371,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
         }
         InterviewRound lastRound =
                 rounds.stream()
-                        .max(Comparator.comparingInt(InterviewRound::getRoundNo))
+                        .max(Comparator.comparingInt(round -> round.getRoundNo()))
                         .orElse(null);
         return lastRound != null && lastRound.getResult() == InterviewResult.PASS;
     }

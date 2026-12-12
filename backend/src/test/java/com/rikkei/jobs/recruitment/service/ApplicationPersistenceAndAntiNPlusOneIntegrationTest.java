@@ -285,36 +285,42 @@ class ApplicationPersistenceAndAntiNPlusOneIntegrationTest {
         assertNotNull(appId);
 
         int threads = 2;
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch startLatch = new CountDownLatch(1);
         CountDownLatch doneLatch = new CountDownLatch(threads);
         AtomicInteger successCount = new AtomicInteger();
         AtomicInteger conflictCount = new AtomicInteger();
 
-        for (int i = 0; i < threads; i++) {
-            pool.submit(
-                    () -> {
-                        try {
-                            startLatch.await();
-                            applicationService.withdraw(
-                                    appId, 2L, new WithdrawApplicationRequest("Concurrent test"));
-                            successCount.incrementAndGet();
-                        } catch (OptimisticLockingFailureException
-                                | com.rikkei.jobs.recruitment.exception
-                                                .InvalidApplicationStateException
-                                        ex) {
-                            conflictCount.incrementAndGet();
-                        } catch (InterruptedException ex) {
-                            Thread.currentThread().interrupt();
-                        } finally {
-                            doneLatch.countDown();
-                        }
-                    });
-        }
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            try {
+                for (int i = 0; i < threads; i++) {
+                    pool.submit(
+                            () -> {
+                                try {
+                                    startLatch.await();
+                                    applicationService.withdraw(
+                                            appId,
+                                            2L,
+                                            new WithdrawApplicationRequest("Concurrent test"));
+                                    successCount.incrementAndGet();
+                                } catch (OptimisticLockingFailureException
+                                        | com.rikkei.jobs.recruitment.exception
+                                                        .InvalidApplicationStateException
+                                                ex) {
+                                    conflictCount.incrementAndGet();
+                                } catch (InterruptedException ex) {
+                                    Thread.currentThread().interrupt();
+                                } finally {
+                                    doneLatch.countDown();
+                                }
+                            });
+                }
 
-        startLatch.countDown();
-        assertTrue(doneLatch.await(10, TimeUnit.SECONDS));
-        pool.shutdown();
+                startLatch.countDown();
+                assertTrue(doneLatch.await(10, TimeUnit.SECONDS));
+            } finally {
+                pool.shutdownNow();
+            }
+        }
 
         assertEquals(1, successCount.get());
         assertEquals(1, conflictCount.get());

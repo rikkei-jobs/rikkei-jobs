@@ -8,4 +8,22 @@
     <Match>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
     </Match>
+
+    <!--
+      Targeted CT_CONSTRUCTOR_THROW exclusion strictly for AuthService and ApplicationCvSnapshot:
+      - AuthService is a Spring @Service bean instantiated only by the Spring IoC container and
+        unit tests (which explicitly assert Objects.requireNonNull fail-fast construction); it
+        cannot be declared final because Spring/CGLIB creates @Transactional proxies, and it is
+        never exposed to untrusted subclassing.
+      - ApplicationCvSnapshot is a JPA @Entity instantiated only by CvSnapshotService, Hibernate
+        (via protected no-arg constructor), and CvSnapshotServiceTest; it cannot be declared final
+        due to Hibernate JPA proxying, and it is never exposed to untrusted subclassing.
+    -->
+    <Match>
+        <Or>
+            <Class name="com.rikkei.jobs.identity.service.AuthService"/>
+            <Class name="com.rikkei.jobs.recruitment.model.ApplicationCvSnapshot"/>
+        </Or>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
 </FindBugsFilter>

@@ -263,7 +263,7 @@ if (fs.existsSync(toolVersionsPath)) {
 
 /**
  * Extracts concrete version token from a markdown table cell.
- * Handles backticks (`5.3.0`), BOM notations (`12.4.0` (Spring Boot 4.1.2 BOM)),
+ * Handles backticks (`5.3.0`), BOM notations (`12.11.0` (Spring Boot 4.2.0 BOM)),
  * wrapper notations (`3.9.16` (Wrapper 3.3.4)), and LTS brackets (`25 LTS (25.0.5_8)`).
  */
 function extractVersionToken(cellText) {

@@ -118,6 +118,6 @@ class GapAnalysisCalculatorTest {
     }
 
     private static List<String> missingCodes(Outcome outcome) {
-        return outcome.missingSkills().stream().map(MissingSkill::skillCode).toList();
+        return outcome.missingSkills().stream().map(skill -> skill.skillCode()).toList();
     }
 }

@@ -239,7 +239,7 @@ class PortfolioMediaIntegrationTest {
     void iocImagesCanBeRemovedWithoutDeletingTheVerifiedProject() throws Exception {
         var ioc =
                 service.listMine(ownerId).stream()
-                        .filter(PortfolioProjectResponse::verified)
+                        .filter(project -> project.verified())
                         .findFirst()
                         .orElseThrow();
         var image =

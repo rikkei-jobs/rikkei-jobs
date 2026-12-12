@@ -7,7 +7,7 @@ description: Use when implementing new business logic, domain services, API endp
 
 ## 1. Overview
 
-The `test-driven-development` skill operationalizes the classic Red-Green-Refactor cycle for the Rikkei Jobs monorepo. It enforces consumer-driven API design, ensures all production logic is justified by automated assertions, and mandates strict hermetic testing practices across Java 25 (Spring Boot 4.1.2) and React 19 (TypeScript 6.0.3).
+The `test-driven-development` skill operationalizes the classic Red-Green-Refactor cycle for the Rikkei Jobs monorepo. It enforces consumer-driven API design, ensures all production logic is justified by automated assertions, and mandates strict hermetic testing practices across Java 25 (Spring Boot 4.2.0) and React 19 (TypeScript 6.0.3).
 
 ## 2. When to Use / When NOT to Use
 

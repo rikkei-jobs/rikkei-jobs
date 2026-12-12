@@ -47,9 +47,9 @@ Enforce competency scoring on a 0-100 scale categorized into four proficiency ba
 Never alter or drift from the pinned technology versions defined in `docs/03-version-table.md`:
 
 - Backend Runtime: Java 25 LTS (`<java.version>25</java.version>`, `<release>25</release>` in `backend/pom.xml`).
-- Backend Framework: Spring Boot 4.1.2 with modular monolith architecture principles.
+- Backend Framework: Spring Boot 4.2.0 with modular monolith architecture principles.
 - Database: PostgreSQL 18.6-alpine configured in `docker-compose.yml`.
-- Database Migrations: Flyway 12.4.0 (`backend/src/main/resources/db/migration/`).
+- Database Migrations: Flyway 12.11.0 (`backend/src/main/resources/db/migration/`).
 - Integration Testing: Testcontainers 2.0.5 (`testcontainers-junit-jupiter`, `testcontainers-postgresql`).
 - Frontend Runtime: React 19.3.1, Vite 8.3.7, TypeScript 6.0.3 (strict mode in `frontend/package.json`).
 - Frontend Testing & Linting: Vitest 5.1.0, ESLint 10.14.0, Prettier 3.9.10.
@@ -59,7 +59,7 @@ Never alter or drift from the pinned technology versions defined in `docs/03-ver
 
 Inspect and respect the designated repository layout:
 
-- `backend/`: Java 25 and Spring Boot 4.1.2 modular monolith application.
+- `backend/`: Java 25 and Spring Boot 4.2.0 modular monolith application.
 - `frontend/`: React 19 SPA organized into feature slices (`frontend/src/features/`).
 - `mock/`: Standalone simulator for external systems (LMS, Exam, PM, Meet) at port 9000.
 - `docs/`: Centralized architecture, versioning, conventions, and security specifications.

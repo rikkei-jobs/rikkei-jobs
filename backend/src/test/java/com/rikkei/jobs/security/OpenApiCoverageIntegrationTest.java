@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (52 paths) and /api/api-docs/public-jobs (3 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (77 paths) and /api/api-docs/public-jobs (3 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -455,16 +455,69 @@ class OpenApiCoverageIntegrationTest {
             assertFalse(schemas.has("PublicJobFacetsDto"));
             assertFalse(schemas.has("PublicCompanySummaryDto"));
 
+            // Spot-check DG-02 Self-Assessment endpoints
+            JsonNode selfTemplateGet =
+                    paths.path("/api/v1/me/self-assessment/template").path("get");
+            assertErrorResponsesAnd403(selfTemplateGet, "CANDIDATE", "401", "403", "409");
+            assertTrue(selfTemplateGet.path("responses").has("200"));
+
+            JsonNode selfSubmitPost = paths.path("/api/v1/me/self-assessments").path("post");
+            assertErrorResponsesAnd403(selfSubmitPost, "CANDIDATE", "400", "401", "403", "409");
+            assertTrue(selfSubmitPost.path("responses").has("201"));
+
+            JsonNode skillComparisonGet = paths.path("/api/v1/me/skill-comparison").path("get");
+            assertErrorResponsesAnd403(skillComparisonGet, "CANDIDATE", "401", "403");
+            assertTrue(skillComparisonGet.path("responses").has("200"));
+
+            // Spot-check HS-05 Profile Visibility & Staff Review endpoints & schemas
+            JsonNode visibilityGet = paths.path("/api/v1/profiles/me/visibility").path("get");
+            assertErrorResponsesAnd403(visibilityGet, "CANDIDATE", "401", "403");
+            assertTrue(visibilityGet.path("responses").has("200"));
+
+            JsonNode publishPost = paths.path("/api/v1/profiles/me/publish").path("post");
+            assertErrorResponsesAnd403(publishPost, "CANDIDATE", "400", "401", "403", "409");
+            assertTrue(publishPost.path("responses").has("200"));
+
+            JsonNode profileWithdrawPost = paths.path("/api/v1/profiles/me/withdraw").path("post");
+            assertErrorResponsesAnd403(profileWithdrawPost, "CANDIDATE", "401", "403", "409");
+            assertTrue(profileWithdrawPost.path("responses").has("200"));
+
+            JsonNode reviewHistoryGet =
+                    paths.path("/api/v1/profiles/me/review-history").path("get");
+            assertErrorResponsesAnd403(reviewHistoryGet, "CANDIDATE", "400", "401", "403");
+            assertTrue(reviewHistoryGet.path("responses").has("200"));
+
+            JsonNode staffReviewsGet = paths.path("/api/v1/staff/profile-reviews").path("get");
+            assertErrorResponsesAnd403(staffReviewsGet, "STAFF", "400", "401", "403");
+            assertTrue(staffReviewsGet.path("responses").has("200"));
+
+            JsonNode staffApprovePost =
+                    paths.path("/api/v1/staff/profiles/{userId}/approve").path("post");
+            assertErrorResponsesAnd403(
+                    staffApprovePost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(staffApprovePost.path("responses").has("200"));
+
+            JsonNode staffRejectPost =
+                    paths.path("/api/v1/staff/profiles/{userId}/reject").path("post");
+            assertErrorResponsesAnd403(staffRejectPost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(staffRejectPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("ProfileVisibilityResponse"));
+            assertTrue(schemas.has("ProfileReviewResponse"));
+            assertTrue(schemas.has("PendingProfileReviewResponse"));
+            assertTrue(schemas.has("PublishProfileRequest"));
+            assertTrue(schemas.has("RejectProfileRequest"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 52 paths / 56 operations before HS-02/HS-03; those add 15 paths (profile 6,
-            // files 2, portfolio 7) and 22 operations (11 + 2 + 9). HS-05 adds 7 visibility /
-            // review paths and 7 operations (profile visibility 3 + staff review queue 4).
-            assertEquals(74, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(85, operationCount, "Default /api/api-docs operation count mismatch");
+            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05; HS-02/HS-03 add 15 paths
+            // (profile 6, files 2, portfolio 7) and 22 operations (11 + 2 + 9); DG-02 adds 3 paths
+            // and 3 operations; HS-05 adds 7 paths and 7 operations.
+            assertEquals(77, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(88, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

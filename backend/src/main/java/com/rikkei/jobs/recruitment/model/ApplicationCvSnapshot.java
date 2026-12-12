@@ -102,14 +102,4 @@ public class ApplicationCvSnapshot {
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
-
-    /**
-     * Prevents finalizer attacks on partially constructed instances when constructor throws
-     * exceptions (CERT ERR08-J / SpotBugs CT_CONSTRUCTOR_THROW).
-     */
-    @Override
-    @SuppressWarnings({"deprecation", "removal"})
-    protected final void finalize() {
-        // Empty final implementation ensures subclasses cannot resurrect uninitialized instances
-    }
 }

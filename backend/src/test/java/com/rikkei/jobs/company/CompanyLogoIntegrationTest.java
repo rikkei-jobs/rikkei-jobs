@@ -586,38 +586,43 @@ class CompanyLogoIntegrationTest {
         byte[] validPng = CompanyTestImages.minimalPng();
 
         // 1. Concurrent 2x POST /me/logo
-        ExecutorService exec1 = Executors.newFixedThreadPool(2);
         CountDownLatch ready1 = new CountDownLatch(2);
         CountDownLatch start1 = new CountDownLatch(1);
         List<Future<Integer>> logoFutures = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            final int idx = i;
-            logoFutures.add(
-                    exec1.submit(
-                            () -> {
-                                ready1.countDown();
-                                start1.await();
-                                return mockMvc.perform(
-                                                multipart("/api/v1/companies/me/logo")
-                                                        .file(
-                                                                new MockMultipartFile(
-                                                                        "file",
-                                                                        "race-" + idx + ".png",
-                                                                        "image/png",
-                                                                        validPng))
-                                                        .with(asUser(freshHr)))
-                                        .andReturn()
-                                        .getResponse()
-                                        .getStatus();
-                            }));
-        }
-        ready1.await();
-        start1.countDown();
         List<Integer> logoRaceStatuses = new ArrayList<>();
-        for (Future<Integer> f : logoFutures) {
-            logoRaceStatuses.add(f.get());
+        try (ExecutorService exec1 = Executors.newFixedThreadPool(2)) {
+            try {
+                for (int i = 0; i < 2; i++) {
+                    final int idx = i;
+                    logoFutures.add(
+                            exec1.submit(
+                                    () -> {
+                                        ready1.countDown();
+                                        start1.await();
+                                        return mockMvc.perform(
+                                                        multipart("/api/v1/companies/me/logo")
+                                                                .file(
+                                                                        new MockMultipartFile(
+                                                                                "file",
+                                                                                "race-" + idx
+                                                                                        + ".png",
+                                                                                "image/png",
+                                                                                validPng))
+                                                                .with(asUser(freshHr)))
+                                                .andReturn()
+                                                .getResponse()
+                                                .getStatus();
+                                    }));
+                }
+                ready1.await();
+                start1.countDown();
+                for (Future<Integer> f : logoFutures) {
+                    logoRaceStatuses.add(f.get());
+                }
+            } finally {
+                exec1.shutdownNow();
+            }
         }
-        exec1.shutdown();
         assertTrue(logoRaceStatuses.contains(200));
         assertTrue(logoRaceStatuses.stream().allMatch(s -> s == 200 || s == 409));
 
@@ -632,50 +637,56 @@ class CompanyLogoIntegrationTest {
                         .get("version")
                         .asLong();
 
-        ExecutorService exec2 = Executors.newFixedThreadPool(2);
         CountDownLatch ready2 = new CountDownLatch(2);
         CountDownLatch start2 = new CountDownLatch(1);
-        Future<Integer> putFuture =
-                exec2.submit(
-                        () -> {
-                            ready2.countDown();
-                            start2.await();
-                            return mockMvc.perform(
-                                            put("/api/v1/companies/me")
-                                                    .with(asUser(freshHr))
-                                                    .contentType(MediaType.APPLICATION_JSON)
-                                                    .content(
-                                                            "{\"name\":\"Concurrent Put Co\",\"version\":"
-                                                                    + currentVersion
-                                                                    + "}"))
-                                    .andReturn()
-                                    .getResponse()
-                                    .getStatus();
-                        });
-        Future<Integer> postLogoFuture =
-                exec2.submit(
-                        () -> {
-                            ready2.countDown();
-                            start2.await();
-                            return mockMvc.perform(
-                                            multipart("/api/v1/companies/me/logo")
-                                                    .file(
-                                                            new MockMultipartFile(
-                                                                    "file",
-                                                                    "concurrent.jpg",
-                                                                    "image/jpeg",
-                                                                    CompanyTestImages
-                                                                            .minimalJpeg()))
-                                                    .with(asUser(freshHr)))
-                                    .andReturn()
-                                    .getResponse()
-                                    .getStatus();
-                        });
-        ready2.await();
-        start2.countDown();
-        int putStatus = putFuture.get();
-        int logoStatus = postLogoFuture.get();
-        exec2.shutdown();
+        int putStatus;
+        int logoStatus;
+        try (ExecutorService exec2 = Executors.newFixedThreadPool(2)) {
+            try {
+                Future<Integer> putFuture =
+                        exec2.submit(
+                                () -> {
+                                    ready2.countDown();
+                                    start2.await();
+                                    return mockMvc.perform(
+                                                    put("/api/v1/companies/me")
+                                                            .with(asUser(freshHr))
+                                                            .contentType(MediaType.APPLICATION_JSON)
+                                                            .content(
+                                                                    "{\"name\":\"Concurrent Put Co\",\"version\":"
+                                                                            + currentVersion
+                                                                            + "}"))
+                                            .andReturn()
+                                            .getResponse()
+                                            .getStatus();
+                                });
+                Future<Integer> postLogoFuture =
+                        exec2.submit(
+                                () -> {
+                                    ready2.countDown();
+                                    start2.await();
+                                    return mockMvc.perform(
+                                                    multipart("/api/v1/companies/me/logo")
+                                                            .file(
+                                                                    new MockMultipartFile(
+                                                                            "file",
+                                                                            "concurrent.jpg",
+                                                                            "image/jpeg",
+                                                                            CompanyTestImages
+                                                                                    .minimalJpeg()))
+                                                            .with(asUser(freshHr)))
+                                            .andReturn()
+                                            .getResponse()
+                                            .getStatus();
+                                });
+                ready2.await();
+                start2.countDown();
+                putStatus = putFuture.get();
+                logoStatus = postLogoFuture.get();
+            } finally {
+                exec2.shutdownNow();
+            }
+        }
 
         assertTrue(putStatus == 200 || putStatus == 409, "Unexpected PUT status: " + putStatus);
         assertTrue(logoStatus == 200 || logoStatus == 409, "Unexpected logo status: " + logoStatus);

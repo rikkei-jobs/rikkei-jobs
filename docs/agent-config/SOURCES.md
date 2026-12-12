@@ -73,8 +73,8 @@ All component versions below match `docs/03-version-table.md` (`check-version-dr
 | # | Component / Dependency | Upstream Registry URL | Pinned Version | Access Date | Scope |
 |---|---|---|---|---|---|
 | 36 | Java (Eclipse Temurin) | <https://hub.docker.com/_/eclipse-temurin/tags?name=25.0.5_8> | `25 LTS (25.0.5_8)` | 2026-11-11 | Backend JDK 25 runtime |
-| 37 | Spring Boot Starter Parent | <https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-starter-parent/4.1.2/> | `4.1.2` | 2026-11-11 | Modular monolith framework |
-| 38 | Flyway Core | <https://repo1.maven.org/maven2/org/flywaydb/flyway-core/12.4.0/> | `12.4.0` | 2026-11-11 | Database schema migrations |
+| 37 | Spring Boot Starter Parent | <https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-starter-parent/4.2.0/> | `4.2.0` | 2026-12-11 | Modular monolith framework |
+| 38 | Flyway Core | <https://repo1.maven.org/maven2/org/flywaydb/flyway-core/12.11.0/> | `12.11.0` | 2026-12-11 | Database schema migrations |
 | 39 | PostgreSQL Image | <https://hub.docker.com/_/postgres/tags?name=18.6-alpine> | `18.6-alpine` | 2026-11-11 | Relational database |
 | 40 | Testcontainers | <https://repo1.maven.org/maven2/org/testcontainers/testcontainers/2.0.5/> | `2.0.5` | 2026-11-11 | Hermetic integration tests |
 | 41 | Spotless Maven Plugin | <https://repo1.maven.org/maven2/com/diffplug/spotless/spotless-maven-plugin/3.11.0/> | `3.11.0` | 2026-11-11 | Google Java Format `1.30.0` |

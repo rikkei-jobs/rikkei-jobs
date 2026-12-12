@@ -77,9 +77,10 @@ public class SkillProfileService {
         List<SkillScore> scores = skillScoreRepository.findByUserId(targetUserId);
         Map<Integer, List<SkillEvidence>> evidencesBySkill =
                 skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(targetUserId).stream()
-                        .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
+                        .collect(Collectors.groupingBy(evidence -> evidence.getSkillId()));
         Map<Integer, SkillDto> skills =
-                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+                skillCatalogService.findByIds(
+                        scores.stream().map(score -> score.getSkillId()).toList());
 
         return scores.stream()
                 .filter(score -> skills.containsKey(score.getSkillId()))
@@ -87,7 +88,7 @@ public class SkillProfileService {
                 .sorted(
                         Comparator.comparing((SkillProfileItemDto i) -> i.skill().group())
                                 .thenComparing(
-                                        SkillProfileItemDto::verifiedScore,
+                                        (SkillProfileItemDto item) -> item.verifiedScore(),
                                         Comparator.nullsLast(Comparator.reverseOrder()))
                                 .thenComparing(i -> i.skill().code()))
                 .toList();

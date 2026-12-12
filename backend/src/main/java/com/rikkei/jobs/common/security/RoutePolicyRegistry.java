@@ -501,6 +501,24 @@ public class RoutePolicyRegistry {
                             true,
                             "Candidate reads personal AI job recommendations",
                             OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/self-assessment/template",
+                            true,
+                            "Candidate retrieves the self-assessment template",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/self-assessments",
+                            true,
+                            "Candidate submits a self-assessment",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/skill-comparison",
+                            true,
+                            "Candidate retrieves self-assessment and verified skill score comparison",
+                            OwnershipGuard.ROLE_CANDIDATE),
 
                     // 6. Mentor Evaluation
                     RoutePolicy.roles(

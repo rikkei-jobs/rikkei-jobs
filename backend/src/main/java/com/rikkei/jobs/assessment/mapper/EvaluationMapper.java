@@ -105,7 +105,7 @@ public class EvaluationMapper {
         if (source == null && evaluation.getScores() != null) {
             source =
                     evaluation.getScores().stream()
-                            .map(EvaluationScore::getCriterion)
+                            .map(score -> score.getCriterion())
                             .filter(c -> c != null)
                             .distinct()
                             .toList();

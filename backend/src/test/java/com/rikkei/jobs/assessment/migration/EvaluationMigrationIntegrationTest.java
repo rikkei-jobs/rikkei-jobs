@@ -207,7 +207,7 @@ public class EvaluationMigrationIntegrationTest {
         Integer templateCount =
                 jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM evaluation_templates", Integer.class);
-        assertEquals(2, templateCount, "Dev seed must contain exactly 2 templates");
+        assertEquals(3, templateCount, "Dev seed must contain exactly 3 templates");
 
         // Template 1: Java Backend – Thực tập
         Long t1Id =

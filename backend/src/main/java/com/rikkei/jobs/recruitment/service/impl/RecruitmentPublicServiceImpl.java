@@ -44,10 +44,10 @@ public class RecruitmentPublicServiceImpl implements RecruitmentPublicService {
         }
 
         Set<Long> applicationIds =
-                rounds.stream().map(InterviewRound::getApplicationId).collect(Collectors.toSet());
+                rounds.stream().map(round -> round.getApplicationId()).collect(Collectors.toSet());
         Map<Long, Application> applicationMap =
                 applicationRepository.findAllById(applicationIds).stream()
-                        .collect(Collectors.toMap(Application::getId, Function.identity()));
+                        .collect(Collectors.toMap(app -> app.getId(), Function.identity()));
 
         List<MentorInterviewRoundDto> result = new ArrayList<>(rounds.size());
         for (InterviewRound round : rounds) {

@@ -95,7 +95,7 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
         return userRepository.findAllById(userIds).stream()
                 .collect(
                         Collectors.toMap(
-                                User::getId,
+                                user -> user.getId(),
                                 u -> new UserSummaryDto(u.getId(), u.getFullName(), u.getEmail())));
     }
 
@@ -128,8 +128,8 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
         }
         return userRepository
                 .findById(userId)
-                .map(User::getLmsUserId)
-                .map(String::trim)
+                .map(user -> user.getLmsUserId())
+                .map(lmsId -> lmsId.trim())
                 .filter(lmsId -> !lmsId.isBlank());
     }
 

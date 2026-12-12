@@ -94,8 +94,8 @@ public final class CompanyTestImages {
         byte[] headerChunk = pngChunk("IHDR", headerData);
 
         ByteArrayOutputStream deflatedOut = new ByteArrayOutputStream(32_768);
-        Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION);
-        try (DeflaterOutputStream dos = new DeflaterOutputStream(deflatedOut, deflater)) {
+        try (Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION);
+                DeflaterOutputStream dos = new DeflaterOutputStream(deflatedOut, deflater)) {
             byte[] rowBuffer = new byte[1 + width];
             for (int y = 0; y < height; y++) {
                 dos.write(rowBuffer);
@@ -103,8 +103,6 @@ public final class CompanyTestImages {
             dos.finish();
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
-        } finally {
-            deflater.end();
         }
 
         byte[] dataChunk = pngChunk("IDAT", deflatedOut.toByteArray());
@@ -240,16 +238,16 @@ public final class CompanyTestImages {
     }
 
     private static byte[] deflate(byte[] input) {
-        Deflater deflater = new Deflater();
-        deflater.setInput(input);
-        deflater.finish();
         ByteArrayOutputStream out = new ByteArrayOutputStream(32);
-        byte[] buf = new byte[64];
-        while (!deflater.finished()) {
-            int count = deflater.deflate(buf);
-            out.write(buf, 0, count);
+        try (Deflater deflater = new Deflater()) {
+            deflater.setInput(input);
+            deflater.finish();
+            byte[] buf = new byte[64];
+            while (!deflater.finished()) {
+                int count = deflater.deflate(buf);
+                out.write(buf, 0, count);
+            }
         }
-        deflater.end();
         return out.toByteArray();
     }
 

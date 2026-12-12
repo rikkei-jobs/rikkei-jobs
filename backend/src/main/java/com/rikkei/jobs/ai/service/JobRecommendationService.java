@@ -5,7 +5,6 @@ import com.rikkei.jobs.ai.dto.JobRecommendationsResponse;
 import com.rikkei.jobs.ai.dto.JobSkillDto;
 import com.rikkei.jobs.ai.model.JobRecommendation;
 import com.rikkei.jobs.ai.repository.JobRecommendationRepository;
-import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.exception.RateLimitException;
 import com.rikkei.jobs.company.dto.JobSkillRequirementDto;
@@ -153,7 +152,7 @@ public class JobRecommendationService {
                 openJobs.stream()
                         .map(job -> calculateMatch(job, candidateSkillMap))
                         .sorted(
-                                Comparator.comparingInt(JobMatchResult::score)
+                                Comparator.comparingInt((JobMatchResult result) -> result.score())
                                         .reversed()
                                         .thenComparing(result -> result.job().id()))
                         .limit(MAX_RECOMMENDATIONS)
@@ -228,7 +227,7 @@ public class JobRecommendationService {
             boolean cacheQuotaDegraded) {
         Map<Long, OpenJobDto> openJobs =
                 jobQueryService.findOpenJobs().stream()
-                        .collect(Collectors.toMap(OpenJobDto::id, Function.identity()));
+                        .collect(Collectors.toMap(job -> job.id(), Function.identity()));
         Map<String, Integer> candidateSkillMap = toSkillMap(userId);
 
         List<JobRecommendationDto> items = new ArrayList<>();
@@ -266,9 +265,9 @@ public class JobRecommendationService {
         return candidatePublicService.getVerifiedSkillScores(userId).stream()
                 .collect(
                         Collectors.toMap(
-                                CandidateSkillScoreDto::skillCode,
-                                CandidateSkillScoreDto::score,
-                                Math::max));
+                                score -> score.skillCode(),
+                                score -> score.score(),
+                                (left, right) -> Math.max(left, right)));
     }
 
     private static JobRecommendationDto toDto(
