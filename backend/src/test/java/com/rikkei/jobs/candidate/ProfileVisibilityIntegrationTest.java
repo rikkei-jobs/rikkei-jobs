@@ -556,6 +556,7 @@ class ProfileVisibilityIntegrationTest {
                             .defaultSchema(prodSchema)
                             .locations("classpath:db/migration")
                             .outOfOrder(false)
+                            .target("49")
                             .load();
             assertEquals(1, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
@@ -603,6 +604,7 @@ class ProfileVisibilityIntegrationTest {
                             .defaultSchema(devSchema)
                             .locations("classpath:db/migration", "classpath:db/migration-dev")
                             .outOfOrder(false)
+                            .target("50")
                             .load();
             assertEquals(2, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();

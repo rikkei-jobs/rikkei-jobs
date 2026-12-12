@@ -32,7 +32,8 @@ public record UpdateProfileRequest(
         @Schema(
                         deprecated = true,
                         description =
-                                "Legacy field. Any value other than false is rejected with 400"
-                                        + " VALIDATION_ERROR; use the HS-05 publish/withdraw"
+                                "Legacy field. True is rejected with 400 VALIDATION_ERROR; omitted,"
+                                        + " null, or false are accepted for backwards"
+                                        + " compatibility. Use the HS-05 publish/withdraw"
                                         + " endpoints instead.")
-                boolean publicProfile) {}
+                Boolean publicProfile) {}

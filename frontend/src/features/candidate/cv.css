@@ -1,0 +1,88 @@
+/* HS-04 My Cvs Builder — lean rules extending components.css primitives */
+
+.hs04-cv-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--rj-primitive-space-3);
+  text-align: left;
+  font: inherit;
+  color: var(--rj-color-text-primary);
+  background: var(--rj-color-surface-subtle);
+  border: 1px solid transparent;
+  border-radius: var(--rj-radius-md);
+  cursor: pointer;
+}
+
+.hs04-cv-chip-active {
+  border-color: var(--rj-color-brand-primary);
+  background: var(--rj-color-brand-surface);
+}
+
+.hs04-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0 var(--rj-primitive-space-1);
+  font: inherit;
+  font-size: var(--rj-text-code);
+  color: var(--rj-color-brand-primary);
+  background: none;
+  border: 0;
+  border-radius: var(--rj-radius-sm);
+  cursor: pointer;
+}
+
+.hs04-link-danger {
+  color: var(--rj-color-destructive-text);
+}
+
+.hs04-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  color: var(--rj-color-text-secondary);
+  background: none;
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-sm);
+  cursor: pointer;
+}
+
+.hs04-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hs04-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--rj-primitive-space-2);
+  align-items: center;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.hs04-sheet-head {
+  padding-bottom: var(--rj-primitive-space-4);
+  border-bottom: 2px solid var(--rj-color-brand-primary);
+}
+
+.hs04-sheet-position {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--rj-color-brand-primary);
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .hs04-icon-btn,
+  .hs04-link {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

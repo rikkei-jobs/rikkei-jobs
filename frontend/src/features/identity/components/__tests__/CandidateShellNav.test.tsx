@@ -212,6 +212,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         'Hồ sơ',
         'Việc làm',
         'Ứng tuyển',
+        'CV của tôi',
         'Lộ trình',
         'Thực tập IOC',
       ]);

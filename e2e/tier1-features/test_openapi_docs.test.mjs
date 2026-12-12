@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 77-path / 88-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 83-path / 97-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -96,6 +96,12 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/self-assessment/template", ["get"]],
   ["/api/v1/me/self-assessments", ["post"]],
   ["/api/v1/me/skill-comparison", ["get"]],
+  ["/api/v1/cvs", ["get", "post"]],
+  ["/api/v1/cvs/{id}", ["get", "put", "delete"]],
+  ["/api/v1/cvs/{id}/sections", ["put"]],
+  ["/api/v1/cvs/{id}/preview", ["get"]],
+  ["/api/v1/cvs/{id}/catalog", ["get"]],
+  ["/api/v1/cvs/{id}/pdf", ["get"]],
 ]);
 
 const PUBLIC_OPERATIONS = new Set([
@@ -356,7 +362,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 77 paths / 88 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 83 paths / 97 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -467,13 +473,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      77,
-      `Expected 77 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      83,
+      `Expected 83 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      88,
-      `Expected 88 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      97,
+      `Expected 97 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1118,7 +1124,122 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       );
     }
 
-    // Verify public-jobs OpenAPI group (3 paths / 3 operations) across :8080 and :3000
+    // Spot-check HS-04 Candidate CV Builder endpoints & schemas
+    const cvsGet = paths["/api/v1/cvs"]?.get;
+    assertErrorResponsesAnd403(cvsGet, "GET /api/v1/cvs", "CANDIDATE", [
+      "401",
+      "403",
+    ]);
+    assert.ok(cvsGet.responses?.["200"], "GET /api/v1/cvs must document 200");
+
+    const cvsPost = paths["/api/v1/cvs"]?.post;
+    assertErrorResponsesAnd403(cvsPost, "POST /api/v1/cvs", "CANDIDATE", [
+      "400",
+      "401",
+      "403",
+      "409",
+    ]);
+    assert.ok(
+      cvsPost.responses?.["201"],
+      "POST /api/v1/cvs must document 201",
+    );
+
+    const cvGet = paths["/api/v1/cvs/{id}"]?.get;
+    assertErrorResponsesAnd403(cvGet, "GET /api/v1/cvs/{id}", "CANDIDATE", [
+      "401",
+      "403",
+      "404",
+    ]);
+    assert.ok(
+      cvGet.responses?.["200"],
+      "GET /api/v1/cvs/{id} must document 200",
+    );
+
+    const cvPut = paths["/api/v1/cvs/{id}"]?.put;
+    assertErrorResponsesAnd403(cvPut, "PUT /api/v1/cvs/{id}", "CANDIDATE", [
+      "400",
+      "401",
+      "403",
+      "404",
+    ]);
+    assert.ok(
+      cvPut.responses?.["200"],
+      "PUT /api/v1/cvs/{id} must document 200",
+    );
+
+    const cvDelete = paths["/api/v1/cvs/{id}"]?.delete;
+    assertErrorResponsesAnd403(
+      cvDelete,
+      "DELETE /api/v1/cvs/{id}",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    assert.ok(
+      cvDelete.responses?.["204"],
+      "DELETE /api/v1/cvs/{id} must document 204",
+    );
+
+    const cvSectionsPut = paths["/api/v1/cvs/{id}/sections"]?.put;
+    assertErrorResponsesAnd403(
+      cvSectionsPut,
+      "PUT /api/v1/cvs/{id}/sections",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      cvSectionsPut.responses?.["200"],
+      "PUT /api/v1/cvs/{id}/sections must document 200",
+    );
+
+    const cvPreviewGet = paths["/api/v1/cvs/{id}/preview"]?.get;
+    assertErrorResponsesAnd403(
+      cvPreviewGet,
+      "GET /api/v1/cvs/{id}/preview",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    assert.ok(
+      cvPreviewGet.responses?.["200"],
+      "GET /api/v1/cvs/{id}/preview must document 200",
+    );
+
+    const cvCatalogGet = paths["/api/v1/cvs/{id}/catalog"]?.get;
+    assertErrorResponsesAnd403(
+      cvCatalogGet,
+      "GET /api/v1/cvs/{id}/catalog",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    assert.ok(
+      cvCatalogGet.responses?.["200"],
+      "GET /api/v1/cvs/{id}/catalog must document 200",
+    );
+
+    const cvPdfGet = paths["/api/v1/cvs/{id}/pdf"]?.get;
+    assertErrorResponsesAnd403(cvPdfGet, "GET /api/v1/cvs/{id}/pdf", "CANDIDATE", [
+      "401",
+      "403",
+      "404",
+    ]);
+    assert.ok(
+      cvPdfGet.responses?.["200"]?.content?.["application/pdf"],
+      "GET /api/v1/cvs/{id}/pdf must document application/pdf",
+    );
+
+    for (const hs04SchemaName of [
+      "CvResponse",
+      "CvContentResponse",
+      "CreateCvRequest",
+      "UpdateCvRequest",
+      "UpdateCvSectionsRequest",
+    ]) {
+      assert.ok(
+        schemas[hs04SchemaName],
+        `OpenAPI components.schemas must include ${hs04SchemaName}`,
+      );
+    }
+
+    // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
     const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([
       http.get(`${BACKEND_BASE_URL}/api/api-docs/public-jobs`, {
         timeoutMs: 8000,
@@ -1154,8 +1275,9 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
         "/api/v1/public/jobs",
         "/api/v1/public/jobs/facets",
         "/api/v1/public/jobs/{jobId}",
+        "/api/v1/public/profiles/{publicToken}",
       ].sort(),
-      "public-jobs OpenAPI must expose exactly 3 paths",
+      "public-jobs OpenAPI must expose exactly 4 paths",
     );
     const publicOpsCount = Object.values(publicPaths).reduce(
       (sum, item) =>
@@ -1164,11 +1286,29 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       publicOpsCount,
-      3,
-      `Expected 3 operations in /api/api-docs/public-jobs, got ${publicOpsCount}`,
+      4,
+      `Expected 4 operations in /api/api-docs/public-jobs, got ${publicOpsCount}`,
     );
 
-    // Legacy UT-02 PATCH status, unprefixed/stray routes, and out-of-scope HS-04 paths must stay absent
+    const publicProfileGet =
+      publicPaths["/api/v1/public/profiles/{publicToken}"]?.get;
+    assert.ok(
+      publicProfileGet,
+      "GET /api/v1/public/profiles/{publicToken} must exist in public-jobs OpenAPI",
+    );
+    for (const code of ["200", "404", "429"]) {
+      assert.ok(
+        publicProfileGet.responses?.[code],
+        `GET /api/v1/public/profiles/{publicToken} must document ${code}`,
+      );
+    }
+    const publicSchemas = publicJobsBackendRes.body?.components?.schemas || {};
+    assert.ok(
+      publicSchemas.PublicProfileResponse,
+      "public-jobs OpenAPI components.schemas must include PublicProfileResponse",
+    );
+
+    // Legacy UT-02 PATCH status, unprefixed/stray routes, and out-of-scope UT-01/HS-04 /me/cvs routes must stay absent
     assert.strictEqual(
       paths["/api/v1/hr/jobs/{jobId}/applications/{applicationId}/status"],
       undefined,

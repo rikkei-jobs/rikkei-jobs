@@ -297,6 +297,40 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName(
+            "HS-04 CV builder routes restrict to CANDIDATE and public profile QR route is PUBLIC")
+    void hs04CvBuilderAndPublicProfilePoliciesAreDeclared() {
+        List<String> candidateRoutes =
+                List.of(
+                        "GET /api/v1/cvs",
+                        "POST /api/v1/cvs",
+                        "GET /api/v1/cvs/{id}",
+                        "PUT /api/v1/cvs/{id}",
+                        "DELETE /api/v1/cvs/{id}",
+                        "PUT /api/v1/cvs/{id}/sections",
+                        "GET /api/v1/cvs/{id}/catalog",
+                        "GET /api/v1/cvs/{id}/preview",
+                        "GET /api/v1/cvs/{id}/pdf");
+        for (String route : candidateRoutes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+
+        RoutePolicy publicProfilePolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/public/profiles/{publicToken}")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, publicProfilePolicy.accessType());
+        assertTrue(publicProfilePolicy.methodScoped());
+        assertTrue(!publicProfilePolicy.devOnly());
+        assertTrue(!publicProfilePolicy.infra());
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

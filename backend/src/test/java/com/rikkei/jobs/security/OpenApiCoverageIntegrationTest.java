@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (77 paths) and /api/api-docs/public-jobs (3 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (83 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -444,16 +444,25 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(publicDetailGet.path("responses").has("404"));
             assertTrue(publicDetailGet.path("responses").has("429"));
 
+            JsonNode publicProfileGet =
+                    publicPaths.path("/api/v1/public/profiles/{publicToken}").path("get");
+            assertTrue(publicProfileGet.path("security").isMissingNode());
+            assertTrue(publicProfileGet.path("responses").has("200"));
+            assertTrue(publicProfileGet.path("responses").has("404"));
+            assertTrue(publicProfileGet.path("responses").has("429"));
+
             JsonNode publicSchemas = publicSpec.path("components").path("schemas");
             assertTrue(publicSchemas.has("PublicJobSummaryDto"));
             assertTrue(publicSchemas.has("PublicJobDetailDto"));
             assertTrue(publicSchemas.has("PublicJobFacetsDto"));
             assertTrue(publicSchemas.has("PublicCompanySummaryDto"));
+            assertTrue(publicSchemas.has("PublicProfileResponse"));
 
             assertFalse(schemas.has("PublicJobSummaryDto"));
             assertFalse(schemas.has("PublicJobDetailDto"));
             assertFalse(schemas.has("PublicJobFacetsDto"));
             assertFalse(schemas.has("PublicCompanySummaryDto"));
+            assertFalse(schemas.has("PublicProfileResponse"));
 
             // Spot-check DG-02 Self-Assessment endpoints
             JsonNode selfTemplateGet =
@@ -508,24 +517,69 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("PublishProfileRequest"));
             assertTrue(schemas.has("RejectProfileRequest"));
 
+            // Spot-check HS-04 Candidate CV Builder endpoints & schemas
+            JsonNode cvsGet = paths.path("/api/v1/cvs").path("get");
+            assertErrorResponsesAnd403(cvsGet, "CANDIDATE", "401", "403");
+            assertTrue(cvsGet.path("responses").has("200"));
+
+            JsonNode cvsPost = paths.path("/api/v1/cvs").path("post");
+            assertErrorResponsesAnd403(cvsPost, "CANDIDATE", "400", "401", "403", "409");
+            assertTrue(cvsPost.path("responses").has("201"));
+
+            JsonNode cvGet = paths.path("/api/v1/cvs/{id}").path("get");
+            assertErrorResponsesAnd403(cvGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvGet.path("responses").has("200"));
+
+            JsonNode cvPut = paths.path("/api/v1/cvs/{id}").path("put");
+            assertErrorResponsesAnd403(cvPut, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(cvPut.path("responses").has("200"));
+
+            JsonNode cvDelete = paths.path("/api/v1/cvs/{id}").path("delete");
+            assertErrorResponsesAnd403(cvDelete, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvDelete.path("responses").has("204"));
+
+            JsonNode cvSectionsPut = paths.path("/api/v1/cvs/{id}/sections").path("put");
+            assertErrorResponsesAnd403(cvSectionsPut, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(cvSectionsPut.path("responses").has("200"));
+
+            JsonNode cvCatalogGet = paths.path("/api/v1/cvs/{id}/catalog").path("get");
+            assertErrorResponsesAnd403(cvCatalogGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvCatalogGet.path("responses").has("200"));
+
+            JsonNode cvPreviewGet = paths.path("/api/v1/cvs/{id}/preview").path("get");
+            assertErrorResponsesAnd403(cvPreviewGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvPreviewGet.path("responses").has("200"));
+
+            JsonNode cvPdfGet = paths.path("/api/v1/cvs/{id}/pdf").path("get");
+            assertErrorResponsesAnd403(cvPdfGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(
+                    cvPdfGet.path("responses").path("200").path("content").has("application/pdf"));
+
+            assertTrue(schemas.has("CvResponse"));
+            assertTrue(schemas.has("CvContentResponse"));
+            assertTrue(schemas.has("CreateCvRequest"));
+            assertTrue(schemas.has("UpdateCvRequest"));
+            assertTrue(schemas.has("UpdateCvSectionsRequest"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05; HS-02/HS-03 add 15 paths
-            // (profile 6, files 2, portfolio 7) and 22 operations (11 + 2 + 9); DG-02 adds 3 paths
-            // and 3 operations; HS-05 adds 7 paths and 7 operations.
-            assertEquals(77, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(88, operationCount, "Default /api/api-docs operation count mismatch");
+            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05/HS-04; HS-02/HS-03 add 15
+            // paths (profile 6, files 2, portfolio 7) and 22 operations (11 + 2 + 9); DG-02 adds 3
+            // paths and 3 operations; HS-05 adds 7 paths and 7 operations; HS-04 adds 6 paths and 9
+            // operations.
+            assertEquals(83, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(97, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;
             for (var pathEntry : publicPaths.properties()) {
                 publicOperationCount += pathEntry.getValue().size();
             }
-            assertEquals(3, publicPathCount, "public-jobs OpenAPI path count mismatch");
-            assertEquals(3, publicOperationCount, "public-jobs OpenAPI operation count mismatch");
+            assertEquals(4, publicPathCount, "public-jobs OpenAPI path count mismatch");
+            assertEquals(4, publicOperationCount, "public-jobs OpenAPI operation count mismatch");
         }
 
         private void assertErrorResponsesAnd403(
