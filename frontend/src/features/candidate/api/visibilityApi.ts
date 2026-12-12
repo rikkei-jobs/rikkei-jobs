@@ -13,14 +13,18 @@ export const fetchReviewHistory = (signal?: AbortSignal, page = 1): Promise<Prof
     signal,
   });
 
-export const publishProfile = (consent: boolean): Promise<ProfileVisibilityState> =>
+export const publishProfile = (
+  consent: boolean,
+  signal?: AbortSignal,
+): Promise<ProfileVisibilityState> =>
   request<ProfileVisibilityState>(`${PROFILES_ME}/publish`, {
     method: 'POST',
     body: JSON.stringify({ consent }),
+    signal,
   });
 
-export const withdrawProfile = (): Promise<ProfileVisibilityState> =>
-  request<ProfileVisibilityState>(`${PROFILES_ME}/withdraw`, { method: 'POST' });
+export const withdrawProfile = (signal?: AbortSignal): Promise<ProfileVisibilityState> =>
+  request<ProfileVisibilityState>(`${PROFILES_ME}/withdraw`, { method: 'POST', signal });
 
 /** Calm Vietnamese copy for HS-05 failures; never surfaces raw error codes. */
 export function mapVisibilityError(err: unknown): string {
