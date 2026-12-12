@@ -10,6 +10,7 @@ import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ExternalUnavailableException;
+import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -84,7 +85,7 @@ public class CandidateProfileService {
         }
 
         LmsStudent student = fetchLmsStudent(userId).orElse(null);
-        CandidateProfile profile = new CandidateProfile(userId);
+        CandidateProfile profile = new CandidateProfile(userId, OffsetDateTime.now(clock));
         if (student != null) {
             profile.applyLmsData(
                     student.fullName(),
@@ -100,10 +101,18 @@ public class CandidateProfileService {
     /** Applies editable fields only; LMS-owned program/class/course are never touched. */
     @Transactional(rollbackFor = Exception.class)
     public CandidateProfileResponse update(Long userId, UpdateProfileRequest request) {
+        if (request.publicProfile()) {
+            // Publication consent is owned by HS-05; failing loudly beats silently dropping the
+            // flag and leaving the caller to believe the profile became public.
+            throw new ValidationException(
+                    "Trạng thái công khai hồ sơ chỉ thay đổi qua thao tác công khai/ngừng công khai"
+                            + " (HS-05)");
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
         CandidateProfile profile =
                 profileRepository
                         .findById(userId)
-                        .orElseGet(() -> profileRepository.save(new CandidateProfile(userId)));
+                        .orElseGet(() -> profileRepository.save(new CandidateProfile(userId, now)));
 
         profile.updateEditableFields(
                 request.fullName() == null ? null : request.fullName().trim(),
@@ -115,15 +124,9 @@ public class CandidateProfileService {
                 trimToNull(request.avatarUrl()),
                 trimToNull(request.headline()),
                 trimToNull(request.summary()),
-                request.publicProfile(),
-                OffsetDateTime.now(clock));
+                now);
         profileRepository.save(profile);
         return toResponse(profile);
-    }
-
-    @Transactional(readOnly = true)
-    public boolean isProfilePublic(Long userId) {
-        return profileRepository.existsByUserIdAndPublicProfileTrue(userId);
     }
 
     private static boolean isMissingLmsData(CandidateProfile profile) {

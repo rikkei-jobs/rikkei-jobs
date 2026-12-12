@@ -7,6 +7,7 @@ import com.rikkei.jobs.candidate.model.PortfolioMedia;
 import com.rikkei.jobs.candidate.model.PortfolioMediaType;
 import com.rikkei.jobs.candidate.model.PortfolioProject;
 import com.rikkei.jobs.candidate.model.PortfolioSource;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.candidate.repository.PortfolioProjectRepository;
 import com.rikkei.jobs.candidate.service.CandidateFileValidator.ValidatedFile;
@@ -78,7 +79,8 @@ public class PortfolioService {
         if (isSelf) {
             return listMine(targetUserId);
         }
-        if (!profileRepository.existsByUserIdAndPublicProfileTrue(targetUserId)) {
+        if (!profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                targetUserId, ProfileVisibility.PUBLIC)) {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
         return projectRepository

@@ -1,6 +1,7 @@
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.candidate.model.CandidateFile;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.repository.CandidateFileRepository;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.candidate.repository.PortfolioProjectRepository;
@@ -17,10 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Stores validated candidate uploads and serves them back. Files are scoped to their owner: another
  * user's file id resolves to 404 rather than 403 so ids are not enumerable.
  *
- * <p>HR may download a file only when it belongs to a candidate whose profile is public ({@code
- * is_public = true}) and the file is attached to one of that candidate's visible portfolio
- * projects, which is the only file HR can discover through the API. Files of hidden projects,
- * certificates and orphaned uploads stay private; every other cross-user download resolves to 404.
+ * <p>HR may download a file only when it belongs to a recruiter-visible candidate profile ({@code
+ * is_public = true AND visibility = PUBLIC}) and the file is attached to one of that candidate's
+ * visible portfolio projects, which is the only file HR can discover through the API. Files of
+ * hidden projects, certificates and orphaned uploads stay private; every other cross-user download
+ * also resolves to 404.
  */
 @Service
 public class CandidateFileService {
@@ -88,7 +90,8 @@ public class CandidateFileService {
             return true;
         }
         return OwnershipGuard.hasRole(viewerRole, OwnershipGuard.ROLE_HR)
-                && profileRepository.existsByUserIdAndPublicProfileTrue(file.getUserId())
+                && profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        file.getUserId(), ProfileVisibility.PUBLIC)
                 && projectRepository.existsVisibleMediaUrl(file.getUserId(), fileUrl(file.getId()));
     }
 

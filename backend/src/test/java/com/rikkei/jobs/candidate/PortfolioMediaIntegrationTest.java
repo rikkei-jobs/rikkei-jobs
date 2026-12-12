@@ -318,7 +318,10 @@ class PortfolioMediaIntegrationTest {
     @Test
     void hrDownloadsOnlyImagesOfVisibleProjectsOfPublicProfiles() throws Exception {
         String imageUrl = project.media().get(0).url();
-        jdbc.update("UPDATE candidate_profiles SET is_public = TRUE WHERE user_id = ?", ownerId);
+        jdbc.update(
+                "UPDATE candidate_profiles SET is_public = TRUE, visibility = 'PUBLIC'"
+                        + " WHERE user_id = ?",
+                ownerId);
 
         mvc.perform(get(imageUrl).with(bearer("hr2"))).andExpect(status().isOk());
 
@@ -329,7 +332,10 @@ class PortfolioMediaIntegrationTest {
         mvc.perform(get(imageUrl).with(bearer("candidate1"))).andExpect(status().isOk());
 
         jdbc.update("UPDATE portfolio_projects SET visible = TRUE WHERE id = ?", projectId);
-        jdbc.update("UPDATE candidate_profiles SET is_public = FALSE WHERE user_id = ?", ownerId);
+        jdbc.update(
+                "UPDATE candidate_profiles SET is_public = FALSE, visibility = 'PRIVATE'"
+                        + " WHERE user_id = ?",
+                ownerId);
         mvc.perform(get(imageUrl).with(bearer("hr2"))).andExpect(status().isNotFound());
     }
 }

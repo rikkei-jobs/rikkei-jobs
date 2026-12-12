@@ -219,3 +219,47 @@
     will-change: auto;
   }
 }
+/* HS-05 publication block */
+.hs05-note-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.hs05-note-body {
+  margin: 0;
+}
+
+.hs05-consent-label {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--rj-color-text-secondary);
+}
+
+.hs05-history-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rj-color-text-primary);
+}
+
+.hs05-history-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rj-primitive-space-3);
+  align-items: baseline;
+  font-size: var(--rj-text-code);
+}
+
+.hs05-history-action {
+  font-weight: 600;
+  color: var(--rj-color-text-primary);
+}
+
+.hs05-history-meta {
+  color: var(--rj-color-text-muted);
+}
+
+.hs05-history-reason {
+  flex-basis: 100%;
+  color: var(--rj-color-status-warning-text);
+}

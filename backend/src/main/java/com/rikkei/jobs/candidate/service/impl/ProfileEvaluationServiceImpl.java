@@ -60,8 +60,10 @@ public class ProfileEvaluationServiceImpl implements ProfileEvaluationService {
                 throw new ResourceNotFoundException(notFoundMessage);
             }
         } else {
-            // HR only views PUBLIC candidate profiles (is_public == true); private/missing -> 404
-            if (!candidateProfileRepository.existsByUserIdAndPublicProfileTrue(userId)) {
+            // HR only views profiles the candidate opted into AND staff approved (HS-05);
+            // private, pending, rejected or missing -> 404
+            if (!candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                    userId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC)) {
                 throw new ResourceNotFoundException(notFoundMessage);
             }
         }

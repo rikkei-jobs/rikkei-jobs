@@ -31,9 +31,11 @@ import type {
   UpdateProfilePayload,
   UploadedFile,
 } from '../api/profileTypes';
+import type { ProfileVisibilityState } from '../api/visibilityTypes';
 import { CertificateSection } from '../components/profile/CertificateSection';
 import { EducationSection } from '../components/profile/EducationSection';
 import { ProfileInfoSection } from '../components/profile/ProfileInfoSection';
+import { ProfileVisibilitySection } from '../components/profile/ProfileVisibilitySection';
 import { SelfSkillsSection } from '../components/profile/SelfSkillsSection';
 
 type LoadState =
@@ -51,6 +53,7 @@ type LoadState =
 export const CandidateProfilePage: React.FC = () => {
   const inRouter = useInRouterContext();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const [visibilityState, setVisibilityState] = useState<ProfileVisibilityState | null>(null);
   const [busy, setBusy] = useState(false);
   const [infoError, setInfoError] = useState<string | null>(null);
   const [educationError, setEducationError] = useState<string | null>(null);
@@ -155,6 +158,48 @@ export const CandidateProfilePage: React.FC = () => {
     profile.program?.trim() || profile.classCode?.trim() || profile.courseName?.trim(),
   );
 
+  const visibilitySummary = (() => {
+    if (visibilityState === null) {
+      return profile.publicProfile
+        ? {
+            badgeLabel: 'Đang kiểm tra...',
+            badgeClass: 'rj-badge-neutral',
+            hrLabel: 'Đang kiểm tra...',
+          }
+        : {
+            badgeLabel: 'Riêng tư',
+            badgeClass: 'rj-badge-neutral',
+            hrLabel: 'Đang riêng tư',
+          };
+    }
+    if (visibilityState.visibility === 'PUBLIC' && visibilityState.visibleToRecruiters) {
+      return {
+        badgeLabel: 'Công khai',
+        badgeClass: 'rj-badge-success',
+        hrLabel: 'Đang công khai',
+      };
+    }
+    if (visibilityState.visibility === 'PENDING') {
+      return {
+        badgeLabel: 'Chờ duyệt',
+        badgeClass: 'rj-badge-warning',
+        hrLabel: 'Chưa công khai (chờ duyệt)',
+      };
+    }
+    if (visibilityState.visibility === 'REJECTED') {
+      return {
+        badgeLabel: 'Bị trả lại',
+        badgeClass: 'rj-badge-error',
+        hrLabel: 'Chưa công khai (bị trả lại)',
+      };
+    }
+    return {
+      badgeLabel: 'Riêng tư',
+      badgeClass: 'rj-badge-neutral',
+      hrLabel: 'Đang riêng tư',
+    };
+  })();
+
   // Fallback to a plain anchor when rendered outside Router in isolated unit tests.
   const portfolioAction = inRouter ? (
     <Link to="/candidate/portfolio" className="rj-btn rj-btn-secondary">
@@ -201,6 +246,8 @@ export const CandidateProfilePage: React.FC = () => {
         actions={portfolioAction}
       />
 
+      <ProfileVisibilitySection onVisibilityChange={setVisibilityState} />
+
       <section
         className="rj-surface-card rj-card-accent-top rj-row-between"
         aria-label="Tóm tắt hồ sơ và mức độ hoàn thiện"
@@ -210,10 +257,8 @@ export const CandidateProfilePage: React.FC = () => {
             <strong className="rj-section-title-heading">
               {profile.fullName?.trim() || 'Ứng viên'}
             </strong>
-            <span
-              className={`rj-badge ${profile.publicProfile ? 'rj-badge-success' : 'rj-badge-neutral'}`}
-            >
-              {profile.publicProfile ? 'Công khai' : 'Riêng tư'}
+            <span className={`rj-badge ${visibilitySummary.badgeClass}`}>
+              {visibilitySummary.badgeLabel}
             </span>
             <span className={`rj-badge ${hasLmsData ? 'rj-badge-info' : 'rj-badge-neutral'}`}>
               {hasLmsData ? 'Đã đồng bộ LMS' : 'Chưa có dữ liệu LMS'}
@@ -289,7 +334,7 @@ export const CandidateProfilePage: React.FC = () => {
               </div>
               <div className="rj-spec-row">
                 <dt>Hiển thị với HR</dt>
-                <dd>{profile.publicProfile ? 'Đang công khai' : 'Đang riêng tư'}</dd>
+                <dd>{visibilitySummary.hrLabel}</dd>
               </div>
             </dl>
           </section>

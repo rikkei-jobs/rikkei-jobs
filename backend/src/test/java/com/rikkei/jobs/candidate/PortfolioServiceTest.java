@@ -15,6 +15,7 @@ import com.rikkei.jobs.candidate.model.PortfolioMedia;
 import com.rikkei.jobs.candidate.model.PortfolioMediaType;
 import com.rikkei.jobs.candidate.model.PortfolioProject;
 import com.rikkei.jobs.candidate.model.PortfolioSource;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.candidate.repository.PortfolioProjectRepository;
 import com.rikkei.jobs.candidate.service.CandidateFileService;
@@ -297,7 +298,9 @@ class PortfolioServiceTest {
     @Test
     @DisplayName("HR sees only visible projects of a public profile")
     void hrSeesOnlyVisibleProjectsOfPublicProfile() {
-        when(profileRepository.existsByUserIdAndPublicProfileTrue(2L)).thenReturn(true);
+        when(profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        2L, ProfileVisibility.PUBLIC))
+                .thenReturn(true);
         when(projectRepository.findByUserIdAndVisibleTrueOrderBySortOrderAscIdAsc(2L))
                 .thenReturn(List.of(personalProject()));
 
@@ -310,7 +313,9 @@ class PortfolioServiceTest {
     @Test
     @DisplayName("A private profile hides the portfolio from HR")
     void privateProfileReturnsNotFound() {
-        when(profileRepository.existsByUserIdAndPublicProfileTrue(3L)).thenReturn(false);
+        when(profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        3L, ProfileVisibility.PUBLIC))
+                .thenReturn(false);
 
         assertThrows(ResourceNotFoundException.class, () -> service().listOf(9L, "HR", 3L));
         verify(projectRepository, never()).findByUserIdAndVisibleTrueOrderBySortOrderAscIdAsc(3L);

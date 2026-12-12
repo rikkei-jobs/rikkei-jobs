@@ -54,8 +54,8 @@ public class SkillProfileService {
     /**
      * Returns the skills of {@code targetUserId} as seen by {@code viewerUserId} with {@code
      * viewerRole}. Under Team Lead D6: CANDIDATE sees only their own profile (other candidates ->
-     * 404 even if {@code is_public = true}); HR sees only public profiles ({@code is_public = true}
-     * -> 200, otherwise 404).
+     * 404 even if published); HR sees only recruiter-visible profiles ({@code is_public = true} AND
+     * {@code visibility = PUBLIC} -> 200, otherwise 404).
      */
     @Transactional(readOnly = true)
     public List<SkillProfileItemDto> getSkills(
@@ -69,7 +69,8 @@ public class SkillProfileService {
                         Set.of(OwnershipGuard.ROLE_HR),
                         NOT_FOUND_MESSAGE);
         if (!isSelf
-                && !candidateProfileRepository.existsByUserIdAndPublicProfileTrue(targetUserId)) {
+                && !candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        targetUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC)) {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
 

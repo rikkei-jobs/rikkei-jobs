@@ -235,13 +235,35 @@ class CandidateProfileHs02Test {
                                 null,
                                 null,
                                 null,
-                                true));
+                                false));
 
         verify(externalApiClient, never()).getStudentProfile(anyString());
         assertEquals("KS25-CNTT1", response.classCode(), "class_code is LMS-owned and unchanged");
         assertEquals("Kỹ sư phần mềm", response.program());
         assertEquals("K25", response.courseName());
-        assertTrue(response.publicProfile());
+        assertTrue(!response.publicProfile(), "Profile edits cannot grant publication consent");
+    }
+
+    @Test
+    void editingPendingProfilePreservesPublicationConsent() {
+        CandidateProfile existing = new CandidateProfile(1L);
+        existing.submitForReview(java.time.OffsetDateTime.now(FIXED_CLOCK));
+        existing.updateEditableFields(
+                "Updated name",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                java.time.OffsetDateTime.now(FIXED_CLOCK));
+
+        assertTrue(existing.isPublicProfile(), "A stale HS-02 form must not revoke HS-05 consent");
+        assertEquals(
+                com.rikkei.jobs.candidate.model.ProfileVisibility.PENDING,
+                existing.getVisibility());
     }
 
     @Test
@@ -355,5 +377,35 @@ class CandidateProfileHs02Test {
         assertEquals(null, response.address());
         assertEquals(null, response.headline());
         assertNotNull(response.updatedAt());
+    }
+
+    @Test
+    @DisplayName("Update rejects a legacy publicProfile=true instead of silently dropping it")
+    void updateRejectsLegacyPublicFlag() {
+        CandidateProfileService service =
+                new CandidateProfileService(
+                        profileRepository,
+                        identityPublicService,
+                        externalApiClient,
+                        new ObjectMapper(),
+                        FIXED_CLOCK);
+
+        assertThrows(
+                ValidationException.class,
+                () ->
+                        service.update(
+                                1L,
+                                new com.rikkei.jobs.candidate.dto.UpdateProfileRequest(
+                                        "Nguyễn Văn An",
+                                        null,
+                                        null,
+                                        "0901234567",
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        true)));
+        verify(profileRepository, never()).save(any(CandidateProfile.class));
     }
 }
