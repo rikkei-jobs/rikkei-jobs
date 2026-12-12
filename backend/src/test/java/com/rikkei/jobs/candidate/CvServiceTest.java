@@ -22,6 +22,7 @@ import com.rikkei.jobs.candidate.model.Cv;
 import com.rikkei.jobs.candidate.model.CvSection;
 import com.rikkei.jobs.candidate.model.CvSectionType;
 import com.rikkei.jobs.candidate.repository.CvRepository;
+import com.rikkei.jobs.candidate.service.CandidateCvLockService;
 import com.rikkei.jobs.candidate.service.CvContentAssembler;
 import com.rikkei.jobs.candidate.service.CvPdfRenderer;
 import com.rikkei.jobs.candidate.service.CvService;
@@ -52,11 +53,13 @@ class CvServiceTest {
     private static final String TOKEN = "hs04-dev-cand1-backend-token-01";
 
     @Mock private CvRepository cvRepository;
+    @Mock private CandidateCvLockService cvLockService;
     @Mock private CvContentAssembler contentAssembler;
     @Mock private CvPdfRenderer pdfRenderer;
 
     private CvService service() {
-        return new CvService(cvRepository, contentAssembler, pdfRenderer, CLOCK, FRONTEND);
+        return new CvService(
+                cvRepository, cvLockService, contentAssembler, pdfRenderer, CLOCK, FRONTEND);
     }
 
     private static Cv ownedCv(Long userId, String name) {
@@ -94,6 +97,7 @@ class CvServiceTest {
 
         assertEquals("CV_LIMIT_REACHED", ex.getCode());
         assertTrue(ex.getMessage().contains("5"));
+        verify(cvLockService).lockCandidateCvs(1L);
         verify(cvRepository, never()).save(any());
     }
 
@@ -117,6 +121,7 @@ class CvServiceTest {
         assertEquals("/p/" + response.publicToken(), response.publicPath());
         assertEquals(6, response.sections().size());
         assertTrue(response.sections().stream().allMatch(CvSectionResponse::included));
+        verify(cvLockService).lockCandidateCvs(1L);
     }
 
     @Test

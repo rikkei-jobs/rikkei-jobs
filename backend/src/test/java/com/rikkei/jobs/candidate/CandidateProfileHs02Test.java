@@ -408,4 +408,39 @@ class CandidateProfileHs02Test {
                                         true)));
         verify(profileRepository, never()).save(any(CandidateProfile.class));
     }
+
+    @Test
+    @DisplayName("Update accepts null legacy publicProfile field without modifying consent")
+    void updateAcceptsNullLegacyPublicFlag() {
+        CandidateProfileService service =
+                new CandidateProfileService(
+                        profileRepository,
+                        identityPublicService,
+                        externalApiClient,
+                        new ObjectMapper(),
+                        FIXED_CLOCK);
+
+        CandidateProfile existing = new CandidateProfile(1L);
+        when(profileRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(profileRepository.save(any(CandidateProfile.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response =
+                service.update(
+                        1L,
+                        new com.rikkei.jobs.candidate.dto.UpdateProfileRequest(
+                                "Nguyễn Văn An",
+                                null,
+                                null,
+                                "0901234567",
+                                null,
+                                null,
+                                null,
+                                "Kỹ sư Java",
+                                null,
+                                null));
+
+        assertEquals("Kỹ sư Java", response.headline());
+        assertTrue(!response.publicProfile());
+    }
 }

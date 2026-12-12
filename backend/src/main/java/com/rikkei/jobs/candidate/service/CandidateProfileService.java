@@ -101,7 +101,7 @@ public class CandidateProfileService {
     /** Applies editable fields only; LMS-owned program/class/course are never touched. */
     @Transactional(rollbackFor = Exception.class)
     public CandidateProfileResponse update(Long userId, UpdateProfileRequest request) {
-        if (request.publicProfile()) {
+        if (Boolean.TRUE.equals(request.publicProfile())) {
             // Publication consent is owned by HS-05; failing loudly beats silently dropping the
             // flag and leaving the caller to believe the profile became public.
             throw new ValidationException(

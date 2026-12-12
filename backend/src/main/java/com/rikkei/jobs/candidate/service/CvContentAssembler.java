@@ -83,7 +83,7 @@ public class CvContentAssembler {
         List<CvContentResponse.Section> sections =
                 ordered.stream()
                         .filter(CvSection::isIncluded)
-                        .map(section -> toSection(userId, section))
+                        .map(section -> toSection(userId, profile, section))
                         .filter(section -> !section.items().isEmpty())
                         .toList();
 
@@ -112,7 +112,7 @@ public class CvContentAssembler {
         CandidateProfile profile = profileRepository.findById(userId).orElse(null);
         List<CvContentResponse.Section> sections =
                 Arrays.stream(CvSectionType.values())
-                        .map(type -> buildSection(userId, type, null))
+                        .map(type -> buildSection(userId, profile, type, null))
                         .filter(section -> !section.items().isEmpty())
                         .toList();
         return new CvContentResponse(
@@ -130,19 +130,20 @@ public class CvContentAssembler {
                 sections);
     }
 
-    private CvContentResponse.Section toSection(Long userId, CvSection section) {
+    private CvContentResponse.Section toSection(
+            Long userId, CandidateProfile profile, CvSection section) {
         CvSectionType type = section.getSection();
         Set<Long> selected =
                 section.getItemIds() == null || section.getItemIds().isEmpty()
                         ? null
                         : new HashSet<>(section.getItemIds());
-        return buildSection(userId, type, selected);
+        return buildSection(userId, profile, type, selected);
     }
 
     private CvContentResponse.Section buildSection(
-            Long userId, CvSectionType type, Set<Long> selected) {
+            Long userId, CandidateProfile profile, CvSectionType type, Set<Long> selected) {
         return switch (type) {
-            case SUMMARY -> summarySection(userId, type);
+            case SUMMARY -> summarySection(profile, type);
             case SKILLS -> skillsSection(userId, type, selected);
             case EDUCATION -> educationSection(userId, type, selected);
             case PROJECTS -> projectsSection(userId, type, selected);
@@ -151,8 +152,7 @@ public class CvContentAssembler {
         };
     }
 
-    private CvContentResponse.Section summarySection(Long userId, CvSectionType type) {
-        CandidateProfile profile = profileRepository.findById(userId).orElse(null);
+    private CvContentResponse.Section summarySection(CandidateProfile profile, CvSectionType type) {
         if (profile == null) {
             return new CvContentResponse.Section(type.name(), type.getLabel(), List.of());
         }

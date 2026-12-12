@@ -1,6 +1,7 @@
 package com.rikkei.jobs.candidate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -8,7 +9,6 @@ import static org.mockito.Mockito.when;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
 import com.rikkei.jobs.candidate.model.CandidateProfile;
-import com.rikkei.jobs.candidate.model.Cv;
 import com.rikkei.jobs.candidate.model.SkillLevel;
 import com.rikkei.jobs.candidate.model.SkillScore;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
@@ -16,6 +16,7 @@ import com.rikkei.jobs.candidate.repository.CvRepository;
 import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.candidate.service.CandidateInternshipProvider;
 import com.rikkei.jobs.candidate.service.PublicProfileService;
+import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -42,8 +43,7 @@ class PublicProfileServiceTest {
         CandidateProfile profile = new CandidateProfile(1L);
         profile.submitForReview(now);
         profile.approve(now);
-        when(cvs.findWithSectionsByPublicToken("token"))
-                .thenReturn(Optional.of(new Cv(1L, "CV", null, Cv.DEFAULT_TEMPLATE, "token", now)));
+        when(cvs.findUserIdByPublicToken("token")).thenReturn(Optional.of(1L));
         when(profiles.findById(1L)).thenReturn(Optional.of(profile));
         SkillScore basic = new SkillScore(1L, 1);
         basic.update(new BigDecimal("20"), null, SkillLevel.BASIC, now);
@@ -67,19 +67,18 @@ class PublicProfileServiceTest {
 
     @Test
     void privateProfilesNeverLoadPublicDetails() {
-        when(cvs.findWithSectionsByPublicToken("token"))
-                .thenReturn(
-                        Optional.of(
-                                new Cv(
-                                        1L,
-                                        "CV",
-                                        null,
-                                        Cv.DEFAULT_TEMPLATE,
-                                        "token",
-                                        OffsetDateTime.now())));
+        when(cvs.findUserIdByPublicToken("token")).thenReturn(Optional.of(1L));
         when(profiles.findById(1L)).thenReturn(Optional.of(new CandidateProfile(1L)));
 
         assertEquals(false, service.byToken("token").publicVisible());
         verifyNoInteractions(scores, catalog, internships);
+    }
+
+    @Test
+    void rejectsNullBlankOrOversizedTokensWithoutQueryingDatabase() {
+        for (String badToken : new String[] {null, "", "   ", "a".repeat(65)}) {
+            assertThrows(ResourceNotFoundException.class, () -> service.byToken(badToken));
+        }
+        verifyNoInteractions(cvs, profiles, scores, catalog, internships);
     }
 }

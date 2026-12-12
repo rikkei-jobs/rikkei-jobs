@@ -27,9 +27,13 @@ import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
 import java.awt.image.BufferedImage;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
-import javax.sql.DataSource;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -77,22 +81,32 @@ class CvControllerIntegrationTest {
 
     @Autowired private WebApplicationContext context;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private DataSource dataSource;
     @Autowired private UserRepository users;
     @Autowired private JwtService jwt;
     @Autowired private ObjectMapper objectMapper;
 
     private MockMvc mvc;
+    private Long candidate1Id;
+    private Long candidate3Id;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        candidate1Id = userId("candidate1");
+        candidate3Id = userId("candidate3");
         // Tests create extra CVs; keep the seeded baseline (2 CVs for candidate1, 1 for
-        // candidate2).
+        // candidate2, 0 for candidate3).
         jdbc.update("DELETE FROM cvs WHERE name LIKE 'IT-%'");
+        jdbc.update("DELETE FROM cvs WHERE user_id = ?", candidate3Id);
         jdbc.update(
                 "UPDATE candidate_profiles SET visibility = 'PRIVATE', is_public = FALSE, consent_at = NULL, consent_withdrawn_at = NULL, version = 0,"
-                        + " summary = 'Sinh viên kỹ sư phần mềm, tập trung vào Java và Spring Boot.' WHERE user_id = 1");
+                        + " headline = 'Lập trình viên Backend',"
+                        + " summary = 'Sinh viên kỹ sư phần mềm, tập trung vào Java và Spring Boot.' WHERE user_id = ?",
+                candidate1Id);
+    }
+
+    private Long userId(String username) {
+        return users.findByEmail(username + "@rikkeijobs.test").orElseThrow().getId();
     }
 
     private RequestPostProcessor bearer(String email) {
@@ -178,7 +192,53 @@ class CvControllerIntegrationTest {
                 .andExpect(jsonPath("$.code").value("CV_LIMIT_REACHED"));
         assertEquals(
                 Integer.valueOf(5),
-                jdbc.queryForObject("SELECT count(*) FROM cvs WHERE user_id = 1", Integer.class));
+                jdbc.queryForObject(
+                        "SELECT count(*) FROM cvs WHERE user_id = ?", Integer.class, candidate1Id));
+    }
+
+    @Test
+    @DisplayName("concurrent CV creation enforces the 5-CV limit atomically under contention")
+    void concurrentCreateEnforcesFiveCvLimit() throws Exception {
+        int threads = 6;
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Integer> statuses = new ArrayList<>();
+        try (var executor = Executors.newFixedThreadPool(threads)) {
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                final int idx = i;
+                futures.add(
+                        executor.submit(
+                                () -> {
+                                    ready.countDown();
+                                    start.await();
+                                    return mvc.perform(
+                                                    post("/api/v1/cvs")
+                                                            .with(bearer("candidate3"))
+                                                            .contentType(MediaType.APPLICATION_JSON)
+                                                            .content(
+                                                                    "{\"name\":\"IT-Concurrent-"
+                                                                            + idx
+                                                                            + "\"}"))
+                                            .andReturn()
+                                            .getResponse()
+                                            .getStatus();
+                                }));
+            }
+            ready.await();
+            start.countDown();
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get());
+            }
+        } finally {
+            jdbc.update("DELETE FROM cvs WHERE user_id = ?", candidate3Id);
+        }
+
+        long createdCount = statuses.stream().filter(status -> status == 201).count();
+        long conflictCount = statuses.stream().filter(status -> status == 409).count();
+        assertEquals(5L, createdCount, "Expected exactly 5 created CVs, got statuses: " + statuses);
+        assertEquals(
+                1L, conflictCount, "Expected exactly 1 409 CV_LIMIT_REACHED, got: " + statuses);
     }
 
     @Test
@@ -189,7 +249,9 @@ class CvControllerIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(1)));
         long candidate1CvId =
                 jdbc.queryForObject(
-                        "SELECT id FROM cvs WHERE user_id = 1 ORDER BY id LIMIT 1", Long.class);
+                        "SELECT id FROM cvs WHERE user_id = ? ORDER BY id LIMIT 1",
+                        Long.class,
+                        candidate1Id);
         mvc.perform(get("/api/v1/cvs/" + candidate1CvId).with(bearer("candidate2")))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/cvs/" + candidate1CvId + "/pdf").with(bearer("candidate2")))
@@ -259,7 +321,30 @@ class CvControllerIntegrationTest {
             assertTrue(text.contains("Nguyễn Văn An"), text);
             assertTrue(text.contains("HỒ SƠ NĂNG LỰC") || text.contains("Nguyễn"), text);
             assertTrue(text.contains("Thành thạo") || text.contains("Chuyên gia"), text);
+            assertTrue(
+                    text.contains("[Đã xác thực]"),
+                    "Verified skills must carry explicit [Đã xác thực] label in PDF: " + text);
             assertEquals("http://localhost:3000/p/" + BACKEND_TOKEN, decodeQr(document));
+        }
+
+        long cand2CvId =
+                jdbc.queryForObject(
+                        "SELECT id FROM cvs WHERE public_token = 'hs04-dev-cand2-react-token-03'",
+                        Long.class);
+        byte[] cand2Payload =
+                mvc.perform(get("/api/v1/cvs/" + cand2CvId + "/pdf").with(bearer("candidate2")))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray();
+        try (PDDocument cand2Doc = Loader.loadPDF(cand2Payload)) {
+            String cand2Text = new PDFTextStripper().getText(cand2Doc);
+            assertTrue(
+                    cand2Text.contains("[Đã xác thực]"),
+                    "Candidate2 PDF must label verified skills [Đã xác thực]: " + cand2Text);
+            assertTrue(
+                    cand2Text.contains("[Tự khai]"),
+                    "Candidate2 PDF must label self-declared skills [Tự khai]: " + cand2Text);
         }
     }
 
@@ -275,7 +360,8 @@ class CvControllerIntegrationTest {
                 before);
 
         jdbc.update(
-                "UPDATE candidate_profiles SET summary = 'Câu giới thiệu đã được sửa sau khi tạo CV.' WHERE user_id = 1");
+                "UPDATE candidate_profiles SET summary = 'Câu giới thiệu đã được sửa sau khi tạo CV.' WHERE user_id = ?",
+                candidate1Id);
 
         String after = pdfText(id);
         assertTrue(after.contains("Câu giới thiệu đã được sửa sau khi tạo CV."), after);
@@ -290,12 +376,16 @@ class CvControllerIntegrationTest {
         String cvName = jdbc.queryForObject("SELECT name FROM cvs WHERE id = ?", String.class, id);
         try {
             for (String name : new String[] {null, "   "}) {
-                jdbc.update("UPDATE candidate_profiles SET full_name = ? WHERE user_id = 1", name);
+                jdbc.update(
+                        "UPDATE candidate_profiles SET full_name = ? WHERE user_id = ?",
+                        name,
+                        candidate1Id);
                 assertTrue(pdfText(id).contains(cvName));
             }
         } finally {
             jdbc.update(
-                    "UPDATE candidate_profiles SET full_name = 'Nguyễn Văn An' WHERE user_id = 1");
+                    "UPDATE candidate_profiles SET full_name = 'Nguyễn Văn An' WHERE user_id = ?",
+                    candidate1Id);
         }
     }
 
@@ -306,13 +396,15 @@ class CvControllerIntegrationTest {
                         "SELECT id FROM cvs WHERE public_token = ?", Long.class, BACKEND_TOKEN);
         try {
             jdbc.update(
-                    "UPDATE candidate_profiles SET full_name = 'Certified profile', summary = 'AWS Certified office staff profile' WHERE user_id = 1");
+                    "UPDATE candidate_profiles SET full_name = 'Certified profile', summary = 'AWS Certified office staff profile' WHERE user_id = ?",
+                    candidate1Id);
             String text = pdfText(id);
             assertTrue(text.contains("Certified profile"), text);
             assertTrue(text.contains("AWS Certified office staff profile"), text);
         } finally {
             jdbc.update(
-                    "UPDATE candidate_profiles SET full_name = 'Nguyễn Văn An' WHERE user_id = 1");
+                    "UPDATE candidate_profiles SET full_name = 'Nguyễn Văn An' WHERE user_id = ?",
+                    candidate1Id);
         }
     }
 
@@ -325,7 +417,8 @@ class CvControllerIntegrationTest {
                 .andExpect(jsonPath("$.fullName").doesNotExist());
 
         jdbc.update(
-                "UPDATE candidate_profiles SET visibility = 'PUBLIC', is_public = TRUE, consent_at = NOW() WHERE user_id = 1");
+                "UPDATE candidate_profiles SET visibility = 'PUBLIC', is_public = TRUE, consent_at = NOW() WHERE user_id = ?",
+                candidate1Id);
 
         mvc.perform(get("/api/v1/public/profiles/" + BACKEND_TOKEN))
                 .andExpect(status().isOk())
@@ -336,7 +429,8 @@ class CvControllerIntegrationTest {
                 .andExpect(jsonPath("$.internships", hasSize(1)));
 
         jdbc.update(
-                "UPDATE candidate_profiles SET visibility = 'PRIVATE', is_public = FALSE WHERE user_id = 1");
+                "UPDATE candidate_profiles SET visibility = 'PRIVATE', is_public = FALSE WHERE user_id = ?",
+                candidate1Id);
 
         mvc.perform(get("/api/v1/public/profiles/" + BACKEND_TOKEN))
                 .andExpect(status().isOk())
@@ -344,6 +438,76 @@ class CvControllerIntegrationTest {
 
         mvc.perform(get("/api/v1/public/profiles/khong-ton-tai-token-000000"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName(
+            "PUT /api/v1/profiles/me without legacy publicProfile field updates headline and reflects in exported CV PDF")
+    void putProfileWithoutPublicProfileUpdatesHeadlineAndReflectsInPdf() throws Exception {
+        long id =
+                jdbc.queryForObject(
+                        "SELECT id FROM cvs WHERE public_token = ?", Long.class, BACKEND_TOKEN);
+        String newHeadline = "Kỹ sư Java Spring Boot Thực chiến";
+        try {
+            // Payload matches ProfileInfoSection.tsx (omits deprecated publicProfile field).
+            mvc.perform(
+                            put("/api/v1/profiles/me")
+                                    .with(bearer("candidate1"))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            """
+                                            {
+                                              "fullName": "Nguyễn Văn An",
+                                              "phone": "0901234567",
+                                              "email": "candidate1@rikkeijobs.test",
+                                              "address": "Hà Nội",
+                                              "headline": "Kỹ sư Java Spring Boot Thực chiến",
+                                              "summary": "Sinh viên kỹ sư phần mềm, tập trung vào Java và Spring Boot."
+                                            }
+                                            """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.headline").value(newHeadline));
+
+            String pdfContent = pdfText(id);
+            assertTrue(
+                    pdfContent.contains(newHeadline),
+                    "Exported CV PDF must contain updated headline '" + newHeadline + "'");
+
+            // publicProfile=true must still be rejected with 400 VALIDATION_ERROR.
+            mvc.perform(
+                            put("/api/v1/profiles/me")
+                                    .with(bearer("candidate1"))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            """
+                                            {
+                                              "fullName": "Nguyễn Văn An",
+                                              "publicProfile": true
+                                            }
+                                            """))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+            // publicProfile=false and publicProfile=null must both return 200.
+            for (String value : new String[] {"false", "null"}) {
+                mvc.perform(
+                                put("/api/v1/profiles/me")
+                                        .with(bearer("candidate1"))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                "{\"fullName\":\"Nguyễn Văn An\",\"headline\":\""
+                                                        + newHeadline
+                                                        + "\",\"publicProfile\":"
+                                                        + value
+                                                        + "}"))
+                        .andExpect(status().isOk());
+            }
+        } finally {
+            jdbc.update(
+                    "UPDATE candidate_profiles SET full_name = 'Nguyễn Văn An', headline = 'Lập trình viên Backend',"
+                            + " summary = 'Sinh viên kỹ sư phần mềm, tập trung vào Java và Spring Boot.' WHERE user_id = ?",
+                    candidate1Id);
+        }
     }
 
     @Test

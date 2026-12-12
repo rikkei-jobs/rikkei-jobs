@@ -52,10 +52,12 @@ public class PublicProfileService {
 
     @Transactional(readOnly = true)
     public PublicProfileResponse byToken(String publicToken) {
+        if (publicToken == null || publicToken.isBlank() || publicToken.length() > 64) {
+            throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+        }
         Long userId =
                 cvRepository
-                        .findWithSectionsByPublicToken(publicToken)
-                        .map(cv -> cv.getUserId())
+                        .findUserIdByPublicToken(publicToken)
                         .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
 
         CandidateProfile profile = profileRepository.findById(userId).orElse(null);
