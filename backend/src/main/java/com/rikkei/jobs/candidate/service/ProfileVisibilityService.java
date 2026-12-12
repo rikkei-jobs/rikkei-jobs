@@ -14,6 +14,7 @@ import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -101,7 +102,13 @@ public class ProfileVisibilityService {
     public PageResponse<ProfileReviewResponse> history(
             Long userId, int page, int size, String sort) {
         var pageable =
-                ProfileReviewPagination.request(page, size, sort, "createdAt", "createdAt", "id");
+                ProfileReviewPagination.request(
+                        page,
+                        size,
+                        sort,
+                        "createdAt",
+                        PropertyPath.of((ProfileReview review) -> review.getCreatedAt()),
+                        PropertyPath.of((ProfileReview review) -> review.getId()));
         Page<ProfileReview> reviews = reviewRepository.findByUserId(userId, pageable);
         var items =
                 reviews.stream()
@@ -128,18 +135,22 @@ public class ProfileVisibilityService {
             throw new ValidationException(
                     "Bạn cần đồng ý điều khoản công khai hồ sơ trước khi gửi duyệt");
         }
+        OffsetDateTime now = OffsetDateTime.now(clock);
         // A fresh candidate has no row yet; build it in memory and persist once below.
         CandidateProfile profile =
-                profileRepository.findById(userId).orElseGet(() -> new CandidateProfile(userId));
+                profileRepository
+                        .findById(userId)
+                        .orElseGet(() -> new CandidateProfile(userId, now));
         if (profile.getVisibility() == ProfileVisibility.PENDING
                 || profile.getVisibility() == ProfileVisibility.PUBLIC) {
             throw new ConflictException(
                     "INVALID_VISIBILITY_TRANSITION", INVALID_TRANSITION_MESSAGE);
         }
 
-        OffsetDateTime now = OffsetDateTime.now(clock);
         profile.submitForReview(now);
-        profileRepository.save(profile);
+        // Flush versioned update before writing audit history so optimistic lock conflicts fail
+        // fast.
+        profileRepository.saveAndFlush(profile);
         recordReview(userId, ProfileReviewAction.SUBMIT, null, userId, now);
         return toState(profile);
     }
@@ -157,7 +168,7 @@ public class ProfileVisibilityService {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         profile.withdrawFromReview(now);
-        profileRepository.save(profile);
+        profileRepository.saveAndFlush(profile);
         recordReview(userId, ProfileReviewAction.WITHDRAW, null, userId, now);
         return toState(profile);
     }
@@ -168,7 +179,7 @@ public class ProfileVisibilityService {
         CandidateProfile profile = requirePending(userId);
         OffsetDateTime now = OffsetDateTime.now(clock);
         profile.approve(now);
-        profileRepository.save(profile);
+        profileRepository.saveAndFlush(profile);
         recordReview(userId, ProfileReviewAction.APPROVE, null, actorId, now);
         return toState(profile);
     }
@@ -182,7 +193,7 @@ public class ProfileVisibilityService {
         CandidateProfile profile = requirePending(userId);
         OffsetDateTime now = OffsetDateTime.now(clock);
         profile.reject(now);
-        profileRepository.save(profile);
+        profileRepository.saveAndFlush(profile);
         recordReview(userId, ProfileReviewAction.REJECT, reason.trim(), actorId, now);
         return toState(profile);
     }

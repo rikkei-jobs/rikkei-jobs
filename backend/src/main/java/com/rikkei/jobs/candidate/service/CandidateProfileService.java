@@ -85,7 +85,7 @@ public class CandidateProfileService {
         }
 
         LmsStudent student = fetchLmsStudent(userId).orElse(null);
-        CandidateProfile profile = new CandidateProfile(userId);
+        CandidateProfile profile = new CandidateProfile(userId, OffsetDateTime.now(clock));
         if (student != null) {
             profile.applyLmsData(
                     student.fullName(),
@@ -108,10 +108,11 @@ public class CandidateProfileService {
                     "Trạng thái công khai hồ sơ chỉ thay đổi qua thao tác công khai/ngừng công khai"
                             + " (HS-05)");
         }
+        OffsetDateTime now = OffsetDateTime.now(clock);
         CandidateProfile profile =
                 profileRepository
                         .findById(userId)
-                        .orElseGet(() -> profileRepository.save(new CandidateProfile(userId)));
+                        .orElseGet(() -> profileRepository.save(new CandidateProfile(userId, now)));
 
         profile.updateEditableFields(
                 request.fullName() == null ? null : request.fullName().trim(),
@@ -123,19 +124,9 @@ public class CandidateProfileService {
                 trimToNull(request.avatarUrl()),
                 trimToNull(request.headline()),
                 trimToNull(request.summary()),
-                OffsetDateTime.now(clock));
+                now);
         profileRepository.save(profile);
         return toResponse(profile);
-    }
-
-    /**
-     * Recruiter visibility (HS-05): the candidate opted in AND a reviewer approved the profile.
-     * Shares the rule with {@link CandidatePublicService#isProfilePublic(Long)}.
-     */
-    @Transactional(readOnly = true)
-    public boolean isProfilePublic(Long userId) {
-        return profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
-                userId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC);
     }
 
     private static boolean isMissingLmsData(CandidateProfile profile) {

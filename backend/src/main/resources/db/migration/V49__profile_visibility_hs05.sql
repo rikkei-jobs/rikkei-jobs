@@ -1,4 +1,4 @@
--- Migration V35: Candidate profile visibility workflow (HS-05)
+-- Migration V49: Candidate profile visibility workflow (HS-05)
 -- Module Candidate: candidate_profiles (extended), profile_reviews (new)
 -- Cross-module references: actor_id and user_id are plain BIGINT scalars (no physical FK).
 --
@@ -28,6 +28,9 @@ ALTER TABLE candidate_profiles
 
 CREATE INDEX IF NOT EXISTS idx_candidate_profiles_visibility
     ON candidate_profiles (visibility, consent_at, user_id);
+
+CREATE INDEX IF NOT EXISTS idx_candidate_profiles_visibility_updated_at
+    ON candidate_profiles (visibility, updated_at);
 
 -- 2. Every transition is recorded with who did it and when.
 CREATE TABLE IF NOT EXISTS profile_reviews (

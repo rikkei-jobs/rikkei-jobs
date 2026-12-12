@@ -10,6 +10,7 @@ import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +33,12 @@ public class ProfileReviewQueueService {
     public PageResponse<PendingProfileReviewResponse> pending(int page, int size, String sort) {
         var pageable =
                 ProfileReviewPagination.request(
-                        page, size, sort, "submittedAt", "consentAt", "userId");
+                        page,
+                        size,
+                        sort,
+                        "submittedAt",
+                        PropertyPath.of((CandidateProfile profile) -> profile.getConsentAt()),
+                        PropertyPath.of((CandidateProfile profile) -> profile.getUserId()));
         Page<CandidateProfile> profiles =
                 profileRepository.findByVisibility(ProfileVisibility.PENDING, pageable);
         Set<Long> userIds =

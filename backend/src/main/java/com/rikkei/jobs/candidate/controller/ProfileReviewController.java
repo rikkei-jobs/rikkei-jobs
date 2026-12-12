@@ -7,6 +7,7 @@ import com.rikkei.jobs.candidate.service.ProfileReviewQueueService;
 import com.rikkei.jobs.candidate.service.ProfileVisibilityService;
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.common.dto.PageResponse;
+import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -49,10 +50,7 @@ public class ProfileReviewController {
             description =
                     "Chỉ hỗ trợ status=PENDING; cũ nhất trước. Phân trang từ 1, mặc định 20, tối đa 100.",
             responses = {
-                @ApiResponse(
-                        responseCode = "200",
-                        description = "Hồ sơ đang chờ duyệt",
-                        content = @Content(schema = @Schema(implementation = PageResponse.class))),
+                @ApiResponse(responseCode = "200", description = "Hồ sơ đang chờ duyệt"),
                 @ApiResponse(
                         responseCode = "400",
                         description = "Trạng thái không hỗ trợ: VALIDATION_ERROR",
@@ -80,8 +78,7 @@ public class ProfileReviewController {
                     @RequestParam(defaultValue = "submittedAt,asc")
                     String sort) {
         if (!"PENDING".equalsIgnoreCase(status)) {
-            throw new com.rikkei.jobs.common.exception.ValidationException(
-                    "Chỉ hỗ trợ trạng thái PENDING");
+            throw new ValidationException("Chỉ hỗ trợ trạng thái PENDING");
         }
         return queueService.pending(page, size, sort);
     }
@@ -99,6 +96,10 @@ public class ProfileReviewController {
                                                 @Schema(
                                                         implementation =
                                                                 ProfileVisibilityResponse.class))),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "Mã người dùng không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực tài khoản: UNAUTHORIZED",

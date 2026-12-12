@@ -158,10 +158,7 @@ public class ProfileVisibilityController {
             description =
                     "Mỗi lần chuyển trạng thái kèm người thực hiện và thời điểm. Phân trang từ 1, mặc định 20, tối đa 100.",
             responses = {
-                @ApiResponse(
-                        responseCode = "200",
-                        description = "Lịch sử duyệt",
-                        content = @Content(schema = @Schema(implementation = PageResponse.class))),
+                @ApiResponse(responseCode = "200", description = "Lịch sử duyệt"),
                 @ApiResponse(
                         responseCode = "400",
                         description = "Phân trang hoặc sắp xếp không hợp lệ",

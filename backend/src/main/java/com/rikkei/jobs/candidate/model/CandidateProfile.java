@@ -82,10 +82,14 @@ public class CandidateProfile {
     protected CandidateProfile() {}
 
     public CandidateProfile(Long userId) {
+        this(userId, OffsetDateTime.now());
+    }
+
+    public CandidateProfile(Long userId, OffsetDateTime now) {
         this.userId = userId;
         this.publicProfile = false;
         this.visibility = ProfileVisibility.PRIVATE;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = now;
     }
 
     /** Applies HS-02 fields. Publication consent is owned by HS-05 and never changed here. */
