@@ -455,9 +455,6 @@ public class AdversarialLockoutAndTtlStressTest {
         assertEquals("Đặt lại mật khẩu thành công", res.message());
 
         // Token 2: expired 1 second ago (30m + 1s elapsed)
-        OffsetDateTime expiredAgo = OffsetDateTime.now(clock).minusSeconds(1);
-        PasswordResetToken expiredToken = new PasswordResetToken(hr, "hash2", expiredAgo);
-
         ResetTokenExpiredException ex =
                 assertThrows(
                         ResetTokenExpiredException.class,

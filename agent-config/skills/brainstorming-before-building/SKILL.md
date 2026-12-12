@@ -27,7 +27,7 @@ The `brainstorming-before-building` skill guides structured, Socratic requiremen
 
 1. **Ingest Repository Architecture Context**:
    - Review architectural foundations in `docs/01-architecture-overview.md` to identify boundaries across the 7 domain modules (`candidate`, `company`, `internship`, `assessment`, `learning`, `recruitment`, `ai`).
-   - Consult `docs/03-version-table.md` to confirm pinned framework versions (Java 25, Spring Boot 4.1.2, React 19.3.1, TypeScript 6.0.3, PostgreSQL 18.6).
+   - Consult `docs/03-version-table.md` to confirm pinned framework versions (Java 25, Spring Boot 4.2.0, React 19.3.1, TypeScript 6.0.3, PostgreSQL 18.6).
 
 2. **Inspect Existing Monorepo Code**:
    - Trace real packages in `backend/src/main/java/com/rikkei/jobs/` and slices in `frontend/src/features/`.

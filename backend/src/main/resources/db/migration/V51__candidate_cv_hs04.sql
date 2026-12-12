@@ -1,4 +1,4 @@
--- Migration V37: Candidate CV builder (HS-04)
+-- Migration V51: Candidate CV builder (HS-04)
 -- Module Candidate: cvs, cv_sections
 -- Cross-module references: user_id is a plain BIGINT scalar (no physical FK to identity.users).
 -- Intra-module reference: cv_sections.cv_id references cvs(id) with ON DELETE CASCADE.

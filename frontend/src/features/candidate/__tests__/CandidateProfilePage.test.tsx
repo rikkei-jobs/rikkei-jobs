@@ -102,23 +102,23 @@ const mockFetch = () => {
     }
     if (url.endsWith('/api/v1/profiles/me')) {
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     }
     return Promise.resolve(jsonResponse({}));
   });
@@ -239,23 +239,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         const url = new URL(String(input), 'http://localhost').pathname;
         if (url.endsWith('/api/v1/profiles/me')) {
           if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+            return Promise.resolve(
+              jsonResponse({
+                visibility: 'PRIVATE',
+                publicProfile: false,
+                visibleToRecruiters: false,
+                lastRejectionReason: null,
+                consentAt: null,
+                consentWithdrawnAt: null,
+              }),
+            );
+          }
+          if (url.endsWith('/api/v1/profiles/me/review-history')) {
+            return Promise.resolve(
+              jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+            );
+          }
+          return Promise.resolve(jsonResponse(PROFILE));
         }
         if (url.endsWith('/api/v1/profiles/me/visibility')) {
           return Promise.resolve(
@@ -367,23 +367,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         );
       }
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -681,23 +681,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         return Promise.resolve(jsonResponse(twoSkills));
       }
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -765,23 +765,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         return Promise.resolve(jsonResponse(SKILLS));
       }
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1007,23 +1007,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         return Promise.resolve(jsonResponse(SKILLS));
       }
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1122,23 +1122,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         return Promise.resolve(jsonResponse(threeSkills));
       }
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1290,23 +1290,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         return Promise.resolve(jsonResponse(SKILLS));
       }
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1500,23 +1500,23 @@ describe('CandidateProfilePage (HS-02)', () => {
         return Promise.resolve(jsonResponse(SKILLS));
       }
       if (url.endsWith('/api/v1/profiles/me/visibility')) {
-          return Promise.resolve(
-            jsonResponse({
-              visibility: 'PRIVATE',
-              publicProfile: false,
-              visibleToRecruiters: false,
-              lastRejectionReason: null,
-              consentAt: null,
-              consentWithdrawnAt: null,
-            }),
-          );
-        }
-        if (url.endsWith('/api/v1/profiles/me/review-history')) {
-          return Promise.resolve(
-            jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
-          );
-        }
-        return Promise.resolve(jsonResponse(PROFILE));
+        return Promise.resolve(
+          jsonResponse({
+            visibility: 'PRIVATE',
+            publicProfile: false,
+            visibleToRecruiters: false,
+            lastRejectionReason: null,
+            consentAt: null,
+            consentWithdrawnAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/profiles/me/review-history')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse(PROFILE));
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1932,5 +1932,98 @@ describe('CandidateProfilePage (HS-02)', () => {
     expect(
       certScope.queryByText('Ngày hết hạn phải sau hoặc bằng ngày cấp'),
     ).not.toBeInTheDocument();
+  });
+
+  it('syncs summary badge and HR visibility row with ProfileVisibilitySection across PENDING, REJECTED, PUBLIC, and loading states (F-FE-01)', async () => {
+    const scenarios: Array<{
+      visibility: 'PENDING' | 'REJECTED' | 'PUBLIC';
+      visibleToRecruiters: boolean;
+      expectedBadge: string;
+      expectedHrRow: string;
+    }> = [
+      {
+        visibility: 'PENDING',
+        visibleToRecruiters: false,
+        expectedBadge: 'Chờ duyệt',
+        expectedHrRow: 'Chưa công khai (chờ duyệt)',
+      },
+      {
+        visibility: 'REJECTED',
+        visibleToRecruiters: false,
+        expectedBadge: 'Bị trả lại',
+        expectedHrRow: 'Chưa công khai (bị trả lại)',
+      },
+      {
+        visibility: 'PUBLIC',
+        visibleToRecruiters: true,
+        expectedBadge: 'Công khai',
+        expectedHrRow: 'Đang công khai',
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      let resolveVisibility: ((res: Response) => void) | undefined;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) => {
+          const url = new URL(String(input), 'http://localhost').pathname;
+          if (url.endsWith('/api/v1/profiles/me/educations')) {
+            return Promise.resolve(jsonResponse(EDUCATIONS));
+          }
+          if (url.endsWith('/api/v1/profiles/me/certificates')) {
+            return Promise.resolve(jsonResponse(CERTIFICATES));
+          }
+          if (url.endsWith('/api/v1/profiles/me/skills')) {
+            return Promise.resolve(jsonResponse(SKILLS));
+          }
+          if (url.endsWith('/api/v1/profiles/me/visibility')) {
+            return new Promise<Response>((resolve) => {
+              resolveVisibility = resolve;
+            });
+          }
+          if (url.endsWith('/api/v1/profiles/me/review-history')) {
+            return Promise.resolve(
+              jsonResponse({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+            );
+          }
+          return Promise.resolve(jsonResponse({ ...PROFILE, publicProfile: true }));
+        }),
+      );
+
+      const { unmount } = render(<CandidateProfilePage />);
+      const summaryCard = await screen.findByLabelText('Tóm tắt hồ sơ và mức độ hoàn thiện');
+      const contactSection = screen.getByLabelText('Tóm tắt liên hệ');
+
+      // While visibility is still loading (visibilityState === null) and profile.publicProfile === true,
+      // never show "Công khai" / "Đang công khai" prematurely.
+      expect(within(summaryCard).getByText('Đang kiểm tra...')).toBeInTheDocument();
+      expect(within(summaryCard).queryByText('Công khai')).not.toBeInTheDocument();
+      expect(within(contactSection).getByText('Đang kiểm tra...')).toBeInTheDocument();
+
+      // Wait until ProfileVisibilitySection's mount effect dispatches /visibility before resolving.
+      await waitFor(() => {
+        expect(resolveVisibility).toBeTypeOf('function');
+      });
+
+      await act(async () => {
+        resolveVisibility?.(
+          jsonResponse({
+            visibility: scenario.visibility,
+            publicProfile: true,
+            visibleToRecruiters: scenario.visibleToRecruiters,
+            lastRejectionReason: scenario.visibility === 'REJECTED' ? 'Cần bổ sung' : null,
+            consentAt: '2026-11-28T00:00:00Z',
+            consentWithdrawnAt: null,
+          }),
+        );
+        await Promise.resolve();
+      });
+
+      await waitFor(() => {
+        expect(within(summaryCard).getByText(scenario.expectedBadge)).toBeInTheDocument();
+        expect(within(contactSection).getByText(scenario.expectedHrRow)).toBeInTheDocument();
+      });
+      unmount();
+    }
   });
 });

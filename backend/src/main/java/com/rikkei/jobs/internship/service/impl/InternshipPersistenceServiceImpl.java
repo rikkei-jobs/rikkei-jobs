@@ -119,7 +119,7 @@ public class InternshipPersistenceServiceImpl implements InternshipPersistenceSe
                                         .stream()
                                         .collect(
                                                 Collectors.toMap(
-                                                        InternshipTask::getTitle,
+                                                        task -> task.getTitle(),
                                                         task -> task,
                                                         (first, second) -> first));
 

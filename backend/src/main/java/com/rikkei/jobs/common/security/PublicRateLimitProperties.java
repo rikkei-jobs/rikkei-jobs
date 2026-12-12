@@ -62,7 +62,7 @@ public class PublicRateLimitProperties {
             this.trustedProxies =
                     trustedProxies.stream()
                             .filter(Objects::nonNull)
-                            .map(String::trim)
+                            .map(value -> value.trim())
                             .filter(entry -> !entry.isEmpty())
                             .toList();
         }

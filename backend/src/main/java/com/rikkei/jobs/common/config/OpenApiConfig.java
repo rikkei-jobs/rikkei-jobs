@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
  * {@code /} server URL so "Try it out" works identically behind both {@code :8080} and {@code
  * :3000} Nginx reverse proxy.
  *
- * <p>Keeps the default {@code /api/api-docs} contract focused on the 52 core authenticated/infra
+ * <p>Keeps the default {@code /api/api-docs} contract focused on the 70 core authenticated/infra
  * paths while exposing the unauthenticated Round A2 public job search endpoints under the separate
  * {@code public-jobs} Springdoc group ({@code /api/api-docs/public-jobs}).
  */

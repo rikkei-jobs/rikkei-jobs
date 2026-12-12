@@ -6,7 +6,7 @@
 #   1. postgres  - PostgreSQL 18.6 Alpine Database (Port 5433 -> 5432)
 #   2. mock      - External Systems Mock Server (Port 9000)
 #   3. mailpit   - Email Testing SMTP & Web UI (Port 8025 UI, 1025 SMTP)
-#   4. backend   - Spring Boot 4.1.2 Java 25 Modular Monolith (Port 8080)
+#   4. backend   - Spring Boot 4.2.0 Java 25 Modular Monolith (Port 8080)
 #   5. frontend  - React 19 + TypeScript + Vite + Nginx Non-root (Port 3000 -> 8080)
 #
 # Security Rules:
@@ -88,7 +88,7 @@ services:
       - rikkei-network
 
   # ----------------------------------------------------------------------------
-  # 4. Backend Modular Monolith Service (Spring Boot 4.1.2 + Java 25 LTS)
+  # 4. Backend Modular Monolith Service (Spring Boot 4.2.0 + Java 25 LTS)
   # ----------------------------------------------------------------------------
   backend:
     build:
@@ -123,6 +123,8 @@ services:
       CLOUDINARY_TIMEOUT_SECONDS: ${CLOUDINARY_TIMEOUT_SECONDS:-5}
       APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS: ${APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS:-true}
       APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES: ${APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES:-172.28.0.0/16}
+      APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP: ${APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP:-160}
+      APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP: ${APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP:-60}
       APP_SYNC_NIGHTLY_CRON: ${APP_SYNC_NIGHTLY_CRON:-0 0 1 * * *}
       APP_SYNC_NIGHTLY_ZONE: ${APP_SYNC_NIGHTLY_ZONE:-Asia/Ho_Chi_Minh}
       APP_SYNC_ON_OPEN_ENABLED: ${APP_SYNC_ON_OPEN_ENABLED:-true}

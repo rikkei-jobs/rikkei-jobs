@@ -22,7 +22,6 @@ import com.rikkei.jobs.identity.model.Role;
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.model.UserStatus;
 import com.rikkei.jobs.identity.repository.RoleRepository;
-import com.rikkei.jobs.identity.repository.UsedSsoTicketRepository;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
 import com.rikkei.jobs.identity.service.AuthService;
@@ -80,9 +79,7 @@ public class Milestone2AdversarialStressTest {
     @Autowired private AuthService authService;
     @Autowired private UserRepository userRepository;
     @Autowired private RoleRepository roleRepository;
-    @Autowired private UsedSsoTicketRepository usedSsoTicketRepository;
     @Autowired private PasswordEncoder passwordEncoder;
-    @Autowired private JwtService jwtService;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private MockEnvironment createValidMockEnv() {
@@ -227,11 +224,10 @@ public class Milestone2AdversarialStressTest {
 
             // Per specification requirement: "chuỗi tuần tự 12345678901234567890123456789012...
             // Khẳng định validator từ chối ném IllegalStateException"
-            IllegalStateException ex =
-                    assertThrows(
-                            IllegalStateException.class,
-                            validator::validateEnvironment,
-                            "CRITICAL FINDING: Validator must reject predictable sequential sequence 12345678901234567890123456789012");
+            assertThrows(
+                    IllegalStateException.class,
+                    validator::validateEnvironment,
+                    "CRITICAL FINDING: Validator must reject predictable sequential sequence 12345678901234567890123456789012");
         }
 
         @ParameterizedTest
@@ -296,13 +292,10 @@ public class Milestone2AdversarialStressTest {
                 IllegalStateException ex = assertThrows(IllegalStateException.class, builder::run);
                 assertTrue(ex.getMessage().contains("JWT_SECRET"));
 
-                SocketChannel accepted = serverChannel.accept();
-                try {
+                try (SocketChannel accepted = serverChannel.accept()) {
                     assertNull(
                             accepted,
                             "EMPIRICAL PROOF: 0 database connections accepted before startup crashed!");
-                } finally {
-                    if (accepted != null) accepted.close();
                 }
             }
         }
@@ -335,7 +328,6 @@ public class Milestone2AdversarialStressTest {
             when(externalApiClient.verifySsoTicket(sharedTicket)).thenReturn(lmsJson);
 
             int threadCount = 50;
-            ExecutorService executor = Executors.newFixedThreadPool(threadCount);
             CountDownLatch readyLatch = new CountDownLatch(threadCount);
             CountDownLatch startLatch = new CountDownLatch(1);
             CountDownLatch doneLatch = new CountDownLatch(threadCount);
@@ -345,30 +337,36 @@ public class Milestone2AdversarialStressTest {
             AtomicInteger otherErrorCount = new AtomicInteger(0);
 
             List<Future<?>> futures = new ArrayList<>();
-            for (int i = 0; i < threadCount; i++) {
-                futures.add(
-                        executor.submit(
-                                () -> {
-                                    readyLatch.countDown();
-                                    try {
-                                        startLatch.await();
-                                        authService.ssoLogin(new SsoLoginRequest(sharedTicket));
-                                        successCount.incrementAndGet();
-                                    } catch (TicketAlreadyUsedException e) {
-                                        ticketAlreadyUsedCount.incrementAndGet();
-                                    } catch (Throwable t) {
-                                        System.err.println("Unexpected error: " + t);
-                                        otherErrorCount.incrementAndGet();
-                                    } finally {
-                                        doneLatch.countDown();
-                                    }
-                                }));
-            }
+            try (ExecutorService executor = Executors.newFixedThreadPool(threadCount)) {
+                try {
+                    for (int i = 0; i < threadCount; i++) {
+                        futures.add(
+                                executor.submit(
+                                        () -> {
+                                            readyLatch.countDown();
+                                            try {
+                                                startLatch.await();
+                                                authService.ssoLogin(
+                                                        new SsoLoginRequest(sharedTicket));
+                                                successCount.incrementAndGet();
+                                            } catch (TicketAlreadyUsedException e) {
+                                                ticketAlreadyUsedCount.incrementAndGet();
+                                            } catch (Throwable t) {
+                                                System.err.println("Unexpected error: " + t);
+                                                otherErrorCount.incrementAndGet();
+                                            } finally {
+                                                doneLatch.countDown();
+                                            }
+                                        }));
+                    }
 
-            readyLatch.await();
-            startLatch.countDown(); // Fire all 50 threads simultaneously
-            doneLatch.await();
-            executor.shutdown();
+                    readyLatch.await();
+                    startLatch.countDown(); // Fire all 50 threads simultaneously
+                    doneLatch.await();
+                } finally {
+                    executor.shutdownNow();
+                }
+            }
 
             assertEquals(
                     1,

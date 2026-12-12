@@ -43,7 +43,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 @ExtendWith(MockitoExtension.class)
@@ -118,8 +117,10 @@ class PublicJobServiceTest {
         assertEquals(1, usedPageable.getPageNumber());
         assertEquals(20, usedPageable.getPageSize());
         assertEquals(
-                Sort.by(Sort.Direction.ASC, "deadline").and(Sort.by(Sort.Direction.ASC, "id")),
-                usedPageable.getSort());
+                List.of("deadline:ASC", "id:ASC"),
+                usedPageable.getSort().stream()
+                        .map(order -> order.getProperty() + ":" + order.getDirection())
+                        .toList());
 
         assertEquals(1, pageResponse.items().size());
         PublicJobSummaryDto dto = pageResponse.items().get(0);
@@ -148,8 +149,16 @@ class PublicJobServiceTest {
         when(jobRepository.findAll(ArgumentMatchers.<Specification<Job>>any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
+        ArgumentCaptor<Pageable> newestCaptor = ArgumentCaptor.forClass(Pageable.class);
         PageResponse<PublicJobSummaryDto> maxBoundaryResponse =
                 service.searchJobs(null, null, null, "newest", 42_949_673, 50);
+        org.mockito.Mockito.verify(jobRepository)
+                .findAll(ArgumentMatchers.<Specification<Job>>any(), newestCaptor.capture());
+        assertEquals(
+                List.of("createdAt:DESC", "id:DESC"),
+                newestCaptor.getValue().getSort().stream()
+                        .map(order -> order.getProperty() + ":" + order.getDirection())
+                        .toList());
         assertEquals(42_949_673, maxBoundaryResponse.page());
         assertEquals(50, maxBoundaryResponse.size());
         assertEquals(0, maxBoundaryResponse.items().size());
