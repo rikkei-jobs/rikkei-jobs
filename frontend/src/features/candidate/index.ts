@@ -36,10 +36,7 @@ export {
 } from './api/skillProfile';
 
 // DT-01 gap analysis components and API
-export {
-  GapAnalysisSection,
-  type GapAnalysisSectionProps,
-} from './components/GapAnalysisSection';
+export { GapAnalysisSection, type GapAnalysisSectionProps } from './components/GapAnalysisSection';
 export { GapSkillsTable } from './components/GapSkillsTable';
 export { JobDetailPanel } from './components/JobDetailPanel';
 
@@ -49,7 +46,10 @@ export {
   type CandidateEvaluationsProps,
 } from './components/CandidateEvaluations';
 export { EvaluationCard, type EvaluationCardProps } from './components/EvaluationCard';
-export { EvaluationScoreItem, type EvaluationScoreItemProps } from './components/EvaluationScoreItem';
+export {
+  EvaluationScoreItem,
+  type EvaluationScoreItemProps,
+} from './components/EvaluationScoreItem';
 export { fetchCandidateEvaluations, getProfileEvaluations } from './api/candidateEvaluations';
 
 // NT-05 staff data synchronization and manual override components

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PublicProfilePage } from '../pages/PublicProfilePage';
 
@@ -56,13 +56,13 @@ describe('PublicProfilePage (HS-04)', () => {
     expect(screen.getByText('IOC Java Backend 09/2026')).toBeInTheDocument();
   });
 
-  it('renders the not-public state when the candidate turned publication off', async () => {
+  it('falls back to "Ứng viên" when fullName is null or blank on a public profile', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
         Promise.resolve(
           jsonResponse({
-            publicVisible: false,
+            publicVisible: true,
             fullName: null,
             headline: null,
             summary: null,
@@ -75,21 +75,82 @@ describe('PublicProfilePage (HS-04)', () => {
 
     renderToken();
 
-    expect(await screen.findByText('Hồ sơ không công khai')).toBeInTheDocument();
-    expect(screen.queryByText('Kỹ năng đã xác thực')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ứng viên' })).toBeInTheDocument();
+    expect(screen.getByText('Chưa có kỹ năng nào được xác thực.')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có đợt thực tập nào được xác thực.')).toBeInTheDocument();
   });
 
-  it('renders a not-found state when the token does not exist', async () => {
+  it('renders the not-public state without leaking fields when the candidate turned publication off', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
-        Promise.resolve(jsonResponse({ code: 'NOT_FOUND', message: 'missing' }, 404)),
+        Promise.resolve(
+          jsonResponse({
+            publicVisible: false,
+            fullName: 'Không được lộ',
+            headline: 'Không được lộ headline',
+            summary: 'Không được lộ summary',
+            verifiedSkills: [{ code: 'JAVA', name: 'Java', score: 90, level: 'EXPERT' }],
+            internships: [
+              { batchName: 'Batch ẩn', topicName: 'Topic ẩn', groupName: null, period: null },
+            ],
+          }),
+        ),
       ),
+    );
+
+    renderToken();
+
+    expect(await screen.findByText('Hồ sơ không công khai')).toBeInTheDocument();
+    expect(screen.queryByText('Kỹ năng đã xác thực')).not.toBeInTheDocument();
+    expect(screen.queryByText('Không được lộ')).not.toBeInTheDocument();
+    expect(screen.queryByText('Java')).not.toBeInTheDocument();
+    expect(screen.queryByText('Batch ẩn')).not.toBeInTheDocument();
+  });
+
+  it('renders a not-found state with "Lỗi:" prefix when the token does not exist', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonResponse({ code: 'NOT_FOUND', message: 'missing' }, 404))),
     );
 
     renderToken('unknown-token');
 
     expect(await screen.findByText('Không mở được hồ sơ')).toBeInTheDocument();
-    expect(screen.getByText(/Không tìm thấy hồ sơ công khai/)).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Lỗi:/);
+    expect(alert).toHaveTextContent(/Không tìm thấy hồ sơ công khai/);
+  });
+
+  it('renders retryable error state with "Lỗi:" prefix when fetching fails with 500', async () => {
+    let attempt = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        attempt += 1;
+        if (attempt === 1) {
+          return Promise.resolve(jsonResponse({ code: 'INTERNAL_SERVER_ERROR' }, 500));
+        }
+        return Promise.resolve(
+          jsonResponse({
+            publicVisible: true,
+            fullName: 'Nguyễn Văn B',
+            headline: null,
+            summary: null,
+            verifiedSkills: [],
+            internships: [],
+          }),
+        );
+      }),
+    );
+
+    renderToken('retry-token');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Lỗi:/);
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn B' }),
+    ).toBeInTheDocument();
   });
 });

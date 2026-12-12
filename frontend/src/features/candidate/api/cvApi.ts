@@ -14,20 +14,21 @@ const CVS = '/api/v1/cvs';
 export const fetchMyCvs = (signal?: AbortSignal): Promise<Cv[]> =>
   request<Cv[]>(CVS, { method: 'GET', signal });
 
-export const createCv = (payload: CreateCvPayload): Promise<Cv> =>
-  request<Cv>(CVS, { method: 'POST', body: JSON.stringify(payload) });
+export const createCv = (payload: CreateCvPayload, signal?: AbortSignal): Promise<Cv> =>
+  request<Cv>(CVS, { method: 'POST', body: JSON.stringify(payload), signal });
 
-export const updateCv = (id: number, payload: UpdateCvPayload): Promise<Cv> =>
-  request<Cv>(`${CVS}/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+export const updateCv = (id: number, payload: UpdateCvPayload, signal?: AbortSignal): Promise<Cv> =>
+  request<Cv>(`${CVS}/${id}`, { method: 'PUT', body: JSON.stringify(payload), signal });
 
-export const deleteCv = (id: number): Promise<void> =>
-  request<void>(`${CVS}/${id}`, { method: 'DELETE' });
+export const deleteCv = (id: number, signal?: AbortSignal): Promise<void> =>
+  request<void>(`${CVS}/${id}`, { method: 'DELETE', signal });
 
 export const updateCvSections = (
   id: number,
   payload: UpdateCvSectionsPayload,
+  signal?: AbortSignal,
 ): Promise<Cv> =>
-  request<Cv>(`${CVS}/${id}/sections`, { method: 'PUT', body: JSON.stringify(payload) });
+  request<Cv>(`${CVS}/${id}/sections`, { method: 'PUT', body: JSON.stringify(payload), signal });
 
 export const fetchCvCatalog = (id: number, signal?: AbortSignal): Promise<CvContent> =>
   request<CvContent>(`${CVS}/${id}/catalog`, { method: 'GET', signal });

@@ -16,6 +16,8 @@ import './features/internship/styles/candidateInternships.css';
 import './features/company/styles/companyProfile.css';
 import './features/recruitment/styles/recruitment.css';
 import './features/candidate/styles/staffDataSync.css';
+import './features/candidate/cv.css';
+import './features/identity/pages/publicProfile.css';
 import './features/assessment/styles/mentorEvaluations.css';
 import './features/ai/admin/aiAdmin.css';
 

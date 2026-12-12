@@ -1,12 +1,7 @@
 /** HS-04 CV builder contracts mirroring the backend records. */
 
 export type CvSectionName =
-  | 'SUMMARY'
-  | 'SKILLS'
-  | 'EDUCATION'
-  | 'PROJECTS'
-  | 'CERTIFICATES'
-  | 'INTERNSHIP';
+  'SUMMARY' | 'SKILLS' | 'EDUCATION' | 'PROJECTS' | 'CERTIFICATES' | 'INTERNSHIP';
 
 export interface CvSectionSelection {
   readonly section: CvSectionName;
