@@ -20,3 +20,24 @@ export const learningModuleConfig = {
   roleTarget: formatRoleList(['CANDIDATE', 'MENTOR']),
   badge: 'Module 5',
 };
+
+export type {
+  CourseSuggestionsResponse,
+  EnrollCourseRequest,
+  Enrollment,
+  EnrollmentRefreshResponse,
+  EnrollmentStatus,
+  GapPriorityName,
+  SkillCourseSuggestion,
+  SkillLevelName,
+  SkillScoreDelta,
+  SuggestedCourse,
+} from './types';
+export {
+  enrollCourse,
+  fetchCourseSuggestions,
+  fetchMyEnrollments,
+  refreshEnrollments,
+} from './api/enrollments';
+export { CourseSuggestionsSection } from './components/CourseSuggestionsSection';
+export { CandidateLearningPage } from './pages/CandidateLearningPage';

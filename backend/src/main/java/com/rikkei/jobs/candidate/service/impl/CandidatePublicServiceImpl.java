@@ -1,13 +1,17 @@
 package com.rikkei.jobs.candidate.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
 import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
+import com.rikkei.jobs.candidate.dto.SourceSyncCounts;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
@@ -19,6 +23,7 @@ import com.rikkei.jobs.candidate.repository.TargetPositionRepository;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.candidate.service.CandidateSkillLockService;
 import com.rikkei.jobs.candidate.service.ExternalRecordNormalizer;
+import com.rikkei.jobs.candidate.service.GapAnalysisService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.common.exception.ValidationException;
 import java.math.BigDecimal;
@@ -57,6 +62,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     private final ExternalRecordNormalizer externalRecordNormalizer;
     private final CandidateTargetRepository candidateTargetRepository;
     private final TargetPositionRepository targetPositionRepository;
+    private final GapAnalysisService gapAnalysisService;
+    private final ObjectMapper objectMapper;
 
     // Preserved for unit tests that only exercise PM internship recording.
     public CandidatePublicServiceImpl(
@@ -78,7 +85,36 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                 candidateSkillLockService,
                 externalRecordNormalizer,
                 null,
+                null,
+                null,
                 null);
+    }
+
+    // Preserved for unit tests that exercise DT-02 without target position repositories.
+    public CandidatePublicServiceImpl(
+            SkillEvidenceRepository skillEvidenceRepository,
+            SkillRecomputeService skillRecomputeService,
+            CandidateProfileRepository candidateProfileRepository,
+            SkillScoreRepository skillScoreRepository,
+            SkillCatalogService skillCatalogService,
+            Clock clock,
+            CandidateSkillLockService candidateSkillLockService,
+            ExternalRecordNormalizer externalRecordNormalizer,
+            GapAnalysisService gapAnalysisService,
+            ObjectMapper objectMapper) {
+        this(
+                skillEvidenceRepository,
+                skillRecomputeService,
+                candidateProfileRepository,
+                skillScoreRepository,
+                skillCatalogService,
+                clock,
+                candidateSkillLockService,
+                externalRecordNormalizer,
+                null,
+                null,
+                gapAnalysisService,
+                objectMapper);
     }
 
     @Autowired
@@ -92,7 +128,9 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             CandidateSkillLockService candidateSkillLockService,
             ExternalRecordNormalizer externalRecordNormalizer,
             CandidateTargetRepository candidateTargetRepository,
-            TargetPositionRepository targetPositionRepository) {
+            TargetPositionRepository targetPositionRepository,
+            GapAnalysisService gapAnalysisService,
+            ObjectMapper objectMapper) {
         this.skillEvidenceRepository = skillEvidenceRepository;
         this.skillRecomputeService = skillRecomputeService;
         this.candidateProfileRepository = candidateProfileRepository;
@@ -103,6 +141,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         this.externalRecordNormalizer = externalRecordNormalizer;
         this.candidateTargetRepository = candidateTargetRepository;
         this.targetPositionRepository = targetPositionRepository;
+        this.gapAnalysisService = gapAnalysisService;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -406,5 +446,63 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         skillEvidenceRepository.saveAll(evidences);
 
         skillRecomputeService.recomputeSkills(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CandidateMissingSkillDto> getMissingSkills(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0 || gapAnalysisService == null) {
+            return List.of();
+        }
+        return gapAnalysisService.missingSkills(candidateUserId);
+    }
+
+    /**
+     * DT-02 completion evidence uses the unified D3 normalizer: the LMS course becomes one {@code
+     * external_records} row ({@code source=LMS}, {@code source_code=lmsCourseId}) whose payload
+     * carries the 0-10 raw score, which V58 {@code skill_mappings} rows then fan out to the mapped
+     * skills during recomputation. An unscored completion records no evidence.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void recordLmsCourseCompletion(
+            Long candidateUserId,
+            String lmsCourseId,
+            String courseName,
+            BigDecimal rawScore,
+            OffsetDateTime recordedAt) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            throw new ValidationException("User ID không hợp lệ");
+        }
+        if (lmsCourseId == null || lmsCourseId.isBlank()) {
+            throw new ValidationException("Mã khoá học LMS không được để trống");
+        }
+        if (rawScore == null) {
+            return;
+        }
+
+        candidateSkillLockService.acquireUserLock(candidateUserId);
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime effectiveRecordedAt = recordedAt != null ? recordedAt : now;
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("subjectCode", lmsCourseId);
+        if (courseName != null && !courseName.isBlank()) {
+            payload.put("subjectName", courseName);
+        }
+        payload.put("score", rawScore);
+
+        SourceSyncCounts counts =
+                externalRecordNormalizer.upsertLmsItems(
+                        candidateUserId,
+                        1,
+                        List.of(
+                                new ExternalRecordNormalizer.ParsedLmsItem(
+                                        lmsCourseId, courseName, rawScore, payload)),
+                        effectiveRecordedAt);
+
+        if (counts.inserted() + counts.updated() > 0) {
+            skillRecomputeService.recomputeSkills(candidateUserId);
+        }
     }
 }

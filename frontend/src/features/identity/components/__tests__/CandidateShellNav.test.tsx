@@ -214,6 +214,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         'Ứng tuyển',
         'CV của tôi',
         'Lộ trình',
+        'Khoá học',
         'Thực tập IOC',
       ]);
       expect(enabledLinks[0]).toHaveAttribute('href', '/candidate');
@@ -644,8 +645,18 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
 
         const overflowItems: readonly RoleMenuItem[] = [
           ...sampleItems.slice(0, 4),
-          { id: 'candidate-profile', label: 'Hồ sơ của tôi', path: '/candidate/profile', icon: 'user' },
-          { id: 'candidate-portfolio', label: 'Portfolio', path: '/candidate/portfolio', icon: 'briefcase' },
+          {
+            id: 'candidate-profile',
+            label: 'Hồ sơ của tôi',
+            path: '/candidate/profile',
+            icon: 'user',
+          },
+          {
+            id: 'candidate-portfolio',
+            label: 'Portfolio',
+            path: '/candidate/portfolio',
+            icon: 'briefcase',
+          },
         ];
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
           this: HTMLElement,

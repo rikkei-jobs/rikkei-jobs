@@ -28,9 +28,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Validates strict separation between prod and dev profiles. - Prod profile: ONLY schema migrations
- * V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53 and
- * V55 applied, exactly 0 users seeded, /api/v1/test/** blocked. - Dev profile: all 38 migrations
- * (V1..V15, V17, V19, V21..V27, V31..V34, V47..V56) applied, exactly 9 users seeded. -
+ * V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53,
+ * V55 and V57 applied, exactly 0 users seeded, /api/v1/test/** blocked. - Dev profile: all 40
+ * migrations (V1..V15, V17, V19, V21..V27, V31..V34, V47..V58) applied, exactly 9 users seeded. -
  * Mutation/negative test: verifies that seed data isolation holds and fails if inverted.
  */
 public class ProfileSeparationIntegrationTest {
@@ -114,18 +114,18 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53 and V55 migrations in flyway_schema_history")
+                "Prod profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55 and V57 migrations in flyway_schema_history")
         void testProdProfileAppliesOnlyV1Schema() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    21,
+                    22,
                     migrationCount,
                     "Prod environment must only execute schema migrations V1, V3, V5, V7, V9, V11,"
                             + " V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51,"
-                            + " V53 and V55, count must be 21");
+                            + " V53, V55 and V57, count must be 22");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -350,6 +350,22 @@ public class ProfileSeparationIntegrationTest {
             assertFalse(
                     Boolean.TRUE.equals(hasV56),
                     "V56 dev seed migration must NOT be applied in prod profile");
+
+            Boolean hasV57 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '57')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV57),
+                    "V57 schema migration must be applied in prod profile");
+
+            Boolean hasV58 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '58')",
+                            Boolean.class);
+            assertFalse(
+                    Boolean.TRUE.equals(hasV58),
+                    "V58 dev seed migration must NOT be applied in prod profile");
         }
 
         @Test
@@ -415,7 +431,7 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev profile must apply V1..V15, V17, V19, V21..V27, V31..V34, V47..V56, resulting in exactly 9 seeded users with V6, V8, V10, V12, V14, V22, V24, V32, V34, V48, V50, V52, V54 and V56 seed adjustments")
+                "Dev profile must apply V1..V15, V17, V19, V21..V27, V31..V34, V47..V58, resulting in exactly 9 seeded users with V6, V8, V10, V12, V14, V22, V24, V32, V34, V48, V50, V52, V54, V56 and V58 seed adjustments")
         void testDevProfileHasNineUsers() {
             long userCount = userRepository.count();
             assertEquals(
@@ -438,17 +454,17 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev profile must apply 38 migrations (V1..V15, V17, V19, V21..V27, V31..V34, V47..V56) in flyway_schema_history")
+                "Dev profile must apply 40 migrations (V1..V15, V17, V19, V21..V27, V31..V34, V47..V58) in flyway_schema_history")
         void testDevProfileAppliesV1AndV2() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    38,
+                    40,
                     migrationCount,
-                    "Dev environment must execute 38 migrations (V1..V15, V17, V19, V21..V27,"
-                            + " V31..V34, V47..V56), migration count must be 38");
+                    "Dev environment must execute 40 migrations (V1..V15, V17, V19, V21..V27,"
+                            + " V31..V34, V47..V58), migration count must be 40");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -672,6 +688,22 @@ public class ProfileSeparationIntegrationTest {
             assertTrue(
                     Boolean.TRUE.equals(hasV56),
                     "V56 dev seed migration must be applied in dev profile");
+
+            Boolean hasV57 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '57')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV57),
+                    "V57 schema migration must be applied in dev profile");
+
+            Boolean hasV58 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '58')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV58),
+                    "V58 dev seed migration must be applied in dev profile");
         }
     }
 }
