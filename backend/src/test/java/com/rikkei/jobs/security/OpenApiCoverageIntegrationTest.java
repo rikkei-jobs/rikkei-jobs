@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (83 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (85 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -517,6 +517,38 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("PublishProfileRequest"));
             assertTrue(schemas.has("RejectProfileRequest"));
 
+            // Spot-check HS-06 Staff Profile Review endpoints & schemas (UT-03 contact masking)
+            List<String> reviewParams = new ArrayList<>();
+            staffReviewsGet
+                    .path("parameters")
+                    .forEach(node -> reviewParams.add(node.path("name").asText()));
+            assertTrue(reviewParams.contains("q"));
+            assertTrue(reviewParams.contains("classCode"));
+            assertTrue(reviewParams.contains("courseName"));
+
+            JsonNode staffPreviewGet =
+                    paths.path("/api/v1/staff/profiles/{userId}/preview").path("get");
+            assertErrorResponsesAnd403(staffPreviewGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(staffPreviewGet.path("responses").has("200"));
+
+            JsonNode staffSelfDeclaredPut =
+                    paths.path("/api/v1/staff/profiles/{userId}/self-declared").path("put");
+            assertErrorResponsesAnd403(
+                    staffSelfDeclaredPut, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(staffSelfDeclaredPut.path("responses").has("200"));
+
+            assertTrue(schemas.has("StaffProfilePreviewResponse"));
+            assertTrue(schemas.has("StaffSelfDeclaredEditRequest"));
+            assertTrue(schemas.has("ProfileEditResponse"));
+            JsonNode previewProps = schemas.path("StaffProfilePreviewResponse").path("properties");
+            assertFalse(previewProps.has("email"));
+            assertFalse(previewProps.has("phone"));
+            assertFalse(previewProps.has("address"));
+            JsonNode queueProps = schemas.path("PendingProfileReviewResponse").path("properties");
+            assertFalse(queueProps.has("email"));
+            assertFalse(queueProps.has("phone"));
+            assertFalse(queueProps.has("address"));
+
             // Spot-check HS-04 Candidate CV Builder endpoints & schemas
             JsonNode cvsGet = paths.path("/api/v1/cvs").path("get");
             assertErrorResponsesAnd403(cvsGet, "CANDIDATE", "401", "403");
@@ -566,12 +598,12 @@ class OpenApiCoverageIntegrationTest {
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05/HS-04; HS-02/HS-03 add 15
-            // paths (profile 6, files 2, portfolio 7) and 22 operations (11 + 2 + 9); DG-02 adds 3
-            // paths and 3 operations; HS-05 adds 7 paths and 7 operations; HS-04 adds 6 paths and 9
-            // operations.
-            assertEquals(83, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(97, operationCount, "Default /api/api-docs operation count mismatch");
+            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05/HS-04/HS-06; HS-02/HS-03 add
+            // 15 paths (profile 6, files 2, portfolio 7) and 22 operations (11 + 2 + 9); DG-02 adds
+            // 3 paths and 3 operations; HS-05 adds 7 paths and 7 operations; HS-04 adds 6 paths and
+            // 9 operations; HS-06 adds 2 paths and 2 operations.
+            assertEquals(85, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(99, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;
