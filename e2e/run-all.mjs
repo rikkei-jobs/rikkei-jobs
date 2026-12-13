@@ -45,6 +45,7 @@ const testTiers = [
       'test_self_assessment.test.mjs',
       'test_profile_visibility.test.mjs',
       'test_cv_builder.test.mjs',
+      'test_ai_cv_drafts.test.mjs',
       'test_staff_profile_review.test.mjs',
       'test_internships.test.mjs',
       'test_applications.test.mjs',
