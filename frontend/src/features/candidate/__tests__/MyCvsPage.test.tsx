@@ -272,7 +272,7 @@ describe('MyCvsPage (HS-04)', () => {
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent(/Đã lưu lựa chọn mục của CV/);
     expect(status).toHaveAttribute('tabindex', '-1');
-    expect(status).toHaveFocus();
+    await waitFor(() => expect(status).toHaveFocus());
   });
 
   it('sets included=false when unchecking the last checked item in a section (no snap-back)', async () => {
@@ -383,7 +383,7 @@ describe('MyCvsPage (HS-04)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/Lỗi:/);
     expect(alert).toHaveAttribute('tabindex', '-1');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/pdf'))).toBe(false);
     expect(screen.getByRole('checkbox', { name: /Lập trình Java/i })).not.toBeChecked();
   });
@@ -462,7 +462,7 @@ describe('MyCvsPage (HS-04)', () => {
 
     const notice = await screen.findByRole('status');
     expect(notice).toHaveTextContent(/Đã tạo CV “CV Frontend”/);
-    expect(notice).toHaveFocus();
+    await waitFor(() => expect(notice).toHaveFocus());
 
     // Creating past 5 CV cap shows 409 copy with "Lỗi:" prefix
     fireEvent.click(screen.getByRole('button', { name: /Tạo CV mới/i }));
@@ -522,7 +522,7 @@ describe('MyCvsPage (HS-04)', () => {
 
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent(/Đã cập nhật thông tin CV “CV Java Senior”/);
-    expect(status).toHaveFocus();
+    await waitFor(() => expect(status).toHaveFocus());
   });
 
   it('uses a portaled .rj-dialog modal for delete confirmation with Escape, scroll lock, and focus restoration', async () => {
@@ -583,7 +583,7 @@ describe('MyCvsPage (HS-04)', () => {
     const noticeText = await screen.findByText(/Đã xoá CV “CV Java Backend”/);
     const notice = noticeText.closest('[role="status"]');
     expect(notice).not.toBeNull();
-    expect(notice).toHaveFocus();
+    await waitFor(() => expect(notice).toHaveFocus());
   });
 
   it('restores first CV selection and fetches catalog when clicking "Thử lại" after initial load error', async () => {
@@ -612,5 +612,290 @@ describe('MyCvsPage (HS-04)', () => {
 
     expect((await screen.findAllByText('CV Java Backend')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('Lập trình Java')).length).toBeGreaterThan(0);
+  });
+
+  it('opens the AI compare dialog from the SUMMARY card and requests an AI draft', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/v1/cvs/1/ai-write') && method === 'POST') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              id: 7,
+              cvId: 1,
+              section: 'SUMMARY',
+              projectId: null,
+              targetJobId: null,
+              output: 'Lập trình viên Backend với nền tảng Java, Spring Boot và Kubernetes.',
+              warnings: [{ kind: 'UNSUPPORTED_CLAIM', value: 'Kubernetes' }],
+              status: 'DRAFT',
+              createdAt: '2026-12-07T09:00:00Z',
+              currentText: 'Sinh viên kỹ sư phần mềm.',
+            },
+            201,
+          ),
+        );
+      }
+      if (url.includes('/api/v1/cvs/1/ai-drafts')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 5, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse(CATALOG));
+      }
+      return Promise.resolve(jsonResponse(CVS));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const aiBtn = await screen.findByRole('button', { name: /AI viết giúp/i });
+    await waitFor(() => expect(aiBtn).not.toBeDisabled());
+    fireEvent.click(aiBtn);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByText('Kubernetes', { selector: 'mark' })).toBeInTheDocument();
+    const writeCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input).endsWith('/api/v1/cvs/1/ai-write') && init?.method === 'POST',
+    );
+    expect(writeCall).toBeTruthy();
+    expect(JSON.parse(String(writeCall?.[1]?.body))).toMatchObject({ section: 'SUMMARY' });
+  });
+
+  it('renders PROJECT "AI viết giúp" outside <label>, accepts draft to update catalog and focus status banner, and restores focus on Escape', async () => {
+    const cvsWithProjects: Cv[] = [
+      {
+        ...CVS[0],
+        sections: [
+          ...CVS[0].sections,
+          {
+            section: 'PROJECTS',
+            label: 'Dự án',
+            itemIds: [],
+            sortOrder: 2,
+            included: true,
+          },
+        ],
+      },
+    ];
+    const currentSummary = 'Sinh viên kỹ sư phần mềm.';
+    let currentProjectDesc = 'Mô tả dự án ban đầu.';
+    const buildCatalog = (): CvContent => ({
+      ...CATALOG,
+      summary: currentSummary,
+      sections: [
+        ...CATALOG.sections,
+        {
+          type: 'PROJECTS',
+          label: 'Dự án',
+          items: [
+            {
+              id: 101,
+              title: 'Rikkei Jobs',
+              subtitle: 'Spring Boot · React',
+              period: '2026',
+              description: currentProjectDesc,
+              techStack: 'Java, React',
+              level: null,
+              score: null,
+              verified: true,
+              details: [],
+            },
+          ],
+        },
+      ],
+    });
+
+    const projectDraft = {
+      id: 19,
+      cvId: 1,
+      section: 'PROJECT',
+      projectId: 101,
+      targetJobId: null,
+      output: 'Xây dựng hệ thống tuyển dụng Rikkei Jobs với Java và React.',
+      warnings: [],
+      status: 'DRAFT',
+      createdAt: '2026-12-07T09:00:00Z',
+      currentText: 'Mô tả dự án ban đầu.',
+    };
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/v1/cvs/1/ai-write') && method === 'POST') {
+        return Promise.resolve(jsonResponse(projectDraft, 201));
+      }
+      if (url.includes('/api/v1/cvs/1/ai-drafts')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 5, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      if (url.endsWith('/api/v1/ai-drafts/19/accept') && method === 'POST') {
+        currentProjectDesc = projectDraft.output;
+        return Promise.resolve(jsonResponse({ ...projectDraft, status: 'ACCEPTED' }));
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse(buildCatalog()));
+      }
+      return Promise.resolve(jsonResponse(cvsWithProjects));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const projectTrigger = await screen.findByRole('button', {
+      name: 'AI viết giúp mô tả dự án Rikkei Jobs',
+    });
+    expect(projectTrigger).toHaveClass('hs04-link');
+    expect(projectTrigger.closest('label')).toBeNull();
+    expect(projectTrigger.closest('li')).toHaveClass('rj-stack-xs');
+
+    // Escape closes dialog and restores focus to trigger
+    projectTrigger.focus();
+    fireEvent.click(projectTrigger);
+    await screen.findByRole('dialog');
+    await screen.findByText('Xây dựng hệ thống tuyển dụng Rikkei Jobs với Java và React.');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(projectTrigger).toHaveFocus();
+    });
+
+    // Accept closes dialog, refreshes catalog preview, and moves focus to status banner
+    fireEvent.click(projectTrigger);
+    await screen.findByRole('dialog');
+    fireEvent.click(await screen.findByRole('button', { name: /Dùng bản này/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/Đã áp dụng bản AI vào mô tả dự án của CV/);
+    await waitFor(() => expect(status).toHaveFocus());
+    const previewRegion = screen.getByRole('region', { name: 'Xem trước CV' });
+    expect(
+      await within(previewRegion).findByText(
+        'Xây dựng hệ thống tuyển dụng Rikkei Jobs với Java và React.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps focus on status banner when accepting SUMMARY twice in a row and falls back currentText to headline when summary is blank', async () => {
+    let summaryText: string | null = '   ';
+    let draftSeq = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/v1/cvs/1/ai-write') && method === 'POST') {
+        draftSeq += 1;
+        return Promise.resolve(
+          jsonResponse(
+            {
+              id: 30 + draftSeq,
+              cvId: 1,
+              section: 'SUMMARY',
+              projectId: null,
+              targetJobId: null,
+              output: `Bản giới thiệu AI lần ${draftSeq}.`,
+              warnings: [],
+              status: 'DRAFT',
+              createdAt: '2026-12-07T09:00:00Z',
+              currentText: summaryText?.trim() ? summaryText : 'Lập trình viên Backend',
+            },
+            201,
+          ),
+        );
+      }
+      if (url.includes('/api/v1/cvs/1/ai-drafts')) {
+        return Promise.resolve(
+          jsonResponse({ items: [], page: 1, size: 5, totalItems: 0, totalPages: 0 }),
+        );
+      }
+      if (url.endsWith('/api/v1/ai-drafts/31/accept') && method === 'POST') {
+        summaryText = 'Bản giới thiệu AI lần 1.';
+        return Promise.resolve(
+          jsonResponse({
+            id: 31,
+            cvId: 1,
+            section: 'SUMMARY',
+            projectId: null,
+            targetJobId: null,
+            output: 'Bản giới thiệu AI lần 1.',
+            warnings: [],
+            status: 'ACCEPTED',
+            createdAt: '2026-12-07T09:00:00Z',
+            currentText: 'Lập trình viên Backend',
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/ai-drafts/32/accept') && method === 'POST') {
+        summaryText = 'Bản giới thiệu AI lần 2.';
+        return Promise.resolve(
+          jsonResponse({
+            id: 32,
+            cvId: 1,
+            section: 'SUMMARY',
+            projectId: null,
+            targetJobId: null,
+            output: 'Bản giới thiệu AI lần 2.',
+            warnings: [],
+            status: 'ACCEPTED',
+            createdAt: '2026-12-07T09:00:00Z',
+            currentText: 'Bản giới thiệu AI lần 1.',
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(
+          jsonResponse({
+            ...CATALOG,
+            summary: summaryText,
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse(CVS));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const aiBtn = await screen.findByRole('button', { name: /AI viết giúp/i });
+    await waitFor(() => expect(aiBtn).not.toBeDisabled());
+    fireEvent.click(aiBtn);
+
+    const dialog1 = await screen.findByRole('dialog');
+    const currentRegion1 = within(dialog1).getByRole('region', { name: 'Nội dung hiện tại' });
+    expect(currentRegion1).toHaveTextContent('Lập trình viên Backend');
+    expect(currentRegion1).not.toHaveTextContent('Mục này đang trống trong hồ sơ.');
+
+    fireEvent.click(await within(dialog1).findByRole('button', { name: /Dùng bản này/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const status1 = await screen.findByRole('status');
+    await waitFor(() => expect(status1).toHaveFocus());
+
+    // Accept SUMMARY a second time in a row (same notice string)
+    fireEvent.click(screen.getByRole('button', { name: /AI viết giúp/i }));
+    const dialog2 = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog2).findByRole('button', { name: /Dùng bản này/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const status2 = await screen.findByRole('status');
+    await waitFor(() => expect(status2).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('disables SUMMARY "AI viết giúp" while catalog is still loading', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return new Promise<Response>(() => {});
+      }
+      return Promise.resolve(jsonResponse(CVS));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const aiBtn = await screen.findByRole('button', { name: /AI viết giúp/i });
+    expect(aiBtn).toBeDisabled();
   });
 });

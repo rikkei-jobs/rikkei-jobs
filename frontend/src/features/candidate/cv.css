@@ -23,6 +23,8 @@
 .hs04-link {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
+  gap: var(--rj-primitive-space-1);
   min-width: 1.75rem;
   min-height: 1.75rem;
   padding: 0 var(--rj-primitive-space-1);
@@ -53,7 +55,8 @@
   cursor: pointer;
 }
 
-.hs04-icon-btn:disabled {
+.hs04-icon-btn:disabled,
+.hs04-link:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -85,4 +88,23 @@
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
+}
+
+/* AI-02: minimal overrides on top of .rj-dialog primitives */
+.hs04-ai-dialog {
+  width: min(55rem, 100%);
+}
+
+.hs04-ai-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hs04-ai-warn {
+  padding: 0 2px;
+  color: var(--rj-color-status-warning-text);
+  background: var(--rj-color-status-warning-bg);
+  border-bottom: 2px solid var(--rj-color-status-warning-border);
+  border-radius: 2px;
 }

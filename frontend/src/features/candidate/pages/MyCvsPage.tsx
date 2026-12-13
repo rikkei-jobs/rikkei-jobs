@@ -24,6 +24,7 @@ import {
   updateCvSections,
 } from '../api/cvApi';
 import type {
+  AiDraft,
   Cv,
   CvContent,
   CvContentItem,
@@ -31,6 +32,7 @@ import type {
   CvSectionName,
   CvSectionSelection,
 } from '../api/cvTypes';
+import { AiDraftDialog } from '../components/cv/AiDraftDialog';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -44,6 +46,23 @@ type CatalogState =
 interface DraftSection extends CvSectionSelection {
   readonly label: string;
 }
+
+/** Which AI compare dialog is open: the SUMMARY card or one project row. */
+type AiDialogTarget =
+  | {
+      readonly section: 'SUMMARY';
+      readonly projectId: null;
+      readonly projectName: null;
+      readonly currentText: string | null;
+      readonly trigger: HTMLElement | null;
+    }
+  | {
+      readonly section: 'PROJECT';
+      readonly projectId: number;
+      readonly projectName: string;
+      readonly currentText: string | null;
+      readonly trigger: HTMLElement | null;
+    };
 
 const MAX_CVS = 5;
 
@@ -263,6 +282,7 @@ export const MyCvsPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [statusFocusSeq, setStatusFocusSeq] = useState(0);
 
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
@@ -275,6 +295,7 @@ export const MyCvsPage: React.FC = () => {
   const [editNameError, setEditNameError] = useState<string | null>(null);
 
   const [pendingDelete, setPendingDelete] = useState<Cv | null>(null);
+  const [aiTarget, setAiTarget] = useState<AiDialogTarget | null>(null);
 
   const createNameId = useId();
   const createPositionId = useId();
@@ -318,7 +339,7 @@ export const MyCvsPage: React.FC = () => {
       pendingStatusFocusRef.current = false;
       statusBannerRef.current?.focus();
     }
-  }, [error, notice, pendingDelete]);
+  }, [error, notice, pendingDelete, statusFocusSeq]);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<readonly Cv[]> => {
     const cvs = await fetchMyCvs(signal);
@@ -439,9 +460,11 @@ export const MyCvsPage: React.FC = () => {
           if (mapped !== '') {
             setError(mapped);
             pendingStatusFocusRef.current = true;
+            setStatusFocusSeq((seq) => seq + 1);
           } else if (!(err instanceof Error && err.name === 'AbortError')) {
             setError('Thao tác không thành công. Vui lòng thử lại.');
             pendingStatusFocusRef.current = true;
+            setStatusFocusSeq((seq) => seq + 1);
           }
         }
       } finally {
@@ -489,6 +512,7 @@ export const MyCvsPage: React.FC = () => {
       }
       setSelectedId(created.id);
       pendingStatusFocusRef.current = true;
+      setStatusFocusSeq((seq) => seq + 1);
       setNotice(`Đã tạo CV “${created.name}”. Chọn mục bên trái rồi tải PDF.`);
     });
   };
@@ -547,6 +571,7 @@ export const MyCvsPage: React.FC = () => {
         return;
       }
       pendingStatusFocusRef.current = true;
+      setStatusFocusSeq((seq) => seq + 1);
       setNotice(`Đã cập nhật thông tin CV “${updated.name}”.`);
     });
   };
@@ -577,6 +602,7 @@ export const MyCvsPage: React.FC = () => {
       await saveSelection(cvId, signal);
       if (!signal.aborted && isMountedRef.current) {
         pendingStatusFocusRef.current = true;
+        setStatusFocusSeq((seq) => seq + 1);
         setNotice('Đã lưu lựa chọn mục của CV.');
       }
     });
@@ -627,6 +653,7 @@ export const MyCvsPage: React.FC = () => {
         }
         setSelectedId(next[0]?.id ?? null);
         pendingStatusFocusRef.current = true;
+        setStatusFocusSeq((seq) => seq + 1);
         setNotice(`Đã xoá CV “${cv.name}”.`);
         setPendingDelete(null);
       } catch (err) {
@@ -703,6 +730,57 @@ export const MyCvsPage: React.FC = () => {
     item.id === null
       ? draftSection.included
       : draftSection.itemIds.length === 0 || draftSection.itemIds.includes(item.id);
+
+  const openAiSummary = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!selectedCv) {
+      return;
+    }
+    setAiTarget({
+      section: 'SUMMARY',
+      projectId: null,
+      projectName: null,
+      currentText: catalog?.summary?.trim() ? catalog.summary : catalog?.headline?.trim() || null,
+      trigger: event.currentTarget,
+    });
+  };
+
+  const openAiProject = (item: CvContentItem, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!selectedCv || item.id === null) {
+      return;
+    }
+    setAiTarget({
+      section: 'PROJECT',
+      projectId: item.id,
+      projectName: item.title ?? 'Dự án',
+      currentText: item.description ?? null,
+      trigger: event.currentTarget,
+    });
+  };
+
+  const handleAiAccepted = (acceptedDraft: AiDraft) => {
+    setAiTarget(null);
+    if (!selectedCv) {
+      return;
+    }
+    const cvId = selectedCv.id;
+    setError(null);
+    pendingStatusFocusRef.current = true;
+    setStatusFocusSeq((seq) => seq + 1);
+    setNotice(
+      acceptedDraft.section === 'SUMMARY'
+        ? 'Đã áp dụng bản AI vào mục Giới thiệu của CV.'
+        : 'Đã áp dụng bản AI vào mô tả dự án của CV.',
+    );
+    void fetchCvCatalog(cvId)
+      .then((content) => {
+        if (isMountedRef.current) {
+          setCatalogState({ cvId, kind: 'ready', content });
+        }
+      })
+      .catch(() => {
+        // The notice above still stands; the preview refreshes on the next open.
+      });
+  };
 
   if (state.kind === 'loading') {
     return (
@@ -1040,6 +1118,17 @@ export const MyCvsPage: React.FC = () => {
                               <span>{section.label}</span>
                             </label>
                             <span className="rj-row">
+                              {section.section === 'SUMMARY' ? (
+                                <button
+                                  type="button"
+                                  className="hs04-link"
+                                  onClick={openAiSummary}
+                                  disabled={busy || !catalog}
+                                >
+                                  <Icon name="sparkles" size={14} aria-hidden />
+                                  <span>AI viết giúp</span>
+                                </button>
+                              ) : null}
                               <button
                                 type="button"
                                 className="hs04-icon-btn"
@@ -1076,7 +1165,7 @@ export const MyCvsPage: React.FC = () => {
                                           .join(' · ')
                                       : item.period;
                                   return (
-                                    <li key={key}>
+                                    <li key={key} className="rj-stack-xs">
                                       <label className="hs04-item">
                                         <input
                                           type="checkbox"
@@ -1098,6 +1187,18 @@ export const MyCvsPage: React.FC = () => {
                                           <span className="rj-badge rj-badge-neutral">Tự khai</span>
                                         ) : null}
                                       </label>
+                                      {section.section === 'PROJECTS' && item.id !== null ? (
+                                        <button
+                                          type="button"
+                                          className="hs04-link"
+                                          onClick={(event) => openAiProject(item, event)}
+                                          disabled={busy}
+                                          aria-label={`AI viết giúp mô tả dự án ${item.title ?? ''}`}
+                                        >
+                                          <Icon name="sparkles" size={14} aria-hidden />
+                                          <span>AI viết giúp</span>
+                                        </button>
+                                      ) : null}
                                     </li>
                                   );
                                 })}
@@ -1211,6 +1312,19 @@ export const MyCvsPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {aiTarget && selectedCv ? (
+        <AiDraftDialog
+          cvId={selectedCv.id}
+          section={aiTarget.section}
+          projectId={aiTarget.projectId}
+          projectName={aiTarget.projectName}
+          currentText={aiTarget.currentText}
+          triggerElement={aiTarget.trigger}
+          onClose={() => setAiTarget(null)}
+          onAccepted={handleAiAccepted}
+        />
+      ) : null}
 
       {pendingDelete !== null ? (
         <DeleteCvDialog

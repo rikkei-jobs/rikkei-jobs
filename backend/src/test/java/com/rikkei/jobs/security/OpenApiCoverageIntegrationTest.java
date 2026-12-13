@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (85 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (89 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -593,17 +593,46 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("UpdateCvRequest"));
             assertTrue(schemas.has("UpdateCvSectionsRequest"));
 
+            // Spot-check AI-02 AI CV Drafts endpoints & schemas
+            JsonNode aiWritePost = paths.path("/api/v1/cvs/{id}/ai-write").path("post");
+            assertErrorResponsesAnd403(
+                    aiWritePost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
+            assertTrue(aiWritePost.path("responses").has("201"));
+
+            JsonNode aiDraftsGet = paths.path("/api/v1/cvs/{id}/ai-drafts").path("get");
+            assertErrorResponsesAnd403(aiDraftsGet, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(aiDraftsGet.path("responses").has("200"));
+            assertEquals(
+                    "#/components/schemas/PageResponseAiDraftResponse",
+                    responseSchema(aiDraftsGet.path("responses").path("200"))
+                            .path("$ref")
+                            .asText());
+
+            JsonNode aiAcceptPost = paths.path("/api/v1/ai-drafts/{id}/accept").path("post");
+            assertErrorResponsesAnd403(aiAcceptPost, "CANDIDATE", "401", "403", "404", "409");
+            assertTrue(aiAcceptPost.path("responses").has("200"));
+
+            JsonNode aiDiscardPost = paths.path("/api/v1/ai-drafts/{id}/discard").path("post");
+            assertErrorResponsesAnd403(aiDiscardPost, "CANDIDATE", "401", "403", "404", "409");
+            assertTrue(aiDiscardPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("AiDraftResponse"));
+            assertTrue(schemas.has("AiDraftWarning"));
+            assertTrue(schemas.has("CreateAiDraftRequest"));
+            assertTrue(schemas.has("PageResponseAiDraftResponse"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05/HS-04/HS-06; HS-02/HS-03 add
-            // 15 paths (profile 6, files 2, portfolio 7) and 22 operations (11 + 2 + 9); DG-02 adds
-            // 3 paths and 3 operations; HS-05 adds 7 paths and 7 operations; HS-04 adds 6 paths and
-            // 9 operations; HS-06 adds 2 paths and 2 operations.
-            assertEquals(85, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(99, operationCount, "Default /api/api-docs operation count mismatch");
+            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05/HS-04/HS-06/AI-02;
+            // HS-02/HS-03 add 15 paths (profile 6, files 2, portfolio 7) and 22 operations
+            // (11 + 2 + 9); DG-02 adds 3 paths and 3 operations; HS-05 adds 7 paths and 7
+            // operations; HS-04 adds 6 paths and 9 operations; HS-06 adds 2 paths and 2 operations;
+            // AI-02 adds 4 paths and 4 operations.
+            assertEquals(89, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(103, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

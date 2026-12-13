@@ -231,6 +231,7 @@ describe('StaffProfileReviewPage (HS-06)', () => {
     ).toBeTruthy();
     expect(staffApi.editStaffSelfDeclared).not.toHaveBeenCalled();
     fireEvent.click(within(headlineDialog).getByRole('button', { name: /Hủy/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     // 2. Summary edit: prefill + > 2000 char validation + submit + Vietnamese edit label
     fireEvent.click(screen.getByRole('button', { name: /Sửa giới thiệu tự khai/ }));
@@ -262,6 +263,7 @@ describe('StaffProfileReviewPage (HS-06)', () => {
       ),
     );
     expect(await screen.findByText(/Lịch sử sửa phần tự khai/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByText('Giới thiệu bản thân')).toBeTruthy();
     expect(screen.queryByText(/^SUMMARY:/)).toBeNull();
 
@@ -318,7 +320,7 @@ describe('StaffProfileReviewPage (HS-06)', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.documentElement.hasAttribute('data-scroll-locked')).toBe(false);
-    expect(document.activeElement).toBe(rejectBtn);
+    await waitFor(() => expect(document.activeElement).toBe(rejectBtn));
 
     // Reopen and close via backdrop click
     fireEvent.click(rejectBtn);
@@ -326,7 +328,7 @@ describe('StaffProfileReviewPage (HS-06)', () => {
     const backdrop = reopened.parentElement!;
     fireEvent.click(backdrop);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(rejectBtn);
+    await waitFor(() => expect(document.activeElement).toBe(rejectBtn));
   });
 
   it('clears stale selectedId and preview when filtered queue has no matching or empty items, and does not client-filter server q results', async () => {

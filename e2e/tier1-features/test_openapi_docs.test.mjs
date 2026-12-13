@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 85-path / 99-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 89-path / 103-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -61,7 +61,7 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/files/{id}", ["get"]],
   ["/api/v1/profiles/me/portfolio", ["get", "post"]],
   ["/api/v1/profiles/me/portfolio/order", ["put"]],
-  ["/api/v1/profiles/me/portfolio/{id}", ["put", "delete"]],
+  ["/api/v1/profiles/me/portfolio/{id}", ["delete", "put"]],
   ["/api/v1/profiles/me/portfolio/{id}/media", ["post"]],
   ["/api/v1/profiles/me/portfolio/{id}/media/order", ["put"]],
   ["/api/v1/profiles/me/portfolio/{id}/media/{mediaId}", ["delete"]],
@@ -104,6 +104,10 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/cvs/{id}/preview", ["get"]],
   ["/api/v1/cvs/{id}/catalog", ["get"]],
   ["/api/v1/cvs/{id}/pdf", ["get"]],
+  ["/api/v1/cvs/{id}/ai-write", ["post"]],
+  ["/api/v1/cvs/{id}/ai-drafts", ["get"]],
+  ["/api/v1/ai-drafts/{id}/accept", ["post"]],
+  ["/api/v1/ai-drafts/{id}/discard", ["post"]],
 ]);
 
 const PUBLIC_OPERATIONS = new Set([
@@ -364,7 +368,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 85 paths / 99 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 89 paths / 103 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -475,13 +479,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      85,
-      `Expected 85 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      89,
+      `Expected 89 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      99,
-      `Expected 99 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      103,
+      `Expected 103 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1304,6 +1308,79 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[hs04SchemaName],
         `OpenAPI components.schemas must include ${hs04SchemaName}`,
+      );
+    }
+
+    // Spot-check AI-02 AI CV Drafts endpoints & schemas
+    const aiWritePost = paths["/api/v1/cvs/{id}/ai-write"]?.post;
+    assertErrorResponsesAnd403(
+      aiWritePost,
+      "POST /api/v1/cvs/{id}/ai-write",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409", "429"],
+    );
+    const aiWrite201 =
+      aiWritePost.responses?.["201"]?.content?.["application/json"] ??
+      aiWritePost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiWrite201?.schema?.$ref,
+      "#/components/schemas/AiDraftResponse",
+    );
+
+    const aiDraftsGet = paths["/api/v1/cvs/{id}/ai-drafts"]?.get;
+    assertErrorResponsesAnd403(
+      aiDraftsGet,
+      "GET /api/v1/cvs/{id}/ai-drafts",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    const aiDrafts200 =
+      aiDraftsGet.responses?.["200"]?.content?.["application/json"] ??
+      aiDraftsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiDrafts200?.schema?.$ref,
+      "#/components/schemas/PageResponseAiDraftResponse",
+    );
+
+    const aiAcceptPost = paths["/api/v1/ai-drafts/{id}/accept"]?.post;
+    assertErrorResponsesAnd403(
+      aiAcceptPost,
+      "POST /api/v1/ai-drafts/{id}/accept",
+      "CANDIDATE",
+      ["401", "403", "404", "409"],
+    );
+    const aiAccept200 =
+      aiAcceptPost.responses?.["200"]?.content?.["application/json"] ??
+      aiAcceptPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiAccept200?.schema?.$ref,
+      "#/components/schemas/AiDraftResponse",
+    );
+
+    const aiDiscardPost = paths["/api/v1/ai-drafts/{id}/discard"]?.post;
+    assertErrorResponsesAnd403(
+      aiDiscardPost,
+      "POST /api/v1/ai-drafts/{id}/discard",
+      "CANDIDATE",
+      ["401", "403", "404", "409"],
+    );
+    const aiDiscard200 =
+      aiDiscardPost.responses?.["200"]?.content?.["application/json"] ??
+      aiDiscardPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiDiscard200?.schema?.$ref,
+      "#/components/schemas/AiDraftResponse",
+    );
+
+    for (const ai02SchemaName of [
+      "AiDraftResponse",
+      "AiDraftWarning",
+      "CreateAiDraftRequest",
+      "PageResponseAiDraftResponse",
+    ]) {
+      assert.ok(
+        schemas[ai02SchemaName],
+        `OpenAPI components.schemas must include ${ai02SchemaName}`,
       );
     }
 

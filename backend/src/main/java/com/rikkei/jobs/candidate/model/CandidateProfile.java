@@ -175,6 +175,12 @@ public class CandidateProfile {
         this.updatedAt = now;
     }
 
+    /** AI-02: candidate accepts an AI-written summary. Visibility and consent stay untouched. */
+    public void updateSummary(String summary, OffsetDateTime now) {
+        this.summary = summary;
+        this.updatedAt = now;
+    }
+
     public ProfileVisibility getVisibility() {
         return visibility;
     }
