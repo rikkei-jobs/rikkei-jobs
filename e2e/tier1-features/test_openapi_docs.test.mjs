@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 89-path / 103-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 92-path / 107-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -71,6 +71,9 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/target", ["get", "put"]],
   ["/api/v1/me/gap-analysis", ["get"]],
   ["/api/v1/me/job-recommendations", ["get"]],
+  ["/api/v1/me/course-suggestions", ["get"]],
+  ["/api/v1/me/enrollments", ["get", "post"]],
+  ["/api/v1/me/enrollments/refresh", ["post"]],
   ["/api/v1/profiles/me/internships", ["get"]],
   ["/api/v1/profiles/{userId}/internships", ["get"]],
   ["/api/v1/jobs/{id}/apply", ["post"]],
@@ -368,7 +371,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 89 paths / 103 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 92 paths / 107 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -479,13 +482,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      89,
-      `Expected 89 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      92,
+      `Expected 92 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      103,
-      `Expected 103 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      107,
+      `Expected 107 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1381,6 +1384,88 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[ai02SchemaName],
         `OpenAPI components.schemas must include ${ai02SchemaName}`,
+      );
+    }
+
+    // Spot-check DT-02 Learning Course Suggestions & Enrollment endpoints & schemas
+    const courseSuggestionsGet = paths["/api/v1/me/course-suggestions"]?.get;
+    assertErrorResponsesAnd403(
+      courseSuggestionsGet,
+      "GET /api/v1/me/course-suggestions",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const courseSuggestions200 =
+      courseSuggestionsGet.responses?.["200"]?.content?.["application/json"] ??
+      courseSuggestionsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      courseSuggestions200?.schema?.$ref,
+      "#/components/schemas/CourseSuggestionsResponse",
+    );
+
+    const enrollmentsGet = paths["/api/v1/me/enrollments"]?.get;
+    assertErrorResponsesAnd403(
+      enrollmentsGet,
+      "GET /api/v1/me/enrollments",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const enrollments200 =
+      enrollmentsGet.responses?.["200"]?.content?.["application/json"] ??
+      enrollmentsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      enrollments200?.schema?.type,
+      "array",
+      "GET /api/v1/me/enrollments 200 must return an array",
+    );
+    assert.strictEqual(
+      enrollments200?.schema?.items?.$ref,
+      "#/components/schemas/EnrollmentDto",
+    );
+
+    const enrollmentsPost = paths["/api/v1/me/enrollments"]?.post;
+    assertErrorResponsesAnd403(
+      enrollmentsPost,
+      "POST /api/v1/me/enrollments",
+      "CANDIDATE",
+      ["400", "401", "403", "409", "503"],
+    );
+    const enrollments201 =
+      enrollmentsPost.responses?.["201"]?.content?.["application/json"] ??
+      enrollmentsPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      enrollments201?.schema?.$ref,
+      "#/components/schemas/EnrollmentDto",
+    );
+
+    const enrollmentsRefreshPost =
+      paths["/api/v1/me/enrollments/refresh"]?.post;
+    assertErrorResponsesAnd403(
+      enrollmentsRefreshPost,
+      "POST /api/v1/me/enrollments/refresh",
+      "CANDIDATE",
+      ["401", "403", "503"],
+    );
+    const enrollmentsRefresh200 =
+      enrollmentsRefreshPost.responses?.["200"]?.content?.["application/json"] ??
+      enrollmentsRefreshPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      enrollmentsRefresh200?.schema?.$ref,
+      "#/components/schemas/EnrollmentRefreshResponse",
+    );
+
+    for (const dt02SchemaName of [
+      "CourseSuggestionsResponse",
+      "SkillCourseSuggestionDto",
+      "SuggestedCourseDto",
+      "EnrollCourseRequest",
+      "EnrollmentDto",
+      "EnrollmentRefreshResponse",
+      "SkillScoreDeltaDto",
+    ]) {
+      assert.ok(
+        schemas[dt02SchemaName],
+        `OpenAPI components.schemas must include ${dt02SchemaName}`,
       );
     }
 
