@@ -351,15 +351,22 @@ class RoutePolicyRegistryTest {
             assertTrue(!policy.devOnly());
         }
 
-        // Verify DT-02 routes are absent from PR #41.
-        assertTrue(
-                registry.findExactPolicy(HttpMethod.GET, "/api/v1/me/course-suggestions")
-                        .isEmpty());
-        assertTrue(registry.findExactPolicy(HttpMethod.GET, "/api/v1/me/enrollments").isEmpty());
-        assertTrue(registry.findExactPolicy(HttpMethod.POST, "/api/v1/me/enrollments").isEmpty());
-        assertTrue(
-                registry.findExactPolicy(HttpMethod.POST, "/api/v1/me/enrollments/refresh")
-                        .isEmpty());
+        // Verify DT-02 routes are declared exclusively for CANDIDATE.
+        List<String> dt02Routes =
+                List.of(
+                        "GET /api/v1/me/course-suggestions",
+                        "GET /api/v1/me/enrollments",
+                        "POST /api/v1/me/enrollments",
+                        "POST /api/v1/me/enrollments/refresh");
+        for (String route : dt02Routes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
     }
 
     @Test

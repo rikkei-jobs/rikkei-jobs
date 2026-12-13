@@ -65,7 +65,7 @@ public class InternshipMigrationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55) apply cleanly from empty DB")
+                "Prod migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55, V57) apply cleanly from empty DB")
         void testProdMigrationsApplyCleanlyFromEmptyDatabase() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -82,7 +82,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(21), appliedCount);
+                assertEquals(Integer.valueOf(22), appliedCount);
 
                 Boolean hasV14 =
                         jdbc.queryForObject(
@@ -108,7 +108,7 @@ public class InternshipMigrationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev migrations V1..V15, V17, V19, V21..V27, V31..V34, V47..V56 apply cleanly from empty DB with one seeded IOC internship")
+                "Dev migrations V1..V15, V17, V19, V21..V27, V31..V34, V47..V58 apply cleanly from empty DB with one seeded IOC internship")
         void testDevMigrationsApplyCleanlyFromEmptyDatabase() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -125,7 +125,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(38), appliedCount);
+                assertEquals(Integer.valueOf(40), appliedCount);
 
                 Boolean hasV15 =
                         jdbc.queryForObject(
