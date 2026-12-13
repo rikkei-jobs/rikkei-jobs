@@ -1,12 +1,7 @@
 /** HS-04 CV builder contracts mirroring the backend records. */
 
 export type CvSectionName =
-  | 'SUMMARY'
-  | 'SKILLS'
-  | 'EDUCATION'
-  | 'PROJECTS'
-  | 'CERTIFICATES'
-  | 'INTERNSHIP';
+  'SUMMARY' | 'SKILLS' | 'EDUCATION' | 'PROJECTS' | 'CERTIFICATES' | 'INTERNSHIP';
 
 export interface CvSectionSelection {
   readonly section: CvSectionName;
@@ -85,11 +80,9 @@ export interface PublicVerifiedSkill {
 
 export interface PublicInternship {
   readonly batchName: string;
-  readonly batchNameLegacy?: string;
   readonly topicName: string | null;
   readonly groupName: string | null;
   readonly period: string | null;
-  readonly mentorEmail: string | null;
 }
 
 export interface PublicProfile {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { UserAvatar } from '../../../shared/components/Avatar';
 import { Icon, type IconName } from '../../../shared/components/Icon';
 import type { EvaluationContext, MentorEvaluationStatus, MentorEvaluationTask } from '../types';
 import {
@@ -47,19 +48,22 @@ export const MentorEvaluationRow: React.FC<MentorEvaluationRowProps> = ({
   return (
     <tr>
       <td data-label="Ứng viên">
-        <div className="me-candidate">
-          <strong>{task.fullName}</strong>
-          <span>
-            {emailAtIndex > 0 ? (
-              <>
-                {task.email.slice(0, emailAtIndex + 1)}
-                <wbr />
-                {task.email.slice(emailAtIndex + 1)}
-              </>
-            ) : (
-              task.email
-            )}
-          </span>
+        <div className="rj-row me-candidate-cell">
+          <UserAvatar name={task.fullName} size="sm" />
+          <div className="me-candidate">
+            <strong>{task.fullName}</strong>
+            <span>
+              {emailAtIndex > 0 ? (
+                <>
+                  {task.email.slice(0, emailAtIndex + 1)}
+                  <wbr />
+                  {task.email.slice(emailAtIndex + 1)}
+                </>
+              ) : (
+                task.email
+              )}
+            </span>
+          </div>
         </div>
       </td>
 
@@ -72,18 +76,26 @@ export const MentorEvaluationRow: React.FC<MentorEvaluationRowProps> = ({
       </td>
 
       <td data-label="Trạng thái">
-        <span className={`me-badge me-badge--${statusSlug}`}>
+        <span
+          className={`rj-badge ${
+            statusSlug === 'submitted'
+              ? 'rj-badge-success'
+              : statusSlug === 'draft'
+                ? 'rj-badge-warning'
+                : 'rj-badge-error'
+          }`}
+        >
           <Icon name={statusMeta.icon} size={14} />
           <span>{statusMeta.label}</span>
         </span>
       </td>
 
-      <td data-label="Thao tác">
-        <div className="me-actions">
+      <td data-label="Thao tác" className="me-actions-cell">
+        <div className="rj-row me-row-actions">
           {task.status !== 'SUBMITTED' && (
             <button
               type="button"
-              className="me-action-btn"
+              className="rj-btn rj-btn-primary rj-btn-sm"
               onClick={handleEditOrCreate}
               aria-label={
                 task.status === 'NOT_STARTED'
@@ -92,19 +104,21 @@ export const MentorEvaluationRow: React.FC<MentorEvaluationRowProps> = ({
               }
               title={task.status === 'NOT_STARTED' ? 'Tạo phiếu' : 'Chỉnh sửa phiếu'}
             >
-              <Icon name="pencil" size={18} />
+              <Icon name="pencil" size={16} />
+              <span>{task.status === 'NOT_STARTED' ? 'Tạo phiếu' : 'Chấm điểm'}</span>
             </button>
           )}
 
           {task.status !== 'NOT_STARTED' && (
             <button
               type="button"
-              className="me-action-btn"
+              className="rj-btn rj-btn-secondary rj-btn-sm"
               onClick={() => onView(task)}
               aria-label={`Xem phiếu đánh giá cho ${task.fullName} — ${contextName}`}
               title="Xem phiếu"
             >
-              <Icon name="eye" size={18} />
+              <Icon name="eye" size={16} />
+              <span>Xem</span>
             </button>
           )}
         </div>

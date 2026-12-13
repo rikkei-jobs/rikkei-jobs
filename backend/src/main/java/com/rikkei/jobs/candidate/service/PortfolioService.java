@@ -172,7 +172,7 @@ public class PortfolioService {
                 projectRepository.findByUserIdOrderBySortOrderAscIdAsc(userId).stream()
                         .collect(
                                 java.util.stream.Collectors.toMap(
-                                        PortfolioProject::getId, project -> project));
+                                        project -> project.getId(), project -> project));
         if (order.size() != ownedById.size() || !new HashSet<>(order).equals(ownedById.keySet())) {
             throw new ValidationException(
                     "Danh sách thứ tự phải bao gồm đúng toàn bộ dự án của bạn");
@@ -239,7 +239,7 @@ public class PortfolioService {
         List<PortfolioMedia> remaining =
                 project.getMedia().stream()
                         .filter(media -> media.getType() == PortfolioMediaType.IMAGE)
-                        .sorted(Comparator.comparingInt(PortfolioMedia::getSortOrder))
+                        .sorted(Comparator.comparingInt(media -> media.getSortOrder()))
                         .toList();
         for (int index = 0; index < remaining.size(); index++) {
             remaining.get(index).setSortOrder(index);
@@ -259,7 +259,7 @@ public class PortfolioService {
                         .filter(media -> media.getType() == PortfolioMediaType.IMAGE)
                         .collect(
                                 java.util.stream.Collectors.toMap(
-                                        PortfolioMedia::getId, media -> media));
+                                        media -> media.getId(), media -> media));
         List<Long> order = ids == null ? List.of() : ids;
         if (order.size() != images.size() || !new HashSet<>(order).equals(images.keySet())) {
             throw new ValidationException(
@@ -315,7 +315,7 @@ public class PortfolioService {
     private static PortfolioProjectResponse toResponse(PortfolioProject project) {
         List<PortfolioMediaResponse> media =
                 project.getMedia().stream()
-                        .sorted(Comparator.comparingInt(PortfolioMedia::getSortOrder))
+                        .sorted(Comparator.comparingInt(item -> item.getSortOrder()))
                         .map(
                                 item ->
                                         new PortfolioMediaResponse(

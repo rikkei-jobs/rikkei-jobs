@@ -65,9 +65,9 @@ public final class GapAnalysisCalculator {
                             priority(gap, requirement.mandatory())));
         }
         missingSkills.sort(
-                Comparator.comparing(MissingSkill::gap)
+                Comparator.comparing((MissingSkill skill) -> skill.gap())
                         .reversed()
-                        .thenComparing(MissingSkill::skillCode));
+                        .thenComparing(skill -> skill.skillCode()));
         int readiness =
                 requirements.isEmpty()
                         ? 100

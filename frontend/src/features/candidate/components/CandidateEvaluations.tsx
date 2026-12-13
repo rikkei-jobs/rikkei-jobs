@@ -1,9 +1,13 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from '../../identity/context/authContextDef';
 import { fetchCandidateEvaluations } from '../api/candidateEvaluations';
 import type { CandidateEvaluationsData } from '../types';
 import { EvaluationCard } from './EvaluationCard';
-import { Icon } from '../../../shared/components/Icon';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
+import { SectionTitle } from '../../../shared/components/SectionTitle';
 import '../styles/candidateEvaluations.css';
 
 export interface CandidateEvaluationsProps {
@@ -20,8 +24,6 @@ export const CandidateEvaluations: React.FC<CandidateEvaluationsProps> = ({
   candidateName,
   headingLevel = 2,
 }) => {
-  const HeadingTag = headingLevel === 1 ? 'h1' : 'h2';
-  const StatusHeadingTag = headingLevel === 1 ? 'h2' : 'h3';
   const authContext = useContext(AuthContext);
   const effectiveUserId = propUserId ?? authContext?.user?.id;
 
@@ -69,77 +71,88 @@ export const CandidateEvaluations: React.FC<CandidateEvaluationsProps> = ({
     setSelectedEvaluationId((currentId) => (currentId === evaluationId ? null : evaluationId));
   }, []);
 
-  const evaluations = data?.evaluations ?? [];
+  const evaluations = useMemo(() => data?.evaluations ?? [], [data]);
+  const interviewCount = useMemo(
+    () => evaluations.filter((item) => item.context === 'INTERVIEW').length,
+    [evaluations],
+  );
+  const internshipCount = useMemo(
+    () => evaluations.filter((item) => item.context === 'INTERNSHIP').length,
+    [evaluations],
+  );
+
   const isReady = Boolean(effectiveUserId) && !loading && !error && evaluations.length > 0;
+  const subtitle = candidateName
+    ? `Theo dõi kết quả đánh giá và nhận xét từ mentor dành cho ứng viên ${candidateName}.`
+    : 'Theo dõi kết quả đánh giá và nhận xét từ mentor trong quá trình phỏng vấn, thực tập.';
 
   return (
-    <section className="ce-page" aria-labelledby="ce-heading">
-      <div className="ce-page-head">
-        <div>
-          <HeadingTag id="ce-heading" className="ce-heading">
-            Đánh giá từ mentor
-          </HeadingTag>
-          <p className="ce-lead">
-            {candidateName
-              ? `Theo dõi kết quả đánh giá và nhận xét từ mentor dành cho ứng viên ${candidateName}.`
-              : 'Theo dõi kết quả đánh giá và nhận xét từ mentor trong quá trình phỏng vấn, thực tập.'}
-          </p>
-        </div>
+    <section className="rj-stack-lg rj-page" aria-label="Đánh giá từ mentor">
+      {headingLevel === 1 ? (
+        <PageHeader title="Đánh giá từ mentor" subtitle={subtitle} className="rj-mb-0" />
+      ) : (
+        <SectionTitle
+          title="Đánh giá từ mentor"
+          count={isReady ? evaluations.length : undefined}
+          subtitle={subtitle}
+          headingLevel={2}
+        />
+      )}
 
-        {isReady && (
-          <div className="ce-overview" aria-label="Thống kê phiếu đánh giá">
-            <span className="ce-overview-label">Tổng số phiếu</span>
-            <strong className="ce-overview-value" data-testid="evaluations-count">
+      {isReady && (
+        <div className="rj-metrics-strip" aria-label="Thống kê phiếu đánh giá">
+          <div className="rj-cand-tile rj-stack-xs">
+            <span className="rj-page-header-kicker">Tổng phiếu</span>
+            <strong className="rj-cand-metric-val rj-tabular-nums" data-testid="evaluations-count">
               {evaluations.length}
             </strong>
           </div>
-        )}
-      </div>
-
-      {!effectiveUserId && (
-        <div className="ce-status ce-status-error" role="status">
-          <Icon name="alert-circle" size={24} />
-          <StatusHeadingTag className="ce-status-title">Không tìm thấy tài khoản</StatusHeadingTag>
-          <p className="ce-status-description">
-            Không tìm thấy thông tin tài khoản ứng viên. Vui lòng đăng nhập lại.
-          </p>
+          <div className="rj-cand-tile rj-stack-xs">
+            <span className="rj-page-header-kicker">Phiếu phỏng vấn</span>
+            <strong className="rj-cand-metric-val rj-tabular-nums">{interviewCount}</strong>
+          </div>
+          <div className="rj-cand-tile rj-stack-xs">
+            <span className="rj-page-header-kicker">Phiếu thực tập</span>
+            <strong className="rj-cand-metric-val rj-tabular-nums">{internshipCount}</strong>
+          </div>
         </div>
       )}
 
+      {!effectiveUserId && (
+        <EmptyState
+          icon="user"
+          headingLevel={headingLevel === 1 ? 2 : 3}
+          title="Không tìm thấy tài khoản"
+          description="Không tìm thấy thông tin tài khoản ứng viên. Vui lòng đăng nhập lại."
+        />
+      )}
+
       {effectiveUserId && loading && (
-        <div className="ce-status" role="status" aria-live="polite" aria-busy="true">
-          <Icon name="spinner" size={24} className="ce-spinner" />
-          <p className="ce-status-title">Đang tải đánh giá</p>
-          <p className="ce-status-description">Vui lòng chờ trong giây lát...</p>
+        <div className="rj-stack-sm" role="status" aria-live="polite" aria-busy="true">
+          <p className="rj-sr-only">Đang tải đánh giá</p>
+          <p className="rj-sr-only">Vui lòng chờ trong giây lát...</p>
+          <div aria-hidden="true">
+            <ListSkeleton variant="card" count={2} />
+          </div>
         </div>
       )}
 
       {effectiveUserId && !loading && error && (
-        <div className="ce-status ce-status-error" role="alert">
-          <Icon name="alert-circle" size={24} />
-          <StatusHeadingTag className="ce-status-title">Không thể tải dữ liệu</StatusHeadingTag>
-          <p className="ce-status-description">{error}</p>
-          <button
-            type="button"
-            className="ce-btn"
-            onClick={() => setRetryCount((count) => count + 1)}
-          >
-            <Icon name="refresh" size={16} />
-            Thử lại
-          </button>
-        </div>
+        <ErrorState
+          title="Không thể tải dữ liệu"
+          headingLevel={headingLevel === 1 ? 2 : 3}
+          message={error}
+          onRetry={() => setRetryCount((count) => count + 1)}
+        />
       )}
 
       {effectiveUserId && !loading && !error && evaluations.length === 0 && (
-        <div className="ce-status" role="status">
-          <Icon name="file-check" size={24} />
-          <StatusHeadingTag className="ce-status-title">
-            Chưa có đánh giá nào từ mentor
-          </StatusHeadingTag>
-          <p className="ce-status-description">
-            Các phiếu đánh giá từ mentor sẽ xuất hiện tại đây sau khi được gửi.
-          </p>
-        </div>
+        <EmptyState
+          icon="file-check"
+          headingLevel={headingLevel === 1 ? 2 : 3}
+          title="Chưa có đánh giá nào từ mentor"
+          description="Các phiếu đánh giá từ mentor sẽ xuất hiện tại đây sau khi được gửi."
+        />
       )}
 
       {isReady && (

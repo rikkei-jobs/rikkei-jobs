@@ -17,7 +17,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,10 +52,12 @@ public class PublicProfileService {
 
     @Transactional(readOnly = true)
     public PublicProfileResponse byToken(String publicToken) {
+        if (publicToken == null || publicToken.isBlank() || publicToken.length() > 64) {
+            throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+        }
         Long userId =
                 cvRepository
-                        .findWithSectionsByPublicToken(publicToken)
-                        .map(cv -> cv.getUserId())
+                        .findUserIdByPublicToken(publicToken)
                         .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
 
         CandidateProfile profile = profileRepository.findById(userId).orElse(null);
@@ -64,20 +65,25 @@ public class PublicProfileService {
             return new PublicProfileResponse(false, null, null, null, List.of(), List.of());
         }
 
-        List<PublicProfileResponse.VerifiedSkillItem> skills =
+        List<SkillScore> scores =
                 skillScoreRepository.findByUserId(userId).stream()
                         .filter(score -> score.getVerifiedScore() != null)
+                        .toList();
+        Map<Integer, SkillDto> catalog =
+                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+        List<PublicProfileResponse.VerifiedSkillItem> skills =
+                scores.stream()
+                        .filter(score -> catalog.containsKey(score.getSkillId()))
                         .sorted(
                                 Comparator.comparing(
                                                 (SkillScore score) ->
-                                                        score.getLevel() == null
-                                                                ? SkillLevel.BASIC
-                                                                : score.getLevel())
+                                                        catalog.get(score.getSkillId()).group())
                                         .thenComparing(
                                                 SkillScore::getVerifiedScore,
-                                                Comparator.reverseOrder()))
-                        .map(score -> toSkill(score))
-                        .filter(Objects::nonNull)
+                                                Comparator.reverseOrder())
+                                        .thenComparing(
+                                                score -> catalog.get(score.getSkillId()).code()))
+                        .map(score -> toSkill(score, catalog.get(score.getSkillId())))
                         .toList();
 
         List<CandidateInternshipView> internships = internshipProvider.findInternships(userId);
@@ -93,8 +99,7 @@ public class PublicProfileService {
                                                 internship.groupName(),
                                                 period(
                                                         internship.startDate(),
-                                                        internship.endDate()),
-                                                null))
+                                                        internship.endDate())))
                         .toList();
 
         return new PublicProfileResponse(
@@ -106,12 +111,8 @@ public class PublicProfileService {
                 internshipItems);
     }
 
-    private PublicProfileResponse.VerifiedSkillItem toSkill(SkillScore score) {
-        Map<Integer, SkillDto> skills = skillCatalogService.findByIds(List.of(score.getSkillId()));
-        SkillDto skill = skills.get(score.getSkillId());
-        if (skill == null) {
-            return null;
-        }
+    private static PublicProfileResponse.VerifiedSkillItem toSkill(
+            SkillScore score, SkillDto skill) {
         BigDecimal verified = score.getVerifiedScore();
         SkillLevel level =
                 score.getLevel() == null ? SkillLevel.fromScore(verified) : score.getLevel();

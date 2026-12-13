@@ -72,6 +72,29 @@ public class RoutePolicyRegistry {
                             false,
                             "HS-04 QR landing page: public, verified data only"),
 
+                    // 1b. Public Job Search (literal /facets strictly BEFORE /{jobId})
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs",
+                            false,
+                            false,
+                            false,
+                            "Public paginated job search (methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs/facets",
+                            false,
+                            false,
+                            false,
+                            "Public open-job location and skill facets (declared BEFORE /{jobId}; methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs/{jobId}",
+                            false,
+                            false,
+                            false,
+                            "Public approved non-expired job detail (methodScoped=false preserves 405)"),
+
                     // 2. OpenAPI & Swagger UI (dev serves docs; prod disables springdoc so paths
                     // fall through to DispatcherServlet -> 404 NOT_FOUND)
                     RoutePolicy.publicRoute(
@@ -99,6 +122,10 @@ public class RoutePolicyRegistry {
                             true,
                             true,
                             "OpenAPI YAML spec under /api prefix"),
+                    RoutePolicy.publicWildcard(
+                            "/api/api-docs.yaml/**",
+                            false,
+                            "OpenAPI grouped YAML specs under /api prefix"),
                     RoutePolicy.publicWildcard(
                             "/api/api-docs/**",
                             false,
@@ -336,7 +363,7 @@ public class RoutePolicyRegistry {
                             HttpMethod.GET,
                             "/api/v1/staff/profile-reviews",
                             true,
-                            "HS-05: staff reads the pending review queue",
+                            "HS-05/HS-06: staff reads the pending review queue",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.POST,
@@ -349,6 +376,18 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/profiles/{userId}/reject",
                             true,
                             "HS-05: staff rejects a pending profile with a reason",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/profiles/{userId}/preview",
+                            true,
+                            "HS-06: staff previews a profile exactly as recruiters see it (contacts masked)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/staff/profiles/{userId}/self-declared",
+                            true,
+                            "HS-06: staff corrects self-declared fields with a mandatory reason",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.GET,
@@ -480,6 +519,24 @@ public class RoutePolicyRegistry {
                             "/api/v1/me/job-recommendations",
                             true,
                             "Candidate reads personal AI job recommendations",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/self-assessment/template",
+                            true,
+                            "Candidate retrieves the self-assessment template",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/self-assessments",
+                            true,
+                            "Candidate submits a self-assessment",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/skill-comparison",
+                            true,
+                            "Candidate retrieves self-assessment and verified skill score comparison",
                             OwnershipGuard.ROLE_CANDIDATE),
 
                     // 6. Mentor Evaluation

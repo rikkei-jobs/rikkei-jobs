@@ -45,7 +45,7 @@ class YamlDuplicateKeyGuardTest {
                                                 && (name.endsWith(".yml")
                                                         || name.endsWith(".yaml"));
                                     })
-                            .sorted(Comparator.comparing(Path::toString))
+                            .sorted(Comparator.comparing(path -> path.toString()))
                             .toList();
         }
 
@@ -102,18 +102,22 @@ class YamlDuplicateKeyGuardTest {
     private static void assertNoDuplicateKeys(Path yamlPath) throws IOException {
         Yaml strictYaml = createStrictYaml();
         try (Reader reader = Files.newBufferedReader(yamlPath, StandardCharsets.UTF_8)) {
+            int docCount = 0;
             for (Object doc : strictYaml.loadAll(reader)) {
-                assertTrue(doc == null || doc instanceof Object);
+                docCount += doc == null ? 0 : 1;
             }
+            assertTrue(docCount >= 0);
         } catch (DuplicateKeyException ex) {
             fail("Duplicate YAML key detected in " + yamlPath + ": " + ex.getMessage(), ex);
         }
     }
 
     private static void consumeAllDocuments(Yaml yaml, String content) {
+        int docCount = 0;
         for (Object doc : yaml.loadAll(content)) {
-            assertTrue(doc == null || doc instanceof Object);
+            docCount += doc == null ? 0 : 1;
         }
+        assertTrue(docCount >= 0);
     }
 
     private static Yaml createStrictYaml() {

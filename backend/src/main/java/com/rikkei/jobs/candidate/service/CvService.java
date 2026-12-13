@@ -42,6 +42,7 @@ public class CvService {
     private static final int TOKEN_BYTES = 24;
 
     private final CvRepository cvRepository;
+    private final CandidateCvLockService cvLockService;
     private final CvContentAssembler contentAssembler;
     private final CvPdfRenderer pdfRenderer;
     private final Clock clock;
@@ -49,11 +50,13 @@ public class CvService {
 
     public CvService(
             CvRepository cvRepository,
+            CandidateCvLockService cvLockService,
             CvContentAssembler contentAssembler,
             CvPdfRenderer pdfRenderer,
             Clock clock,
             @Value("${app.frontend-url:http://localhost:3000}") String frontendUrl) {
         this.cvRepository = cvRepository;
+        this.cvLockService = cvLockService;
         this.contentAssembler = contentAssembler;
         this.pdfRenderer = pdfRenderer;
         this.clock = clock;
@@ -74,6 +77,7 @@ public class CvService {
 
     @Transactional(rollbackFor = Exception.class)
     public CvResponse create(Long userId, CreateCvRequest request) {
+        cvLockService.lockCandidateCvs(userId);
         if (cvRepository.countByUserId(userId) >= MAX_CVS_PER_CANDIDATE) {
             throw new ConflictException(
                     "CV_LIMIT_REACHED",
@@ -235,7 +239,7 @@ public class CvService {
 
     private static String safeDownloadName(Cv cv) {
         String base = cv.getName() == null || cv.getName().isBlank() ? "CV" : cv.getName().trim();
-        String cleaned = base.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]+", "_").trim();
+        String cleaned = base.replaceAll("[\\\\/;:*?\"<>|\\p{Cntrl}]+", "_").trim();
         if (cleaned.isEmpty()) {
             cleaned = "CV";
         }

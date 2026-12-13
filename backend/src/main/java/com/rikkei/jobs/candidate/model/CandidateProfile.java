@@ -82,10 +82,14 @@ public class CandidateProfile {
     protected CandidateProfile() {}
 
     public CandidateProfile(Long userId) {
+        this(userId, OffsetDateTime.now());
+    }
+
+    public CandidateProfile(Long userId, OffsetDateTime now) {
         this.userId = userId;
         this.publicProfile = false;
         this.visibility = ProfileVisibility.PRIVATE;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = now;
     }
 
     /** Applies HS-02 fields. Publication consent is owned by HS-05 and never changed here. */
@@ -157,6 +161,18 @@ public class CandidateProfile {
     /** True only when the candidate opted in AND a reviewer approved the profile. */
     public boolean isVisibleToRecruiters() {
         return publicProfile && visibility == ProfileVisibility.PUBLIC;
+    }
+
+    /** HS-06: staff corrects the candidate-written headline. Verified scores are untouched. */
+    public void updateHeadlineByStaff(String headline, OffsetDateTime now) {
+        this.headline = headline;
+        this.updatedAt = now;
+    }
+
+    /** HS-06: staff corrects the candidate-written summary. Verified scores are untouched. */
+    public void updateSummaryByStaff(String summary, OffsetDateTime now) {
+        this.summary = summary;
+        this.updatedAt = now;
     }
 
     public ProfileVisibility getVisibility() {

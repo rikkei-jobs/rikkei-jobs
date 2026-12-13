@@ -50,6 +50,10 @@ public class PublicProfileController {
                 @ApiResponse(
                         responseCode = "404",
                         description = "Mã công khai không tồn tại: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "429",
+                        description = "Vượt quá giới hạn tần suất truy cập: RATE_LIMITED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @GetMapping("/{publicToken}")

@@ -39,13 +39,13 @@ export const LockoutCountdown: React.FC<LockoutCountdownProps> = ({
     <div className="rj-lockout-box" role="alert" aria-live="polite">
       <Icon name="clock" size={32} />
       <div>
-        <div style={{ fontWeight: 600, marginBottom: '4px' }}>{message}</div>
+        <div style={{ fontWeight: 600, marginBottom: '0.25rem' }}>{message}</div>
         <div>Vui lòng thử lại sau:</div>
       </div>
       <div
         className="rj-lockout-timer rj-tabular-nums"
         aria-label={`Thời gian chờ: ${minutes} phút ${seconds} giây`}
-        style={{ minWidth: '140px', display: 'inline-flex', justifyContent: 'center' }}
+        style={{ minWidth: '8.75rem', display: 'inline-flex', justifyContent: 'center' }}
       >
         {formattedTime}
       </div>

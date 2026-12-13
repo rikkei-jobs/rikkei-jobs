@@ -50,6 +50,7 @@ public class CvPdfRenderer {
     private static final float[] MUTED = {90f / 255, 100f / 255, 114f / 255};
     private static final float[] RULE = {213f / 255, 218f / 255, 225f / 255};
     private static final float[] VERIFIED_TINT = {208f / 255, 225f / 255, 249f / 255};
+    private static final float[] SELF_TINT = {238f / 255, 241f / 255, 245f / 255};
 
     private static final String FONT_REGULAR = "/fonts/BeVietnamPro-Regular.ttf";
     private static final String FONT_SEMIBOLD = "/fonts/BeVietnamPro-SemiBold.ttf";
@@ -128,7 +129,8 @@ public class CvPdfRenderer {
         cs.setFont(state.fonts().bold(), 21f);
         cs.setNonStrokingColor(1f, 1f, 1f);
         cs.newLineAtOffset(textX, top - 70f);
-        cs.showText(safeText(state.fonts().bold(), content.fullName(), 21f, 300f));
+        String title = firstNonBlank(content.fullName(), content.name(), "Ứng viên");
+        showExtractableText(cs, safeText(state.fonts().bold(), title, 21f, 300f));
         cs.endText();
 
         String subtitle =
@@ -286,10 +288,9 @@ public class CvPdfRenderer {
         cursor.ensureSpace(20f);
         float right = PAGE_MARGIN + cursor.contentWidth();
         // Reserve fixed name and code columns so neighbours never collide.
-        float nameWidth = 170f;
-        float codeX = PAGE_MARGIN + nameWidth + 14f;
-        float codeWidth = 92f;
-        float metaRight = right - 12f;
+        float nameWidth = 155f;
+        float codeX = PAGE_MARGIN + nameWidth + 10f;
+        float codeWidth = 85f;
         String name =
                 item.title() == null || item.title().isBlank() ? item.subtitle() : item.title();
         String code = item.subtitle() == null ? "" : item.subtitle();
@@ -299,9 +300,11 @@ public class CvPdfRenderer {
                         ? ""
                         : formatScore(item.score())
                                 + (levelText.isBlank() ? "" : " · " + levelText);
-        // Verified is the norm in a Rikkei CV, so only self-declared skills carry a marker.
-        String tag = item.verified() || item.details().isEmpty() ? "" : item.details().get(0);
-        float tagWidth = tag.isBlank() ? 0f : measure(cursor.fonts().regular(), 8f, tag) + 10f;
+        String tag = item.verified() ? "[Đã xác thực]" : "[Tự khai]";
+        float tagWidth = measure(cursor.fonts().regular(), 8f, tag) + 10f;
+        float tagX = right - tagWidth;
+        float[] badgeBg = item.verified() ? VERIFIED_TINT : SELF_TINT;
+        float[] badgeFg = item.verified() ? COBALT_DEEP : MUTED;
 
         PDPageContentStream cs = cursor.stream();
         cs.setNonStrokingColor(INK[0], INK[1], INK[2]);
@@ -311,33 +314,34 @@ public class CvPdfRenderer {
         if (!code.isBlank()) {
             drawLine(cs, cursor.fonts().regular(), 8.5f, codeX, cursor.y(), code, MUTED, codeWidth);
         }
-        if (!tag.isBlank()) {
-            cs.setNonStrokingColor(VERIFIED_TINT[0], VERIFIED_TINT[1], VERIFIED_TINT[2]);
-            cs.addRect(right - tagWidth, cursor.y() - 4f, tagWidth, 11.5f);
-            cs.fill();
-            drawLine(
-                    cs,
-                    cursor.fonts().regular(),
-                    8f,
-                    right - tagWidth + 5f,
-                    cursor.y() + 0.5f,
-                    tag,
-                    COBALT_DEEP,
-                    200f);
-        }
+
+        cs.setNonStrokingColor(badgeBg[0], badgeBg[1], badgeBg[2]);
+        cs.addRect(tagX, cursor.y() - 4f, tagWidth, 11.5f);
+        cs.fill();
+        drawLine(
+                cs,
+                cursor.fonts().regular(),
+                8f,
+                tagX + 5f,
+                cursor.y() + 0.5f,
+                tag,
+                badgeFg,
+                tagWidth - 8f);
+
         if (!meta.isBlank()) {
-            float metaWidth = measure(cursor.fonts().semibold(), 9f, meta);
-            float effectiveRight =
-                    tag.isBlank() ? right : Math.min(metaRight, right - tagWidth - 12f);
+            float metaMaxRight = tagX - 10f;
+            float metaMinLeft = codeX + codeWidth + 8f;
+            float metaMaxWidth = Math.max(40f, metaMaxRight - metaMinLeft);
+            float metaWidth = Math.min(measure(cursor.fonts().semibold(), 9f, meta), metaMaxWidth);
             drawLine(
                     cs,
                     cursor.fonts().semibold(),
                     9f,
-                    effectiveRight - metaWidth,
+                    metaMaxRight - metaWidth,
                     cursor.y(),
                     meta,
                     INK,
-                    220f);
+                    metaMaxWidth);
         }
         cursor.advance(17f);
     }
@@ -547,8 +551,16 @@ public class CvPdfRenderer {
         cs.setFont(font, size);
         cs.setNonStrokingColor(color[0], color[1], color[2]);
         cs.newLineAtOffset(x, y);
-        cs.showText(safeText(font, text, size, maxWidth));
+        showExtractableText(cs, safeText(font, text, size, maxWidth));
         cs.endText();
+    }
+
+    /** Prevents font ligatures without Unicode mappings from corrupting the PDF text layer. */
+    private static void showExtractableText(PDPageContentStream cs, String text)
+            throws IOException {
+        for (int index = 0; index < text.length(); index++) {
+            cs.showText(String.valueOf(text.charAt(index)));
+        }
     }
 
     /** Clips text to {@code maxWidth} and replaces glyphs the embedded font cannot encode. */
@@ -592,6 +604,9 @@ public class CvPdfRenderer {
 
     /** Removes control characters and non-BMP code points that cannot be drawn on a PDF line. */
     private static String sanitize(String text) {
+        if (text == null) {
+            return "";
+        }
         StringBuilder builder = new StringBuilder(text.length());
         text.codePoints()
                 .filter(cp -> !Character.isISOControl(cp))
@@ -633,6 +648,15 @@ public class CvPdfRenderer {
             }
         }
         return lines;
+    }
+
+    private static String firstNonBlank(String... candidates) {
+        for (String candidate : candidates) {
+            if (candidate != null && !candidate.isBlank()) {
+                return candidate;
+            }
+        }
+        return "";
     }
 
     private static String formatScore(BigDecimal score) {

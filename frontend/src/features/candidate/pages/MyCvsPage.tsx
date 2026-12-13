@@ -1,5 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { BrandMark } from '../../../shared/components/BrandMark';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
+import { SectionTitle } from '../../../shared/components/SectionTitle';
+import { useScrollLock } from '../../../shared/hooks/useScrollLock';
+import {
+  getFocusableElements,
+  handleDialogTabTrap,
+  restoreDialogFocus,
+} from '../../../shared/utils/dialogFocusUtils';
 import {
   createCv,
   deleteCv,
@@ -7,6 +20,7 @@ import {
   fetchCvCatalog,
   fetchMyCvs,
   mapCvError,
+  updateCv,
   updateCvSections,
 } from '../api/cvApi';
 import type {
@@ -19,12 +33,15 @@ import type {
   CvSectionSelection,
 } from '../api/cvTypes';
 import { AiDraftDialog } from '../components/cv/AiDraftDialog';
-import '../cv.css';
 
 type LoadState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'ready'; readonly cvs: readonly Cv[] };
+
+type CatalogState =
+  | { readonly cvId: number; readonly kind: 'ready'; readonly content: CvContent }
+  | { readonly cvId: number; readonly kind: 'error' };
 
 interface DraftSection extends CvSectionSelection {
   readonly label: string;
@@ -117,13 +134,147 @@ const levelLabel = (level: string | null): string => {
 const scoreLabel = (score: number | null): string =>
   score === null ? '' : `${Number(score.toFixed(1))}`;
 
+interface DeleteCvDialogProps {
+  readonly cv: Cv;
+  readonly busy: boolean;
+  readonly triggerRef: React.RefObject<HTMLElement | null>;
+  readonly resolveFallbackFocus: () => HTMLElement | null;
+  readonly onCancel: () => void;
+  readonly onConfirm: (cv: Cv) => void;
+}
+
+const DeleteCvDialog: React.FC<DeleteCvDialogProps> = ({
+  cv,
+  busy,
+  triggerRef,
+  resolveFallbackFocus,
+  onCancel,
+  onConfirm,
+}) => {
+  const titleId = useId();
+  const descId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const busyRef = useRef(busy);
+  const onCancelRef = useRef(onCancel);
+  const resolveFallbackRef = useRef(resolveFallbackFocus);
+
+  useEffect(() => {
+    busyRef.current = busy;
+    onCancelRef.current = onCancel;
+    resolveFallbackRef.current = resolveFallbackFocus;
+  }, [busy, onCancel, resolveFallbackFocus]);
+
+  useScrollLock(true);
+
+  useEffect(() => {
+    const triggerEl = triggerRef.current;
+    if (cancelBtnRef.current) {
+      cancelBtnRef.current.focus();
+    } else {
+      const focusable = getFocusableElements(dialogRef.current);
+      if (focusable.length > 0) {
+        focusable[0].focus();
+      } else {
+        dialogRef.current?.focus();
+      }
+    }
+
+    return () => {
+      restoreDialogFocus(triggerEl, resolveFallbackRef.current);
+    };
+  }, [triggerRef]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (!busyRef.current) {
+          event.preventDefault();
+          onCancelRef.current();
+        }
+        return;
+      }
+      handleDialogTabTrap(event, dialogRef.current);
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const dialog = (
+    <div
+      className="rj-dialog-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) {
+          onCancel();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="rj-dialog rj-unsaved-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+        tabIndex={-1}
+      >
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
+              Xác nhận xoá CV
+            </h2>
+            <p id={descId} className="rj-dialog-subtitle">
+              Bạn có chắc muốn xoá CV <strong>{cv.name}</strong>? Thao tác này không thể hoàn tác.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
+            onClick={onCancel}
+            disabled={busy}
+            aria-label="Đóng hộp thoại xác nhận xoá CV"
+          >
+            <Icon name="x" size={20} aria-hidden />
+          </button>
+        </div>
+
+        <div className="rj-dialog-actions">
+          <button
+            ref={cancelBtnRef}
+            type="button"
+            className="rj-btn rj-btn-secondary"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Huỷ
+          </button>
+          <button
+            type="button"
+            className="rj-btn rj-btn-destructive"
+            onClick={() => onConfirm(cv)}
+            disabled={busy}
+          >
+            {busy ? 'Đang xoá...' : 'Xác nhận xoá'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (typeof document === 'undefined') {
+    return dialog;
+  }
+  return createPortal(dialog, document.body);
+};
+
 export const MyCvsPage: React.FC = () => {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [catalogState, setCatalogState] = useState<{
-    readonly cvId: number;
-    readonly content: CvContent;
-  } | null>(null);
+  const [catalogState, setCatalogState] = useState<CatalogState | null>(null);
   const [selection, setSelection] = useState<{
     readonly cvId: number;
     readonly sections: readonly DraftSection[];
@@ -131,43 +282,102 @@ export const MyCvsPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [statusFocusSeq, setStatusFocusSeq] = useState(0);
+
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPosition, setNewPosition] = useState('');
-  const [pendingDelete, setPendingDelete] = useState<number | null>(null);
+  const [createNameError, setCreateNameError] = useState<string | null>(null);
+
+  const [editingMeta, setEditingMeta] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPosition, setEditPosition] = useState('');
+  const [editNameError, setEditNameError] = useState<string | null>(null);
+
+  const [pendingDelete, setPendingDelete] = useState<Cv | null>(null);
   const [aiTarget, setAiTarget] = useState<AiDialogTarget | null>(null);
+
+  const createNameId = useId();
+  const createPositionId = useId();
+  const createNameErrorId = useId();
+  const editNameId = useId();
+  const editPositionId = useId();
+  const editNameErrorId = useId();
+
+  const inFlightRef = useRef(false);
+  const isMountedRef = useRef(true);
   const catalogAbort = useRef<AbortController | null>(null);
+  const actionAbortRef = useRef<AbortController | null>(null);
+  const statusBannerRef = useRef<HTMLDivElement | null>(null);
+  const pendingStatusFocusRef = useRef(false);
+  const createNameInputRef = useRef<HTMLInputElement | null>(null);
+  const editNameInputRef = useRef<HTMLInputElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      actionAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (creating) {
+      createNameInputRef.current?.focus();
+    }
+  }, [creating]);
+
+  useEffect(() => {
+    if (editingMeta) {
+      editNameInputRef.current?.focus();
+    }
+  }, [editingMeta]);
+
+  useEffect(() => {
+    if (pendingStatusFocusRef.current && pendingDelete === null && (error || notice)) {
+      pendingStatusFocusRef.current = false;
+      statusBannerRef.current?.focus();
+    }
+  }, [error, notice, pendingDelete, statusFocusSeq]);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<readonly Cv[]> => {
     const cvs = await fetchMyCvs(signal);
-    if (!signal?.aborted) {
+    if (!signal?.aborted && isMountedRef.current) {
       setState({ kind: 'ready', cvs });
     }
     return cvs;
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const run = async () => {
+  const loadInitial = useCallback(
+    async (signal?: AbortSignal) => {
       try {
-        const cvs = await load(controller.signal);
-        if (!controller.signal.aborted) {
+        const loaded = await load(signal);
+        if (!signal?.aborted && isMountedRef.current) {
           setSelectedId((current) =>
-            current !== null && cvs.some((cv) => cv.id === current)
+            current !== null && loaded.some((cv) => cv.id === current)
               ? current
-              : (cvs[0]?.id ?? null),
+              : (loaded[0]?.id ?? null),
           );
         }
       } catch (err: unknown) {
         const message = mapCvError(err);
-        if (message && !controller.signal.aborted) {
+        if (message && !signal?.aborted && isMountedRef.current) {
           setState({ kind: 'error', message });
         }
       }
+    },
+    [load],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const run = async () => {
+      await loadInitial(controller.signal);
     };
     void run();
     return () => controller.abort();
-  }, [load]);
+  }, [loadInitial]);
 
   const cvs = useMemo(() => (state.kind === 'ready' ? state.cvs : []), [state]);
   const selectedCv = useMemo(
@@ -176,7 +386,14 @@ export const MyCvsPage: React.FC = () => {
   );
   // Catalogue and draft belong to one CV; keeping the id with each value means a stale response
   // or a stale draft is never applied to another CV, and no effect has to clear them.
-  const catalog = catalogState && catalogState.cvId === selectedId ? catalogState.content : null;
+  const catalogStatus: 'idle' | 'loading' | 'ready' | 'error' =
+    selectedId === null
+      ? 'idle'
+      : catalogState?.cvId !== selectedId
+        ? 'loading'
+        : catalogState.kind;
+  const catalog =
+    catalogStatus === 'ready' && catalogState?.kind === 'ready' ? catalogState.content : null;
   const draft = useMemo<readonly DraftSection[]>(() => {
     if (selection && selection.cvId === selectedId) {
       return selection.sections;
@@ -195,12 +412,14 @@ export const MyCvsPage: React.FC = () => {
     const run = async () => {
       try {
         const content = await fetchCvCatalog(cvId, controller.signal);
-        if (!controller.signal.aborted) {
-          setCatalogState({ cvId, content });
+        if (!controller.signal.aborted && isMountedRef.current) {
+          setCatalogState({ cvId, kind: 'ready', content });
+          setError(null);
         }
       } catch (err: unknown) {
         const message = mapCvError(err);
-        if (message && !controller.signal.aborted) {
+        if (message && !controller.signal.aborted && isMountedRef.current) {
+          setCatalogState({ cvId, kind: 'error' });
           setError(message);
         }
       }
@@ -219,48 +438,145 @@ export const MyCvsPage: React.FC = () => {
   };
 
   const runAction = useCallback(
-    async (action: () => Promise<unknown>, success?: string) => {
+    async (action: (signal: AbortSignal) => Promise<unknown>, success?: string) => {
+      // Synchronous mutex prevents duplicate submissions before React applies disabled={busy}.
+      if (inFlightRef.current) {
+        return;
+      }
+      inFlightRef.current = true;
       setBusy(true);
       setError(null);
       setNotice(null);
+      const controller = new AbortController();
+      actionAbortRef.current = controller;
       try {
-        await action();
-        if (success) {
+        await action(controller.signal);
+        if (isMountedRef.current && !controller.signal.aborted && success) {
           setNotice(success);
         }
       } catch (err: unknown) {
-        setError(mapCvError(err) || 'Thao tác không thành công. Vui lòng thử lại.');
+        if (isMountedRef.current && !controller.signal.aborted) {
+          const mapped = mapCvError(err);
+          if (mapped !== '') {
+            setError(mapped);
+            pendingStatusFocusRef.current = true;
+            setStatusFocusSeq((seq) => seq + 1);
+          } else if (!(err instanceof Error && err.name === 'AbortError')) {
+            setError('Thao tác không thành công. Vui lòng thử lại.');
+            pendingStatusFocusRef.current = true;
+            setStatusFocusSeq((seq) => seq + 1);
+          }
+        }
       } finally {
-        setBusy(false);
+        inFlightRef.current = false;
+        if (actionAbortRef.current === controller) {
+          actionAbortRef.current = null;
+        }
+        if (isMountedRef.current) {
+          setBusy(false);
+        }
       }
     },
     [],
   );
 
-  const handleCreate = () => {
-    const name = newName.trim();
-    if (!name) {
-      setError('Vui lòng nhập tên CV.');
+  const handleCreateSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (inFlightRef.current) {
       return;
     }
-    void runAction(async () => {
-      const created = await createCv({
-        name,
-        targetPosition: newPosition.trim() || null,
-      });
+    const name = newName.trim();
+    if (!name) {
+      setCreateNameError('Vui lòng nhập tên CV.');
+      createNameInputRef.current?.focus();
+      return;
+    }
+    setCreateNameError(null);
+    void runAction(async (signal) => {
+      const created = await createCv(
+        {
+          name,
+          targetPosition: newPosition.trim() || null,
+        },
+        signal,
+      );
+      if (signal.aborted || !isMountedRef.current) {
+        return;
+      }
       setCreating(false);
       setNewName('');
       setNewPosition('');
-      await load();
+      await load(signal);
+      if (signal.aborted || !isMountedRef.current) {
+        return;
+      }
       setSelectedId(created.id);
+      pendingStatusFocusRef.current = true;
+      setStatusFocusSeq((seq) => seq + 1);
       setNotice(`Đã tạo CV “${created.name}”. Chọn mục bên trái rồi tải PDF.`);
     });
   };
 
-  const handleSaveSelection = () => {
+  const handleCancelCreate = () => {
+    setCreating(false);
+    setNewName('');
+    setNewPosition('');
+    setCreateNameError(null);
+    setError(null);
+  };
+
+  const openEditMeta = () => {
     if (!selectedCv) {
       return;
     }
+    setEditName(selectedCv.name);
+    setEditPosition(selectedCv.targetPosition ?? '');
+    setEditNameError(null);
+    setEditingMeta(true);
+  };
+
+  const cancelEditMeta = () => {
+    setEditingMeta(false);
+    setEditNameError(null);
+  };
+
+  const handleUpdateMetaSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedCv || inFlightRef.current) {
+      return;
+    }
+    const name = editName.trim();
+    if (!name) {
+      setEditNameError('Vui lòng nhập tên CV.');
+      editNameInputRef.current?.focus();
+      return;
+    }
+    setEditNameError(null);
+    const cvId = selectedCv.id;
+    void runAction(async (signal) => {
+      const updated = await updateCv(
+        cvId,
+        {
+          name,
+          targetPosition: editPosition.trim() || null,
+        },
+        signal,
+      );
+      if (signal.aborted || !isMountedRef.current) {
+        return;
+      }
+      setEditingMeta(false);
+      await load(signal);
+      if (signal.aborted || !isMountedRef.current) {
+        return;
+      }
+      pendingStatusFocusRef.current = true;
+      setStatusFocusSeq((seq) => seq + 1);
+      setNotice(`Đã cập nhật thông tin CV “${updated.name}”.`);
+    });
+  };
+
+  const saveSelection = async (cvId: number, signal?: AbortSignal) => {
     const payload = [...draft]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((section, index) => ({
@@ -269,11 +585,26 @@ export const MyCvsPage: React.FC = () => {
         sortOrder: index,
         included: section.included,
       }));
-    void runAction(async () => {
-      const saved = await updateCvSections(selectedCv.id, { sections: payload });
-      setSelection({ cvId: saved.id, sections: toDraft(saved) });
-      await load();
-      setNotice('Đã lưu lựa chọn mục của CV.');
+    const saved = await updateCvSections(cvId, { sections: payload }, signal);
+    if (signal?.aborted || !isMountedRef.current) {
+      return;
+    }
+    setSelection({ cvId: saved.id, sections: toDraft(saved) });
+    await load(signal);
+  };
+
+  const handleSaveSelection = () => {
+    if (!selectedCv) {
+      return;
+    }
+    const cvId = selectedCv.id;
+    void runAction(async (signal) => {
+      await saveSelection(cvId, signal);
+      if (!signal.aborted && isMountedRef.current) {
+        pendingStatusFocusRef.current = true;
+        setStatusFocusSeq((seq) => seq + 1);
+        setNotice('Đã lưu lựa chọn mục của CV.');
+      }
     });
   };
 
@@ -281,13 +612,21 @@ export const MyCvsPage: React.FC = () => {
     if (!selectedCv) {
       return;
     }
-    void runAction(async () => {
-      const { blob, filename } = await downloadCvPdf(selectedCv.id);
+    const targetCv = selectedCv;
+    void runAction(async (signal) => {
+      await saveSelection(targetCv.id, signal);
+      if (signal.aborted || !isMountedRef.current) {
+        return;
+      }
+      const { blob, filename } = await downloadCvPdf(targetCv.id, signal);
+      if (signal.aborted || !isMountedRef.current) {
+        return;
+      }
       const objectUrl = URL.createObjectURL(blob);
       try {
         const anchor = document.createElement('a');
         anchor.href = objectUrl;
-        anchor.download = filename || `CV-${selectedCv.name}.pdf`;
+        anchor.download = filename || `CV-${targetCv.name}.pdf`;
         anchor.style.display = 'none';
         document.body.appendChild(anchor);
         anchor.click();
@@ -299,14 +638,34 @@ export const MyCvsPage: React.FC = () => {
   };
 
   const handleDelete = (cv: Cv) => {
-    void runAction(async () => {
-      await deleteCv(cv.id);
-      setPendingDelete(null);
-      const next = await load();
-      setSelectedId(next[0]?.id ?? null);
-      setNotice(`Đã xoá CV “${cv.name}”.`);
+    void runAction(async (signal) => {
+      try {
+        await deleteCv(cv.id, signal);
+        if (signal.aborted || !isMountedRef.current) {
+          return;
+        }
+        if (editingMeta && selectedId === cv.id) {
+          setEditingMeta(false);
+        }
+        const next = await load(signal);
+        if (signal.aborted || !isMountedRef.current) {
+          return;
+        }
+        setSelectedId(next[0]?.id ?? null);
+        pendingStatusFocusRef.current = true;
+        setStatusFocusSeq((seq) => seq + 1);
+        setNotice(`Đã xoá CV “${cv.name}”.`);
+        setPendingDelete(null);
+      } catch (err) {
+        if (!signal.aborted && isMountedRef.current) {
+          setPendingDelete(null);
+        }
+        throw err;
+      }
     });
   };
+
+  const resolveDeleteFallbackFocus = useCallback(() => statusBannerRef.current, []);
 
   const toggleIncluded = (section: CvSectionName) => {
     if (!selectedCv) {
@@ -314,7 +673,9 @@ export const MyCvsPage: React.FC = () => {
     }
     updateSections(
       selectedCv.id,
-      draft.map((item) => (item.section === section ? { ...item, included: !item.included } : item)),
+      draft.map((item) =>
+        item.section === section ? { ...item, included: !item.included } : item,
+      ),
     );
   };
 
@@ -330,14 +691,14 @@ export const MyCvsPage: React.FC = () => {
     }
     const [moved] = ordered.splice(index, 1);
     ordered.splice(target, 0, moved);
-    updateSections(selectedCv.id, ordered.map((item, position) => ({ ...item, sortOrder: position })));
+    updateSections(
+      selectedCv.id,
+      ordered.map((item, position) => ({ ...item, sortOrder: position })),
+    );
   };
 
   const toggleItem = (section: CvSectionName, item: CvContentItem) => {
-    if (item.id === null) {
-      return;
-    }
-    if (!selectedCv) {
+    if (item.id === null || !selectedCv) {
       return;
     }
     const catalogSection = catalog?.sections.find((entry) => entry.type === section);
@@ -348,18 +709,27 @@ export const MyCvsPage: React.FC = () => {
           return draftSection;
         }
         const allIds = draftItemIds(draftSection, catalogSection);
-        const checked = draftSection.itemIds.length === 0 || draftSection.itemIds.includes(item.id!);
-        const nextIds = checked
-          ? allIds.filter((id) => id !== item.id)
-          : [...new Set([...draftItemIds(draftSection, catalogSection), item.id!])];
+        const checked =
+          draftSection.itemIds.length === 0 || draftSection.itemIds.includes(item.id!);
+        if (checked) {
+          const nextIds = allIds.filter((id) => id !== item.id);
+          // Backend treats itemIds=[] with included=true as "all items", so unchecking the last
+          // item must disable the section rather than snapping every checkbox back on.
+          if (nextIds.length === 0) {
+            return { ...draftSection, itemIds: [], included: false };
+          }
+          return { ...draftSection, itemIds: nextIds };
+        }
+        const nextIds = [...new Set([...allIds, item.id!])];
         return { ...draftSection, itemIds: nextIds };
       }),
     );
   };
 
   const isItemChecked = (draftSection: DraftSection, item: CvContentItem): boolean =>
-    item.id !== null &&
-    (draftSection.itemIds.length === 0 || draftSection.itemIds.includes(item.id));
+    item.id === null
+      ? draftSection.included
+      : draftSection.itemIds.length === 0 || draftSection.itemIds.includes(item.id);
 
   const openAiSummary = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (!selectedCv) {
@@ -369,7 +739,7 @@ export const MyCvsPage: React.FC = () => {
       section: 'SUMMARY',
       projectId: null,
       projectName: null,
-      currentText: catalog?.summary ?? null,
+      currentText: catalog?.summary?.trim() ? catalog.summary : catalog?.headline?.trim() || null,
       trigger: event.currentTarget,
     });
   };
@@ -387,19 +757,26 @@ export const MyCvsPage: React.FC = () => {
     });
   };
 
-  const handleAiAccepted = (draft: AiDraft) => {
+  const handleAiAccepted = (acceptedDraft: AiDraft) => {
     setAiTarget(null);
     if (!selectedCv) {
       return;
     }
     const cvId = selectedCv.id;
+    setError(null);
+    pendingStatusFocusRef.current = true;
+    setStatusFocusSeq((seq) => seq + 1);
     setNotice(
-      draft.section === 'SUMMARY'
+      acceptedDraft.section === 'SUMMARY'
         ? 'Đã áp dụng bản AI vào mục Giới thiệu của CV.'
         : 'Đã áp dụng bản AI vào mô tả dự án của CV.',
     );
     void fetchCvCatalog(cvId)
-      .then((content) => setCatalogState({ cvId, content }))
+      .then((content) => {
+        if (isMountedRef.current) {
+          setCatalogState({ cvId, kind: 'ready', content });
+        }
+      })
       .catch(() => {
         // The notice above still stands; the preview refreshes on the next open.
       });
@@ -407,186 +784,229 @@ export const MyCvsPage: React.FC = () => {
 
   if (state.kind === 'loading') {
     return (
-      <section className="hs04-page" aria-busy="true">
-        <p className="hs04-empty">Đang tải CV của bạn...</p>
+      <section className="rj-page rj-stack-lg" aria-busy="true">
+        <PageHeader
+          headingLevel={1}
+          title="CV của tôi"
+          subtitle="Dựng CV từ hồ sơ năng lực đã xác thực theo mẫu Rikkei, xuất PDF kèm mã QR tới trang hồ sơ công khai."
+        />
+        <ListSkeleton variant="card" count={3} label="Đang tải CV của bạn..." />
       </section>
     );
   }
 
   if (state.kind === 'error') {
     return (
-      <section className="hs04-page">
-        <p className="hs04-alert" role="alert">
-          {state.message}
-        </p>
-        <button
-          type="button"
-          className="rj-btn rj-btn-secondary"
-          onClick={() => {
+      <section className="rj-page rj-stack-lg">
+        <PageHeader
+          headingLevel={1}
+          title="CV của tôi"
+          subtitle="Dựng CV từ hồ sơ năng lực đã xác thực theo mẫu Rikkei, xuất PDF kèm mã QR tới trang hồ sơ công khai."
+        />
+        <ErrorState
+          headingLevel={2}
+          message={state.message}
+          onRetry={() => {
             setState({ kind: 'loading' });
-            void load().catch((err: unknown) => {
-              const message = mapCvError(err);
-              if (message) {
-                setState({ kind: 'error', message });
-              }
-            });
+            void loadInitial();
           }}
-        >
-          Thử lại
-        </button>
+        />
       </section>
     );
   }
 
   return (
-    <section className="hs04-page" aria-labelledby="hs04-heading">
-      <header className="hs04-head">
-        <div>
-          <h1 id="hs04-heading" className="hs04-heading">
-            CV của tôi
-          </h1>
-          <p className="hs04-subtitle">
-            Dựng CV từ hồ sơ năng lực đã xác thực theo mẫu Rikkei, xuất PDF kèm mã QR tới trang hồ
-            sơ công khai.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="rj-btn rj-btn-primary"
-          onClick={() => setCreating((value) => !value)}
-          disabled={busy || cvs.length >= MAX_CVS}
-          title={cvs.length >= MAX_CVS ? 'Đã đạt giới hạn 5 CV' : undefined}
-        >
-          <Icon name="sparkles" size={16} aria-hidden />
-          Tạo CV mới
-        </button>
-      </header>
+    <section className="rj-page rj-stack-lg" aria-label="CV của tôi">
+      <PageHeader
+        headingLevel={1}
+        title="CV của tôi"
+        subtitle="Dựng CV từ hồ sơ năng lực đã xác thực theo mẫu Rikkei, xuất PDF kèm mã QR tới trang hồ sơ công khai."
+        actions={
+          <button
+            type="button"
+            className="rj-btn rj-btn-primary"
+            onClick={() => {
+              setCreating((value) => !value);
+              setCreateNameError(null);
+            }}
+            disabled={busy || cvs.length >= MAX_CVS}
+            title={cvs.length >= MAX_CVS ? 'Đã đạt giới hạn 5 CV' : undefined}
+          >
+            <Icon name="sparkles" size={16} aria-hidden />
+            <span>Tạo CV mới</span>
+          </button>
+        }
+      />
 
       {error ? (
-        <p className="hs04-alert" role="alert">
-          {error}
-        </p>
+        <div
+          ref={statusBannerRef}
+          tabIndex={-1}
+          className="rj-alert rj-alert-danger rj-mb-0"
+          role="alert"
+        >
+          <Icon name="alert-circle" size={16} aria-hidden />
+          <span>
+            <strong className="rj-error-state-prefix">Lỗi:</strong> {error}
+          </span>
+        </div>
       ) : null}
-      {notice ? (
-        <p className="hs04-notice" role="status" aria-live="polite">
-          {notice}
-        </p>
+      {!error && notice ? (
+        <div
+          ref={statusBannerRef}
+          tabIndex={-1}
+          className="rj-alert rj-alert-success rj-mb-0"
+          role="status"
+          aria-live="polite"
+        >
+          <Icon name="check-circle" size={16} aria-hidden />
+          <span>{notice}</span>
+        </div>
       ) : null}
 
       {creating ? (
-        <div className="hs04-create">
-          <label className="hs04-field">
-            <span>Tên CV</span>
-            <input
-              type="text"
-              value={newName}
-              maxLength={120}
-              placeholder="Ví dụ: CV Java Backend"
-              onChange={(event) => setNewName(event.target.value)}
-            />
-          </label>
-          <label className="hs04-field">
-            <span>Vị trí ứng tuyển</span>
-            <input
-              type="text"
-              value={newPosition}
-              maxLength={200}
-              placeholder="Ví dụ: Java Backend Fresher"
-              onChange={(event) => setNewPosition(event.target.value)}
-            />
-          </label>
-          <div className="hs04-actions">
-            <button
-              type="button"
-              className="rj-btn rj-btn-primary"
-              onClick={handleCreate}
-              disabled={busy}
-            >
+        <form
+          className="rj-surface-card rj-stack-md"
+          onSubmit={handleCreateSubmit}
+          noValidate
+          aria-label="Tạo CV mới"
+        >
+          <div className="hs-form-grid">
+            <div className="rj-form-group">
+              <label htmlFor={createNameId} className="rj-label">
+                Tên CV
+              </label>
+              <input
+                id={createNameId}
+                ref={createNameInputRef}
+                className="rj-input"
+                type="text"
+                value={newName}
+                maxLength={120}
+                placeholder="Ví dụ: CV Java Backend"
+                aria-invalid={createNameError ? 'true' : undefined}
+                aria-describedby={createNameError ? createNameErrorId : undefined}
+                onChange={(event) => {
+                  const nextVal = event.target.value;
+                  setNewName(nextVal);
+                  if (createNameError && nextVal.trim()) {
+                    setCreateNameError(null);
+                  }
+                }}
+              />
+              {createNameError ? (
+                <p id={createNameErrorId} className="rj-field-error" role="alert">
+                  <Icon name="alert-circle" size={14} aria-hidden />
+                  <span>Lỗi: {createNameError}</span>
+                </p>
+              ) : null}
+            </div>
+
+            <div className="rj-form-group">
+              <label htmlFor={createPositionId} className="rj-label">
+                Vị trí ứng tuyển
+              </label>
+              <input
+                id={createPositionId}
+                className="rj-input"
+                type="text"
+                value={newPosition}
+                maxLength={200}
+                placeholder="Ví dụ: Java Backend Fresher"
+                onChange={(event) => setNewPosition(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="rj-row">
+            <button type="submit" className="rj-btn rj-btn-primary" disabled={busy}>
               Tạo CV
             </button>
             <button
               type="button"
               className="rj-btn rj-btn-secondary"
-              onClick={() => setCreating(false)}
+              onClick={handleCancelCreate}
               disabled={busy}
             >
               Huỷ
             </button>
           </div>
-        </div>
+        </form>
       ) : null}
 
-      <div className="hs04-layout">
-        <aside className="hs04-list" aria-label="Danh sách CV">
-          <p className="hs04-count">
+      <div className="rj-split-console rj-split-settings-nav">
+        <aside className="rj-surface-card rj-sticky-pane rj-stack-sm" aria-label="Danh sách CV">
+          <p className="rj-form-hint rj-tabular-nums">
             {cvs.length}/{MAX_CVS} CV
           </p>
-          <ul className="hs04-cv-list">
-            {cvs.map((cv) => (
-              <li key={cv.id}>
-                <button
-                  type="button"
-                  className={
-                    cv.id === selectedId ? 'hs04-cv-chip hs04-cv-chip-active' : 'hs04-cv-chip'
-                  }
-                  onClick={() => {
-                    setSelectedId(cv.id);
-                    setPendingDelete(null);
-                  }}
-                  aria-pressed={cv.id === selectedId}
-                >
-                  <span className="hs04-cv-name">{cv.name}</span>
-                  <span className="hs04-cv-position">
-                    {cv.targetPosition || 'Chưa gắn vị trí'}
-                  </span>
-                </button>
-                {pendingDelete === cv.id ? (
-                  <div className="hs04-confirm">
-                    <span>Xoá CV này?</span>
-                    <button
-                      type="button"
-                      className="hs04-link hs04-link-danger"
-                      onClick={() => handleDelete(cv)}
-                      disabled={busy}
-                    >
-                      Xác nhận
-                    </button>
-                    <button
-                      type="button"
-                      className="hs04-link"
-                      onClick={() => setPendingDelete(null)}
-                    >
-                      Thôi
-                    </button>
-                  </div>
-                ) : (
+          {cvs.length === 0 ? (
+            <EmptyState
+              compact
+              headingLevel={2}
+              icon="file-text"
+              title="Bạn chưa có CV nào"
+              description="Hãy tạo CV đầu tiên theo vị trí ứng tuyển."
+            />
+          ) : (
+            <ul className="rj-list-reset rj-stack-2">
+              {cvs.map((cv) => (
+                <li key={cv.id} className="rj-stack-xs">
                   <button
                     type="button"
-                    className="hs04-link"
-                    onClick={() => setPendingDelete(cv.id)}
+                    className={
+                      cv.id === selectedId ? 'hs04-cv-chip hs04-cv-chip-active' : 'hs04-cv-chip'
+                    }
+                    onClick={() => {
+                      setSelectedId(cv.id);
+                      setEditingMeta(false);
+                      setEditNameError(null);
+                      setError(null);
+                    }}
+                    aria-pressed={cv.id === selectedId}
+                  >
+                    <strong>{cv.name}</strong>
+                    <span className="rj-form-hint">{cv.targetPosition || 'Chưa gắn vị trí'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="hs04-link hs04-link-danger"
+                    aria-label={`Xoá ${cv.name}`}
+                    onClick={(event) => {
+                      deleteTriggerRef.current = event.currentTarget;
+                      setPendingDelete(cv);
+                    }}
+                    disabled={busy}
                   >
                     Xoá
                   </button>
-                )}
-              </li>
-            ))}
-            {cvs.length === 0 ? (
-              <li className="hs04-empty">Bạn chưa có CV nào. Hãy tạo CV đầu tiên.</li>
-            ) : null}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          )}
         </aside>
 
-        <div className="hs04-builder">
+        <div className="rj-stack-md rj-min-w-0">
           {selectedCv ? (
             <>
-              <div className="hs04-builder-head">
+              <div className="rj-row-between">
                 <div>
-                  <h2 className="hs04-cv-title">{selectedCv.name}</h2>
-                  <p className="hs04-hint">
-                    Mẫu Rikkei · QR: <code>{selectedCv.publicPath}</code>
-                  </p>
+                  <SectionTitle
+                    headingLevel={2}
+                    title={selectedCv.name}
+                    subtitle={`Mẫu Rikkei · QR: ${selectedCv.publicPath}`}
+                    className="rj-mb-0"
+                  />
                 </div>
-                <div className="hs04-actions">
+                <div className="rj-row">
+                  <button
+                    type="button"
+                    className="rj-btn rj-btn-secondary rj-btn-sm"
+                    onClick={openEditMeta}
+                    disabled={busy}
+                  >
+                    <Icon name="pencil" size={14} aria-hidden />
+                    <span>Đổi tên / Vị trí</span>
+                  </button>
                   <button
                     type="button"
                     className="rj-btn rj-btn-secondary"
@@ -602,14 +1022,84 @@ export const MyCvsPage: React.FC = () => {
                     disabled={busy}
                   >
                     <Icon name="download" size={16} aria-hidden />
-                    Tải PDF
+                    <span>Tải PDF</span>
                   </button>
                 </div>
               </div>
 
-              <div className="hs04-columns">
-                <section className="hs04-sections" aria-label="Chọn mục cho CV">
-                  <h3 className="hs04-column-title">Mục trong CV</h3>
+              {editingMeta ? (
+                <form
+                  className="rj-surface-card--inset rj-stack-sm"
+                  onSubmit={handleUpdateMetaSubmit}
+                  noValidate
+                  aria-label="Cập nhật tên và vị trí CV"
+                >
+                  <div className="hs-form-grid">
+                    <div className="rj-form-group">
+                      <label htmlFor={editNameId} className="rj-label">
+                        Tên CV mới
+                      </label>
+                      <input
+                        id={editNameId}
+                        ref={editNameInputRef}
+                        className="rj-input"
+                        type="text"
+                        value={editName}
+                        maxLength={120}
+                        aria-invalid={editNameError ? 'true' : undefined}
+                        aria-describedby={editNameError ? editNameErrorId : undefined}
+                        onChange={(event) => {
+                          const nextVal = event.target.value;
+                          setEditName(nextVal);
+                          if (editNameError && nextVal.trim()) {
+                            setEditNameError(null);
+                          }
+                        }}
+                      />
+                      {editNameError ? (
+                        <p id={editNameErrorId} className="rj-field-error" role="alert">
+                          <Icon name="alert-circle" size={14} aria-hidden />
+                          <span>Lỗi: {editNameError}</span>
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="rj-form-group">
+                      <label htmlFor={editPositionId} className="rj-label">
+                        Vị trí ứng tuyển mới
+                      </label>
+                      <input
+                        id={editPositionId}
+                        className="rj-input"
+                        type="text"
+                        value={editPosition}
+                        maxLength={200}
+                        onChange={(event) => setEditPosition(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="rj-row">
+                    <button
+                      type="submit"
+                      className="rj-btn rj-btn-primary rj-btn-sm"
+                      disabled={busy}
+                    >
+                      Lưu thông tin CV
+                    </button>
+                    <button
+                      type="button"
+                      className="rj-btn rj-btn-secondary rj-btn-sm"
+                      onClick={cancelEditMeta}
+                      disabled={busy}
+                    >
+                      Huỷ
+                    </button>
+                  </div>
+                </form>
+              ) : null}
+
+              <div className="rj-split-console rj-split-50-50">
+                <section className="rj-stack-sm rj-min-w-0" aria-label="Chọn mục cho CV">
+                  <h3 className="rj-page-header-kicker">Mục trong CV</h3>
                   {[...draft]
                     .sort((a, b) => a.sortOrder - b.sortOrder)
                     .map((section, index) => {
@@ -617,9 +1107,9 @@ export const MyCvsPage: React.FC = () => {
                         (entry) => entry.type === section.section,
                       );
                       return (
-                        <article key={section.section} className="hs04-section-card">
-                          <header className="hs04-section-head">
-                            <label className="hs04-toggle">
+                        <article key={section.section} className="rj-surface-card rj-stack-sm">
+                          <header className="rj-row-between">
+                            <label className="rj-row hs-checkbox-row">
                               <input
                                 type="checkbox"
                                 checked={section.included}
@@ -627,15 +1117,16 @@ export const MyCvsPage: React.FC = () => {
                               />
                               <span>{section.label}</span>
                             </label>
-                            <span className="hs04-section-controls">
+                            <span className="rj-row">
                               {section.section === 'SUMMARY' ? (
                                 <button
                                   type="button"
-                                  className="hs04-ai-trigger"
+                                  className="hs04-link"
                                   onClick={openAiSummary}
+                                  disabled={busy || !catalog}
                                 >
                                   <Icon name="sparkles" size={14} aria-hidden />
-                                  AI viết giúp
+                                  <span>AI viết giúp</span>
                                 </button>
                               ) : null}
                               <button
@@ -645,7 +1136,7 @@ export const MyCvsPage: React.FC = () => {
                                 onClick={() => moveSection(section.section, -1)}
                                 disabled={index === 0}
                               >
-                                <Icon name="arrow-left" size={14} aria-hidden />
+                                <Icon name="arrow-up" size={14} aria-hidden />
                               </button>
                               <button
                                 type="button"
@@ -654,131 +1145,151 @@ export const MyCvsPage: React.FC = () => {
                                 onClick={() => moveSection(section.section, 1)}
                                 disabled={index === draft.length - 1}
                               >
-                                <Icon name="arrow-right" size={14} aria-hidden />
+                                <Icon name="arrow-down" size={14} aria-hidden />
                               </button>
                             </span>
                           </header>
-                          {section.included && catalogSection && catalogSection.items.length > 0 ? (
-                            <ul className="hs04-items">
-                              {catalogSection.items.map((item) => {
-                                const key = itemKey(section.section, item);
-                                const meta =
-                                  item.score !== null
-                                    ? [scoreLabel(item.score), levelLabel(item.level)]
-                                        .filter(Boolean)
-                                        .join(' · ')
-                                    : item.period;
-                                return (
-                                  <li key={key} className="hs04-item-row">
-                                    <label className="hs04-item">
-                                      <input
-                                        type="checkbox"
-                                        checked={isItemChecked(section, item)}
-                                        disabled={item.id === null}
-                                        onChange={() => toggleItem(section.section, item)}
-                                      />
-                                      <span className="hs04-item-text">
-                                        <span className="hs04-item-title">{item.title}</span>
-                                        <span className="hs04-item-sub">
-                                          {[item.subtitle, meta].filter(Boolean).join(' — ')}
+                          {section.included ? (
+                            catalogStatus === 'loading' ? (
+                              <p className="rj-form-hint">Đang tải dữ liệu mục...</p>
+                            ) : catalogStatus === 'error' ? (
+                              <p className="rj-form-hint">Không tải được dữ liệu mục.</p>
+                            ) : catalogSection && catalogSection.items.length > 0 ? (
+                              <ul className="rj-list-reset rj-stack-2">
+                                {catalogSection.items.map((item) => {
+                                  const key = itemKey(section.section, item);
+                                  const meta =
+                                    item.score !== null
+                                      ? [scoreLabel(item.score), levelLabel(item.level)]
+                                          .filter(Boolean)
+                                          .join(' · ')
+                                      : item.period;
+                                  return (
+                                    <li key={key} className="rj-stack-xs">
+                                      <label className="hs04-item">
+                                        <input
+                                          type="checkbox"
+                                          checked={isItemChecked(section, item)}
+                                          disabled={item.id === null}
+                                          onChange={() => toggleItem(section.section, item)}
+                                        />
+                                        <span className="rj-stack-xs rj-min-w-0">
+                                          <span>{item.title}</span>
+                                          <span className="rj-form-hint rj-tabular-nums">
+                                            {[item.subtitle, meta].filter(Boolean).join(' — ')}
+                                          </span>
                                         </span>
-                                      </span>
-                                      {item.verified ? (
-                                        <span className="hs04-tag">Đã xác thực</span>
-                                      ) : item.details.includes('Tự khai') ? (
-                                        <span className="hs04-tag hs04-tag-self">Tự khai</span>
+                                        {item.verified ? (
+                                          <span className="rj-badge rj-badge-success">
+                                            Đã xác thực
+                                          </span>
+                                        ) : item.details.includes('Tự khai') ? (
+                                          <span className="rj-badge rj-badge-neutral">Tự khai</span>
+                                        ) : null}
+                                      </label>
+                                      {section.section === 'PROJECTS' && item.id !== null ? (
+                                        <button
+                                          type="button"
+                                          className="hs04-link"
+                                          onClick={(event) => openAiProject(item, event)}
+                                          disabled={busy}
+                                          aria-label={`AI viết giúp mô tả dự án ${item.title ?? ''}`}
+                                        >
+                                          <Icon name="sparkles" size={14} aria-hidden />
+                                          <span>AI viết giúp</span>
+                                        </button>
                                       ) : null}
-                                    </label>
-                                    {section.section === 'PROJECTS' && item.id !== null ? (
-                                      <button
-                                        type="button"
-                                        className="hs04-ai-trigger hs04-ai-trigger-item"
-                                        onClick={(event) => openAiProject(item, event)}
-                                        aria-label={`AI viết giúp mô tả dự án ${item.title ?? ''}`}
-                                      >
-                                        <Icon name="sparkles" size={12} aria-hidden />
-                                        AI viết giúp
-                                      </button>
-                                    ) : null}
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : section.included ? (
-                            <p className="hs04-hint">Chưa có dữ liệu cho mục này trong hồ sơ.</p>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : (
+                              <p className="rj-form-hint">
+                                Chưa có dữ liệu cho mục này trong hồ sơ.
+                              </p>
+                            )
                           ) : null}
                         </article>
                       );
                     })}
                 </section>
 
-                <section className="hs04-preview" aria-label="Xem trước CV">
-                  <h3 className="hs04-column-title">Xem trước</h3>
-                  <article className="hs04-sheet">
-                    <header className="hs04-sheet-head">
-                      <span className="hs04-sheet-mark" aria-hidden>
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                      <div>
-                        <p className="hs04-sheet-name">
-                          {catalog?.fullName || selectedCv.name}
+                <section className="rj-stack-sm rj-min-w-0" aria-label="Xem trước CV">
+                  <h3 className="rj-page-header-kicker">Xem trước</h3>
+                  <article className="rj-surface-card rj-stack-md">
+                    <header className="rj-row-start hs04-sheet-head">
+                      <BrandMark size={32} />
+                      <div className="rj-min-w-0 rj-stack-xs">
+                        <p className="rj-section-title-heading">
+                          {catalog?.fullName?.trim() || selectedCv.name}
                         </p>
                         <p className="hs04-sheet-position">
                           {selectedCv.targetPosition || 'Hồ sơ năng lực'}
                         </p>
-                        <p className="hs04-sheet-contact">
+                        <p className="rj-form-hint">
                           {[catalog?.email, catalog?.phone, catalog?.address]
                             .filter((value): value is string => Boolean(value))
                             .join(' · ')}
                         </p>
                       </div>
                     </header>
-                    {previewSections.length === 0 ? (
-                      <p className="hs04-hint">Chọn ít nhất một mục có dữ liệu để xem trước.</p>
+                    {catalogStatus === 'loading' ? (
+                      <p className="rj-form-hint">Đang tải dữ liệu xem trước...</p>
+                    ) : catalogStatus === 'error' ? (
+                      <p className="rj-form-hint">Không tải được dữ liệu xem trước.</p>
+                    ) : previewSections.length === 0 ? (
+                      <p className="rj-form-hint">Chọn ít nhất một mục có dữ liệu để xem trước.</p>
                     ) : (
                       previewSections.map((section) => (
-                        <section key={section.type} className="hs04-sheet-section">
-                          <h4 className="hs04-sheet-label">{section.label}</h4>
+                        <section key={section.type} className="rj-stack-2">
+                          <h4 className="rj-page-header-kicker rj-mb-0">{section.label}</h4>
                           {section.type === 'SKILLS' ? (
-                            <ul className="hs04-sheet-skills">
+                            <ul className="rj-list-reset rj-stack-2">
                               {section.items.map((item) => (
-                                <li key={itemKey(section.type, item)}>
-                                  <span className="hs04-sheet-item-title">{item.title}</span>
-                                  {item.subtitle ? (
-                                    <span className="hs04-sheet-code">{item.subtitle}</span>
-                                  ) : null}
-                                  <span className="hs04-sheet-meta">
+                                <li
+                                  key={itemKey(section.type, item)}
+                                  className="rj-row-between rj-divider-top"
+                                >
+                                  <span className="rj-row">
+                                    <span>{item.title}</span>
+                                    {item.subtitle ? (
+                                      <span className="rj-mono rj-form-hint">{item.subtitle}</span>
+                                    ) : null}
+                                  </span>
+                                  <span className="rj-row rj-form-hint rj-tabular-nums">
                                     {item.score !== null
                                       ? `${scoreLabel(item.score)}${
                                           item.level ? ` · ${levelLabel(item.level)}` : ''
                                         }`
                                       : ''}
-                                    {item.details.includes('Tự khai') ? (
-                                      <em className="hs04-sheet-self">Tự khai</em>
-                                    ) : null}
+                                    {item.verified ? (
+                                      <span className="rj-badge rj-badge-success">Đã xác thực</span>
+                                    ) : (
+                                      <span className="rj-badge rj-badge-neutral">Tự khai</span>
+                                    )}
                                   </span>
                                 </li>
                               ))}
                             </ul>
                           ) : (
-                            <ul className="hs04-sheet-items">
+                            <ul className="rj-list-reset rj-stack-2">
                               {section.items.map((item) => (
                                 <li key={itemKey(section.type, item)}>
-                                  <span className="hs04-sheet-row">
-                                    <span className="hs04-sheet-item-title">
-                                      {item.title || item.subtitle}
-                                    </span>
+                                  <span className="rj-row-between">
+                                    <span>{item.title || item.subtitle}</span>
                                     {item.period ? (
-                                      <span className="hs04-sheet-period">{item.period}</span>
+                                      <span className="rj-form-hint rj-tabular-nums">
+                                        {item.period}
+                                      </span>
                                     ) : null}
                                   </span>
                                   {item.subtitle && item.title ? (
-                                    <span className="hs04-sheet-sub">{item.subtitle}</span>
+                                    <span className="rj-section-title-subtitle">
+                                      {item.subtitle}
+                                    </span>
                                   ) : null}
                                   {item.description ? (
-                                    <span className="hs04-sheet-desc">{item.description}</span>
+                                    <span className="rj-form-hint">{item.description}</span>
                                   ) : null}
                                 </li>
                               ))}
@@ -792,7 +1303,12 @@ export const MyCvsPage: React.FC = () => {
               </div>
             </>
           ) : (
-            <p className="hs04-empty">Chọn hoặc tạo một CV để bắt đầu.</p>
+            <EmptyState
+              headingLevel={2}
+              icon="file-text"
+              title="Chọn hoặc tạo một CV để bắt đầu"
+              description="Tạo bản CV theo từng vị trí ứng tuyển và chọn nội dung từ hồ sơ năng lực."
+            />
           )}
         </div>
       </div>
@@ -807,6 +1323,17 @@ export const MyCvsPage: React.FC = () => {
           triggerElement={aiTarget.trigger}
           onClose={() => setAiTarget(null)}
           onAccepted={handleAiAccepted}
+        />
+      ) : null}
+
+      {pendingDelete !== null ? (
+        <DeleteCvDialog
+          cv={pendingDelete}
+          busy={busy}
+          triggerRef={deleteTriggerRef}
+          resolveFallbackFocus={resolveDeleteFallbackFocus}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={handleDelete}
         />
       ) : null}
     </section>

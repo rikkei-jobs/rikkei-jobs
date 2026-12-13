@@ -2,7 +2,7 @@
 // Rikkei Jobs Opaque-Box E2E Test Suite Runner
 // Executes all 4 Tiers of integration and end-to-end tests
 
-import { spawn } from 'node:child_process';
+import { run } from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -42,6 +42,10 @@ const testTiers = [
       'test_mentor_evaluation_dg04.test.mjs',
       'test_company_features.test.mjs',
       'test_openapi_docs.test.mjs',
+      'test_self_assessment.test.mjs',
+      'test_profile_visibility.test.mjs',
+      'test_cv_builder.test.mjs',
+      'test_staff_profile_review.test.mjs',
       'test_internships.test.mjs',
       'test_applications.test.mjs',
       'test_recruitment_process.test.mjs',
@@ -120,64 +124,70 @@ if (missingFiles.length > 0) {
   console.error(`${c.red}${c.bold}❌ Fatal: ${missingFiles.length} required test suite file(s) are missing from disk!${c.reset}`);
 }
 
-async function runTestSuite(testItem) {
-  return new Promise((resolve) => {
-    const startTime = Date.now();
-    const proc = spawn(process.execPath, ['--test', testItem.fullPath], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env }
-    });
-
-    let stdout = '';
-    let stderr = '';
-
-    proc.stdout.on('data', (d) => { stdout += d.toString(); });
-    proc.stderr.on('data', (d) => { stderr += d.toString(); });
-
-    proc.on('close', (code) => {
-      const durationMs = Date.now() - startTime;
-      resolve({
-        ...testItem,
-        code,
-        durationMs,
-        stdout,
-        stderr
-      });
-    });
-  });
-}
-
 async function main() {
   const overallStart = Date.now();
+  const byFullPath = new Map(allFilesToRun.map((item) => [path.resolve(item.fullPath), item]));
+  const failureNotes = new Map();
   let currentTier = '';
   let totalPass = 0;
   let totalFail = missingFiles.length;
-  const results = [];
+  let executedCount = 0;
 
-  for (const item of allFilesToRun) {
-    if (item.tier !== currentTier) {
-      currentTier = item.tier;
-      console.log(`\n${c.bold}${c.cyan}▶ ${currentTier}${c.reset}`);
-    }
+  if (allFilesToRun.length > 0) {
+    await new Promise((resolve, reject) => {
+      const stream = run({
+        files: allFilesToRun.map((item) => path.resolve(item.fullPath)),
+        isolation: 'none',
+        concurrency: 1
+      });
 
-    process.stdout.write(`  • Running ${item.file} (${item.caseCount} tests, ${item.assertCount} asserts) ... `);
-    const res = await runTestSuite(item);
-    results.push(res);
+      stream.on('test:start', (event) => {
+        if (event.nesting !== 0 || !event.file) return;
+        const item = byFullPath.get(path.resolve(event.file));
+        if (!item) return;
+        if (item.tier !== currentTier) {
+          currentTier = item.tier;
+          console.log(`\n${c.bold}${c.cyan}▶ ${currentTier}${c.reset}`);
+        }
+        process.stdout.write(`  • Running ${item.file} (${item.caseCount} tests, ${item.assertCount} asserts) ... `);
+      });
 
-    if (res.code === 0) {
-      console.log(`${c.green}✔ PASS${c.reset} ${c.gray}(${res.durationMs}ms)${c.reset}`);
-      totalPass++;
-    } else {
-      console.log(`${c.red}✘ FAIL${c.reset} ${c.gray}(${res.durationMs}ms)${c.reset}`);
-      totalFail++;
-      // Print stderr or failure output indented
-      if (res.stderr) {
-        console.error(`${c.red}${res.stderr.trim().split('\n').map(l => '    ' + l).join('\n')}${c.reset}`);
-      }
-      if (res.stdout && (res.stdout.includes('fail') || res.stdout.includes('not ok'))) {
-        console.log(`${c.gray}${res.stdout.trim().split('\n').filter(l => l.includes('not ok') || l.includes('fail') || l.includes('AssertionError')).map(l => '    ' + l).join('\n')}${c.reset}`);
-      }
-    }
+      stream.on('test:fail', (event) => {
+        if (!event.file) return;
+        const key = path.resolve(event.file);
+        if (event.nesting > 0) {
+          const err = event.details?.error;
+          const detail = err?.cause?.message || err?.message || String(err || 'Test failed');
+          const list = failureNotes.get(key) || [];
+          list.push(`${event.name}: ${detail}`);
+          failureNotes.set(key, list);
+          return;
+        }
+        const durationMs = Math.round(event.details?.duration_ms || 0);
+        console.log(`${c.red}✘ FAIL${c.reset} ${c.gray}(${durationMs}ms)${c.reset}`);
+        totalFail++;
+        executedCount++;
+        const notes = failureNotes.get(key) || [];
+        if (notes.length > 0) {
+          console.error(`${c.red}${notes.map((line) => '    ' + line).join('\n')}${c.reset}`);
+        } else if (event.details?.error) {
+          console.error(`${c.red}    ${event.details.error.message || event.details.error}${c.reset}`);
+        }
+      });
+
+      stream.on('test:pass', (event) => {
+        if (event.nesting !== 0 || !event.file) return;
+        const durationMs = Math.round(event.details?.duration_ms || 0);
+        console.log(`${c.green}✔ PASS${c.reset} ${c.gray}(${durationMs}ms)${c.reset}`);
+        totalPass++;
+        executedCount++;
+      });
+
+      stream.on('error', reject);
+      stream.on('end', resolve);
+      // Drain stream so test:pass / test:fail / end events always fire
+      stream.resume();
+    });
   }
 
   const overallDuration = ((Date.now() - overallStart) / 1000).toFixed(2);
@@ -186,7 +196,7 @@ async function main() {
   console.log(`${c.bold}                      TEST SUMMARY                            ${c.reset}`);
   console.log(`${c.bold}==============================================================${c.reset}`);
   console.log(`  Expected Suites : ${totalExpectedSuites}`);
-  console.log(`  Executed Suites : ${results.length}`);
+  console.log(`  Executed Suites : ${executedCount}`);
   console.log(`  Passed Suites   : ${c.green}${totalPass}${c.reset}`);
   console.log(`  Failed Suites   : ${totalFail > 0 ? c.red : c.green}${totalFail}${c.reset}`);
   if (missingFiles.length > 0) {
@@ -198,7 +208,7 @@ async function main() {
   console.log(`  Duration        : ${overallDuration}s`);
   console.log(`${c.bold}==============================================================${c.reset}\n`);
 
-  if (totalFail > 0 || missingFiles.length > 0) {
+  if (totalFail > 0 || missingFiles.length > 0 || executedCount !== allFilesToRun.length) {
     console.log(`${c.red}${c.bold}❌ Test suite finished with ${totalFail} failing or missing suite(s).${c.reset}\n`);
     process.exit(1);
   } else {

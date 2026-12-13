@@ -61,8 +61,7 @@ describe('SkillProfilePage', () => {
     setAuthToken(null);
   });
 
-  const renderPage = (onLogout = vi.fn()) =>
-    render(<SkillProfilePage onLogout={onLogout} />);
+  const renderPage = (onLogout = vi.fn()) => render(<SkillProfilePage onLogout={onLogout} />);
 
   it('groups skills and labels verified versus self-declared skills', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(okResponse(SAMPLE));
@@ -124,10 +123,7 @@ describe('SkillProfilePage', () => {
   });
 
   it('keeps loaded skills intact on recompute failure, focuses inline alert retry, re-runs recompute, and restores focus on recovery', async () => {
-    const updated: SkillProfileItem[] = [
-      { ...SAMPLE[0]!, verifiedScore: 84.21 },
-      SAMPLE[1]!,
-    ];
+    const updated: SkillProfileItem[] = [{ ...SAMPLE[0]!, verifiedScore: 84.21 }, SAMPLE[1]!];
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(okResponse(SAMPLE))
@@ -307,13 +303,11 @@ describe('SkillProfilePage', () => {
   it('asks for sign-in again when the backend answers 401', async () => {
     const onUnauthorized = vi.fn();
     setAuthSessionHandlers({ onUnauthorized });
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValue({
-        ok: false,
-        status: 401,
-        json: () => Promise.resolve({ code: 'UNAUTHORIZED', message: 'Hết phiên đăng nhập' }),
-      } as Response);
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: () => Promise.resolve({ code: 'UNAUTHORIZED', message: 'Hết phiên đăng nhập' }),
+    } as Response);
 
     renderPage();
 
@@ -331,6 +325,8 @@ describe('SkillProfilePage', () => {
     expect(pageRoot).toBeInTheDocument();
     expect(pageRoot?.tagName.toLowerCase()).toBe('section');
     expect(pageRoot).toHaveAttribute('aria-labelledby', 'sp-heading');
+    expect(container.querySelector('.rj-sp-identity-banner')).toBeInTheDocument();
+    expect(container.querySelector('.rj-skill-clusters-grid')).toBeInTheDocument();
   });
 
   it('shows the in-page logout button by default', async () => {

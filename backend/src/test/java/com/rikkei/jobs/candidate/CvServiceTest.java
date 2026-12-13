@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -21,6 +22,7 @@ import com.rikkei.jobs.candidate.model.Cv;
 import com.rikkei.jobs.candidate.model.CvSection;
 import com.rikkei.jobs.candidate.model.CvSectionType;
 import com.rikkei.jobs.candidate.repository.CvRepository;
+import com.rikkei.jobs.candidate.service.CandidateCvLockService;
 import com.rikkei.jobs.candidate.service.CvContentAssembler;
 import com.rikkei.jobs.candidate.service.CvPdfRenderer;
 import com.rikkei.jobs.candidate.service.CvService;
@@ -51,11 +53,13 @@ class CvServiceTest {
     private static final String TOKEN = "hs04-dev-cand1-backend-token-01";
 
     @Mock private CvRepository cvRepository;
+    @Mock private CandidateCvLockService cvLockService;
     @Mock private CvContentAssembler contentAssembler;
     @Mock private CvPdfRenderer pdfRenderer;
 
     private CvService service() {
-        return new CvService(cvRepository, contentAssembler, pdfRenderer, CLOCK, FRONTEND);
+        return new CvService(
+                cvRepository, cvLockService, contentAssembler, pdfRenderer, CLOCK, FRONTEND);
     }
 
     private static Cv ownedCv(Long userId, String name) {
@@ -93,6 +97,7 @@ class CvServiceTest {
 
         assertEquals("CV_LIMIT_REACHED", ex.getCode());
         assertTrue(ex.getMessage().contains("5"));
+        verify(cvLockService).lockCandidateCvs(1L);
         verify(cvRepository, never()).save(any());
     }
 
@@ -116,6 +121,7 @@ class CvServiceTest {
         assertEquals("/p/" + response.publicToken(), response.publicPath());
         assertEquals(6, response.sections().size());
         assertTrue(response.sections().stream().allMatch(CvSectionResponse::included));
+        verify(cvLockService).lockCandidateCvs(1L);
     }
 
     @Test
@@ -244,7 +250,7 @@ class CvServiceTest {
     @Test
     @DisplayName("the export filename strips path separators and control characters")
     void exportFilenameIsSanitized() {
-        Cv cv = ownedCv(1L, "../Hồ sơ/An\u0000");
+        Cv cv = ownedCv(1L, "../Hồ sơ/An;\"\u0000");
         when(cvRepository.findWithSectionsById(1L)).thenReturn(Optional.of(cv));
         when(contentAssembler.assemble(any(Cv.class), any(String.class)))
                 .thenReturn(
@@ -271,6 +277,17 @@ class CvServiceTest {
         assertTrue(filename.endsWith(".pdf"), filename);
         assertTrue(!filename.contains("/") && !filename.contains("\\"), filename);
         assertTrue(!filename.contains("\u0000"), filename);
+        assertTrue(!filename.contains(";") && !filename.contains("\""), filename);
+    }
+
+    @Test
+    void exportBytesCannotBeChangedThroughInputOrAccessor() {
+        byte[] original = {1, 2};
+        var export = new CvService.CvPdfExport("cv.pdf", original);
+        original[0] = 9;
+        byte[] retrieved = export.content();
+        retrieved[1] = 9;
+        assertArrayEquals(new byte[] {1, 2}, export.content());
     }
 
     @Test

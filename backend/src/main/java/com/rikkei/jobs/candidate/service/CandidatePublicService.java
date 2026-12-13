@@ -1,12 +1,15 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -51,4 +54,22 @@ public interface CandidatePublicService {
      * Full skill summary (verified score, self score, level) for mentor evaluation context (K14).
      */
     List<CandidateSkillSummaryDto> getCandidateSkillSummaries(Long candidateUserId);
+
+    /**
+     * Returns the display name of the candidate's currently selected target position (DT-01), or
+     * empty when no target position is selected.
+     */
+    Optional<String> getTargetPositionName(Long candidateUserId);
+
+    /**
+     * Returns verified and self-assessed scores for all skills where the candidate has at least one
+     * of the two scores.
+     */
+    List<CandidateSelfVerifiedScoreDto> getSelfAndVerifiedScores(Long candidateUserId);
+
+    /**
+     * Persists DG-02 self-assessment skill evidences (source=SELF) under the candidate skill lock
+     * and recomputes skill_scores via {@code SkillRecomputeService}.
+     */
+    void recordSelfAssessmentScores(Long candidateUserId, List<SelfSkillScoreCommand> scores);
 }

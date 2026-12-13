@@ -23,6 +23,7 @@ export {
   StatusTransitionModal,
   type StatusTransitionModalProps,
 } from './components/StatusTransitionModal';
+export { TruncatedCellText, type TruncatedCellTextProps } from './components/TruncatedCellText';
 export { MyApplicationsPage } from './pages/MyApplicationsPage';
 export { HrRecruitmentPage } from './pages/HrRecruitmentPage';
 export { StaffApplicationsPage } from './pages/StaffApplicationsPage';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import App, { APP_NAME } from './App';
 import {
@@ -45,8 +45,22 @@ vi.mock('./features/candidate/api/jobRecommendations', () => ({
 describe('App Component', () => {
   const originalFetch = globalThis.fetch;
 
+  beforeAll(async () => {
+    await Promise.all([
+      preloadRouteForPath('/'),
+      preloadRouteForPath('/jobs'),
+      preloadRouteForPath('/forgot-password'),
+      preloadRouteForPath('/candidate'),
+      preloadRouteForPath('/hr'),
+      // Pre-warm Vite's transform cache without marking /change-password loaded in lazyRoute
+      // so deferredPreload tests can still intercept preloadRouteForPath('/change-password').
+      import('./features/identity/pages/ChangePasswordPage'),
+    ]);
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(preloadRouteForPath).mockClear();
     resetAuthSessionState();
     setAuthSessionHandlers({});
     setAuthToken(null);
@@ -61,236 +75,381 @@ describe('App Component', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('renders application title and header branding', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({
+  it('renders PublicHomePage with PublicTopBar, deep-red hero, unified search, and facets on /', async () => {
+    const facetsPayload = {
+      totalOpenJobs: 4,
+      closingSoonCount: 1,
+      locations: [{ location: 'Hà Nội', jobCount: 4 }],
+      skills: [{ skillCode: 'JAVA', skillName: 'Java', skillGroup: 'BACKEND', jobCount: 4 }],
+    };
+    const jobsPayload = {
+      items: [
+        {
+          id: 101,
+          title: 'Java Backend Intern',
+          companyId: 1,
+          companyName: 'Rikkeisoft',
+          companyLogoUrl: null,
+          location: 'Hà Nội',
+          salaryRange: '8 - 12 triệu',
+          deadline: '2027-01-30',
+          createdAt: '2026-11-25T09:00:00Z',
+          requiredSkills: [
+            { skillCode: 'JAVA', skillName: 'Java', requiredLevel: 3, mandatory: true },
+          ],
+        },
+      ],
+      page: 1,
+      size: 6,
+      totalItems: 1,
+      totalPages: 1,
+    };
+
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      const target = String(url);
+      if (target.includes('/api/v1/public/jobs/facets')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () => Promise.resolve(facetsPayload),
+        } as unknown as Response);
+      }
+      if (target.includes('/api/v1/public/jobs')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () => Promise.resolve(jobsPayload),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
         ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
         json: () => Promise.resolve({ status: 'UP' }),
-      } as unknown as Response),
+      } as unknown as Response);
+    });
+
+    const { container } = render(<App />);
+
+    expect(APP_NAME).toContain('Rikkei Jobs');
+    expect(await screen.findByText('Rikkei Jobs')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Chế độ tối' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Việc làm$/i })).toHaveAttribute('href', '/jobs');
+    expect(screen.getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/login');
+    expect(await screen.findByPlaceholderText('Tìm vị trí, công ty...')).toBeInTheDocument();
+    expect(await screen.findAllByRole('link', { name: 'Java Backend Intern' })).not.toHaveLength(0);
+    expect(
+      screen.getByRole('heading', { level: 2, name: /Việc làm mới nhất/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /Hạn nộp gần nhất/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Đăng nhập cổng học viên/i })).toHaveAttribute(
+      'href',
+      '/login',
     );
+    expect(container.textContent).not.toMatch(/hàng đầu|MOD-01|MOD-07/i);
+  });
+
+  it('displays PublicHomePage ErrorState when /api/v1/public/jobs returns 503 and recovers on retry', async () => {
+    let calls = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      const target = String(url);
+      if (target.includes('/api/v1/public/jobs/facets')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ totalOpenJobs: 0, closingSoonCount: 0, locations: [], skills: [] }),
+        } as unknown as Response);
+      }
+      if (target.includes('/api/v1/public/jobs')) {
+        calls += 1;
+        if (calls <= 2) {
+          return Promise.resolve({
+            ok: false,
+            status: 503,
+            statusText: 'Service Unavailable',
+            headers: new Headers({ 'content-type': 'application/json' }),
+            json: () =>
+              Promise.resolve({ code: 'EXTERNAL_UNAVAILABLE', message: 'Dịch vụ tạm gián đoạn' }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ items: [], page: 1, size: 6, totalItems: 0, totalPages: 0 }),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ status: 'UP' }),
+      } as unknown as Response);
+    });
 
     render(<App />);
 
-    expect(screen.getByTestId('app-title')).toHaveTextContent(APP_NAME);
-    expect(screen.queryByTestId('app-version')).not.toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Chế độ tối' })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ tạm gián đoạn');
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
 
-    const devDetails = document.querySelector('details.rj-dev-tools');
+    expect(await screen.findByText('Hiện chưa có tin tuyển dụng đang mở')).toBeInTheDocument();
+  });
+
+  it('renders PublicJobsPage on /jobs route and keeps guest pages free of inline password forms', async () => {
+    window.history.pushState({}, '', '/jobs');
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/api/v1/public/jobs/facets')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ totalOpenJobs: 0, closingSoonCount: 0, locations: [], skills: [] }),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ items: [], page: 1, size: 10, totalItems: 0, totalPages: 0 }),
+      } as unknown as Response);
+    });
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Danh sách việc làm' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Mật khẩu/i)).not.toBeInTheDocument();
+  });
+
+  it('triggers lazy health check inside dev-tools details only when expanded on PublicHomePage', async () => {
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      const target = String(url);
+      if (target.includes('/api/v1/public/jobs/facets')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ totalOpenJobs: 0, closingSoonCount: 0, locations: [], skills: [] }),
+        } as unknown as Response);
+      }
+      if (target.includes('/api/v1/public/jobs')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ items: [], page: 1, size: 6, totalItems: 0, totalPages: 0 }),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ status: 'UP' }),
+      } as unknown as Response);
+    });
+
+    render(<App />);
+
+    await screen.findByText('Hiện chưa có tin tuyển dụng đang mở');
+    const devDetails = document.querySelector('details.rj-dev-tools') as HTMLDetailsElement;
     expect(devDetails).toBeInTheDocument();
-    expect(devDetails).not.toHaveAttribute('open');
-    expect(screen.getByText('Trạng thái kết nối hệ thống:')).toBeInTheDocument();
+    devDetails.open = true;
+    fireEvent(devDetails, new Event('toggle'));
 
     await waitFor(() => {
       expect(screen.getByTestId('backend-status-badge')).toHaveTextContent('UP');
     });
   });
 
-  it('displays UP status when backend health check succeeds with UP payload', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({
+  const mockPublicHomeWithHealthFetch = (
+    healthHandler: (url: string, init?: RequestInit) => Promise<Response>,
+  ) =>
+    vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      const target = String(url);
+      if (target.includes('/api/v1/public/jobs/facets')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ totalOpenJobs: 0, closingSoonCount: 0, locations: [], skills: [] }),
+        } as unknown as Response);
+      }
+      if (target.includes('/api/v1/public/jobs')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({ items: [], page: 1, size: 6, totalItems: 0, totalPages: 0 }),
+        } as unknown as Response);
+      }
+      if (target.includes('/api/v1/health')) {
+        return healthHandler(target, init);
+      }
+      return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ status: 'UP' }),
-      } as unknown as Response),
-    );
-
-    render(<App />);
-
-    const badge = screen.getByTestId('backend-status-badge');
-    expect(badge).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(badge).toHaveTextContent('UP');
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({}),
+      } as unknown as Response);
     });
-    expect(badge).toHaveClass('status-up');
-    expect(screen.getByText('Backend đang hoạt động bình thường')).toBeInTheDocument();
-  });
 
-  it('displays DOWN status when backend returns non-200 HTTP error', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
+  const expandDevHealthTools = async (): Promise<HTMLDetailsElement> => {
+    await screen.findByText('Hiện chưa có tin tuyển dụng đang mở');
+    const devDetails = document.querySelector('details.rj-dev-tools') as HTMLDetailsElement;
+    expect(devDetails).toBeInTheDocument();
+    expect(devDetails).not.toHaveAttribute('open');
+    const summary = screen.getByText('Trạng thái kết nối dịch vụ (chỉ môi trường phát triển)');
+    expect(summary).toBeInTheDocument();
+    fireEvent.click(summary);
+    expect(devDetails).toHaveAttribute('open');
+    return devDetails;
+  };
+
+  it('displays DOWN status badge and HTTP 503 Service Unavailable when /api/v1/health returns 503', async () => {
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() =>
       Promise.resolve({
         ok: false,
         status: 503,
         statusText: 'Service Unavailable',
+        headers: new Headers({ 'content-type': 'application/json' }),
         json: () => Promise.resolve({ code: 'EXTERNAL_UNAVAILABLE', message: 'Service down' }),
       } as unknown as Response),
     );
 
     render(<App />);
+    await expandDevHealthTools();
 
     await waitFor(() => {
       const badge = screen.getByTestId('backend-status-badge');
       expect(badge).toHaveTextContent('DOWN');
-      expect(badge).toHaveClass('status-down');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
     });
-
     expect(screen.getByText('HTTP 503 Service Unavailable')).toBeInTheDocument();
   });
 
-  it('displays DOWN status when network connection fails or throws error', async () => {
-    globalThis.fetch = vi
-      .fn()
-      .mockImplementation(() => Promise.reject(new Error('Failed to fetch (connection refused)')));
+  it('displays DOWN status badge when /api/v1/health network fetch rejects', async () => {
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() =>
+      Promise.reject(new Error('Failed to fetch (connection refused)')),
+    );
 
     render(<App />);
+    await expandDevHealthTools();
 
     await waitFor(() => {
       const badge = screen.getByTestId('backend-status-badge');
       expect(badge).toHaveTextContent('DOWN');
-      expect(badge).toHaveClass('status-down');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
     });
-
     expect(screen.getByText('Failed to fetch (connection refused)')).toBeInTheDocument();
   });
 
-  it('triggers manual refresh when clicking "Kiểm tra lại" button', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockImplementationOnce(() =>
-        Promise.resolve({
+  it('displays CONNECTING... warning badge while /api/v1/health is pending before settling to UP', async () => {
+    const deferredHealth = createDeferred<Response>();
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() => deferredHealth.promise);
+
+    render(<App />);
+    await expandDevHealthTools();
+
+    const badge = screen.getByTestId('backend-status-badge');
+    expect(badge).toHaveTextContent('CONNECTING...');
+    expect(badge).toHaveClass('rj-badge', 'rj-badge-warning');
+
+    await act(async () => {
+      deferredHealth.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ status: 'UP' }),
+      } as unknown as Response);
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(badge).toHaveTextContent('UP');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-success');
+    });
+  });
+
+  it('triggers a 2nd /api/v1/health fetch when clicking "Kiểm tra lại" and transitions DOWN -> UP', async () => {
+    let healthCallCount = 0;
+    const fetchMock = mockPublicHomeWithHealthFetch(() => {
+      healthCallCount += 1;
+      if (healthCallCount === 1) {
+        return Promise.resolve({
           ok: false,
           status: 500,
           statusText: 'Internal Server Error',
+          headers: new Headers({ 'content-type': 'application/json' }),
           json: () => Promise.resolve({}),
-        } as unknown as Response),
-      )
-      .mockImplementationOnce(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ status: 'UP' }),
-        } as unknown as Response),
-      );
-
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ status: 'UP' }),
+      } as unknown as Response);
+    });
     globalThis.fetch = fetchMock;
 
     render(<App />);
+    await expandDevHealthTools();
 
     await waitFor(() => {
-      expect(screen.getByTestId('backend-status-badge')).toHaveTextContent('DOWN');
+      const badge = screen.getByTestId('backend-status-badge');
+      expect(badge).toHaveTextContent('DOWN');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
     });
 
     const refreshButton = screen.getByRole('button', { name: /Kiểm tra lại/i });
     expect(refreshButton).toBeInTheDocument();
-
     fireEvent.click(refreshButton);
 
     await waitFor(() => {
-      expect(screen.getByTestId('backend-status-badge')).toHaveTextContent('UP');
-    });
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('displays initial CONNECTING... status before response arrives', async () => {
-    let resolveFetch: (value: Response) => void;
-    const pendingPromise = new Promise<Response>((resolve) => {
-      resolveFetch = resolve;
-    });
-
-    globalThis.fetch = vi.fn().mockImplementation(() => pendingPromise);
-
-    render(<App />);
-
-    const badge = screen.getByTestId('backend-status-badge');
-    expect(badge).toHaveTextContent('CONNECTING...');
-    expect(badge).toHaveClass('status-connecting');
-
-    // Clean up pending promise
-    resolveFetch!({
-      ok: true,
-      json: () => Promise.resolve({ status: 'UP' }),
-    } as unknown as Response);
-
-    await waitFor(() => {
+      const badge = screen.getByTestId('backend-status-badge');
       expect(badge).toHaveTextContent('UP');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-success');
     });
-  });
 
-  it('renders role-centered landing content without technical showcase or MOD codes', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ status: 'UP' }),
-      } as unknown as Response),
+    const healthCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes('/api/v1/health'),
     );
-
-    const { container } = render(<App />);
-
-    expect(screen.getByRole('heading', { level: 2, name: /Rikkei Jobs giúp bạn làm gì/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Đăng nhập vào Rikkei Jobs/i })).toHaveAttribute('href', '/login');
-    expect(screen.getAllByText('Sắp ra mắt').length).toBeGreaterThanOrEqual(2);
-    expect(container.textContent).not.toMatch(/MOD-01|MOD-07|Modular Monolith|Thông tin kỹ thuật Skeleton|T022DB0/i);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('backend-status-badge')).toHaveTextContent('UP');
-    });
+    expect(healthCalls).toHaveLength(2);
   });
 
-  it('uses Vietnamese fallback Không xác định instead of N/A when health payload has missing status', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
+  it('uses Vietnamese fallback "Trạng thái không xác định: Không xác định" instead of N/A when health JSON lacks status', async () => {
+    globalThis.fetch = mockPublicHomeWithHealthFetch(() =>
       Promise.resolve({
         ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
         json: () => Promise.resolve({}),
       } as unknown as Response),
     );
 
     render(<App />);
+    await expandDevHealthTools();
 
     await waitFor(() => {
-      expect(screen.getByTestId('backend-status-badge')).toHaveTextContent('DOWN');
+      const badge = screen.getByTestId('backend-status-badge');
+      expect(badge).toHaveTextContent('DOWN');
+      expect(badge).toHaveClass('rj-badge', 'rj-badge-error');
     });
     expect(screen.getByText(/Trạng thái không xác định: Không xác định/)).toBeInTheDocument();
     expect(screen.queryByText(/N\/A/)).not.toBeInTheDocument();
-  });
-
-  it('displays login CTA linking to /login when unauthenticated visitor navigates to skill profile tab', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ status: 'UP' }),
-      } as unknown as Response),
-    );
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('backend-status-badge')).toHaveTextContent('UP');
-    });
-
-    const skillsTab = screen.getByRole('button', { name: 'Hồ sơ năng lực' });
-    expect(skillsTab).toBeInTheDocument();
-
-    fireEvent.click(skillsTab);
-
-    expect(
-      screen.getByText(/Vui lòng đăng nhập bằng tài khoản học viên \(LMS\) hoặc tài khoản doanh nghiệp/i),
-    ).toBeInTheDocument();
-
-    const ctaLink = screen.getByRole('link', { name: /Đăng nhập để xem hồ sơ năng lực/i });
-    expect(ctaLink).toBeInTheDocument();
-    expect(ctaLink).toHaveAttribute('href', '/login');
-  });
-
-  it('confirms interim LoginForm has been completely removed from application and DOM', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ status: 'UP' }),
-      } as unknown as Response),
-    );
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('backend-status-badge')).toHaveTextContent('UP');
-    });
-
-    const skillsTab = screen.getByRole('button', { name: 'Hồ sơ năng lực' });
-    fireEvent.click(skillsTab);
-
-    // Assert no password input or inline form exists
-    expect(screen.queryByLabelText(/Mật khẩu/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Đăng nhập$/i })).not.toBeInTheDocument();
-    expect(document.querySelector('.sp-login')).toBeNull();
   });
 
   it('redirects to /login and renders LoginPage when mounted <App /> encounters 401 on protected request without handler overwrite', async () => {
@@ -426,7 +585,9 @@ describe('App Component', () => {
     expect(
       await screen.findByText(/Chào mừng, Nguyen Van Sinh Vien!/i, {}, { timeout: 8000 }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1, name: /^Đăng nhập$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: /^Đăng nhập$/i }),
+    ).not.toBeInTheDocument();
   }, 15000);
 
   it('invokes session handler once under React.StrictMode and cleans up handlers on unmount', async () => {
@@ -551,7 +712,9 @@ describe('App Component', () => {
     });
 
     render(<App />);
-    expect(await screen.findByText('Đăng tin tuyển dụng', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Đăng tin tuyển dụng', {}, { timeout: 8000 }),
+    ).toBeInTheDocument();
 
     const deferredPreload = createDeferred<void>();
     const staleUpdateDOM = vi.fn();
@@ -591,7 +754,8 @@ describe('App Component', () => {
           ok: false,
           status: 403,
           headers: new Headers({ 'content-type': 'application/json' }),
-          json: () => Promise.resolve({ code: 'MUST_CHANGE_PASSWORD', message: 'Cần đổi mật khẩu' }),
+          json: () =>
+            Promise.resolve({ code: 'MUST_CHANGE_PASSWORD', message: 'Cần đổi mật khẩu' }),
         } as unknown as Response);
       }
       if (String(url).includes('/api/v1/companies/me')) {
@@ -611,7 +775,9 @@ describe('App Component', () => {
     });
 
     render(<App />);
-    expect(await screen.findByText('Đăng tin tuyển dụng', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Đăng tin tuyển dụng', {}, { timeout: 8000 }),
+    ).toBeInTheDocument();
 
     await act(async () => {
       await expect(request('/api/v1/profiles/me/skills')).rejects.toThrow();
@@ -635,7 +801,9 @@ describe('App Component', () => {
 
     expect(window.location.pathname).toBe('/login');
     expect(getAuthToken()).toBeNull();
-    expect(screen.queryByRole('heading', { level: 1, name: /^Đổi mật khẩu$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: /^Đổi mật khẩu$/i }),
+    ).not.toBeInTheDocument();
     expect((window.history.state as { usr?: unknown } | null)?.usr).toMatchObject({
       from: { pathname: '/hr', search: '?mockRole=HR' },
     });

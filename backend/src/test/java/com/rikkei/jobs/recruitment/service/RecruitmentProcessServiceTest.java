@@ -489,6 +489,27 @@ class RecruitmentProcessServiceTest {
         assertTrue(empty.items().isEmpty());
         assertEquals(0L, empty.totalItems());
         verifyNoInteractions(applicationRepository);
+
+        when(applicationRepository.findAll(
+                        org.mockito.ArgumentMatchers
+                                .<org.springframework.data.jpa.domain.Specification<Application>>
+                                        any(),
+                        any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+        service.getStaffApplications(null, null, null, 1, 20);
+        ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
+                ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(applicationRepository)
+                .findAll(
+                        org.mockito.ArgumentMatchers
+                                .<org.springframework.data.jpa.domain.Specification<Application>>
+                                        any(),
+                        pageableCaptor.capture());
+        assertEquals(
+                List.of("createdAt:DESC", "id:DESC"),
+                pageableCaptor.getValue().getSort().stream()
+                        .map(order -> order.getProperty() + ":" + order.getDirection())
+                        .toList());
     }
 
     private InterviewRound round(int roundNo, InterviewResult result) {

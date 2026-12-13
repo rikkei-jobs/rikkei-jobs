@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MyCvsPage } from '../pages/MyCvsPage';
 import type { Cv, CvContent } from '../api/cvTypes';
 import { resetAuthSessionState, setAuthToken } from '../../../shared/api/httpClient';
+import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 
 const CVS: Cv[] = [
   {
@@ -103,7 +104,7 @@ const jsonResponse = (body: unknown, status = 200): Response =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-const stubFetch = () => {
+const stubFetch = (saveSections = () => Promise.resolve(jsonResponse(CVS[0]))) => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith('/api/v1/cvs') && (init?.method ?? 'GET') === 'GET') {
@@ -113,7 +114,7 @@ const stubFetch = () => {
       return Promise.resolve(jsonResponse(CATALOG));
     }
     if (url.endsWith('/api/v1/cvs/1/sections')) {
-      return Promise.resolve(jsonResponse(CVS[0]));
+      return saveSections();
     }
     if (url.endsWith('/api/v1/cvs/1/pdf')) {
       return Promise.resolve(
@@ -135,21 +136,26 @@ const stubFetch = () => {
 describe('MyCvsPage (HS-04)', () => {
   const originalCreateObjectURL = URL.createObjectURL;
   const originalRevokeObjectURL = URL.revokeObjectURL;
+  const originalAnchorClick = HTMLAnchorElement.prototype.click;
 
   beforeEach(() => {
+    resetScrollLockForTests();
     resetAuthSessionState();
     setAuthToken('test-token');
     URL.createObjectURL = vi.fn(() => 'blob:cv');
     URL.revokeObjectURL = vi.fn();
+    HTMLAnchorElement.prototype.click = vi.fn();
   });
 
   afterEach(() => {
+    resetScrollLockForTests();
     vi.unstubAllGlobals();
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
+    HTMLAnchorElement.prototype.click = originalAnchorClick;
   });
 
-  it('lists CVs, shows the catalogue with verified and self-declared badges, and a live preview', async () => {
+  it('lists CVs, shows both verified and self-declared badges in both catalogue and preview', async () => {
     stubFetch();
     render(<MyCvsPage />);
 
@@ -159,19 +165,100 @@ describe('MyCvsPage (HS-04)', () => {
     expect(screen.getAllByText('Đã xác thực').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Tự khai').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Nguyễn Văn An').length).toBeGreaterThan(0);
+
+    const previewRegion = screen.getByRole('region', { name: 'Xem trước CV' });
+    expect(within(previewRegion).getByText('Đã xác thực')).toBeInTheDocument();
+    expect(within(previewRegion).getByText('Tự khai')).toBeInTheDocument();
+
+    const summaryItemCheckbox = screen.getByRole('checkbox', { name: /Nguyễn Văn An/i });
+    expect(summaryItemCheckbox).toBeDisabled();
+    expect(summaryItemCheckbox).toBeChecked();
   });
 
-  it('saves the section selection through PUT /cvs/{id}/sections', async () => {
+  it('trims whitespace fullName in preview header and falls back to selected CV name', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/cvs') && (init?.method ?? 'GET') === 'GET') {
+        return Promise.resolve(jsonResponse(CVS));
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse({ ...CATALOG, fullName: '   ' }));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const previewRegion = await screen.findByRole('region', { name: 'Xem trước CV' });
+    await waitFor(() => {
+      expect(within(previewRegion).getByText('CV Java Backend')).toBeInTheDocument();
+    });
+    expect(within(previewRegion).queryByText(/^\s+$/)).not.toBeInTheDocument();
+  });
+
+  it('shows loading/error catalog copy instead of empty-profile copy and clears stale error when switching CVs', async () => {
+    const cv2: Cv = {
+      ...CVS[0],
+      id: 2,
+      name: 'CV Frontend React',
+      targetPosition: 'Frontend Fresher',
+      publicToken: 'token-fe',
+      publicPath: '/p/token-fe',
+    };
+    let resolveCv2Catalog: (res: Response) => void = () => {};
+    const cv2CatalogPending = new Promise<Response>((resolve) => {
+      resolveCv2Catalog = resolve;
+    });
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/cvs') && (init?.method ?? 'GET') === 'GET') {
+        return Promise.resolve(jsonResponse([CVS[0], cv2]));
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse({ code: 'INTERNAL_SERVER_ERROR' }, 500));
+      }
+      if (url.endsWith('/api/v1/cvs/2/catalog')) {
+        return cv2CatalogPending;
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Lỗi:/);
+    expect(screen.getAllByText('Không tải được dữ liệu mục.').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Chưa có dữ liệu cho mục này trong hồ sơ.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^CV Frontend React/i }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Đang tải dữ liệu mục...').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Chưa có dữ liệu cho mục này trong hồ sơ.')).not.toBeInTheDocument();
+
+    resolveCv2Catalog(
+      jsonResponse({
+        ...CATALOG,
+        cvId: 2,
+        name: 'CV Frontend React',
+      }),
+    );
+    expect((await screen.findAllByText('Lập trình Java')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('saves the section selection through PUT /cvs/{id}/sections and focuses status banner', async () => {
     const fetchMock = stubFetch();
     render(<MyCvsPage />);
 
-    const ToggleSkill = await screen.findByRole('checkbox', { name: /Lập trình Java/i });
-    fireEvent.click(ToggleSkill);
+    const toggleSkill = await screen.findByRole('checkbox', { name: /Lập trình Java/i });
+    fireEvent.click(toggleSkill);
     fireEvent.click(screen.getByRole('button', { name: /Lưu lựa chọn/i }));
 
     await waitFor(() => {
-      const sectionCall = fetchMock.mock.calls.find(([input, init]) =>
-        String(input).endsWith('/api/v1/cvs/1/sections') && init?.method === 'PUT',
+      const sectionCall = fetchMock.mock.calls.find(
+        ([input, init]) =>
+          String(input).endsWith('/api/v1/cvs/1/sections') && init?.method === 'PUT',
       );
       expect(sectionCall).toBeTruthy();
       const body = JSON.parse(String(sectionCall?.[1]?.body)) as {
@@ -179,6 +266,69 @@ describe('MyCvsPage (HS-04)', () => {
       };
       const skills = body.sections.find((section) => section.section === 'SKILLS');
       expect(skills?.itemIds).toEqual([20]);
+      expect(skills?.included).toBe(true);
+    });
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/Đã lưu lựa chọn mục của CV/);
+    expect(status).toHaveAttribute('tabindex', '-1');
+    expect(status).toHaveFocus();
+  });
+
+  it('sets included=false when unchecking the last checked item in a section (no snap-back)', async () => {
+    const fetchMock = stubFetch();
+    render(<MyCvsPage />);
+
+    const javaCheckbox = await screen.findByRole('checkbox', { name: /Lập trình Java/i });
+    const commCheckbox = screen.getByRole('checkbox', { name: /Giao tiếp/i });
+
+    fireEvent.click(javaCheckbox);
+    expect(commCheckbox).toBeChecked();
+    fireEvent.click(commCheckbox);
+
+    const skillsSectionCheckbox = screen.getByRole('checkbox', { name: /^Kỹ năng$/i });
+    expect(skillsSectionCheckbox).not.toBeChecked();
+
+    const previewRegion = screen.getByRole('region', { name: 'Xem trước CV' });
+    expect(within(previewRegion).queryByText('Lập trình Java')).not.toBeInTheDocument();
+    expect(within(previewRegion).queryByText('Giao tiếp')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Lưu lựa chọn/i }));
+    await waitFor(() => {
+      const sectionCall = fetchMock.mock.calls.find(
+        ([input, init]) =>
+          String(input).endsWith('/api/v1/cvs/1/sections') && init?.method === 'PUT',
+      );
+      expect(sectionCall).toBeTruthy();
+      const body = JSON.parse(String(sectionCall?.[1]?.body)) as {
+        sections: { section: string; itemIds: number[]; included: boolean }[];
+      };
+      const skills = body.sections.find((section) => section.section === 'SKILLS');
+      expect(skills?.itemIds).toEqual([]);
+      expect(skills?.included).toBe(false);
+    });
+  });
+
+  it('reorders sections cleanly and sends updated sortOrder', async () => {
+    const fetchMock = stubFetch();
+    render(<MyCvsPage />);
+
+    await screen.findByRole('checkbox', { name: /Lập trình Java/i });
+    const moveUpBtn = screen.getByRole('button', { name: 'Đưa Kỹ năng lên' });
+    fireEvent.click(moveUpBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Lưu lựa chọn/i }));
+
+    await waitFor(() => {
+      const sectionCall = fetchMock.mock.calls.find(
+        ([input, init]) =>
+          String(input).endsWith('/api/v1/cvs/1/sections') && init?.method === 'PUT',
+      );
+      expect(sectionCall).toBeTruthy();
+      const body = JSON.parse(String(sectionCall?.[1]?.body)) as {
+        sections: { section: string; sortOrder: number }[];
+      };
+      expect(body.sections.find((s) => s.section === 'SKILLS')?.sortOrder).toBe(0);
+      expect(body.sections.find((s) => s.section === 'SUMMARY')?.sortOrder).toBe(1);
     });
   });
 
@@ -192,10 +342,72 @@ describe('MyCvsPage (HS-04)', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:cv');
   });
 
-  it('shows the CV limit copy when creating past the 5 CV cap', async () => {
+  it('saves the current selection before requesting the PDF and guards against synchronous double-clicks', async () => {
+    let completeSave = () => {};
+    const saving = new Promise<Response>((resolve) => {
+      completeSave = () => resolve(jsonResponse(CVS[0]));
+    });
+    const fetchMock = stubFetch(() => saving);
+    render(<MyCvsPage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Lập trình Java/i }));
+
+    const downloadBtn = screen.getByRole('button', { name: /Tải PDF/i });
+    fireEvent.click(downloadBtn);
+    fireEvent.click(downloadBtn);
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/sections')),
+      ).toHaveLength(1),
+    );
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/pdf'))).toBe(false);
+    const saveCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/sections'));
+    const payload = JSON.parse(String(saveCall?.[1]?.body)) as {
+      sections: { section: string; itemIds: number[] }[];
+    };
+    expect(payload.sections.find((section) => section.section === 'SKILLS')?.itemIds).toEqual([20]);
+    expect(screen.getByRole('button', { name: /Tải PDF/i })).toBeDisabled();
+
+    completeSave();
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+  });
+
+  it('keeps the selection, skips downloading, and shows "Lỗi:" alert when saving fails', async () => {
+    const fetchMock = stubFetch(() =>
+      Promise.resolve(jsonResponse({ code: 'INTERNAL_SERVER_ERROR' }, 500)),
+    );
+    render(<MyCvsPage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Lập trình Java/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tải PDF/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Lỗi:/);
+    expect(alert).toHaveAttribute('tabindex', '-1');
+    expect(alert).toHaveFocus();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/pdf'))).toBe(false);
+    expect(screen.getByRole('checkbox', { name: /Lập trình Java/i })).not.toBeChecked();
+  });
+
+  it('handles create CV <form> validation, Enter submission, Huỷ reset, and 5 CV limit copy', async () => {
+    let createdCount = 0;
+    const createdCv: Cv = {
+      ...CVS[0],
+      id: 2,
+      name: 'CV Frontend',
+      targetPosition: 'ReactJS Fresher',
+      publicToken: 'token-fe',
+      publicPath: '/p/token-fe',
+    };
+    let currentCvs: Cv[] = [...CVS];
+
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith('/api/v1/cvs') && init?.method === 'POST') {
+        createdCount += 1;
+        if (createdCount === 1) {
+          currentCvs = [...CVS, createdCv];
+          return Promise.resolve(jsonResponse(createdCv, 201));
+        }
         return Promise.resolve(
           new Response(JSON.stringify({ code: 'CV_LIMIT_REACHED', message: 'limit' }), {
             status: 409,
@@ -203,23 +415,203 @@ describe('MyCvsPage (HS-04)', () => {
           }),
         );
       }
+      if (url.endsWith('/api/v1/cvs/2/catalog')) {
+        return Promise.resolve(jsonResponse({ ...CATALOG, cvId: 2, name: 'CV Frontend' }));
+      }
       if (url.endsWith('/api/v1/cvs/1/catalog')) {
         return Promise.resolve(jsonResponse(CATALOG));
       }
-      return Promise.resolve(jsonResponse(CVS));
+      return Promise.resolve(jsonResponse(currentCvs));
     });
     vi.stubGlobal('fetch', fetchMock);
     render(<MyCvsPage />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Tạo CV mới/i }));
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: CV Java Backend/i), {
-      target: { value: 'CV thứ 6' },
-    });
+    const nameInput = screen.getByLabelText(/Tên CV/i);
+    const posInput = screen.getByLabelText(/Vị trí ứng tuyển/i);
+    expect(nameInput).toHaveFocus();
+
+    const createForm = nameInput.closest('form');
+    expect(createForm).not.toBeNull();
+
+    // Empty name validation
+    fireEvent.submit(createForm!);
+    const nameError = await screen.findByText(/Vui lòng nhập tên CV/);
+    const nameErrorContainer = nameError.closest('p');
+    expect(nameErrorContainer).not.toBeNull();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(nameInput).toHaveAttribute('aria-describedby', nameErrorContainer!.id);
+
+    // Huỷ resets fields and clears errors
+    fireEvent.change(nameInput, { target: { value: 'Nháp' } });
+    fireEvent.change(posInput, { target: { value: 'Vị trí nháp' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Huỷ$/i }));
+    expect(screen.queryByLabelText(/Tên CV/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo CV mới/i }));
+    const reopenedName = screen.getByLabelText(/Tên CV/i);
+    const reopenedPos = screen.getByLabelText(/Vị trí ứng tuyển/i);
+    expect(reopenedName).toHaveValue('');
+    expect(reopenedPos).toHaveValue('');
+    expect(reopenedName).not.toHaveAttribute('aria-invalid');
+
+    // Submit via form creates CV and focuses status notice
+    fireEvent.change(reopenedName, { target: { value: 'CV Frontend' } });
+    fireEvent.change(reopenedPos, { target: { value: 'ReactJS Fresher' } });
+    fireEvent.submit(reopenedName.closest('form')!);
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent(/Đã tạo CV “CV Frontend”/);
+    expect(notice).toHaveFocus();
+
+    // Creating past 5 CV cap shows 409 copy with "Lỗi:" prefix
+    fireEvent.click(screen.getByRole('button', { name: /Tạo CV mới/i }));
+    fireEvent.change(screen.getByLabelText(/Tên CV/i), { target: { value: 'CV thứ 6' } });
     fireEvent.click(screen.getByRole('button', { name: /^Tạo CV$/i }));
 
-    expect(
-      await screen.findByText(/Mỗi ứng viên chỉ được tạo tối đa 5 CV/),
-    ).toBeInTheDocument();
+    const limitAlert = await screen.findByRole('alert');
+    expect(limitAlert).toHaveTextContent(/Lỗi:/);
+    expect(limitAlert).toHaveTextContent(/Mỗi ứng viên chỉ được tạo tối đa 5 CV/);
+  });
+
+  it('supports inline rename and position edit via PUT /api/v1/cvs/{id}', async () => {
+    const updatedCv: Cv = {
+      ...CVS[0],
+      name: 'CV Java Senior',
+      targetPosition: 'Senior Java Engineer',
+    };
+    let currentCvs: Cv[] = [...CVS];
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/cvs/1') && init?.method === 'PUT') {
+        currentCvs = [updatedCv];
+        return Promise.resolve(jsonResponse(updatedCv));
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse(CATALOG));
+      }
+      return Promise.resolve(jsonResponse(currentCvs));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const editBtn = await screen.findByRole('button', { name: /Đổi tên \/ Vị trí/i });
+    fireEvent.click(editBtn);
+
+    const editNameInput = screen.getByLabelText(/Tên CV mới/i);
+    const editPosInput = screen.getByLabelText(/Vị trí ứng tuyển mới/i);
+    expect(editNameInput).toHaveFocus();
+    expect(editNameInput).toHaveValue('CV Java Backend');
+    expect(editPosInput).toHaveValue('Java Backend Fresher');
+
+    fireEvent.change(editNameInput, { target: { value: 'CV Java Senior' } });
+    fireEvent.change(editPosInput, { target: { value: 'Senior Java Engineer' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thông tin CV/i }));
+
+    await waitFor(() => {
+      const putCall = fetchMock.mock.calls.find(
+        ([input, init]) => String(input).endsWith('/api/v1/cvs/1') && init?.method === 'PUT',
+      );
+      expect(putCall).toBeTruthy();
+      expect(JSON.parse(String(putCall?.[1]?.body))).toEqual({
+        name: 'CV Java Senior',
+        targetPosition: 'Senior Java Engineer',
+      });
+    });
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/Đã cập nhật thông tin CV “CV Java Senior”/);
+    expect(status).toHaveFocus();
+  });
+
+  it('uses a portaled .rj-dialog modal for delete confirmation with Escape, scroll lock, and focus restoration', async () => {
+    let currentCvs: Cv[] = [...CVS];
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/cvs/1') && init?.method === 'DELETE') {
+        currentCvs = [];
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse(CATALOG));
+      }
+      return Promise.resolve(jsonResponse(currentCvs));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const deleteBtn = await screen.findByRole('button', { name: /Xoá CV Java Backend/i });
+    deleteBtn.focus();
+    fireEvent.click(deleteBtn);
+
+    const dialog = await screen.findByRole('dialog', { name: /Xác nhận xoá CV/i });
+    expect(dialog).toHaveClass('rj-dialog');
+    expect(dialog.closest('.rj-dialog-backdrop')?.parentElement).toBe(document.body);
+    expect(document.documentElement.getAttribute('data-scroll-locked')).toBe('true');
+
+    // Focus trap cycles Tab / Shift+Tab inside the dialog
+    const cancelBtn = within(dialog).getByRole('button', { name: /^Huỷ$/i });
+    const confirmBtn = within(dialog).getByRole('button', { name: /^Xác nhận xoá$/i });
+    const closeBtn = within(dialog).getByRole('button', { name: /Đóng hộp thoại/i });
+    expect(cancelBtn).toHaveFocus();
+    confirmBtn.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(closeBtn).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(confirmBtn).toHaveFocus();
+
+    // Escape closes dialog without deleting and restores focus to trigger button
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(document.documentElement.getAttribute('data-scroll-locked')).toBeNull();
+      expect(deleteBtn).toHaveFocus();
+    });
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+
+    // Confirm delete calls DELETE, closes dialog, and moves focus to status banner
+    fireEvent.click(deleteBtn);
+    const reopenedDialog = await screen.findByRole('dialog', { name: /Xác nhận xoá CV/i });
+    fireEvent.click(within(reopenedDialog).getByRole('button', { name: /^Xác nhận xoá$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(document.documentElement.getAttribute('data-scroll-locked')).toBeNull();
+    });
+
+    const noticeText = await screen.findByText(/Đã xoá CV “CV Java Backend”/);
+    const notice = noticeText.closest('[role="status"]');
+    expect(notice).not.toBeNull();
+    expect(notice).toHaveFocus();
+  });
+
+  it('restores first CV selection and fetches catalog when clicking "Thử lại" after initial load error', async () => {
+    let attempt = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/cvs')) {
+        attempt += 1;
+        if (attempt === 1) {
+          return Promise.resolve(jsonResponse({ code: 'INTERNAL_SERVER_ERROR' }, 500));
+        }
+        return Promise.resolve(jsonResponse(CVS));
+      }
+      if (url.endsWith('/api/v1/cvs/1/catalog')) {
+        return Promise.resolve(jsonResponse(CATALOG));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MyCvsPage />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Lỗi:/);
+
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
+
+    expect((await screen.findAllByText('CV Java Backend')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Lập trình Java')).length).toBeGreaterThan(0);
   });
 
   it('opens the AI compare dialog from the SUMMARY card and requests an AI draft', async () => {
