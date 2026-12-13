@@ -28,7 +28,6 @@ import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.candidate.service.CandidateSkillLockService;
 import com.rikkei.jobs.candidate.service.ExternalRecordNormalizer;
-import com.rikkei.jobs.candidate.service.GapAnalysisService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.candidate.service.impl.CandidatePublicServiceImpl;
 import com.rikkei.jobs.common.config.JacksonConfig;
@@ -80,7 +79,6 @@ class CandidatePublicServiceInternshipTest {
         @Mock private ExternalRecordRepository externalRecordRepository;
         @Mock private ManualOverrideRepository manualOverrideRepository;
         @Mock private CandidateSkillLockService candidateSkillLockService;
-        @Mock private GapAnalysisService gapAnalysisService;
 
         private MutableClock clock;
         private CandidatePublicServiceImpl service;
@@ -90,12 +88,11 @@ class CandidatePublicServiceInternshipTest {
         @BeforeEach
         void setUp() {
             clock = new MutableClock(BASE_INSTANT, ZoneOffset.UTC);
-            JacksonConfig jacksonConfig = new JacksonConfig();
             ExternalRecordNormalizer normalizer =
                     new ExternalRecordNormalizer(
                             externalRecordRepository,
                             manualOverrideRepository,
-                            jacksonConfig.objectMapper());
+                            new JacksonConfig().objectMapper());
             service =
                     new CandidatePublicServiceImpl(
                             skillEvidenceRepository,
@@ -105,9 +102,7 @@ class CandidatePublicServiceInternshipTest {
                             skillCatalogService,
                             clock,
                             candidateSkillLockService,
-                            normalizer,
-                            gapAnalysisService,
-                            jacksonConfig.objectMapper());
+                            normalizer);
             serviceLogger = (Logger) LoggerFactory.getLogger(CandidatePublicServiceImpl.class);
             logAppender = new ListAppender<>();
             logAppender.start();
