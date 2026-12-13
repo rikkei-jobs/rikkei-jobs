@@ -163,6 +163,18 @@ public class CandidateProfile {
         return publicProfile && visibility == ProfileVisibility.PUBLIC;
     }
 
+    /** HS-06: staff corrects the candidate-written headline. Verified scores are untouched. */
+    public void updateHeadlineByStaff(String headline, OffsetDateTime now) {
+        this.headline = headline;
+        this.updatedAt = now;
+    }
+
+    /** HS-06: staff corrects the candidate-written summary. Verified scores are untouched. */
+    public void updateSummaryByStaff(String summary, OffsetDateTime now) {
+        this.summary = summary;
+        this.updatedAt = now;
+    }
+
     public ProfileVisibility getVisibility() {
         return visibility;
     }

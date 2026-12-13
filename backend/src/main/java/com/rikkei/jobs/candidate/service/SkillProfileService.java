@@ -4,6 +4,7 @@ import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
 import com.rikkei.jobs.candidate.dto.EvidenceDto;
 import com.rikkei.jobs.candidate.dto.SkillProfileItemDto;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
@@ -70,7 +71,7 @@ public class SkillProfileService {
                         NOT_FOUND_MESSAGE);
         if (!isSelf
                 && !candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
-                        targetUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC)) {
+                        targetUserId, ProfileVisibility.PUBLIC)) {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
 
@@ -94,7 +95,7 @@ public class SkillProfileService {
                 .toList();
     }
 
-    private static SkillProfileItemDto toItem(
+    static SkillProfileItemDto toItem(
             SkillScore score, SkillDto skill, Map<Integer, List<SkillEvidence>> evidencesBySkill) {
         List<EvidenceDto> evidences =
                 evidencesBySkill.getOrDefault(score.getSkillId(), List.of()).stream()

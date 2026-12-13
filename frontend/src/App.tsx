@@ -53,9 +53,7 @@ const CandidateSkillsPage = lazyRoute(
 const CandidateProfilePage = lazyRoute(
   () => import('./features/candidate/pages/CandidateProfilePage'),
 );
-const PortfolioPage = lazyRoute(
-  () => import('./features/candidate/pages/PortfolioPage'),
-);
+const PortfolioPage = lazyRoute(() => import('./features/candidate/pages/PortfolioPage'));
 const CandidateJobsPage = lazyRoute(
   () => import('./features/identity/pages/role-homes/CandidateJobsPage'),
 );
@@ -92,6 +90,9 @@ const StaffApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/StaffApplicationsPage'),
 );
 const StaffDataSyncPage = lazyRoute(() => import('./features/candidate/pages/StaffDataSyncPage'));
+const StaffProfileReviewPage = lazyRoute(
+  () => import('./features/candidate/pages/StaffProfileReviewPage'),
+);
 const ApplicationDetailPage = lazyRoute(
   () => import('./features/recruitment/pages/ApplicationDetailPage'),
 );
@@ -244,6 +245,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffDataSync.path,
   StaffDataSyncPage.preload,
   StaffDataSyncPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffProfileReviews.path,
+  StaffProfileReviewPage.preload,
+  StaffProfileReviewPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
@@ -405,7 +411,9 @@ export const AppRoutes: React.FC = () => {
             <Route
               path={PROTECTED_ROUTE_POLICIES.candidatePortfolio.path}
               element={
-                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidatePortfolio.allowedRoles}>
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidatePortfolio.allowedRoles}
+                >
                   <PortfolioPage />
                 </RequireRole>
               }
@@ -609,6 +617,16 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffDataSync.allowedRoles}>
                   <StaffDataSyncPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffProfileReviews.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.staffProfileReviews.allowedRoles}
+                >
+                  <StaffProfileReviewPage />
                 </RequireRole>
               }
             />

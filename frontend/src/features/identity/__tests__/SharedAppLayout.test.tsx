@@ -231,7 +231,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       ).toEqual([
         { label: 'Hồ sơ ứng tuyển', path: '/staff/applications', disabled: false },
         { label: 'Đồng bộ dữ liệu', path: '/staff/data-sync', disabled: false },
-        { label: 'Duyệt hồ sơ', path: undefined, disabled: true },
+        { label: 'Duyệt hồ sơ', path: '/staff/profile-reviews', disabled: false },
         { label: 'Duyệt JD', path: undefined, disabled: true },
         { label: 'Doanh nghiệp', path: undefined, disabled: true },
         { label: 'Ghép thực tập', path: undefined, disabled: true },
@@ -259,7 +259,15 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         density: 'airy',
         badgeClass: 'rj-role-candidate',
         icon: 'user' as const,
-        expectedItems: ['Hồ sơ', 'Việc làm', 'Ứng tuyển', 'CV của tôi', 'Lộ trình', 'Thực tập IOC', 'Trợ lý AI'],
+        expectedItems: [
+          'Hồ sơ',
+          'Việc làm',
+          'Ứng tuyển',
+          'CV của tôi',
+          'Lộ trình',
+          'Thực tập IOC',
+          'Trợ lý AI',
+        ],
         forbiddenItems: ['Công ty', 'Duyệt hồ sơ', 'Quản trị', 'Cần đánh giá'],
       },
       {

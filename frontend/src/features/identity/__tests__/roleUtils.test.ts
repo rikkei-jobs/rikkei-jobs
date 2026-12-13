@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 29 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 30 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(29);
+      expect(policies).toHaveLength(30);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -133,6 +133,7 @@ describe('roleUtils', () => {
         ['/staff/applications', ['STAFF']],
         ['/staff/applications/:id', ['STAFF']],
         ['/staff/data-sync', ['STAFF']],
+        ['/staff/profile-reviews', ['STAFF']],
         ['/admin', ['ADMIN']],
         ['/admin/ai-config', ['ADMIN']],
         ['/admin/ai-logs', ['ADMIN']],
@@ -181,6 +182,9 @@ describe('roleUtils', () => {
       expect(isPathAllowedForRole('/mentor/evaluations/42', 'CANDIDATE')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications', 'STAFF')).toBe(true);
       expect(isPathAllowedForRole('/staff/applications/10', 'STAFF')).toBe(true);
+      expect(isPathAllowedForRole('/staff/profile-reviews', 'STAFF')).toBe(true);
+      expect(isPathAllowedForRole('/staff/profile-reviews', 'HR')).toBe(false);
+      expect(isPathAllowedForRole('/staff/profile-reviews', 'CANDIDATE')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications', 'HR')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications/10', 'CANDIDATE')).toBe(false);
       expect(isPathAllowedForRole('/hr/company', 'hr')).toBe(false);

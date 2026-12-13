@@ -5,12 +5,14 @@ import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface CandidateProfileRepository extends JpaRepository<CandidateProfile, Long> {
+public interface CandidateProfileRepository
+        extends JpaRepository<CandidateProfile, Long>, JpaSpecificationExecutor<CandidateProfile> {
 
     /**
      * Shared recruiter-visibility condition for DN-03, DN-06 and UT-03: the candidate opted in

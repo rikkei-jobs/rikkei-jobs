@@ -331,6 +331,38 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName(
+            "HS-05/HS-06 staff profile review routes restrict exclusively to STAFF and exclude DT-02 routes")
+    void hs06StaffProfileReviewPoliciesAreDeclared() {
+        List<String> staffRoutes =
+                List.of(
+                        "GET /api/v1/staff/profile-reviews",
+                        "POST /api/v1/staff/profiles/{userId}/approve",
+                        "POST /api/v1/staff/profiles/{userId}/reject",
+                        "GET /api/v1/staff/profiles/{userId}/preview",
+                        "PUT /api/v1/staff/profiles/{userId}/self-declared");
+        for (String route : staffRoutes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("STAFF"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+
+        // Verify DT-02 routes are absent from PR #41.
+        assertTrue(
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/me/course-suggestions")
+                        .isEmpty());
+        assertTrue(registry.findExactPolicy(HttpMethod.GET, "/api/v1/me/enrollments").isEmpty());
+        assertTrue(registry.findExactPolicy(HttpMethod.POST, "/api/v1/me/enrollments").isEmpty());
+        assertTrue(
+                registry.findExactPolicy(HttpMethod.POST, "/api/v1/me/enrollments/refresh")
+                        .isEmpty());
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

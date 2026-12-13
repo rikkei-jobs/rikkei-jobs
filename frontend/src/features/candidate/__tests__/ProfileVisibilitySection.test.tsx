@@ -312,9 +312,11 @@ describe('ProfileVisibilitySection (HS-05)', () => {
     expect(container.querySelector('section[aria-labelledby="hs05-heading"]')).toHaveClass(
       'rj-surface-card',
     );
-    expect(onVisibilityChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ visibility: 'PENDING', publicProfile: true }),
-    );
+    await waitFor(() => {
+      expect(onVisibilityChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ visibility: 'PENDING', publicProfile: true }),
+      );
+    });
   });
 
   it('wires aria-describedby on disabled publish button, uses .hs-checkbox-row, and restores focus after publish and withdraw', async () => {

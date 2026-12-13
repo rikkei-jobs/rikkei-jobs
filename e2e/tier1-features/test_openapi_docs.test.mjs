@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 83-path / 97-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 85-path / 99-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -55,6 +55,8 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/profile-reviews", ["get"]],
   ["/api/v1/staff/profiles/{userId}/approve", ["post"]],
   ["/api/v1/staff/profiles/{userId}/reject", ["post"]],
+  ["/api/v1/staff/profiles/{userId}/preview", ["get"]],
+  ["/api/v1/staff/profiles/{userId}/self-declared", ["put"]],
   ["/api/v1/files", ["post"]],
   ["/api/v1/files/{id}", ["get"]],
   ["/api/v1/profiles/me/portfolio", ["get", "post"]],
@@ -362,7 +364,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 83 paths / 97 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 85 paths / 99 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -473,13 +475,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      83,
-      `Expected 83 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      85,
+      `Expected 85 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      97,
-      `Expected 97 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      99,
+      `Expected 99 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1121,6 +1123,72 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[hs05SchemaName],
         `OpenAPI components.schemas must include ${hs05SchemaName}`,
+      );
+    }
+
+    // Spot-check HS-06 Staff Profile Review endpoints & UT-03 masked schemas
+    const reviewParamNames = (staffReviewsGet.parameters || []).map((p) => p.name);
+    for (const expectedParam of ["q", "classCode", "courseName"]) {
+      assert.ok(
+        reviewParamNames.includes(expectedParam),
+        `GET /api/v1/staff/profile-reviews must document ${expectedParam} parameter`,
+      );
+    }
+
+    const staffPreviewGet =
+      paths["/api/v1/staff/profiles/{userId}/preview"]?.get;
+    assertErrorResponsesAnd403(
+      staffPreviewGet,
+      "GET /api/v1/staff/profiles/{userId}/preview",
+      "STAFF",
+      ["400", "401", "403", "404"],
+    );
+    const staffPreview200 =
+      staffPreviewGet.responses?.["200"]?.content?.["application/json"] ??
+      staffPreviewGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffPreview200?.schema?.$ref,
+      "#/components/schemas/StaffProfilePreviewResponse",
+    );
+
+    const staffSelfDeclaredPut =
+      paths["/api/v1/staff/profiles/{userId}/self-declared"]?.put;
+    assertErrorResponsesAnd403(
+      staffSelfDeclaredPut,
+      "PUT /api/v1/staff/profiles/{userId}/self-declared",
+      "STAFF",
+      ["400", "401", "403", "404", "409"],
+    );
+    const staffSelfDeclared200 =
+      staffSelfDeclaredPut.responses?.["200"]?.content?.["application/json"] ??
+      staffSelfDeclaredPut.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffSelfDeclared200?.schema?.$ref,
+      "#/components/schemas/StaffProfilePreviewResponse",
+    );
+
+    for (const hs06SchemaName of [
+      "StaffProfilePreviewResponse",
+      "StaffSelfDeclaredEditRequest",
+      "ProfileEditResponse",
+    ]) {
+      assert.ok(
+        schemas[hs06SchemaName],
+        `OpenAPI components.schemas must include ${hs06SchemaName}`,
+      );
+    }
+    const previewProps = schemas.StaffProfilePreviewResponse?.properties || {};
+    const queueProps = schemas.PendingProfileReviewResponse?.properties || {};
+    for (const forbiddenContactField of ["email", "phone", "address"]) {
+      assert.strictEqual(
+        previewProps[forbiddenContactField],
+        undefined,
+        `StaffProfilePreviewResponse must mask/omit ${forbiddenContactField}`,
+      );
+      assert.strictEqual(
+        queueProps[forbiddenContactField],
+        undefined,
+        `PendingProfileReviewResponse must mask/omit ${forbiddenContactField}`,
       );
     }
 

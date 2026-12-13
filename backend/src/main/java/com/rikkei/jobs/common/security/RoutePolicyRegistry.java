@@ -363,7 +363,7 @@ public class RoutePolicyRegistry {
                             HttpMethod.GET,
                             "/api/v1/staff/profile-reviews",
                             true,
-                            "HS-05: staff reads the pending review queue",
+                            "HS-05/HS-06: staff reads the pending review queue",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.POST,
@@ -376,6 +376,18 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/profiles/{userId}/reject",
                             true,
                             "HS-05: staff rejects a pending profile with a reason",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/profiles/{userId}/preview",
+                            true,
+                            "HS-06: staff previews a profile exactly as recruiters see it (contacts masked)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/staff/profiles/{userId}/self-declared",
+                            true,
+                            "HS-06: staff corrects self-declared fields with a mandatory reason",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.GET,
