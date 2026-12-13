@@ -240,7 +240,9 @@ describe('ApplicationDetailPage', () => {
         expect(revokeUrlMock).toHaveBeenCalledWith('blob:cv-10');
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Tải bản CV đã nộp/i }));
+      const downloadBtn = await screen.findByRole('button', { name: /Tải bản CV đã nộp/i });
+      expect(downloadBtn).toBeEnabled();
+      fireEvent.click(downloadBtn);
       expect(
         await screen.findByText('Không tìm thấy tệp CV đã nộp cho hồ sơ này.'),
       ).toBeInTheDocument();
