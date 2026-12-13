@@ -1,10 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../../shared/components/Icon';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
-import {
-  fetchCompanyInterns,
-  type CompanyIntern,
-} from '../api/internshipPlacementApi';
+import { fetchCompanyInterns, type CompanyIntern } from '../api/internshipPlacementApi';
 import '../styles/internshipPlacement.css';
 
 const formatScore = (value: number | null): string =>
@@ -19,29 +16,28 @@ export const CompanyInternsPage: React.FC = () => {
   useEffect(() => {
     const controller = new AbortController();
 
-    setLoading(true);
-    setError(null);
+    const loadInterns = async () => {
+      try {
+        const data = await fetchCompanyInterns(controller.signal);
 
-    void fetchCompanyInterns(controller.signal)
-      .then((data) => {
         if (!controller.signal.aborted) {
           setInterns(Array.isArray(data) ? data : []);
+          setError(null);
         }
-      })
-      .catch((cause: unknown) => {
+      } catch (cause: unknown) {
         if (!controller.signal.aborted) {
           setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Không thể tải danh sách thực tập sinh.',
+            cause instanceof Error ? cause.message : 'Không thể tải danh sách thực tập sinh.',
           );
         }
-      })
-      .finally(() => {
+      } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
         }
-      });
+      }
+    };
+
+    void loadInterns();
 
     return () => controller.abort();
   }, [retryKey]);
@@ -59,15 +55,18 @@ export const CompanyInternsPage: React.FC = () => {
           <div>
             <h1 className="rj-page-title">Thực tập sinh của tôi</h1>
             <p className="rj-page-subtitle">
-              Theo dõi đợt IOC, mentor và kết quả nghiệm thu của thực tập sinh
-              thuộc doanh nghiệp.
+              Theo dõi đợt IOC, mentor và kết quả nghiệm thu của thực tập sinh thuộc doanh nghiệp.
             </p>
           </div>
 
           <button
             type="button"
             className="rj-btn rj-btn-secondary"
-            onClick={() => setRetryKey((key) => key + 1)}
+            onClick={() => {
+              setLoading(true);
+              setError(null);
+              setRetryKey((key) => key + 1);
+            }}
             disabled={loading}
           >
             <Icon name="refresh" size={16} />
@@ -81,7 +80,11 @@ export const CompanyInternsPage: React.FC = () => {
             <button
               type="button"
               className="rj-btn rj-btn-secondary"
-              onClick={() => setRetryKey((key) => key + 1)}
+              onClick={() => {
+                setLoading(true);
+                setError(null);
+                setRetryKey((key) => key + 1);
+              }}
             >
               Thử lại
             </button>
@@ -105,9 +108,7 @@ export const CompanyInternsPage: React.FC = () => {
             <div className="ip-state">
               <Icon name="graduation-cap" size={24} />
               <strong>Chưa có thực tập sinh được ghép</strong>
-              <span>
-                Danh sách sẽ xuất hiện sau khi cán bộ ghép ứng viên vào đợt IOC.
-              </span>
+              <span>Danh sách sẽ xuất hiện sau khi cán bộ ghép ứng viên vào đợt IOC.</span>
             </div>
           ) : (
             <div className="ip-table-wrap">
@@ -128,9 +129,7 @@ export const CompanyInternsPage: React.FC = () => {
                   {interns.map((intern) => (
                     <tr key={intern.placementId}>
                       <td>
-                        <strong>
-                          {intern.fullName || `Ứng viên #${intern.userId}`}
-                        </strong>
+                        <strong>{intern.fullName || `Ứng viên #${intern.userId}`}</strong>
                         <small>{intern.email || 'Chưa có email'}</small>
                       </td>
 
@@ -144,9 +143,7 @@ export const CompanyInternsPage: React.FC = () => {
                       <td>{intern.mentorEmail || 'Chưa phân công'}</td>
 
                       <td>
-                        <span className="ip-task-count">
-                          {intern.acceptedTaskCount}
-                        </span>
+                        <span className="ip-task-count">{intern.acceptedTaskCount}</span>
                       </td>
 
                       <td>{formatScore(intern.progressScore)}</td>

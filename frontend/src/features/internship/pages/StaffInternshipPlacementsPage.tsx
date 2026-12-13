@@ -1,9 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../../shared/components/Icon';
 import { listStaffApplications } from '../../recruitment/api/recruitmentApi';
 import type { StaffApplicationSummaryResponse } from '../../recruitment/types';
@@ -20,15 +15,10 @@ const formatDate = (value: string | null): string => {
 
   const date = new Date(value);
 
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString('vi-VN');
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('vi-VN');
 };
 
-const fetchHiredApplications = async (
-  jobId: number,
-  signal?: AbortSignal,
-) => {
+const fetchHiredApplications = async (jobId: number, signal?: AbortSignal) => {
   const firstPage = await listStaffApplications(
     {
       jobId,
@@ -44,33 +34,26 @@ const fetchHiredApplications = async (
   }
 
   const remainingPages = await Promise.all(
-    Array.from(
-      { length: firstPage.totalPages - 1 },
-      (_, index) =>
-        listStaffApplications(
-          {
-            jobId,
-            status: 'HIRED',
-            page: index + 2,
-            size: 100,
-          },
-          signal,
-        ),
+    Array.from({ length: firstPage.totalPages - 1 }, (_, index) =>
+      listStaffApplications(
+        {
+          jobId,
+          status: 'HIRED',
+          page: index + 2,
+          size: 100,
+        },
+        signal,
+      ),
     ),
   );
 
-  return [
-    ...firstPage.items,
-    ...remainingPages.flatMap((page) => page.items),
-  ];
+  return [...firstPage.items, ...remainingPages.flatMap((page) => page.items)];
 };
 
 export const StaffInternshipPlacementsPage: React.FC = () => {
   const [demands, setDemands] = useState<InternshipDemand[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
-  const [applications, setApplications] = useState<
-    StaffApplicationSummaryResponse[]
-  >([]);
+  const [applications, setApplications] = useState<StaffApplicationSummaryResponse[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [batchId, setBatchId] = useState('');
   const [loadingDemands, setLoadingDemands] = useState(true);
@@ -81,85 +64,67 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
   const [reloadKey, setReloadKey] = useState(0);
 
   const selectedDemand = useMemo(
-    () =>
-      demands.find((demand) => demand.jobId === selectedJobId) ?? null,
+    () => demands.find((demand) => demand.jobId === selectedJobId) ?? null,
     [demands, selectedJobId],
   );
 
-  const loadDemands = useCallback(async (signal?: AbortSignal) => {
-    setLoadingDemands(true);
-
-    try {
-      const result = await fetchInternshipDemands(signal);
-
-      if (!signal?.aborted) {
-        setDemands(Array.isArray(result) ? result : []);
-        setError(null);
-      }
-    } catch (cause) {
-      if (!signal?.aborted) {
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : 'Không thể tải nhu cầu thực tập.',
-        );
-      }
-    } finally {
-      if (!signal?.aborted) {
-        setLoadingDemands(false);
-      }
-    }
-  }, []);
+  const loadDemands = useCallback((signal?: AbortSignal) => fetchInternshipDemands(signal), []);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    void loadDemands(controller.signal);
+    const load = async () => {
+      try {
+        const result = await loadDemands(controller.signal);
+
+        if (!controller.signal.aborted) {
+          setDemands(Array.isArray(result) ? result : []);
+          setError(null);
+        }
+      } catch (cause: unknown) {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : 'Không thể tải nhu cầu thực tập.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingDemands(false);
+        }
+      }
+    };
+
+    void load();
 
     return () => controller.abort();
   }, [loadDemands, reloadKey]);
 
   useEffect(() => {
     if (!selectedDemand) {
-      setApplications([]);
-      setSelectedUserId(null);
-      setBatchId('');
-      setLoadingApplications(false);
-
       return undefined;
     }
 
     const controller = new AbortController();
 
-    setLoadingApplications(true);
-    setError(null);
-    setSelectedUserId(null);
-    setBatchId(selectedDemand.preferredBatch ?? '');
+    const loadApplications = async () => {
+      try {
+        const items = await fetchHiredApplications(selectedDemand.jobId, controller.signal);
 
-    void fetchHiredApplications(
-      selectedDemand.jobId,
-      controller.signal,
-    )
-      .then((items) => {
         if (!controller.signal.aborted) {
           setApplications(items);
+          setError(null);
         }
-      })
-      .catch((cause: unknown) => {
+      } catch (cause: unknown) {
         if (!controller.signal.aborted) {
           setApplications([]);
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Không thể tải ứng viên đã nhận việc.',
-          );
+          setError(cause instanceof Error ? cause.message : 'Không thể tải ứng viên đã nhận việc.');
         }
-      })
-      .finally(() => {
+      } finally {
         if (!controller.signal.aborted) {
           setLoadingApplications(false);
         }
-      });
+      }
+    };
+
+    void loadApplications();
 
     return () => controller.abort();
   }, [selectedDemand]);
@@ -183,22 +148,17 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
 
       setSuccess('Đã ghép ứng viên vào đợt IOC thành công.');
       setSelectedUserId(null);
+      setLoadingDemands(true);
       setReloadKey((key) => key + 1);
 
       try {
-        setApplications(
-          await fetchHiredApplications(selectedDemand.jobId),
-        );
+        setApplications(await fetchHiredApplications(selectedDemand.jobId));
       } catch {
-        setError(
-          'Đã ghép thành công nhưng chưa thể tải lại danh sách ứng viên. Vui lòng làm mới.',
-        );
+        setError('Đã ghép thành công nhưng chưa thể tải lại danh sách ứng viên. Vui lòng làm mới.');
       }
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Không thể ghép ứng viên. Vui lòng thử lại.',
+        cause instanceof Error ? cause.message : 'Không thể ghép ứng viên. Vui lòng thử lại.',
       );
     } finally {
       setSubmitting(false);
@@ -218,15 +178,18 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
           <div>
             <h1 className="rj-page-title">Ghép thực tập</h1>
             <p className="rj-page-subtitle">
-              Chọn nhu cầu thực tập đã duyệt, ứng viên đã nhận việc và đợt IOC
-              để thực hiện ghép.
+              Chọn nhu cầu thực tập đã duyệt, ứng viên đã nhận việc và đợt IOC để thực hiện ghép.
             </p>
           </div>
 
           <button
             type="button"
             className="rj-btn rj-btn-secondary"
-            onClick={() => setReloadKey((key) => key + 1)}
+            onClick={() => {
+              setLoadingDemands(true);
+              setError(null);
+              setReloadKey((key) => key + 1);
+            }}
             disabled={loadingDemands}
           >
             <Icon name="refresh" size={16} />
@@ -246,10 +209,7 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
           </div>
         )}
 
-        <section
-          className="ip-layout"
-          aria-label="Danh sách nhu cầu thực tập và biểu mẫu ghép"
-        >
+        <section className="ip-layout" aria-label="Danh sách nhu cầu thực tập và biểu mẫu ghép">
           <div className="ip-panel">
             <div className="ip-panel-heading">
               <div>
@@ -265,9 +225,7 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
                 Đang tải danh sách nhu cầu...
               </div>
             ) : demands.length === 0 ? (
-              <div className="ip-state">
-                Chưa có nhu cầu thực tập đã duyệt.
-              </div>
+              <div className="ip-state">Chưa có nhu cầu thực tập đã duyệt.</div>
             ) : (
               <div className="ip-demand-list">
                 {demands.map((demand) => (
@@ -279,6 +237,11 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
                     }`}
                     onClick={() => {
                       setSelectedJobId(demand.jobId);
+                      setSelectedUserId(null);
+                      setApplications([]);
+                      setBatchId(demand.preferredBatch ?? '');
+                      setLoadingApplications(true);
+                      setError(null);
                       setSuccess(null);
                     }}
                     aria-pressed={selectedJobId === demand.jobId}
@@ -309,9 +272,7 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
             <div className="ip-panel-heading">
               <div>
                 <h2>Thông tin ghép</h2>
-                <p>
-                  Chỉ chọn ứng viên có trạng thái HIRED thuộc JD đang chọn
-                </p>
+                <p>Chỉ chọn ứng viên có trạng thái HIRED thuộc JD đang chọn</p>
               </div>
             </div>
 
@@ -333,15 +294,9 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
                   <select
                     value={selectedUserId ?? ''}
                     onChange={(event) =>
-                      setSelectedUserId(
-                        event.target.value
-                          ? Number(event.target.value)
-                          : null,
-                      )
+                      setSelectedUserId(event.target.value ? Number(event.target.value) : null)
                     }
-                    disabled={
-                      loadingApplications || applications.length === 0
-                    }
+                    disabled={loadingApplications || applications.length === 0}
                   >
                     <option value="">
                       {loadingApplications
@@ -352,12 +307,8 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
                     </option>
 
                     {applications.map((application) => (
-                      <option
-                        key={application.id}
-                        value={application.candidateUserId}
-                      >
-                        {application.candidateName} —{' '}
-                        {application.candidateEmail}
+                      <option key={application.id} value={application.candidateUserId}>
+                        {application.candidateName} — {application.candidateEmail}
                       </option>
                     ))}
                   </select>
@@ -382,31 +333,22 @@ export const StaffInternshipPlacementsPage: React.FC = () => {
 
                 <div className="ip-placement-meta">
                   <span>Hạn JD: {formatDate(selectedDemand.deadline)}</span>
-                  <span>
-                    {applications.length} ứng viên HIRED được tải
-                  </span>
+                  <span>{applications.length} ứng viên HIRED được tải</span>
                 </div>
 
                 <button
                   type="button"
                   className="rj-btn rj-btn-primary ip-submit"
                   onClick={() => void handlePlace()}
-                  disabled={
-                    submitting ||
-                    loadingApplications ||
-                    !selectedUserId ||
-                    !batchId.trim()
-                  }
+                  disabled={submitting || loadingApplications || !selectedUserId || !batchId.trim()}
                 >
                   <Icon name="check-circle" size={16} />
-                  <span>
-                    {submitting ? 'Đang ghép...' : 'Ghép thực tập'}
-                  </span>
+                  <span>{submitting ? 'Đang ghép...' : 'Ghép thực tập'}</span>
                 </button>
 
                 <p className="ip-note">
-                  Hệ thống chỉ ghi nhận lượt ghép sau khi dịch vụ PM xác nhận
-                  thêm thành viên vào đợt IOC.
+                  Hệ thống chỉ ghi nhận lượt ghép sau khi dịch vụ PM xác nhận thêm thành viên vào
+                  đợt IOC.
                 </p>
               </div>
             )}
