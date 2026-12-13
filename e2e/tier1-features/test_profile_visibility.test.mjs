@@ -424,8 +424,13 @@ describe('Tier 1: HS-05 Consent-Based Profile Visibility & Staff Review', () => 
 
     const queuedCand1 = (queueDirect.body?.items || []).find((row) => row.userId === candidate1Auth.user.id);
     assert.ok(queuedCand1, 'Pending review queue must include candidate1');
-    assert.strictEqual(queuedCand1.email, 'candidate1@rikkeijobs.test');
+    assert.strictEqual(queuedCand1.email, undefined, 'Pending review queue must mask email (UT-03)');
+    assert.strictEqual(queuedCand1.phone, undefined, 'Pending review queue must mask phone (UT-03)');
+    assert.strictEqual(queuedCand1.address, undefined, 'Pending review queue must mask address (UT-03)');
     assert.ok(typeof queuedCand1.fullName === 'string' && queuedCand1.fullName.length > 0);
+    assert.strictEqual(queuedCand1.classCode, 'KS25-CNTT1');
+    assert.strictEqual(queuedCand1.courseName, 'K25');
+    assert.strictEqual(typeof queuedCand1.rejectedTimes, 'number');
     assert.ok(typeof queuedCand1.submittedAt === 'string' && !Number.isNaN(Date.parse(queuedCand1.submittedAt)));
   });
 
