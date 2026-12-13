@@ -1,4 +1,4 @@
--- Dev seed V40: AI-02 CV draft history sample for candidate1 (user 1).
+-- Dev seed V56: AI-02 CV draft history sample for candidate1 (user 1).
 -- Development only. Gives the HS-04 compare dialog a ready-made history: one ACCEPTED summary
 -- draft and one DISCARDED project draft whose warnings show fabricated facts being flagged.
 -- These rows are historical records; the CV and profile content are untouched.
@@ -8,7 +8,7 @@ SELECT
     seed.user_id,
     cv.id,
     seed.section,
-    CASE WHEN seed.section = 'PROJECT' THEN project.id ELSE NULL END,
+    CASE WHEN seed.section = 'PROJECT' THEN project.id END AS project_id,
     seed.target_job_id,
     seed.input_snapshot,
     seed.output,
@@ -42,11 +42,15 @@ FROM (
             '2026-11-20 10:02:00+07'::TIMESTAMPTZ
         )
 ) AS seed (user_id, token, section, project_id, target_job_id, input_snapshot, output, warnings, status, created_at)
-JOIN cvs AS cv ON cv.public_token = seed.token
+INNER JOIN cvs AS cv ON seed.token = cv.public_token
 LEFT JOIN LATERAL (
-    SELECT id FROM portfolio_projects
-    WHERE user_id = seed.user_id AND source = 'PERSONAL'
-    ORDER BY sort_order, id
+    SELECT pp.id
+    FROM portfolio_projects AS pp
+    WHERE pp.user_id = seed.user_id
+        AND pp.source = 'PERSONAL'
+    ORDER BY pp.sort_order, pp.id
     LIMIT 1
 ) AS project ON seed.section = 'PROJECT'
 WHERE NOT EXISTS (SELECT 1 FROM ai_drafts);
+
+SELECT setval('ai_drafts_id_seq', COALESCE((SELECT MAX(id) FROM ai_drafts), 1));

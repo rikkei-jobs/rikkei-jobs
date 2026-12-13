@@ -159,7 +159,7 @@ public class AiCvDraftService {
         }
         AiDraft draft =
                 draftRepository
-                        .findByIdAndUserId(draftId, userId)
+                        .findByIdAndUserIdForUpdate(draftId, userId)
                         .orElseThrow(() -> new ResourceNotFoundException(DRAFT_NOT_FOUND));
         if (draft.getStatus() != AiDraftStatus.DRAFT) {
             throw new ConflictException(

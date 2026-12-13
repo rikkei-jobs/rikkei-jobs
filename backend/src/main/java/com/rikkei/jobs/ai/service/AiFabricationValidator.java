@@ -1,7 +1,6 @@
 package com.rikkei.jobs.ai.service;
 
 import com.rikkei.jobs.ai.dto.AiDraftWarning;
-import com.rikkei.jobs.ai.dto.AiJobSkill;
 import com.rikkei.jobs.ai.dto.CvAiPromptContext;
 import com.rikkei.jobs.candidate.dto.CvAiSnapshot;
 import java.util.ArrayList;
@@ -39,7 +38,6 @@ public class AiFabricationValidator {
     private static final List<TechTerm> TECH_TERMS =
             List.of(
                     tech("Kubernetes", "kubernetes"),
-                    tech("Kubernetes", "k8s"),
                     tech("Docker", "docker"),
                     tech("Docker Compose", "docker compose"),
                     tech("AWS", "aws"),
@@ -57,6 +55,7 @@ public class AiFabricationValidator {
                     tech("SQL Server", "sql server"),
                     tech("Oracle", "oracle"),
                     tech("TypeScript", "typescript"),
+                    tech("React", "react"),
                     tech("Next.js", "nextjs"),
                     tech("Angular", "angular"),
                     tech("Vue", "vue"),
@@ -89,11 +88,20 @@ public class AiFabricationValidator {
 
     private static final Pattern NUMERIC_CLAIM =
             Pattern.compile(
-                    "(\\d{1,3}(?:[.,]\\d+)?)\\s*(%|phần trăm|năm|tháng|người|người dùng|"
+                    "(?<![\\d.,])(\\d+(?:[.,]\\d+)*)\\s*(%|phần trăm|năm|tháng|người|người dùng|"
                             + "khách hàng|dự án|đồng nghiệp|sinh viên)",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    private static final Pattern NUMBER_TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)?");
+    private static final Pattern NUMBER_TOKEN = Pattern.compile("(?<![\\d.,])\\d+(?:[.,]\\d+)*");
+
+    private static final Pattern THOUSANDS_GROUPED =
+            Pattern.compile("^\\d{1,3}(?:\\.\\d{3})+$|^\\d{1,3}(?:,\\d{3})+$");
+
+    private static final Pattern US_THOUSANDS_DECIMAL =
+            Pattern.compile("^\\d{1,3}(?:,\\d{3})+\\.\\d+$");
+
+    private static final Pattern EU_THOUSANDS_DECIMAL =
+            Pattern.compile("^\\d{1,3}(?:\\.\\d{3})+,\\d+$");
 
     public List<AiDraftWarning> validate(String output, CvAiPromptContext context) {
         if (output == null || output.isBlank()) {
@@ -122,13 +130,15 @@ public class AiFabricationValidator {
 
         Matcher matcher = NUMERIC_CLAIM.matcher(output);
         while (matcher.find() && warnings.size() < MAX_WARNINGS) {
-            String number = normalizeNumber(matcher.group(1));
-            if (factNumbers.contains(number)) {
+            String rawNumber = matcher.group(1);
+            String normalizedNumber = normalizeNumber(rawNumber);
+            if (factNumbers.contains(normalizedNumber)) {
                 continue;
             }
-            String key = AiDraftWarning.KIND_NUMERIC_CLAIM + "|" + number;
+            String key = AiDraftWarning.KIND_NUMERIC_CLAIM + "|" + normalizedNumber;
+            String displayNumber = warningNumberValue(rawNumber, normalizedNumber);
             warnings.putIfAbsent(
-                    key, new AiDraftWarning(AiDraftWarning.KIND_NUMERIC_CLAIM, number));
+                    key, new AiDraftWarning(AiDraftWarning.KIND_NUMERIC_CLAIM, displayNumber));
         }
         return List.copyOf(warnings.values());
     }
@@ -141,6 +151,9 @@ public class AiFabricationValidator {
         parts.add(snapshot.headline());
         parts.add(snapshot.currentText());
         for (CvAiSnapshot.Skill skill : snapshot.skills()) {
+            if (!skill.verified()) {
+                continue;
+            }
             parts.add(skill.code());
             parts.add(skill.name());
             parts.add(skill.score() == null ? null : String.valueOf(skill.score()));
@@ -158,10 +171,6 @@ public class AiFabricationValidator {
             parts.add(project.repoUrl());
             parts.add(project.demoUrl());
         }
-        for (AiJobSkill skill : context.jobSkills()) {
-            parts.add(skill.code());
-            parts.add(skill.name());
-        }
         StringBuilder builder = new StringBuilder();
         for (String part : parts) {
             if (part != null && !part.isBlank()) {
@@ -173,18 +182,20 @@ public class AiFabricationValidator {
 
     /**
      * Lower-cases and folds punctuation so "REST_API", "REST API" and "rest api" match; common
-     * technology spellings collapse to one key (ReactJS/React, Node.js/NodeJS, .NET/dotnet).
+     * technology spellings collapse to one key (k8s/Kubernetes, ReactJS/React, Node.js/NodeJS,
+     * .NET/ASP.NET/dotnet).
      */
     static String normalize(String value) {
         if (value == null) {
             return "";
         }
         String lower = value.toLowerCase(Locale.ROOT);
-        lower = lower.replace("reactjs", "react");
-        lower = lower.replace("node.js", "nodejs");
-        lower = lower.replace("next.js", "nextjs");
-        lower = lower.replace("c#", "csharp");
-        lower = lower.replace(".net", "dotnet");
+        lower = lower.replaceAll("(?<![\\p{L}\\p{N}])k8s(?![\\p{L}\\p{N}])", " kubernetes ");
+        lower = lower.replace("reactjs", " react ");
+        lower = lower.replace("node.js", " nodejs ");
+        lower = lower.replace("next.js", " nextjs ");
+        lower = lower.replace("c#", " csharp ");
+        lower = lower.replaceAll("\\.net(?![\\p{L}\\p{N}])", " dotnet ");
         lower = lower.replace('_', ' ');
         lower = lower.replace("/", " ");
         return lower.replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
@@ -211,8 +222,26 @@ public class AiFabricationValidator {
         return result;
     }
 
+    private static String warningNumberValue(String raw, String normalized) {
+        if (THOUSANDS_GROUPED.matcher(raw).matches()
+                || US_THOUSANDS_DECIMAL.matcher(raw).matches()
+                || EU_THOUSANDS_DECIMAL.matcher(raw).matches()) {
+            return raw;
+        }
+        return normalized;
+    }
+
     private static String normalizeNumber(String raw) {
-        String value = raw.replace(',', '.');
+        String value;
+        if (THOUSANDS_GROUPED.matcher(raw).matches()) {
+            value = raw.replace(".", "").replace(",", "");
+        } else if (US_THOUSANDS_DECIMAL.matcher(raw).matches()) {
+            value = raw.replace(",", "");
+        } else if (EU_THOUSANDS_DECIMAL.matcher(raw).matches()) {
+            value = raw.replace(".", "").replace(',', '.');
+        } else {
+            value = raw.replace(',', '.');
+        }
         if (value.endsWith(".0")) {
             value = value.substring(0, value.length() - 2);
         }

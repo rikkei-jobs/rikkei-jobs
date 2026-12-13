@@ -7,12 +7,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rikkei.jobs.ai.dto.AiConfigDto;
 import com.rikkei.jobs.ai.service.AiConfigService;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +33,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -377,9 +387,36 @@ class AiCvDraftIntegrationTest {
                                 .with(bearer("hr1"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"section\":\"SUMMARY\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
+        mvc.perform(get("/api/v1/cvs/1/ai-drafts").with(bearer("hr1")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
         mvc.perform(post("/api/v1/ai-drafts/" + draftId + "/accept").with(bearer("hr1")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
+        mvc.perform(post("/api/v1/ai-drafts/" + draftId + "/discard").with(bearer("hr1")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
+
+        for (String roleAccount : List.of("hr2", "staff1", "mentor1", "admin1")) {
+            mvc.perform(
+                            post("/api/v1/cvs/1/ai-write")
+                                    .with(bearer(roleAccount))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"section\":\"SUMMARY\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            mvc.perform(get("/api/v1/cvs/1/ai-drafts").with(bearer(roleAccount)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            mvc.perform(post("/api/v1/ai-drafts/" + draftId + "/accept").with(bearer(roleAccount)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            mvc.perform(post("/api/v1/ai-drafts/" + draftId + "/discard").with(bearer(roleAccount)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
 
         mvc.perform(
                         post("/api/v1/cvs/1/ai-write")
@@ -389,6 +426,146 @@ class AiCvDraftIntegrationTest {
         mvc.perform(get("/api/v1/cvs/1/ai-drafts")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/ai-drafts/" + draftId + "/accept"))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/ai-drafts/" + draftId + "/discard"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Self-declared-only skills are excluded from input_snapshot")
+    void selfDeclaredOnlySkillsAreExcludedFromSnapshot() throws Exception {
+        String body =
+                mvc.perform(
+                                post("/api/v1/cvs/1/ai-write")
+                                        .with(bearer("candidate1"))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"section\":\"SUMMARY\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        long draftId = new ObjectMapper().readTree(body).path("id").asLong();
+        String snapshotJson =
+                jdbc.queryForObject(
+                        "SELECT input_snapshot::text FROM ai_drafts WHERE id = ?",
+                        String.class,
+                        draftId);
+        JsonNode skills = new ObjectMapper().readTree(snapshotJson).path("snapshot").path("skills");
+        assertTrue(skills.isArray() && skills.size() > 0);
+        List<String> codes = new ArrayList<>();
+        for (JsonNode skill : skills) {
+            assertTrue(
+                    skill.path("verified").asBoolean(),
+                    "Every skill in input_snapshot must be verified");
+            codes.add(skill.path("code").asText());
+        }
+        assertTrue(codes.contains("JAVA"));
+        // COMMUNICATION and ENGLISH are self-declared only in V4 dev seed for candidate1.
+        assertTrue(!codes.contains("COMMUNICATION"));
+        assertTrue(!codes.contains("ENGLISH"));
+    }
+
+    @Test
+    @DisplayName("Concurrent accept resolves exactly once with 200 and once with 409")
+    void concurrentAcceptAllowsOnlyOneWinner() throws Exception {
+        String body =
+                mvc.perform(
+                                post("/api/v1/cvs/1/ai-write")
+                                        .with(bearer("candidate1"))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"section\":\"SUMMARY\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        long draftId = new ObjectMapper().readTree(body).path("id").asLong();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<MvcResult>> futures = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 2; i++) {
+                futures.add(
+                        pool.submit(
+                                () -> {
+                                    ready.countDown();
+                                    start.await();
+                                    return mvc.perform(
+                                                    post("/api/v1/ai-drafts/" + draftId + "/accept")
+                                                            .with(bearer("candidate1")))
+                                            .andReturn();
+                                }));
+            }
+            ready.await();
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            List<String> codes = new ArrayList<>();
+            for (Future<MvcResult> future : futures) {
+                MvcResult res = future.get();
+                statuses.add(res.getResponse().getStatus());
+                codes.add(
+                        new ObjectMapper()
+                                .readTree(res.getResponse().getContentAsString())
+                                .path("code")
+                                .asText());
+            }
+            assertEquals(1, statuses.stream().filter(s -> s == 200).count());
+            assertEquals(1, statuses.stream().filter(s -> s == 409).count());
+            assertTrue(codes.contains("AI_DRAFT_ALREADY_RESOLVED"));
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Disabled AI returns 409 AI_DISABLED and exhausted daily quota returns 429 RATE_LIMITED")
+    void disabledAiReturns409AndExceededQuotaReturns429() throws Exception {
+        AiConfigDto current = config.get();
+        mvc.perform(
+                        put("/api/v1/admin/ai-config")
+                                .with(bearer("admin1"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"provider\":\"MOCK\",\"model\":\"mock\",\"temperature\":0.3,"
+                                                + "\"maxTokens\":150,\"dailyLimitPerUser\":1,"
+                                                + "\"enabled\":false,\"version\":"
+                                                + current.version()
+                                                + "}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(
+                        post("/api/v1/cvs/1/ai-write")
+                                .with(bearer("candidate1"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"section\":\"SUMMARY\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("AI_DISABLED"));
+
+        AiConfigDto disabled = config.get();
+        mvc.perform(
+                        put("/api/v1/admin/ai-config")
+                                .with(bearer("admin1"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"provider\":\"MOCK\",\"model\":\"mock\",\"temperature\":0.3,"
+                                                + "\"maxTokens\":150,\"dailyLimitPerUser\":1,"
+                                                + "\"enabled\":true,\"version\":"
+                                                + disabled.version()
+                                                + "}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(
+                        post("/api/v1/cvs/1/ai-write")
+                                .with(bearer("candidate1"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"section\":\"SUMMARY\"}"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(
+                        post("/api/v1/cvs/1/ai-write")
+                                .with(bearer("candidate1"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"section\":\"SUMMARY\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
     }
 
     private void createSummaryDraft() throws Exception {

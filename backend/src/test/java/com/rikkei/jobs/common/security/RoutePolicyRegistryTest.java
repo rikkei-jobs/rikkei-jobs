@@ -363,6 +363,26 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("AI-02 CV draft routes restrict exclusively to CANDIDATE")
+    void ai02CvDraftPoliciesAreDeclared() {
+        List<String> aiCvDraftRoutes =
+                List.of(
+                        "POST /api/v1/cvs/{id}/ai-write",
+                        "GET /api/v1/cvs/{id}/ai-drafts",
+                        "POST /api/v1/ai-drafts/{id}/accept",
+                        "POST /api/v1/ai-drafts/{id}/discard");
+        for (String route : aiCvDraftRoutes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

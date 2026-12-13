@@ -449,7 +449,8 @@ class StaffProfileReviewIntegrationTest {
         }
 
         @Test
-        @DisplayName("Prod clean DB applies 20 migrations including V53 with 0 profile_edits rows")
+        @DisplayName(
+                "Prod clean DB applies 21 migrations including V53 and V55 with 0 profile_edits rows")
         void testProdCleanDbAppliesV53WithZeroRows() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -461,7 +462,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(20, flyway.migrate().migrationsExecuted);
+                assertEquals(21, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
@@ -477,7 +478,7 @@ class StaffProfileReviewIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev clean DB applies 36 migrations, preserves V50 visibility and 9 users, and seeds 1 edit")
+                "Dev clean DB applies 38 migrations, preserves V50 visibility and 9 users, and seeds 1 edit")
         void testDevCleanDbAppliesV53AndV54PreservingV50Visibility() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -489,7 +490,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(36, flyway.migrate().migrationsExecuted);
+                assertEquals(38, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -578,7 +579,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(1, prodUpgrade.migrate().migrationsExecuted);
+                assertEquals(2, prodUpgrade.migrate().migrationsExecuted);
                 prodUpgrade.validate();
             }
 
@@ -600,7 +601,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(2, devUpgrade.migrate().migrationsExecuted);
+                assertEquals(4, devUpgrade.migrate().migrationsExecuted);
                 devUpgrade.validate();
 
                 JdbcTemplate jdbc = new JdbcTemplate(devDataSource);

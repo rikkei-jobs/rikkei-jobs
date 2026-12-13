@@ -104,11 +104,7 @@ public class AiCvDraftController {
                             + " DISCARDED), mới nhất trước. Phân trang 1-based, tối đa 100 mục"
                             + " mỗi trang.",
             responses = {
-                @ApiResponse(
-                        responseCode = "200",
-                        description = "Danh sách bản nháp AI",
-                        content =
-                                @Content(schema = @Schema(implementation = AiDraftResponse.class))),
+                @ApiResponse(responseCode = "200", description = "Danh sách bản nháp AI"),
                 @ApiResponse(
                         responseCode = "400",
                         description = "Tham số phân trang không hợp lệ: VALIDATION_ERROR",

@@ -131,17 +131,7 @@ public class CandidateCvAiServiceImpl implements CandidateCvAiService {
                     profileRepository
                             .findById(userId)
                             .orElseThrow(() -> new ResourceNotFoundException(PROFILE_NOT_FOUND));
-            profile.updateEditableFields(
-                    profile.getFullName(),
-                    profile.getDob(),
-                    profile.getGender(),
-                    profile.getPhone(),
-                    profile.getEmail(),
-                    profile.getAddress(),
-                    profile.getAvatarUrl(),
-                    profile.getHeadline(),
-                    trimmed,
-                    now);
+            profile.updateSummary(trimmed, now);
             profileRepository.save(profile);
             return;
         }
@@ -223,15 +213,16 @@ public class CandidateCvAiServiceImpl implements CandidateCvAiService {
                 continue;
             }
             BigDecimal verified = score.getVerifiedScore();
-            BigDecimal display = verified != null ? verified : score.getSelfScore();
-            Integer value = display == null ? null : display.intValue();
+            if (verified == null) {
+                continue;
+            }
             facts.add(
                     new CvAiSnapshot.Skill(
                             skill.code(),
                             skill.name(),
-                            value,
+                            verified.intValue(),
                             score.getLevel() == null ? null : score.getLevel().name(),
-                            verified != null));
+                            true));
         }
         return facts;
     }

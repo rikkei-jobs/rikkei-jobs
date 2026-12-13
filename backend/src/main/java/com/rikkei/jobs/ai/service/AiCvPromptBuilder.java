@@ -46,9 +46,11 @@ public class AiCvPromptBuilder {
         appendValue(prompt, "Vị trí ứng tuyển", snapshot.targetPosition());
         appendValue(prompt, "Tiêu đề hồ sơ", snapshot.headline());
         appendValue(prompt, "Nội dung hiện tại", snapshot.currentText(), CURRENT_TEXT_CAP);
-        if (!snapshot.skills().isEmpty()) {
+        java.util.List<CvAiSnapshot.Skill> verifiedSkills =
+                snapshot.skills().stream().filter(CvAiSnapshot.Skill::verified).toList();
+        if (!verifiedSkills.isEmpty()) {
             prompt.append("Kỹ năng của ứng viên:\n");
-            for (CvAiSnapshot.Skill skill : snapshot.skills()) {
+            for (CvAiSnapshot.Skill skill : verifiedSkills) {
                 prompt.append("- ")
                         .append(fence(skill.name()))
                         .append(" (mã ")
@@ -57,8 +59,7 @@ public class AiCvPromptBuilder {
                         .append(skill.score() == null ? "chưa có" : skill.score() + "/100")
                         .append(", mức ")
                         .append(skill.level() == null ? "chưa xếp" : skill.level())
-                        .append(skill.verified() ? ", đã xác thực" : ", tự khai")
-                        .append(")\n");
+                        .append(", đã xác thực)\n");
             }
         }
         appendFacts(prompt, "Học vấn", snapshot.educations());
@@ -103,6 +104,7 @@ public class AiCvPromptBuilder {
         }
         String skills =
                 snapshot.skills().stream()
+                        .filter(CvAiSnapshot.Skill::verified)
                         .map(CvAiSnapshot.Skill::name)
                         .limit(5)
                         .collect(Collectors.joining(", "));

@@ -127,4 +127,35 @@ class AiCvPromptBuilderTest {
                 "Ứng viên quan tâm Java Backend Fresher với nền tảng Lập trình Java.",
                 builder.fallback(new CvAiPromptContext(empty, List.of())));
     }
+
+    @Test
+    @DisplayName("unverified skills are excluded from both prompt and fallback")
+    void excludesUnverifiedSkillsFromPromptAndFallback() {
+        CvAiSnapshot mixed =
+                new CvAiSnapshot(
+                        1L,
+                        "SUMMARY",
+                        null,
+                        "   ",
+                        "Lập trình viên Backend",
+                        "Java Backend Fresher",
+                        List.of(
+                                new CvAiSnapshot.Skill(
+                                        "JAVA", "Lập trình Java", 85, "ADVANCED", true),
+                                new CvAiSnapshot.Skill(
+                                        "DOCKER", "Docker & Container", 90, "EXPERT", false)),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        null);
+
+        String prompt = builder.build(new CvAiPromptContext(mixed, List.of()));
+        assertTrue(prompt.contains("Lập trình Java"));
+        assertFalse(prompt.contains("Docker"));
+        assertFalse(prompt.contains("tự khai"));
+
+        String fallback = builder.fallback(new CvAiPromptContext(mixed, List.of()));
+        assertTrue(fallback.contains("Lập trình Java"));
+        assertFalse(fallback.contains("Docker"));
+    }
 }
