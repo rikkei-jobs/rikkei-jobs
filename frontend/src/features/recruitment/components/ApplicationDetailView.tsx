@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CompanyAvatar } from '../../../shared/components/Avatar';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import {
   formatApplicationDateTime,
   getStatusMeta,
@@ -48,7 +50,10 @@ export const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({ ap
         setError(null);
         setDownloadError(null);
         setWithdrawSuccess(null);
-        const result = await recruitmentApi.getMyApplicationDetail(applicationId, controller.signal);
+        const result = await recruitmentApi.getMyApplicationDetail(
+          applicationId,
+          controller.signal,
+        );
         if (!controller.signal.aborted) {
           setDetail(result);
         }
@@ -103,7 +108,7 @@ export const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({ ap
 
   if (loading) {
     return (
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-detail-heading">
+      <section className="rj-stack-lg rj-page" aria-labelledby="rec-detail-heading">
         <Link to="/candidate/applications" className="rj-btn rj-btn-ghost rec-back-btn">
           <Icon name="arrow-left" size={16} />
           <span>Quay lại danh sách ứng tuyển</span>
@@ -120,10 +125,8 @@ export const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({ ap
           aria-label="Đang tải chi tiết hồ sơ ứng tuyển"
         >
           <span className="rj-sr-only">Đang tải chi tiết hồ sơ ứng tuyển...</span>
-          <div className="rj-surface-card rj-stack-md" aria-hidden="true">
-            <div className="rj-skeleton rj-skeleton-title" />
-            <div className="rj-skeleton rj-skeleton-text" />
-            <div className="rj-skeleton rj-skeleton-card" />
+          <div aria-hidden="true">
+            <ListSkeleton variant="card" count={2} />
           </div>
         </div>
       </section>
@@ -132,22 +135,29 @@ export const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({ ap
 
   if (error || !detail) {
     return (
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-detail-heading">
+      <section className="rj-stack-lg rj-page" aria-labelledby="rec-detail-heading">
         <Link to="/candidate/applications" className="rj-btn rj-btn-ghost rec-back-btn">
           <Icon name="arrow-left" size={16} />
           <span>Quay lại danh sách ứng tuyển</span>
         </Link>
 
-        <div className="rj-alert rj-alert-danger" role="alert">
-          <Icon name="alert-circle" size={20} />
-          <div className="rj-stack-xs">
-            <h1 id="rec-detail-heading" className="rec-detail-title rec-alert-heading">
-              Không thể tải chi tiết hồ sơ ứng tuyển
-            </h1>
-            <p>{error || 'Không tìm thấy thông tin hồ sơ ứng tuyển yêu cầu.'}</p>
+        <div className="rj-error-state" role="alert">
+          <div className="rj-error-state-body">
+            <Icon name="alert-circle" size={20} className="rj-error-state-icon" />
+            <div className="rj-error-state-content">
+              <h1 id="rec-detail-heading" className="rj-error-state-title">
+                Không thể tải chi tiết hồ sơ ứng tuyển
+              </h1>
+              <p className="rj-error-state-message">
+                <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+                {error || 'Không tìm thấy thông tin hồ sơ ứng tuyển yêu cầu.'}
+              </p>
+            </div>
+          </div>
+          <div className="rj-error-state-actions">
             <button
               type="button"
-              className="rj-btn rj-btn-primary"
+              className="rj-btn rj-btn-secondary rj-btn-sm"
               onClick={() => setRetryCount((count) => count + 1)}
             >
               <Icon name="refresh" size={16} />
@@ -167,13 +177,67 @@ export const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({ ap
   const canWithdraw = detail.canWithdraw && isWithdrawableStatus(detail.status);
 
   return (
-    <section className="rj-stack-lg rec-page" aria-labelledby="rec-detail-heading">
-      <div className="rj-row-between">
-        <Link to="/candidate/applications" className="rj-btn rj-btn-ghost rec-back-btn">
-          <Icon name="arrow-left" size={16} />
-          <span>Quay lại danh sách ứng tuyển</span>
-        </Link>
-      </div>
+    <section className="rj-stack-md rj-page" aria-labelledby="rec-detail-heading">
+      <header className="rj-cmd-header rec-cand-dossier-header">
+        <div className="rj-row-start rj-flex-1 rec-detail-cmd-left">
+          <CompanyAvatar name={detail.companyName} size="lg" />
+          <div className="rj-cmd-header-main">
+            <div className="rj-cmd-kicker">
+              Hồ sơ ứng tuyển #{detail.id} • {detail.companyName}
+            </div>
+            <h1 id="rec-detail-heading" className="rj-cmd-title rec-detail-title">
+              {detail.jobTitle}
+            </h1>
+            <div className="rj-row rec-cand-dossier-meta">
+              <ApplicationStatusBadge status={detail.status} />
+              <span className="rec-total-summary rj-tabular-nums">
+                Ngày nộp: {formatApplicationDateTime(detail.createdAt)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="rj-cmd-actions">
+          <Link to="/candidate/applications" className="rj-btn rj-btn-secondary rec-back-btn">
+            <Icon name="arrow-left" size={16} />
+            <span>Quay lại danh sách ứng tuyển</span>
+          </Link>
+          <button
+            type="button"
+            className="rj-btn rj-btn-secondary"
+            onClick={handleDownloadCv}
+            disabled={downloadingCv}
+          >
+            {downloadingCv ? (
+              <>
+                <Icon name="spinner" size={16} className="rj-spin" />
+                <span>Đang tải tệp...</span>
+              </>
+            ) : (
+              <>
+                <Icon name="download" size={16} />
+                <span>Tải bản CV đã nộp</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            className="rj-btn rj-btn-destructive"
+            disabled={!canWithdraw}
+            aria-describedby={!canWithdraw ? withdrawBlockedId : undefined}
+            onClick={() => setWithdrawOpen(true)}
+          >
+            <Icon name="trash" size={16} />
+            <span>Rút hồ sơ ứng tuyển</span>
+          </button>
+        </div>
+      </header>
+
+      <p id={!canWithdraw ? withdrawBlockedId : undefined} className="rec-withdraw-note">
+        {canWithdraw
+          ? 'Nếu không còn nhu cầu ứng tuyển, bạn có thể rút hồ sơ trước khi bước vào giai đoạn đề nghị nhận việc.'
+          : 'Không thể rút hồ sơ ở giai đoạn đề nghị nhận việc trở đi hoặc khi hồ sơ đã kết thúc.'}
+      </p>
 
       {withdrawSuccess && (
         <div
@@ -188,107 +252,44 @@ export const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({ ap
         </div>
       )}
 
-      <div className="rec-detail-grid">
-        <div className="rj-stack-lg rec-detail-primary">
-          <article className="rj-surface-card rj-stack-md">
-            <div className="rec-card-header">
-              <div className="rec-card-title-group">
-                <h1 id="rec-detail-heading" className="rec-detail-title">
-                  {detail.jobTitle}
-                </h1>
-                <p className="rec-card-company">
-                  <Icon name="building" size={16} />
-                  <span>{detail.companyName}</span>
-                </p>
-              </div>
-              <ApplicationStatusBadge status={detail.status} />
-            </div>
+      {downloadError && (
+        <div className="rj-alert rj-alert-danger" role="alert">
+          <Icon name="alert-circle" size={18} />
+          <span>{downloadError}</span>
+        </div>
+      )}
 
-            <ApplicationProgressStepper
-              applicationId={detail.id}
-              status={detail.status}
-              histories={sortedHistories}
-            />
-          </article>
+      <section
+        className="rj-docked-panel rj-docked-panel-body rec-detail-stage-band"
+        aria-label="Tiến trình ứng tuyển"
+      >
+        <ApplicationProgressStepper
+          applicationId={detail.id}
+          status={detail.status}
+          histories={sortedHistories}
+        />
+      </section>
 
-          <article className="rj-surface-card rj-stack-md">
-            <div className="rj-row-between">
-              <h2 className="rec-section-heading">Bản CV và thư giới thiệu đã nộp</h2>
-              <button
-                type="button"
-                className="rj-btn rj-btn-secondary"
-                onClick={handleDownloadCv}
-                disabled={downloadingCv}
-              >
-                {downloadingCv ? (
-                  <>
-                    <Icon name="spinner" size={16} className="rj-spin" />
-                    <span>Đang tải tệp...</span>
-                  </>
-                ) : (
-                  <>
-                    <Icon name="download" size={16} />
-                    <span>Tải bản CV đã nộp</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {downloadError && (
-              <div className="rj-alert rj-alert-danger" role="alert">
-                <Icon name="alert-circle" size={18} />
-                <span>{downloadError}</span>
-              </div>
-            )}
-
+      <div className="rj-split-console rj-split-62-38">
+        <article className="rj-docked-panel rec-detail-primary">
+          <div className="rj-docked-panel-head">
+            <h2 className="rj-docked-panel-title">Bản CV và thư giới thiệu đã nộp</h2>
+            <span className="rj-badge rj-badge-neutral rj-mono rj-tabular-nums">
+              CV #{detail.cvId}
+            </span>
+          </div>
+          <div className="rj-docked-panel-body rj-stack-md">
             <div className="rj-stack-xs">
               <h3 className="rj-label">Thư giới thiệu</h3>
-              <p className="rec-cover-letter-box">
+              <p className="rj-surface-card--inset rec-cover-letter-box">
                 {detail.coverLetter && detail.coverLetter.trim().length > 0
                   ? detail.coverLetter
                   : 'Không có thư giới thiệu kèm theo hồ sơ này.'}
               </p>
             </div>
-          </article>
 
-          <article className="rj-surface-card rj-stack-md">
-            <h2 className="rec-section-heading">Lịch sử trạng thái</h2>
-
-            {sortedHistories.length === 0 ? (
-              <p className="rec-withdraw-note">Chưa có cập nhật trạng thái nào.</p>
-            ) : (
-              <ol className="rec-timeline">
-                {sortedHistories.map((entry) => {
-                  const toLabel = getStatusMeta(entry.toStatus).label;
-                  const fromLabel = entry.fromStatus
-                    ? getStatusMeta(entry.fromStatus).label
-                    : null;
-
-                  return (
-                    <li key={entry.id} className="rec-timeline-item">
-                      <span className="rec-timeline-dot" aria-hidden="true" />
-                      <div className="rec-timeline-head">
-                        <span className="rec-timeline-transition">
-                          {fromLabel ? `${fromLabel} → ${toLabel}` : toLabel}
-                        </span>
-                        <time className="rec-timeline-time rj-tabular-nums" dateTime={entry.createdAt}>
-                          {formatApplicationDateTime(entry.createdAt)}
-                        </time>
-                      </div>
-                      {entry.note && <p className="rec-timeline-note">{entry.note}</p>}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </article>
-        </div>
-
-        <aside className="rj-stack-md rec-detail-aside" aria-label="Thông tin tóm tắt hồ sơ">
-          <div className="rj-surface-card rj-stack-md">
-            <h2 className="rec-section-heading">Thông tin hồ sơ</h2>
-            <dl className="rec-detail-kv">
-              <div className="rec-detail-kv-row">
+            <dl className="rj-spec-dl rec-cand-spec-dl">
+              <div className="rj-spec-row">
                 <dt>Vị trí tuyển dụng</dt>
                 <dd>
                   <Link
@@ -299,56 +300,58 @@ export const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({ ap
                   </Link>
                 </dd>
               </div>
-              <div className="rec-detail-kv-row">
+              <div className="rj-spec-row">
                 <dt>Doanh nghiệp</dt>
                 <dd>{detail.companyName}</dd>
               </div>
-              <div className="rec-detail-kv-row">
+              <div className="rj-spec-row">
                 <dt>Trạng thái hiện tại</dt>
                 <dd>{getStatusMeta(detail.status).label}</dd>
               </div>
-              <div className="rec-detail-kv-row">
+              <div className="rj-spec-row">
                 <dt>Thời gian nộp</dt>
                 <dd className="rj-tabular-nums">{formatApplicationDateTime(detail.createdAt)}</dd>
               </div>
-              <div className="rec-detail-kv-row">
+              <div className="rj-spec-row">
                 <dt>Cập nhật gần nhất</dt>
                 <dd className="rj-tabular-nums">{formatApplicationDateTime(detail.updatedAt)}</dd>
               </div>
             </dl>
           </div>
+        </article>
 
-          <div className="rj-surface-card rj-stack-sm">
-            <h2 className="rec-section-heading">Quản lý hồ sơ</h2>
-            {canWithdraw ? (
-              <>
-                <p className="rec-withdraw-note">
-                  Nếu không còn nhu cầu ứng tuyển, bạn có thể rút hồ sơ trước khi bước vào giai
-                  đoạn đề nghị nhận việc.
-                </p>
-                <button
-                  type="button"
-                  className="rj-btn rj-btn-secondary"
-                  onClick={() => setWithdrawOpen(true)}
-                >
-                  Rút hồ sơ ứng tuyển
-                </button>
-              </>
+        <aside className="rj-docked-panel rec-detail-aside" aria-label="Lịch sử trạng thái">
+          <div className="rj-docked-panel-head">
+            <h2 className="rj-docked-panel-title">Lịch sử trạng thái</h2>
+          </div>
+          <div className="rj-docked-panel-body">
+            {sortedHistories.length === 0 ? (
+              <p className="rj-role-card-desc">Chưa có cập nhật trạng thái nào.</p>
             ) : (
-              <>
-                <p id={withdrawBlockedId} className="rec-withdraw-note">
-                  Không thể rút hồ sơ ở giai đoạn đề nghị nhận việc trở đi hoặc khi hồ sơ đã kết
-                  thúc.
-                </p>
-                <button
-                  type="button"
-                  className="rj-btn rj-btn-secondary"
-                  disabled
-                  aria-describedby={withdrawBlockedId}
-                >
-                  Rút hồ sơ ứng tuyển
-                </button>
-              </>
+              <ol className="rj-list-reset rj-stack-sm">
+                {sortedHistories.map((entry) => {
+                  const toLabel = getStatusMeta(entry.toStatus).label;
+                  const fromLabel = entry.fromStatus ? getStatusMeta(entry.fromStatus).label : null;
+
+                  return (
+                    <li key={entry.id} className="rec-timeline-item">
+                      <span className="rec-timeline-dot" aria-hidden="true" />
+                      <div className="rj-row-between">
+                        <span className="rec-timeline-transition">
+                          {fromLabel ? `${fromLabel} → ${toLabel}` : toLabel}
+                        </span>
+                        <time
+                          className="rec-timeline-time rj-tabular-nums"
+                          dateTime={entry.createdAt}
+                        >
+                          {formatApplicationDateTime(entry.createdAt)}
+                        </time>
+                      </div>
+                      {entry.note && <p className="rec-timeline-note">{entry.note}</p>}
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </div>
         </aside>

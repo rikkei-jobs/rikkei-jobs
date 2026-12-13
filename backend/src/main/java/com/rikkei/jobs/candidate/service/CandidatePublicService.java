@@ -1,14 +1,15 @@
 package com.rikkei.jobs.candidate.service;
 
-import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
+import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
-import java.math.BigDecimal;
+import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -55,20 +56,20 @@ public interface CandidatePublicService {
     List<CandidateSkillSummaryDto> getCandidateSkillSummaries(Long candidateUserId);
 
     /**
-     * DT-02: deficits of the candidate saved target (position or JD), each with the current
-     * proficiency band. Empty when the candidate has no target or no deficit.
+     * Returns the display name of the candidate's currently selected target position (DT-01), or
+     * empty when no target position is selected.
      */
-    List<CandidateMissingSkillDto> getMissingSkills(Long candidateUserId);
+    Optional<String> getTargetPositionName(Long candidateUserId);
 
     /**
-     * DT-02: records an LMS course completion as verified LMS evidence scaled from a 0-10 raw score
-     * to the 0-100 platform scale, then recomputes candidate skill scores. Used when the daily or
-     * on-demand enrollment refresh observes a completed LMS course.
+     * Returns verified and self-assessed scores for all skills where the candidate has at least one
+     * of the two scores.
      */
-    void recordLmsCourseCompletion(
-            Long candidateUserId,
-            String lmsCourseId,
-            String courseName,
-            BigDecimal rawScore,
-            OffsetDateTime recordedAt);
+    List<CandidateSelfVerifiedScoreDto> getSelfAndVerifiedScores(Long candidateUserId);
+
+    /**
+     * Persists DG-02 self-assessment skill evidences (source=SELF) under the candidate skill lock
+     * and recomputes skill_scores via {@code SkillRecomputeService}.
+     */
+    void recordSelfAssessmentScores(Long candidateUserId, List<SelfSkillScoreCommand> scores);
 }

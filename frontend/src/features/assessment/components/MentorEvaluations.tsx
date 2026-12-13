@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { Select } from '../../../shared/components/Select';
 import { navigateWithTransition } from '../../../shared/utils/motion';
 import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
@@ -28,9 +31,6 @@ function parseContextParam(raw: string | null): EvaluationContext {
 }
 
 export const MentorEvaluations: React.FC<MentorEvaluationsProps> = ({ headingLevel = 2 }) => {
-  const HeadingTag = headingLevel === 1 ? 'h1' : 'h2';
-  const StatusHeadingTag = headingLevel === 1 ? 'h2' : 'h3';
-
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -220,140 +220,172 @@ export const MentorEvaluations: React.FC<MentorEvaluationsProps> = ({ headingLev
 
   const isReady = !loading && !error && data !== null && tasks.length > 0;
   const activeTabId = context === 'INTERNSHIP' ? 'me-tab-internship' : 'me-tab-interview';
+  const HeadingTag = headingLevel === 1 ? 'h1' : 'h2';
+  const effectiveTotalCount = data ? (selectedBatch ? tasks.length : data.total) : 0;
+  const submittedCount = Math.max(0, effectiveTotalCount - remainingCount);
 
   return (
-    <section className="me-page" aria-labelledby="me-heading">
-      <div className="me-page-head">
-        <div>
-          <HeadingTag id="me-heading" className="me-heading">
-            Cần đánh giá
-          </HeadingTag>
-
-          <p className="me-lead">
-            Danh sách ứng viên được phân công đánh giá trong quá trình thực tập và phỏng vấn.
+    <section className="me-page rj-stack-md" aria-label="Danh sách đánh giá của Mentor">
+      <header className="rj-cmd-header">
+        <div className="rj-cmd-header-main">
+          <div className="rj-cmd-kicker">
+            <Icon name="file-check" size={14} />
+            <span>Mentor / Hộp thư đánh giá</span>
+          </div>
+          <HeadingTag className="rj-cmd-title">Cần đánh giá</HeadingTag>
+          <p className="rj-cmd-sub">
+            Thanh chọn đợt thực tập và vòng phỏng vấn gắn liền phía trên bảng nhiệm vụ chấm điểm.
           </p>
         </div>
 
         {!loading && !error && data && (
-          <div className="me-overview" aria-label="Thống kê phiếu đánh giá">
-            <span className="me-overview-label">Phiếu còn lại</span>
-
-            <strong
-              className="me-overview-value rj-tabular-nums"
-              data-testid="remaining-evaluations-count"
+          <div className="rj-cmd-actions">
+            <span
+              className="rj-badge rj-badge-brand rj-tabular-nums me-remaining-badge"
+              aria-label="Thống kê phiếu đánh giá còn lại"
             >
-              {remainingCount}
-            </strong>
+              <span>Phiếu còn lại:</span>
+              <strong data-testid="remaining-evaluations-count">{remainingCount}</strong>
+            </span>
           </div>
         )}
-      </div>
+      </header>
 
-      <MentorEvaluationTabs activeTab={context} onChange={handleTabChange} panelId="me-tabpanel" />
+      <section className="rj-kpi-ribbon" aria-label="Thống kê hàng đợi chấm điểm">
+        <div className="rj-kpi-cell">
+          <span className="rj-kpi-label">
+            {context === 'INTERNSHIP' ? 'Phiếu thực tập còn lại' : 'Phiếu phỏng vấn còn lại'}
+          </span>
+          <strong className="rj-kpi-val rj-tabular-nums">
+            {!loading && !error && data ? remainingCount : '—'}
+          </strong>
+          <span className="rj-kpi-meta">
+            {context === 'INTERNSHIP'
+              ? selectedBatch
+                ? 'Trong đợt thực tập đã chọn'
+                : 'Theo các đợt IOC được phân công'
+              : 'Theo các vòng phỏng vấn được phân công'}
+          </span>
+        </div>
 
-      <div id="me-tabpanel" role="tabpanel" aria-labelledby={activeTabId} className="me-tabpanel">
-        {context === 'INTERNSHIP' && !error && (
-          <div className="me-filter">
-            <Select
-              id="me-batch-filter"
-              label="Đợt thực tập"
-              wrapperClassName="me-filter-select"
-              value={selectedBatch}
-              disabled={loading && knownBatches.length === 0}
-              onChange={(event) => handleBatchChange(event.target.value)}
-            >
-              <option value="">Tất cả các đợt</option>
-              {knownBatches.map((batch) => (
-                <option key={batch.id} value={batch.id}>
-                  {batch.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
+        <div className="rj-kpi-cell">
+          <span className="rj-kpi-label">
+            {context === 'INTERNSHIP' ? 'Tổng nhiệm vụ thực tập' : 'Tổng nhiệm vụ phỏng vấn'}
+          </span>
+          <strong className="rj-kpi-val rj-tabular-nums">
+            {!loading && !error && data ? effectiveTotalCount : '—'}
+          </strong>
+          <span className="rj-kpi-meta rj-tabular-nums">
+            {!loading && !error && data
+              ? `Đã nộp ${submittedCount} phiếu`
+              : 'Đang đồng bộ danh sách'}
+          </span>
+        </div>
+      </section>
 
-        {loading && (
-          <div
-            className="me-state-panel me-state-panel--loading"
-            role="status"
-            aria-live="polite"
-            aria-busy="true"
-            aria-label="Đang tải danh sách đánh giá"
-          >
-            <div className="rj-skeleton rj-skeleton-title" />
-            <div className="rj-skeleton rj-skeleton-text" />
-            <div className="rj-skeleton rj-skeleton-text" />
-          </div>
-        )}
+      <section className="rj-docked-panel me-inbox-panel">
+        <MentorEvaluationTabs
+          activeTab={context}
+          onChange={handleTabChange}
+          panelId="me-tabpanel"
+        />
 
-        {!loading && error && (
-          <div
-            className="rj-alert rj-alert-danger me-state-panel me-state-panel--error"
-            role="alert"
-          >
-            <Icon name="alert-circle" size={24} />
+        <div id="me-tabpanel" role="tabpanel" aria-labelledby={activeTabId} className="me-tabpanel">
+          {context === 'INTERNSHIP' && !error && (
+            <div className="rj-docked-toolbar me-docked-toolbar">
+              <div className="me-filter">
+                <Select
+                  id="me-batch-filter"
+                  label="Đợt thực tập"
+                  value={selectedBatch}
+                  disabled={loading && knownBatches.length === 0}
+                  onChange={(event) => handleBatchChange(event.target.value)}
+                >
+                  <option value="">Tất cả các đợt</option>
+                  {knownBatches.map((batch) => (
+                    <option key={batch.id} value={batch.id}>
+                      {batch.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <span className="me-toolbar-hint">
+                Bộ lọc Đợt thực tập chỉ hiển thị ở ngữ cảnh Thực tập
+              </span>
+            </div>
+          )}
 
-            <StatusHeadingTag className="me-state-title">Không thể tải dữ liệu</StatusHeadingTag>
+          {loading && (
+            <div className="me-panel-state">
+              <ListSkeleton
+                variant="table-row"
+                count={5}
+                columns={5}
+                label="Đang tải danh sách đánh giá"
+              />
+            </div>
+          )}
 
-            <p className="me-state-description">{error}</p>
+          {!loading && error && (
+            <div className="me-panel-state">
+              <ErrorState
+                title="Không thể tải dữ liệu"
+                headingLevel={headingLevel === 1 ? 2 : 3}
+                message={error}
+                onRetry={() => setRetryCount((count) => count + 1)}
+              />
+            </div>
+          )}
 
-            <button
-              type="button"
-              className="rj-btn rj-btn-primary"
-              onClick={() => setRetryCount((count) => count + 1)}
-            >
-              <Icon name="refresh" size={16} />
-              <span>Thử lại</span>
-            </button>
-          </div>
-        )}
+          {!loading && !error && data && tasks.length === 0 && (
+            <div className="me-panel-state">
+              <EmptyState
+                icon="file-check"
+                headingLevel={headingLevel === 1 ? 2 : 3}
+                title="Không có ứng viên cần đánh giá"
+                description={
+                  selectedBatch
+                    ? 'Không có ứng viên nào thuộc đợt thực tập đã chọn.'
+                    : 'Các ứng viên được phân công sẽ xuất hiện tại đây.'
+                }
+              />
+            </div>
+          )}
 
-        {!loading && !error && data && tasks.length === 0 && (
-          <div className="rj-empty-state me-state-panel" role="status">
-            <Icon name="file-check" size={24} />
+          {isReady && (
+            <div className="rj-table-wrap me-table-wrapper">
+              <table className="rj-data-table me-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Ứng viên</th>
+                    <th scope="col">
+                      {context === 'INTERNSHIP' ? 'Đợt thực tập' : 'Vòng phỏng vấn'}
+                    </th>
+                    <th scope="col">Hạn</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col" className="me-actions-col">
+                      Thao tác
+                    </th>
+                  </tr>
+                </thead>
 
-            <StatusHeadingTag className="me-state-title">
-              Không có ứng viên cần đánh giá
-            </StatusHeadingTag>
-
-            <p className="me-state-description">
-              {selectedBatch
-                ? 'Không có ứng viên nào thuộc đợt thực tập đã chọn.'
-                : 'Các ứng viên được phân công sẽ xuất hiện tại đây.'}
-            </p>
-          </div>
-        )}
-
-        {isReady && (
-          <div className="me-table-wrapper">
-            <table className="me-table">
-              <thead>
-                <tr>
-                  <th scope="col">Ứng viên</th>
-                  <th scope="col">
-                    {context === 'INTERNSHIP' ? 'Đợt thực tập' : 'Vòng phỏng vấn'}
-                  </th>
-                  <th scope="col">Hạn</th>
-                  <th scope="col">Trạng thái</th>
-                  <th scope="col">Thao tác</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {tasks.map((task) => (
-                  <MentorEvaluationRow
-                    key={`${task.userId}-${task.interviewRoundId ?? task.batchId ?? 'task'}`}
-                    task={task}
-                    context={context}
-                    onCreate={handleCreate}
-                    onEdit={handleEdit}
-                    onView={handleView}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                <tbody>
+                  {tasks.map((task) => (
+                    <MentorEvaluationRow
+                      key={`${task.userId}-${task.interviewRoundId ?? task.batchId ?? 'task'}`}
+                      task={task}
+                      context={context}
+                      onCreate={handleCreate}
+                      onEdit={handleEdit}
+                      onView={handleView}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
     </section>
   );
 };

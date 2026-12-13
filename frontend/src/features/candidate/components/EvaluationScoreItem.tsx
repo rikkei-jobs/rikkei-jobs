@@ -9,15 +9,15 @@ export interface EvaluationScoreItemProps {
 
 const getScoreBadge = (val: number): { label: string; className: string } => {
   if (val >= 80) {
-    return { label: 'Xuất sắc', className: 'ce-score-badge ce-badge-excellent' };
+    return { label: 'Xuất sắc', className: 'rj-badge rj-badge-success' };
   }
   if (val >= 65) {
-    return { label: 'Khá', className: 'ce-score-badge ce-badge-good' };
+    return { label: 'Khá', className: 'rj-badge rj-badge-info' };
   }
   if (val >= 50) {
-    return { label: 'Đạt', className: 'ce-score-badge ce-badge-pass' };
+    return { label: 'Đạt', className: 'rj-badge rj-badge-neutral' };
   }
-  return { label: 'Cần cải thiện', className: 'ce-score-badge ce-badge-needs-work' };
+  return { label: 'Cần cải thiện', className: 'rj-badge rj-badge-warning' };
 };
 
 export const EvaluationScoreItem: React.FC<EvaluationScoreItemProps> = ({
@@ -34,33 +34,31 @@ export const EvaluationScoreItem: React.FC<EvaluationScoreItemProps> = ({
         <div className="ce-score-header">
           <HeadingTag className="ce-score-name">{score.criterionDescription}</HeadingTag>
           {score.skillCode && (
-            <span className="ce-skill-code" title="Mã kỹ năng">
+            <span className="rj-badge rj-badge-neutral rj-mono" title="Mã kỹ năng">
               {score.skillCode}
             </span>
           )}
         </div>
 
-        {score.comment && (
-          <p className="ce-score-comment">{score.comment}</p>
-        )}
+        {score.comment && <p className="ce-score-comment">{score.comment}</p>}
 
         <div
-          className="ce-progress-track"
+          className="rj-progress-track ce-progress-track"
           role="progressbar"
           aria-valuenow={score.score}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={`Điểm tiêu chí ${score.criterionDescription}`}
         >
-          <div
-            className="ce-progress-fill"
-            style={{ width: `${percentage}%` }}
+          <span
+            className="rj-progress-fill"
+            style={{ transform: `scaleX(${(percentage / 100).toFixed(3)})` }}
           />
         </div>
       </div>
 
       <div className="ce-score-display">
-        <strong className="ce-score-value">
+        <strong className="ce-score-value rj-tabular-nums">
           {score.score}
           <span className="ce-score-scale">/100</span>
         </strong>

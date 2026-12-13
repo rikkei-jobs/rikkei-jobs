@@ -4,7 +4,10 @@ import { ApiError } from '../../../shared/api/auth';
 import { fetchCandidateInternships, fetchMyInternships } from '../api/candidateInternships';
 import type { CandidateInternshipsData } from '../types';
 import { InternshipCard } from './InternshipCard';
-import { Icon } from '../../../shared/components/Icon';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
 import { hasPlayedMotionOnce, markMotionPlayed, useCountUp } from '../../../shared/utils/motion';
 import '../styles/candidateInternships.css';
 
@@ -151,81 +154,48 @@ export const CandidateInternships: React.FC<CandidateInternshipsProps> = ({
   );
   const isReady = Boolean(effectiveUserId) && !loading && !error && internships.length > 0;
 
+  const subtitle = candidateName
+    ? `Theo dõi đợt thực tập IOC, đề tài, nhóm, mentor, điểm cuối kỳ và hạng mục nghiệm thu của ${candidateName}.`
+    : 'Theo dõi đợt thực tập IOC, đề tài, nhóm, mentor, điểm cuối kỳ và số hạng mục nghiệm thu.';
+
   let body: React.ReactNode;
 
   if (!effectiveUserId) {
     body = (
-      <div className="rj-alert rj-alert-danger ci-alert" role="alert">
-        <Icon name="alert-circle" size={20} />
-        <div className="rj-stack-xs ci-alert-body">
-          <h2 className="ci-alert-title">Không tìm thấy tài khoản</h2>
-          <p className="ci-alert-desc">
-            Không tìm thấy thông tin tài khoản ứng viên. Vui lòng đăng nhập lại.
-          </p>
-        </div>
-      </div>
+      <ErrorState
+        title="Không tìm thấy tài khoản"
+        message="Không tìm thấy thông tin tài khoản ứng viên. Vui lòng đăng nhập lại."
+      />
     );
   } else if (loading) {
     body = (
       <div
-        className="rj-stack-lg"
+        className="rj-stack-md"
         role="status"
         aria-live="polite"
         aria-label="Đang tải thông tin thực tập"
       >
         <span className="rj-sr-only">Đang tải thông tin thực tập...</span>
-        <div className="ci-metrics-strip" aria-hidden="true">
-          <div className="rj-cand-tile rj-stack-xs">
-            <span className="rj-skeleton ci-skeleton-kicker" />
-            <strong className="rj-cand-metric-val ci-metric-val">
-              <span className="rj-skeleton rj-skeleton-inline" />
-            </strong>
-          </div>
-          <div className="rj-cand-tile rj-stack-xs">
-            <span className="rj-skeleton ci-skeleton-kicker" />
-            <strong className="rj-cand-metric-val ci-metric-val">
-              <span className="rj-skeleton rj-skeleton-inline" />
-            </strong>
-          </div>
-        </div>
-        <div className="rj-surface-card rj-stack-md ci-skeleton-card" aria-hidden="true">
-          <div className="rj-skeleton rj-skeleton-title" />
-          <div className="rj-skeleton rj-skeleton-text" />
-          <div className="rj-skeleton rj-skeleton-card" />
+        <div aria-hidden="true">
+          <ListSkeleton variant="card" count={2} />
         </div>
       </div>
     );
   } else if (error) {
     body = (
-      <div className="rj-alert rj-alert-danger ci-alert" role="alert">
-        <Icon name="alert-circle" size={20} />
-        <div className="rj-stack-xs ci-alert-body">
-          <h2 className="ci-alert-title">{error.title}</h2>
-          <p className="ci-alert-desc">{error.message}</p>
-
-          {error.retryable && (
-            <button
-              type="button"
-              className="rj-btn rj-btn-primary ci-retry-btn"
-              onClick={() => setRetryCount((count) => count + 1)}
-            >
-              <Icon name="refresh" size={16} />
-              <span>Thử lại</span>
-            </button>
-          )}
-        </div>
-      </div>
+      <ErrorState
+        title={error.title}
+        message={error.message}
+        onRetry={error.retryable ? () => setRetryCount((count) => count + 1) : undefined}
+      />
     );
   } else if (internships.length === 0) {
     body = (
-      <div className="rj-empty-state">
-        <Icon name="briefcase" size={24} />
-        <h2 className="rj-role-card-title">Chưa có thông tin thực tập IOC</h2>
-        <p>
-          Thông tin đợt thực tập, đề tài, mentor và kết quả nghiệm thu sẽ hiển thị tại đây ngay khi
-          hệ thống đào tạo đồng bộ dữ liệu của bạn.
-        </p>
-      </div>
+      <EmptyState
+        icon="briefcase"
+        title="Chưa có thông tin thực tập IOC"
+        description="Thông tin đợt thực tập, đề tài, mentor và kết quả nghiệm thu sẽ hiển thị tại đây ngay khi hệ thống đào tạo đồng bộ dữ liệu của bạn."
+      />
     );
   } else {
     body = (
@@ -242,30 +212,21 @@ export const CandidateInternships: React.FC<CandidateInternshipsProps> = ({
   }
 
   return (
-    <section className="rj-stack-lg ci-page" aria-labelledby="ci-heading">
-      <header className="rj-page-header">
-        <h1 id="ci-heading" className="rj-page-title">
-          Thực tập IOC
-        </h1>
-        <p className="rj-page-subtitle">
-          {candidateName
-            ? `Theo dõi đợt thực tập IOC, đề tài, nhóm, mentor, điểm cuối kỳ và hạng mục nghiệm thu của ${candidateName}.`
-            : 'Theo dõi đợt thực tập IOC, đề tài, nhóm, mentor, điểm cuối kỳ và số hạng mục nghiệm thu.'}
-        </p>
-      </header>
+    <section className="rj-stack-lg rj-page" aria-label="Thực tập IOC">
+      <PageHeader title="Thực tập IOC" subtitle={subtitle} className="rj-mb-0" />
 
       {isReady && (
-        <div className="ci-metrics-strip" aria-label="Thống kê thực tập">
+        <div className="rj-metrics-strip rj-metrics-strip--2" aria-label="Thống kê thực tập">
           <div className="rj-cand-tile rj-stack-xs">
-            <span className="rj-cand-kicker">Đợt thực tập</span>
-            <strong className="rj-cand-metric-val ci-metric-val rj-tabular-nums">
+            <span className="rj-page-header-kicker">Đợt thực tập</span>
+            <strong className="rj-cand-metric-val rj-mono rj-tabular-nums">
               <AnimatedMetric value={internships.length} active={isReady} animate={playEntrance} />
             </strong>
           </div>
 
           <div className="rj-cand-tile rj-stack-xs">
-            <span className="rj-cand-kicker">Hạng mục nghiệm thu</span>
-            <strong className="rj-cand-metric-val ci-metric-val rj-tabular-nums">
+            <span className="rj-page-header-kicker">Hạng mục nghiệm thu</span>
+            <strong className="rj-cand-metric-val rj-mono rj-tabular-nums">
               <AnimatedMetric value={totalTasks} active={isReady} animate={playEntrance} />
             </strong>
           </div>

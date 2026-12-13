@@ -13,6 +13,7 @@ import com.rikkei.jobs.candidate.model.CandidateFile;
 import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.repository.CandidateFileRepository;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
+import com.rikkei.jobs.candidate.repository.PortfolioProjectRepository;
 import com.rikkei.jobs.candidate.service.CandidateFileService;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.security.OwnershipGuard;
@@ -29,8 +30,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
-/** HS-02 file access: owner-only by default, HR cross-read only for public profiles. */
+/**
+ * HS-02 file access: owner-only by default; HR cross-read only for files attached to a visible
+ * portfolio project of a public profile.
+ */
 @ExtendWith(MockitoExtension.class)
 class CandidateFileServiceTest {
 
@@ -41,6 +46,7 @@ class CandidateFileServiceTest {
 
     @Mock private CandidateFileRepository fileRepository;
     @Mock private CandidateProfileRepository profileRepository;
+    @Mock private PortfolioProjectRepository projectRepository;
 
     private CandidateFileService service;
     private CandidateFile ownerFile;
@@ -48,7 +54,9 @@ class CandidateFileServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
-        service = new CandidateFileService(fileRepository, profileRepository, clock);
+        service =
+                new CandidateFileService(
+                        fileRepository, profileRepository, projectRepository, clock);
         ownerFile =
                 new CandidateFile(
                         OWNER_ID,
@@ -57,6 +65,7 @@ class CandidateFileServiceTest {
                         "PDF",
                         "%PDF-1.7".getBytes(StandardCharsets.US_ASCII),
                         OffsetDateTime.now(clock));
+        ReflectionTestUtils.setField(ownerFile, "id", FILE_ID);
     }
 
     @Test
@@ -74,16 +83,35 @@ class CandidateFileServiceTest {
     }
 
     @Test
-    @DisplayName("HR downloads a file of a public candidate profile")
-    void hrDownloadsFileOfPublicProfile() {
+    @DisplayName("HR downloads a file attached to a visible project of a public profile")
+    void hrDownloadsFileOfVisibleProjectOfPublicProfile() {
         when(fileRepository.findById(FILE_ID)).thenReturn(Optional.of(ownerFile));
         when(profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
                         OWNER_ID, ProfileVisibility.PUBLIC))
+                .thenReturn(true);
+        when(projectRepository.existsVisibleMediaUrl(OWNER_ID, "/api/v1/files/" + FILE_ID))
                 .thenReturn(true);
 
         var file = service.load(HR_ID, OwnershipGuard.ROLE_HR, FILE_ID);
 
         assertEquals("certificate.pdf", file.filename());
+    }
+
+    @Test
+    @DisplayName(
+            "HR gets 404 for a file of a public profile that no visible project references"
+                    + " (hidden project, certificate or orphaned upload)")
+    void hrGetsNotFoundForFileOutsideVisibleProjects() {
+        when(fileRepository.findById(FILE_ID)).thenReturn(Optional.of(ownerFile));
+        when(profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        OWNER_ID, ProfileVisibility.PUBLIC))
+                .thenReturn(true);
+        when(projectRepository.existsVisibleMediaUrl(OWNER_ID, "/api/v1/files/" + FILE_ID))
+                .thenReturn(false);
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> service.load(HR_ID, OwnershipGuard.ROLE_HR, FILE_ID));
     }
 
     @Test
@@ -97,6 +125,7 @@ class CandidateFileServiceTest {
         assertThrows(
                 ResourceNotFoundException.class,
                 () -> service.load(HR_ID, OwnershipGuard.ROLE_HR, FILE_ID));
+        verify(projectRepository, never()).existsVisibleMediaUrl(anyLong(), any());
     }
 
     @Test

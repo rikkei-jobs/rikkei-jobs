@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../../shared/api/auth';
+import { CompanyAvatar } from '../../../../shared/components/Avatar';
+import { EmptyState } from '../../../../shared/components/EmptyState';
+import { ErrorState } from '../../../../shared/components/ErrorState';
 import { Icon, type IconName } from '../../../../shared/components/Icon';
+import { ListSkeleton } from '../../../../shared/components/ListSkeleton';
+import { MatchScoreBadge } from '../../../../shared/components/MatchScoreBadge';
+import { SalaryChip } from '../../../../shared/components/SalaryChip';
+import { SectionTitle } from '../../../../shared/components/SectionTitle';
 import {
   getShowcaseStaggerStyle,
   hasPlayedMotionOnce,
@@ -84,7 +91,10 @@ const AnimatedProgressBar: React.FC<AnimatedBarProps> = ({ percent, active, labe
     >
       <span
         className="rj-progress-fill"
-        style={{ transform: `scaleX(${scale})` }}
+        style={{
+          transform: `scaleX(${scale})`,
+          backgroundColor: 'var(--rj-color-positive-fill)',
+        }}
       />
     </div>
   );
@@ -93,6 +103,7 @@ const AnimatedProgressBar: React.FC<AnimatedBarProps> = ({ percent, active, labe
 export const CandidateHomePage: React.FC = () => {
   const { user, accessToken } = useAuth();
   const navigate = useNavigate();
+  const [quickQuery, setQuickQuery] = useState('');
 
   const [playEntrance] = useState<boolean>(() => !hasPlayedMotionOnce('candidate-home-entrance'));
 
@@ -310,7 +321,7 @@ export const CandidateHomePage: React.FC = () => {
     if (jobs.length > 0) {
       return {
         title: `Xem ${jobs.length} vị trí việc làm phù hợp với bạn`,
-        detail: `Vị trí hàng đầu đạt mức phù hợp ${Math.round(jobs[0].score)}% dựa trên hồ sơ kỹ năng đã xác thực.`,
+        detail: `Vị trí phù hợp nhất đạt mức phù hợp ${Math.round(jobs[0].score)}% dựa trên hồ sơ kỹ năng đã xác thực.`,
         ctaLabel: 'Xem việc làm gợi ý',
         ctaTo: '/candidate/jobs',
         icon: 'briefcase',
@@ -318,7 +329,8 @@ export const CandidateHomePage: React.FC = () => {
     }
     return {
       title: 'Theo dõi hồ sơ năng lực và đánh giá từ mentor',
-      detail: 'Kiểm tra điểm kỹ năng mới nhất và phản hồi từ mentor để chuẩn bị cho đợt tuyển dụng.',
+      detail:
+        'Kiểm tra điểm kỹ năng mới nhất và phản hồi từ mentor để chuẩn bị cho đợt tuyển dụng.',
       ctaLabel: 'Xem hồ sơ năng lực',
       ctaTo: '/candidate/skills',
       icon: 'check-circle',
@@ -356,35 +368,133 @@ export const CandidateHomePage: React.FC = () => {
       isLoading={isLoading}
     >
       <div className={`rj-cand-home${playEntrance ? ' is-entering' : ''}`}>
-        {/* 1. Primary Greeting + Real-Data Next Action Hero */}
-        <section className="rj-surface-card rj-stack-lg rj-cand-hero" aria-labelledby="cand-hero-heading">
-          <div className="rj-cand-hero-main">
-            <span className="rj-role-badge rj-role-candidate">
-              <Icon name="user" size={14} />
-              <span>Không gian ứng viên</span>
-            </span>
-            <h1 id="cand-hero-heading" className="rj-page-title">
-              Chào mừng, {user?.fullName || 'Người dùng'}!
-            </h1>
-            <p className="rj-page-subtitle">
-              Theo dõi năng lực đã xác thực, việc làm phù hợp và lộ trình phát triển tiếp theo của
-              bạn.
-            </p>
+        {/* 1. Option 1 Deep-Red Career Hero + Quick Job Search + Next Action + KPI Strip */}
+        <section className="rj-cand-hero rj-stack-md" aria-label="Tổng quan ứng viên">
+          <div
+            className="rj-stack-md"
+            style={{
+              background: 'var(--rj-hero-bg)',
+              color: 'var(--rj-brand-mark-contrast)',
+              padding: 'var(--rj-primitive-space-6)',
+              borderRadius: 'var(--rj-radius-xl)',
+              boxShadow: 'var(--rj-shadow-2)',
+            }}
+          >
+            <header className="rj-mb-0 rj-stack-xs">
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 'var(--rj-text-xs)',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--rj-hero-card-text)',
+                }}
+              >
+                Không gian ứng viên
+              </p>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: 'clamp(1.375rem, 2.5vw, 1.875rem)',
+                  fontWeight: 800,
+                  lineHeight: 1.25,
+                  color: 'var(--rj-brand-mark-contrast)',
+                }}
+              >
+                {`Chào mừng, ${user?.fullName || 'Người dùng'}!`}
+              </h1>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '0.9375rem',
+                  lineHeight: 1.5,
+                  color: 'var(--rj-hero-card-text)',
+                  maxWidth: '46rem',
+                }}
+              >
+                Theo dõi năng lực đã xác thực, việc làm phù hợp và lộ trình phát triển tiếp theo của
+                bạn.
+              </p>
+            </header>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = quickQuery.trim();
+                const target = trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : '/jobs';
+                preloadRouteForPath('/jobs');
+                void navigateWithTransition(() => navigate(target));
+              }}
+              role="search"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                backgroundColor: 'var(--rj-color-surface-card)',
+                padding: '0.5rem',
+                borderRadius: 'var(--rj-radius-lg)',
+                border: '1px solid var(--rj-color-border-subtle)',
+              }}
+            >
+              <label className="rj-sr-only" htmlFor="cand-hero-job-search">
+                Tìm việc làm theo vị trí hoặc tên doanh nghiệp
+              </label>
+              <div
+                style={{
+                  flex: '1 1 15rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0 0.75rem',
+                  minHeight: '2.75rem',
+                  backgroundColor: 'var(--rj-color-surface-input)',
+                  borderRadius: 'var(--rj-radius-md)',
+                  border: '1px solid var(--rj-color-border-subtle)',
+                }}
+              >
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    color: 'var(--rj-color-text-muted)',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon name="search" size={18} />
+                </span>
+                <input
+                  id="cand-hero-job-search"
+                  type="search"
+                  className="rj-cand-hero-search-input"
+                  placeholder="Tìm vị trí, công ty..."
+                  value={quickQuery}
+                  onChange={(e) => setQuickQuery(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="rj-btn rj-btn-primary"
+                style={{ minHeight: '2.75rem', flex: '0 0 auto' }}
+              >
+                <Icon name="search" size={16} />
+                <span>Tìm việc làm</span>
+              </button>
+            </form>
           </div>
 
-          <div
-            key={isLoading ? 'cand-hero-loading' : 'cand-hero-ready'}
-            className="rj-stack-md"
-          >
-            <div className="rj-cand-next-box" style={getShowcaseStaggerStyle(1)}>
+          <div key={isLoading ? 'cand-hero-loading' : 'cand-hero-ready'} className="rj-stack-md">
+            <div
+              className="rj-surface-card rj-surface-card--elevated rj-cand-next-box"
+              style={getShowcaseStaggerStyle(1)}
+            >
               <div className="rj-cand-next-content">
-                <span className="rj-cand-kicker">Bước tiếp theo cho bạn</span>
+                <span className="rj-page-header-kicker">Bước tiếp theo cho bạn</span>
                 <h2 className="rj-role-card-title">{nextAction.title}</h2>
                 <p className="rj-role-card-desc">{nextAction.detail}</p>
               </div>
               <Link
                 to={nextAction.ctaTo}
-                className="rj-btn rj-btn-primary rj-cand-next-cta"
+                className="rj-btn rj-btn-primary"
                 onMouseEnter={() => handleRoutePreload(nextAction.ctaTo)}
                 onFocus={() => handleRoutePreload(nextAction.ctaTo)}
                 onClick={(e) => handleRouteLink(e, nextAction.ctaTo)}
@@ -394,9 +504,9 @@ export const CandidateHomePage: React.FC = () => {
               </Link>
             </div>
 
-            <div ref={heroStatsRef} className="rj-cand-metrics-strip">
-              <div className="rj-cand-tile rj-stack-xs">
-                <span className="rj-cand-kicker">Kỹ năng đã xác thực</span>
+            <div ref={heroStatsRef} className="rj-metrics-strip rj-metrics-strip--4">
+              <div className="rj-surface-card rj-cand-kpi-card rj-stack-xs">
+                <span className="rj-page-header-kicker">Kỹ năng đã xác thực</span>
                 <strong className="rj-cand-metric-val">
                   {isLoading ? (
                     <span className="rj-skeleton rj-skeleton-inline" aria-hidden="true" />
@@ -405,8 +515,8 @@ export const CandidateHomePage: React.FC = () => {
                   )}
                 </strong>
               </div>
-              <div className="rj-cand-tile rj-stack-xs">
-                <span className="rj-cand-kicker">Điểm trung bình</span>
+              <div className="rj-surface-card rj-cand-kpi-card rj-stack-xs">
+                <span className="rj-page-header-kicker">Điểm trung bình</span>
                 <strong className="rj-cand-metric-val">
                   {isLoading ? (
                     <span className="rj-skeleton rj-skeleton-inline" aria-hidden="true" />
@@ -421,8 +531,8 @@ export const CandidateHomePage: React.FC = () => {
                   )}
                 </strong>
               </div>
-              <div className="rj-cand-tile rj-stack-xs">
-                <span className="rj-cand-kicker">Mức sẵn sàng mục tiêu</span>
+              <div className="rj-surface-card rj-cand-kpi-card rj-stack-xs">
+                <span className="rj-page-header-kicker">Mức sẵn sàng mục tiêu</span>
                 <strong className="rj-cand-metric-val">
                   {isLoading ? (
                     <span className="rj-skeleton rj-skeleton-inline" aria-hidden="true" />
@@ -437,8 +547,8 @@ export const CandidateHomePage: React.FC = () => {
                   )}
                 </strong>
               </div>
-              <div className="rj-cand-tile rj-stack-xs">
-                <span className="rj-cand-kicker">Đánh giá từ mentor</span>
+              <div className="rj-surface-card rj-cand-kpi-card rj-stack-xs">
+                <span className="rj-page-header-kicker">Đánh giá từ mentor</span>
                 <strong className="rj-cand-metric-val">
                   {isLoading ? (
                     <span className="rj-skeleton rj-skeleton-inline" aria-hidden="true" />
@@ -460,86 +570,96 @@ export const CandidateHomePage: React.FC = () => {
               className={`rj-surface-card rj-stack-md rj-scroll-reveal${jobsVisible ? ' is-in-view' : ''}`}
               aria-labelledby="cand-jobs-heading"
             >
-              <div className="rj-row-between">
-                <div>
-                  <h2 id="cand-jobs-heading" className="rj-role-card-title">
-                    Việc làm gợi ý hàng đầu
-                  </h2>
-                  <p className="rj-role-card-desc">
-                    Xếp hạng theo mức độ tương thích thực tế với kỹ năng đã xác thực.
-                  </p>
-                </div>
-                <Link
-                  to="/candidate/jobs"
-                  className="rj-btn rj-btn-secondary"
-                  onMouseEnter={() => handleRoutePreload('/candidate/jobs')}
-                  onFocus={() => handleRoutePreload('/candidate/jobs')}
-                  onClick={(e) => handleRouteLink(e, '/candidate/jobs')}
-                >
-                  <Icon name="briefcase" size={16} />
-                  <span>Xem việc làm gợi ý</span>
-                </Link>
-              </div>
+              <SectionTitle
+                id="cand-jobs-heading"
+                title="Việc làm gợi ý"
+                count={!isLoading && jobs.length > 0 ? jobs.length : undefined}
+                subtitle="Xếp hạng theo mức độ tương thích thực tế với kỹ năng đã xác thực."
+                actions={
+                  <Link
+                    to="/candidate/jobs"
+                    className="rj-btn rj-btn-secondary rj-btn-sm"
+                    onMouseEnter={() => handleRoutePreload('/candidate/jobs')}
+                    onFocus={() => handleRoutePreload('/candidate/jobs')}
+                    onClick={(e) => handleRouteLink(e, '/candidate/jobs')}
+                  >
+                    <Icon name="briefcase" size={16} />
+                    <span>Xem việc làm gợi ý</span>
+                  </Link>
+                }
+              />
 
               {isLoading ? (
-                <div className="rj-stack-sm" role="status" aria-label="Đang tải việc làm gợi ý">
-                  <div className="rj-skeleton rj-skeleton-card" />
-                  <div className="rj-skeleton rj-skeleton-card" />
-                </div>
+                <ListSkeleton variant="card" count={2} label="Đang tải việc làm gợi ý" />
               ) : jobsError ? (
-                <div className="rj-empty-state" role="status">
-                  <Icon name="alert-circle" size={24} />
-                  <p>{jobsError}</p>
-                </div>
+                <ErrorState message={jobsError} headingLevel={3} />
               ) : jobs.length === 0 ? (
-                <div className="rj-empty-state">
-                  <Icon name="briefcase" size={24} />
-                  <p>
-                    Chưa có việc làm gợi ý phù hợp. Hãy cập nhật hoặc kiểm tra lại hồ sơ kỹ năng để
-                    nhận đề xuất.
-                  </p>
-                  <Link
-                    to="/candidate/skills"
-                    className="rj-btn rj-btn-secondary"
-                    onMouseEnter={() => handleRoutePreload('/candidate/skills')}
-                    onFocus={() => handleRoutePreload('/candidate/skills')}
-                    onClick={(e) => handleRouteLink(e, '/candidate/skills')}
-                  >
-                    <span>Xem hồ sơ năng lực</span>
-                  </Link>
-                </div>
+                <EmptyState
+                  icon="briefcase"
+                  headingLevel={3}
+                  title="Chưa có việc làm gợi ý phù hợp"
+                  description="Chưa có việc làm gợi ý phù hợp. Hãy cập nhật hoặc kiểm tra lại hồ sơ kỹ năng để nhận đề xuất."
+                  action={
+                    <Link
+                      to="/candidate/skills"
+                      className="rj-btn rj-btn-secondary"
+                      onMouseEnter={() => handleRoutePreload('/candidate/skills')}
+                      onFocus={() => handleRoutePreload('/candidate/skills')}
+                      onClick={(e) => handleRouteLink(e, '/candidate/skills')}
+                    >
+                      <span>Xem hồ sơ năng lực</span>
+                    </Link>
+                  }
+                />
               ) : (
-                <ul className="rj-cand-list rj-stack-sm">
+                <ul className="rj-list-reset rj-stack-sm">
                   {jobs.map((job, idx) => {
                     const score = Math.round(job.score);
+                    const jobDetailUrl = `/candidate/jobs/${job.jobId}`;
                     return (
                       <li
                         key={job.jobId}
-                        className="rj-cand-job-item rj-interactive-card rj-stagger-item"
+                        className="rj-surface-card--inset rj-stack-sm rj-surface-card--interactive rj-stagger-item"
                         style={getShowcaseStaggerStyle(idx)}
                       >
-                        <div className="rj-row-between">
-                          <div>
-                            <h3 className="rj-cand-job-title">
-                              <Link
-                                to={`/candidate/jobs/${job.jobId}`}
-                                className="rj-cand-job-link"
-                                onMouseEnter={() => handleRoutePreload(`/candidate/jobs/${job.jobId}`)}
-                                onFocus={() => handleRoutePreload(`/candidate/jobs/${job.jobId}`)}
-                                onClick={(e) => handleRouteLink(e, `/candidate/jobs/${job.jobId}`)}
-                              >
-                                {job.title}
-                              </Link>
-                            </h3>
-                            <p className="rj-cand-meta">
-                              {job.companyName}
-                              {job.location ? ` • ${job.location}` : ''}
-                              {job.salaryRange ? ` • ${job.salaryRange}` : ''}
-                            </p>
+                        <div
+                          className="rj-row-between rj-min-w-0"
+                          style={{ alignItems: 'flex-start' }}
+                        >
+                          <div className="rj-row-start rj-flex-1">
+                            <CompanyAvatar name={job.companyName} size="md" />
+                            <div className="rj-flex-1">
+                              <h3 className="rj-role-card-title">
+                                <Link
+                                  to={jobDetailUrl}
+                                  className="rj-cand-job-link"
+                                  onMouseEnter={() => handleRoutePreload(jobDetailUrl)}
+                                  onFocus={() => handleRoutePreload(jobDetailUrl)}
+                                  onClick={(e) => handleRouteLink(e, jobDetailUrl)}
+                                >
+                                  {job.title}
+                                </Link>
+                              </h3>
+                              <p className="rj-cand-job-company">{job.companyName}</p>
+                            </div>
                           </div>
-                          <span className="rj-cand-score-pill rj-tabular-nums">
-                            Khớp <AnimatedMetric value={score} suffix="%" active={jobsVisible} />
-                          </span>
+                          <MatchScoreBadge score={score} />
+                        </div>
+
+                        <div className="rj-row rj-min-w-0">
+                          <SalaryChip salaryRange={job.salaryRange} />
+                          {job.location && (
+                            <span className="rj-badge rj-badge-neutral">
+                              <Icon name="map-pin" size={14} />
+                              <span>{job.location}</span>
+                            </span>
+                          )}
+                          {job.deadline && (
+                            <span className="rj-badge rj-badge-neutral rj-tabular-nums">
+                              <Icon name="calendar" size={14} />
+                              <span>Hạn nộp: {formatDate(job.deadline)}</span>
+                            </span>
+                          )}
                         </div>
 
                         <AnimatedProgressBar
@@ -548,13 +668,31 @@ export const CandidateHomePage: React.FC = () => {
                           label={`Mức độ phù hợp ${job.title}: ${score}%`}
                         />
 
-                        {job.matchingSkills.length > 0 && (
-                          <div className="rj-cand-tag-row">
-                            {job.matchingSkills.slice(0, 4).map((skillName) => (
-                              <span key={skillName} className="rj-cand-skill-tag">
-                                {skillName}
-                              </span>
-                            ))}
+                        {(job.matchingSkills.length > 0 || job.missingSkills.length > 0) && (
+                          <div className="rj-stack-2">
+                            {job.matchingSkills.length > 0 && (
+                              <div className="rj-row">
+                                {job.matchingSkills.slice(0, 4).map((skillName) => (
+                                  <span key={skillName} className="rj-badge rj-badge-success">
+                                    <Icon name="check" size={12} />
+                                    <span>{skillName}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Always display missingSkills prominently even if rounded score === 100 */}
+                            {job.missingSkills.length > 0 && (
+                              <div className="rj-row rj-cand-missing-row">
+                                <span className="rj-cand-missing-label">Còn thiếu:</span>
+                                {job.missingSkills.map((skillName) => (
+                                  <span key={skillName} className="rj-badge rj-badge-warning">
+                                    <Icon name="alert-circle" size={12} />
+                                    <span>{skillName}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
                       </li>
@@ -570,46 +708,37 @@ export const CandidateHomePage: React.FC = () => {
               className={`rj-surface-card rj-stack-md rj-scroll-reveal${gapVisible ? ' is-in-view' : ''}`}
               aria-labelledby="cand-gap-heading"
             >
-              <div className="rj-row-between">
-                <div>
-                  <h2 id="cand-gap-heading" className="rj-role-card-title">
-                    Khoảng thiếu hụt năng lực
-                  </h2>
-                  <p className="rj-role-card-desc">
-                    So sánh điểm kỹ năng hiện có với yêu cầu vị trí mục tiêu của bạn.
-                  </p>
-                </div>
-                <Link
-                  to="/candidate/gap-analysis"
-                  className="rj-btn rj-btn-secondary"
-                  onMouseEnter={() => handleRoutePreload('/candidate/gap-analysis')}
-                  onFocus={() => handleRoutePreload('/candidate/gap-analysis')}
-                  onClick={(e) => handleRouteLink(e, '/candidate/gap-analysis')}
-                >
-                  <Icon name="sparkles" size={16} />
-                  <span>Phân tích khoảng thiếu</span>
-                </Link>
-              </div>
+              <SectionTitle
+                id="cand-gap-heading"
+                title="Khoảng thiếu hụt năng lực"
+                subtitle="So sánh điểm kỹ năng hiện có với yêu cầu vị trí mục tiêu của bạn."
+                actions={
+                  <Link
+                    to="/candidate/gap-analysis"
+                    className="rj-btn rj-btn-secondary rj-btn-sm"
+                    onMouseEnter={() => handleRoutePreload('/candidate/gap-analysis')}
+                    onFocus={() => handleRoutePreload('/candidate/gap-analysis')}
+                    onClick={(e) => handleRouteLink(e, '/candidate/gap-analysis')}
+                  >
+                    <Icon name="sparkles" size={16} />
+                    <span>Phân tích khoảng thiếu</span>
+                  </Link>
+                }
+              />
 
               {isLoading || targetState === 'loading' ? (
-                <div className="rj-stack-sm" role="status" aria-label="Đang tải phân tích khoảng thiếu">
-                  <div className="rj-skeleton rj-skeleton-card" />
-                </div>
+                <ListSkeleton variant="card" count={1} label="Đang tải phân tích khoảng thiếu" />
               ) : targetState === 'ready' && gapData ? (
                 <div className="rj-stack-sm">
                   <div className="rj-row-between">
                     <div>
-                      <span className="rj-cand-kicker">Mục tiêu hiện tại</span>
-                      <strong className="rj-cand-target">{gapData.target.name}</strong>
+                      <p className="rj-page-header-kicker rj-mb-0">Mục tiêu hiện tại</p>
+                      <strong className="rj-role-card-title">{gapData.target.name}</strong>
                     </div>
-                    <span className="rj-cand-score-pill rj-tabular-nums">
-                      Sẵn sàng{' '}
-                      <AnimatedMetric
-                        value={Math.round(gapData.readiness)}
-                        suffix="%"
-                        active={gapVisible}
-                      />
-                    </span>
+                    <MatchScoreBadge
+                      score={gapData.readiness}
+                      label={`Sẵn sàng ${Math.round(gapData.readiness)}%`}
+                    />
                   </div>
 
                   <AnimatedProgressBar
@@ -619,12 +748,12 @@ export const CandidateHomePage: React.FC = () => {
                   />
 
                   {gapData.items.length > 0 ? (
-                    <ul className="rj-cand-list rj-stack-sm">
+                    <ul className="rj-list-reset rj-stack-sm">
                       {gapData.items.slice(0, 3).map((item) => {
                         const badge = getPriorityDisplay(item.priority);
                         return (
                           <li key={item.skillId} className="rj-cand-tile rj-row-between">
-                            <div className="rj-cand-tag-row">
+                            <div className="rj-row">
                               <span className="rj-cand-skill">{item.skillName}</span>
                               <span className={`rj-cand-priority-badge ${badge.className}`}>
                                 {badge.label}
@@ -644,15 +773,19 @@ export const CandidateHomePage: React.FC = () => {
                     </p>
                   )}
                 </div>
+              ) : targetState === 'error' ? (
+                <ErrorState
+                  message="Không thể tải thông tin vị trí mục tiêu lúc này."
+                  headingLevel={3}
+                />
               ) : (
-                <div className="rj-empty-state">
-                  <Icon name="sparkles" size={24} />
-                  <p>
-                    {targetState === 'error'
-                      ? 'Không thể tải thông tin vị trí mục tiêu lúc này.'
-                      : 'Bạn chưa chọn vị trí mục tiêu. Hãy chọn mục tiêu nghề nghiệp để xem khoảng thiếu kỹ năng.'}
-                  </p>
-                </div>
+                <EmptyState
+                  compact
+                  headingLevel={3}
+                  icon="sparkles"
+                  title="Chưa chọn vị trí mục tiêu"
+                  description="Bạn chưa chọn vị trí mục tiêu. Hãy chọn mục tiêu nghề nghiệp để xem khoảng thiếu kỹ năng."
+                />
               )}
             </section>
 
@@ -662,49 +795,41 @@ export const CandidateHomePage: React.FC = () => {
               className={`rj-surface-card rj-stack-md rj-scroll-reveal${evalVisible ? ' is-in-view' : ''}`}
               aria-labelledby="cand-eval-heading"
             >
-              <div className="rj-row-between">
-                <div>
-                  <h2 id="cand-eval-heading" className="rj-role-card-title">
-                    Đánh giá từ mentor
-                  </h2>
-                  <p className="rj-role-card-desc">
-                    Nhận xét và điểm tiêu chí sau thực tập hoặc phỏng vấn thử.
-                  </p>
-                </div>
-                <Link
-                  to="/candidate/evaluations"
-                  className="rj-btn rj-btn-secondary"
-                  onMouseEnter={() => handleRoutePreload('/candidate/evaluations')}
-                  onFocus={() => handleRoutePreload('/candidate/evaluations')}
-                  onClick={(e) => handleRouteLink(e, '/candidate/evaluations')}
-                >
-                  <Icon name="file-check" size={16} />
-                  <span>Xem đánh giá</span>
-                </Link>
-              </div>
+              <SectionTitle
+                id="cand-eval-heading"
+                title="Đánh giá từ mentor"
+                subtitle="Nhận xét và điểm tiêu chí sau thực tập hoặc phỏng vấn thử."
+                actions={
+                  <Link
+                    to="/candidate/evaluations"
+                    className="rj-btn rj-btn-secondary rj-btn-sm"
+                    onMouseEnter={() => handleRoutePreload('/candidate/evaluations')}
+                    onFocus={() => handleRoutePreload('/candidate/evaluations')}
+                    onClick={(e) => handleRouteLink(e, '/candidate/evaluations')}
+                  >
+                    <Icon name="file-check" size={16} />
+                    <span>Xem đánh giá</span>
+                  </Link>
+                }
+              />
 
               {isLoading ? (
-                <div className="rj-stack-sm" role="status" aria-label="Đang tải đánh giá mentor">
-                  <div className="rj-skeleton rj-skeleton-card" />
-                </div>
+                <ListSkeleton variant="card" count={1} label="Đang tải đánh giá mentor" />
               ) : evaluationsError ? (
-                <div className="rj-empty-state" role="status">
-                  <Icon name="alert-circle" size={24} />
-                  <p>{evaluationsError}</p>
-                </div>
+                <ErrorState message={evaluationsError} headingLevel={3} />
               ) : latestEvaluation ? (
                 <div className="rj-stack-sm">
                   <div className="rj-row-between">
-                    <span className="rj-cand-skill-tag">
+                    <span className="rj-badge rj-badge-brand">
                       {latestEvaluation.context === 'INTERNSHIP' ? 'Thực tập' : 'Phỏng vấn'}
                     </span>
-                    <span className="rj-cand-meta">
+                    <span className="rj-cand-meta rj-tabular-nums">
                       Mentor: {latestEvaluation.mentor.name} •{' '}
                       {formatDate(latestEvaluation.submittedAt)}
                     </span>
                   </div>
                   {latestEvaluation.overallComment && (
-                    <p className="rj-cand-eval-comment">{latestEvaluation.overallComment}</p>
+                    <p className="rj-mb-0">{latestEvaluation.overallComment}</p>
                   )}
                   {latestEvaluation.scores.length > 0 && (
                     <div className="rj-stack-sm">
@@ -718,39 +843,40 @@ export const CandidateHomePage: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="rj-empty-state">
-                  <Icon name="file-check" size={24} />
-                  <p>Chưa có phiếu đánh giá nào được mentor gửi cho hồ sơ của bạn.</p>
-                </div>
+                <EmptyState
+                  compact
+                  headingLevel={3}
+                  icon="file-check"
+                  title="Chưa có đánh giá từ mentor"
+                  description="Chưa có phiếu đánh giá nào được mentor gửi cho hồ sơ của bạn."
+                />
               )}
             </section>
           </div>
 
           {/* Right 4fr Utility Rail: Real Competency Radar & Roadmap */}
-          <aside className="rj-stack-lg" aria-label="Tổng quan năng lực và lộ trình">
+          <aside
+            className="rj-stack-lg"
+            aria-label="Tổng quan năng lực và lộ trình"
+            style={{ position: 'sticky', top: '5rem', alignSelf: 'start' }}
+          >
             <section
               ref={skillsSectionRef}
               className={`rj-surface-card rj-stack-md rj-scroll-reveal${skillsVisible ? ' is-in-view' : ''}`}
               aria-labelledby="cand-radar-heading"
             >
-              <div className="rj-stack-xs">
-                <h2 id="cand-radar-heading" className="rj-role-card-title">
-                  Hồ sơ năng lực
-                </h2>
-                <p className="rj-role-card-desc">
-                  Tổng hợp điểm trung bình từ các kỹ năng đã xác thực.
-                </p>
-              </div>
+              <SectionTitle
+                id="cand-radar-heading"
+                title="Hồ sơ năng lực"
+                subtitle="Tổng hợp điểm trung bình từ các kỹ năng đã xác thực."
+              />
 
               {isLoading ? (
                 <div className="rj-stack-sm" role="status" aria-label="Đang tải hồ sơ năng lực">
                   <div className="rj-skeleton rj-skeleton-radar" />
                 </div>
               ) : skillsError ? (
-                <div className="rj-empty-state" role="status">
-                  <Icon name="alert-circle" size={24} />
-                  <p>{skillsError}</p>
-                </div>
+                <ErrorState message={skillsError} headingLevel={3} />
               ) : verifiedSkills.length > 0 ? (
                 <>
                   <CompetencyRadarVisual
@@ -758,7 +884,7 @@ export const CandidateHomePage: React.FC = () => {
                     caption="Điểm trung bình 6 nhóm kỹ năng từ dữ liệu đã xác thực của bạn"
                   />
 
-                  <ul className="rj-cand-list rj-stack-sm">
+                  <ul className="rj-list-reset rj-stack-sm">
                     {GROUP_ORDER.map((groupKey) => {
                       const avg = groupMetrics.averages[groupKey] ?? 0;
                       const count = groupMetrics.sums[groupKey]?.count ?? 0;
@@ -768,11 +894,7 @@ export const CandidateHomePage: React.FC = () => {
                             <span>{GROUP_LABELS[groupKey]}</span>
                             <span className="rj-tabular-nums">
                               {count > 0 ? (
-                                <AnimatedMetric
-                                  value={avg}
-                                  suffix="/100"
-                                  active={skillsVisible}
-                                />
+                                <AnimatedMetric value={avg} suffix="/100" active={skillsVisible} />
                               ) : (
                                 'Chưa có'
                               )}
@@ -800,31 +922,31 @@ export const CandidateHomePage: React.FC = () => {
                   </Link>
                 </>
               ) : (
-                <div className="rj-empty-state">
-                  <Icon name="check-circle" size={24} />
-                  <p>
-                    Chưa có điểm kỹ năng xác thực để vẽ biểu đồ. Mở hồ sơ năng lực để đồng bộ kết
-                    quả LMS, bài thi và thực tập IOC.
-                  </p>
-                  <Link
-                    to="/candidate/skills"
-                    className="rj-btn rj-btn-primary rj-btn-block"
-                    onMouseEnter={() => handleRoutePreload('/candidate/skills')}
-                    onFocus={() => handleRoutePreload('/candidate/skills')}
-                    onClick={(e) => handleRouteLink(e, '/candidate/skills')}
-                  >
-                    <Icon name="check-circle" size={16} />
-                    <span>Xem hồ sơ năng lực</span>
-                  </Link>
-                </div>
+                <EmptyState
+                  compact
+                  headingLevel={3}
+                  icon="check-circle"
+                  title="Chưa có điểm kỹ năng xác thực"
+                  description="Chưa có điểm kỹ năng xác thực để vẽ biểu đồ. Mở hồ sơ năng lực để đồng bộ kết quả LMS, bài thi và thực tập IOC."
+                  action={
+                    <Link
+                      to="/candidate/skills"
+                      className="rj-btn rj-btn-primary rj-btn-block"
+                      onMouseEnter={() => handleRoutePreload('/candidate/skills')}
+                      onFocus={() => handleRoutePreload('/candidate/skills')}
+                      onClick={(e) => handleRouteLink(e, '/candidate/skills')}
+                    >
+                      <Icon name="check-circle" size={16} />
+                      <span>Xem hồ sơ năng lực</span>
+                    </Link>
+                  }
+                />
               )}
             </section>
 
             <section className="rj-surface-card rj-stack-md" aria-labelledby="cand-roadmap-heading">
-              <h2 id="cand-roadmap-heading" className="rj-role-card-title">
-                Tính năng sắp ra mắt
-              </h2>
-              <ul className="rj-cand-list rj-stack-sm">
+              <SectionTitle id="cand-roadmap-heading" title="Tính năng sắp ra mắt" />
+              <ul className="rj-list-reset rj-stack-sm">
                 <li className="rj-cand-tile rj-row-between">
                   <div>
                     <strong className="rj-cand-skill">Trợ lý AI</strong>

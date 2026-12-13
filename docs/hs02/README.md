@@ -37,12 +37,18 @@ owner only.
 
 Use the repository's existing development setup in
 [local development](../02-local-development-troubleshooting.md). No dependency versions changed.
-Flyway applies the new V25 production DDL; existing migrations remain unchanged, and V26 is a dev
+Flyway applies the new V31 production DDL; existing migrations remain unchanged, and V32 is a dev
 seed. The candidate module owns `candidate_profiles` (extended), `educations`, `certificates` and
 `candidate_files`. No cross-module foreign keys were added: `user_id` stays a plain scalar.
 
 Multipart limits moved from 2 MB/3 MB to 5 MB/6 MB in `application.yml` to match the HS-02
-acceptance criteria.
+acceptance criteria, and the frontend Nginx proxy (`client_max_body_size 6m`) accepts the same
+6 MB request so a 5 MB file also uploads through port 3000.
+
+HR can download a candidate file only when the profile is public and the file is attached to a
+visible portfolio project; files of hidden projects and certificates return 404. A profile row
+created without LMS data is filled from the LMS on a later read while program, class or course is
+still empty (full name and email are filled only if empty).
 
 ### API examples
 
@@ -74,7 +80,7 @@ Example update:
 
 ### Samples and acceptance checks
 
-Dev seed `V26__dev_candidate_profile_seed.sql` fills profiles for `candidate1..3` (candidate2 is
+Dev seed `V32__dev_candidate_profile_seed.sql` fills profiles for `candidate1..3` (candidate2 is
 public) plus sample educations and certificates.
 
 Screenshots from a live run against the mock LMS (candidate1, `/candidate/profile`):
@@ -128,12 +134,17 @@ bị từ chối. `GET /api/v1/files/{id}` chỉ chủ sở hữu tải được
 
 Dùng hướng dẫn phát triển hiện có tại
 [local development](../02-local-development-troubleshooting.md). Không thay đổi phiên bản phụ
-thuộc. Flyway áp dụng V25 (DDL production) và V26 (seed dev). Module candidate sở hữu
+thuộc. Flyway áp dụng V31 (DDL production) và V32 (seed dev). Module candidate sở hữu
 `candidate_profiles` (mở rộng), `educations`, `certificates`, `candidate_files`. Không thêm khóa
 ngoại chéo module: `user_id` vẫn là scalar.
 
 Giới hạn multipart tăng từ 2 MB/3 MB lên 5 MB/6 MB trong `application.yml` để khớp tiêu chí
-nghiệm thu.
+nghiệm thu; proxy Nginx của frontend (`client_max_body_size 6m`) nhận cùng mức 6 MB nên tệp 5 MB
+tải lên được qua cổng 3000.
+
+HR chỉ tải được tệp của ứng viên khi hồ sơ công khai và tệp thuộc một dự án portfolio đang hiển
+thị; tệp của dự án ẩn và chứng chỉ trả 404. Hồ sơ đã có bản ghi nhưng thiếu dữ liệu LMS sẽ được lấy
+lại từ LMS ở lần đọc sau khi hệ, lớp hoặc khoá còn trống (họ tên và email chỉ điền khi đang trống).
 
 ### Kiểm chứng
 

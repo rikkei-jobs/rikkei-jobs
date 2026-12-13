@@ -1,7 +1,6 @@
 /**
- * Learning Module (MOD-05). Responsible for supplementary training: course suggestions derived from
- * the candidate skill gap, LMS enrollment tracking, and completion evidence that feeds verified
- * skills. Table ownership: skill_course_mappings, enrollments. Cross-module FKs and JOINs are
- * strictly prohibited; references to users, skills, and LMS courses are plain scalar ids.
+ * Supplementary Training & LMS Module. Responsible for skill gap analysis against JD, course
+ * recommendation, and LMS enrollment progress. Table ownership: skill_gaps,
+ * learning_recommendations, course_enrollments. Cross-module FKs and JOINs are strictly prohibited.
  */
 package com.rikkei.jobs.learning;

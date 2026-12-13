@@ -24,7 +24,7 @@ spring:
       ddl-auto: none
     properties:
       hibernate:
-        format_sql: false
+        "[format_sql]": false
 
   flyway:
     enabled: true
@@ -113,6 +113,13 @@ app:
     persistence:
       # Protective JPA query ceiling (vs < 1 ms measured core queries in BASELINE.md section 2.4).
       query-timeout-ms: ${APP_JPA_QUERY_TIMEOUT_MS:5000}
+  public-api:
+    rate-limit:
+      enabled: ${APP_PUBLIC_API_RATE_LIMIT_ENABLED:true}
+      window-seconds: ${APP_PUBLIC_API_RATE_LIMIT_WINDOW_SECONDS:60}
+      max-requests-per-ip: ${APP_PUBLIC_API_RATE_LIMIT_MAX_REQUESTS:120}
+      trust-proxy-headers: ${APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS:false}
+      trusted-proxies: ${APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES:}
 
 springdoc:
   api-docs:
@@ -120,6 +127,11 @@ springdoc:
   swagger-ui:
     path: /api/docs
     disable-swagger-default-url: true
+    url: /api/api-docs
+    urls-primary-name: Core APIs
+    urls:
+      - name: Core APIs
+        url: /api/api-docs
 
 management:
   endpoints:
@@ -133,4 +145,4 @@ management:
 logging:
   level:
     # Suppress Hibernate JDBC error log so PostgreSQL Detail: row payloads/PII never reach logs.
-    org.hibernate.orm.jdbc.error: OFF
+    "[org.hibernate.orm.jdbc.error]": OFF

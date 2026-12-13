@@ -4,6 +4,16 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-top: calc(var(--rj-header-height) + var(--rj-primitive-space-4));
+}
+
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(var(--rj-bottom-nav-height) + var(--rj-primitive-space-4));
+  }
+}
+
 html,
 body {
   overflow-x: clip;

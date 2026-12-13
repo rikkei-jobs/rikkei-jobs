@@ -183,9 +183,7 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const activeFieldMeta = useMemo(
-    () =>
-      availableFields.find((item) => item.field === selectedField) ??
-      availableFields[0]!,
+    () => availableFields.find((item) => item.field === selectedField) ?? availableFields[0]!,
     [availableFields, selectedField],
   );
 
@@ -197,8 +195,7 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
 
   useLayoutEffect(() => {
     isMountedRef.current = true;
-    previousFocusRef.current =
-      triggerElement ?? (document.activeElement as HTMLElement | null);
+    previousFocusRef.current = triggerElement ?? (document.activeElement as HTMLElement | null);
 
     const focusable = getFocusableElements(dialogRef.current);
     if (focusable.length > 0) {
@@ -314,9 +311,7 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
       if (controller.signal.aborted || isAbortError(err) || !isMountedRef.current) {
         return;
       }
-      setSubmitError(
-        mapDataSyncError(err, 'Không thể lưu thay đổi sửa tay. Vui lòng thử lại.'),
-      );
+      setSubmitError(mapDataSyncError(err, 'Không thể lưu thay đổi sửa tay. Vui lòng thử lại.'));
       setErrorFocusSeq((seq) => seq + 1);
     } finally {
       busyRef.current = false;
@@ -331,7 +326,7 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
 
   const dialogTree = (
     <div
-      className="ds-dialog-backdrop"
+      className="rj-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget && !submitting) {
           handleRequestClose();
@@ -340,24 +335,24 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
     >
       <div
         ref={dialogRef}
-        className="ds-dialog"
+        className="rj-dialog ds-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="ds-dialog-header">
-          <div>
-            <h2 id={titleId} className="ds-dialog-title">
+        <div className="rj-dialog-header ds-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
               Sửa tay dữ liệu đồng bộ
             </h2>
-            <p id={descId} className="ds-dialog-subtitle">
+            <p id={descId} className="rj-dialog-subtitle">
               {SOURCE_LABELS[record.source]} • Mã nguồn {record.sourceCode} • {record.title}
             </p>
           </div>
           <button
             type="button"
-            className="rj-btn rj-btn-ghost ds-dialog-close"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
             onClick={handleRequestClose}
             disabled={submitting}
             aria-label="Đóng hộp thoại sửa tay"
@@ -376,7 +371,9 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
               aria-live="assertive"
             >
               <Icon name="alert-circle" size={18} />
-              <span>{submitError}</span>
+              <span>
+                <span className="rj-error-state-prefix">Lỗi:</span> {submitError}
+              </span>
             </div>
           )}
 
@@ -434,7 +431,7 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
             {valueError && (
               <p id={valueErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{valueError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{valueError}</span>
               </p>
             )}
           </div>
@@ -476,12 +473,12 @@ const ManualOverrideDialogContent: React.FC<ManualOverrideDialogContentProps> = 
             {reasonError && (
               <p id={reasonErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{reasonError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{reasonError}</span>
               </p>
             )}
           </div>
 
-          <div className="ds-dialog-actions">
+          <div className="rj-dialog-actions">
             <button
               type="button"
               className="rj-btn rj-btn-secondary"

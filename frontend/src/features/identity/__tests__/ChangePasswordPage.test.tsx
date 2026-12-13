@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AppRoutes } from '../../../App';
+import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { AuthProvider } from '../context/AuthContext';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage';
 import { authApi } from '../api/authApi';
@@ -25,6 +26,14 @@ vi.mock('../api/authApi', () => ({
 
 describe('ChangePasswordPage', () => {
   const originalFetch = globalThis.fetch;
+
+  beforeAll(async () => {
+    await Promise.all([
+      preloadRouteForPath('/hr'),
+      preloadRouteForPath('/change-password'),
+      preloadRouteForPath('/candidate'),
+    ]);
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -277,4 +286,42 @@ describe('ChangePasswordPage', () => {
       { timeout: 8000 },
     );
   }, 15000);
+
+  it('uses .rj-badge.rj-badge-warning without inline warning color styles, renders storyPanelContent, uses noValidate, and prefixes errors with "Lỗi:"', async () => {
+    vi.mocked(authApi.changePassword).mockRejectedValueOnce(new Error('Mật khẩu cũ không đúng'));
+
+    const { container } = render(
+      <AuthProvider initialToken="test-token" initialUser={mustChangeUser}>
+        <MemoryRouter>
+          <ChangePasswordPage />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const badge = screen.getByText('Đổi mật khẩu lần đầu').closest('div');
+    expect(badge).toHaveClass('rj-badge', 'rj-badge-warning');
+    expect(badge?.getAttribute('style')).toBeNull();
+
+    expect(screen.getByText('Phân biệt hai chế độ đổi mật khẩu')).toBeInTheDocument();
+    expect(screen.getByText('Bắt buộc lần đầu')).toBeInTheDocument();
+    expect(screen.getByText('Chủ động cập nhật')).toBeInTheDocument();
+    expect(container.querySelector('form.rj-form')).toHaveAttribute('novalidate');
+
+    fireEvent.change(screen.getByLabelText(/Mật khẩu hiện tại/i), {
+      target: { value: 'OldPass123' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới$/i), {
+      target: { value: 'NewPass123' },
+    });
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/i), {
+      target: { value: 'NewPass123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Cập nhật mật khẩu/i }));
+
+    await waitFor(() => {
+      const errorAlert = document.getElementById('change-password-error');
+      expect(errorAlert).not.toBeNull();
+      expect(errorAlert).toHaveTextContent('Lỗi: Mật khẩu cũ không đúng');
+    });
+  });
 });

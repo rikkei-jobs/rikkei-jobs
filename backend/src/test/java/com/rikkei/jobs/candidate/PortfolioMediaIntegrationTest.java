@@ -3,6 +3,7 @@ package com.rikkei.jobs.candidate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -238,7 +239,7 @@ class PortfolioMediaIntegrationTest {
     void iocImagesCanBeRemovedWithoutDeletingTheVerifiedProject() throws Exception {
         var ioc =
                 service.listMine(ownerId).stream()
-                        .filter(PortfolioProjectResponse::verified)
+                        .filter(project -> project.verified())
                         .findFirst()
                         .orElseThrow();
         var image =
@@ -312,5 +313,29 @@ class PortfolioMediaIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void hrDownloadsOnlyImagesOfVisibleProjectsOfPublicProfiles() throws Exception {
+        String imageUrl = project.media().get(0).url();
+        jdbc.update(
+                "UPDATE candidate_profiles SET is_public = TRUE, visibility = 'PUBLIC'"
+                        + " WHERE user_id = ?",
+                ownerId);
+
+        mvc.perform(get(imageUrl).with(bearer("hr2"))).andExpect(status().isOk());
+
+        jdbc.update("UPDATE portfolio_projects SET visible = FALSE WHERE id = ?", projectId);
+        mvc.perform(get(imageUrl).with(bearer("hr2")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mvc.perform(get(imageUrl).with(bearer("candidate1"))).andExpect(status().isOk());
+
+        jdbc.update("UPDATE portfolio_projects SET visible = TRUE WHERE id = ?", projectId);
+        jdbc.update(
+                "UPDATE candidate_profiles SET is_public = FALSE, visibility = 'PRIVATE'"
+                        + " WHERE user_id = ?",
+                ownerId);
+        mvc.perform(get(imageUrl).with(bearer("hr2"))).andExpect(status().isNotFound());
     }
 }

@@ -55,7 +55,8 @@ public class CandidateProfileService {
      * Returns the profile of {@code userId}, creating it from the LMS record on first access.
      *
      * <p>When the LMS is unreachable a minimal local profile is still created so the candidate can
-     * keep using the screen; the LMS-owned fields simply stay empty.
+     * keep using the screen; the LMS-owned fields stay empty and are fetched again on a later read
+     * while program, class or course is still missing.
      *
      * <p>Intentionally NOT transactional: the external LMS lookup happens before any database
      * write, so no connection is held while waiting on the upstream service.
@@ -63,11 +64,28 @@ public class CandidateProfileService {
     public CandidateProfileResponse getOrBootstrap(Long userId) {
         Optional<CandidateProfile> existing = profileRepository.findById(userId);
         if (existing.isPresent()) {
-            return toResponse(existing.get());
+            CandidateProfile profile = existing.get();
+            if (!isMissingLmsData(profile)) {
+                return toResponse(profile);
+            }
+            // The row exists but was created without LMS data (PUT before the first GET, an
+            // unreachable LMS at bootstrap, or an older seed): try the LMS again.
+            Optional<LmsStudent> student = fetchLmsStudent(userId);
+            if (student.isEmpty()) {
+                return toResponse(profile);
+            }
+            profileRepository.fillMissingLmsData(
+                    userId,
+                    student.get().fullName(),
+                    student.get().email(),
+                    student.get().program(),
+                    student.get().classCode(),
+                    student.get().courseName());
+            return toResponse(profileRepository.findById(userId).orElse(profile));
         }
 
         LmsStudent student = fetchLmsStudent(userId).orElse(null);
-        CandidateProfile profile = new CandidateProfile(userId);
+        CandidateProfile profile = new CandidateProfile(userId, OffsetDateTime.now(clock));
         if (student != null) {
             profile.applyLmsData(
                     student.fullName(),
@@ -83,17 +101,18 @@ public class CandidateProfileService {
     /** Applies editable fields only; LMS-owned program/class/course are never touched. */
     @Transactional(rollbackFor = Exception.class)
     public CandidateProfileResponse update(Long userId, UpdateProfileRequest request) {
-        if (request.publicProfile()) {
+        if (Boolean.TRUE.equals(request.publicProfile())) {
             // Publication consent is owned by HS-05; failing loudly beats silently dropping the
             // flag and leaving the caller to believe the profile became public.
             throw new ValidationException(
                     "Trạng thái công khai hồ sơ chỉ thay đổi qua thao tác công khai/ngừng công khai"
                             + " (HS-05)");
         }
+        OffsetDateTime now = OffsetDateTime.now(clock);
         CandidateProfile profile =
                 profileRepository
                         .findById(userId)
-                        .orElseGet(() -> profileRepository.save(new CandidateProfile(userId)));
+                        .orElseGet(() -> profileRepository.save(new CandidateProfile(userId, now)));
 
         profile.updateEditableFields(
                 request.fullName() == null ? null : request.fullName().trim(),
@@ -105,15 +124,15 @@ public class CandidateProfileService {
                 trimToNull(request.avatarUrl()),
                 trimToNull(request.headline()),
                 trimToNull(request.summary()),
-                OffsetDateTime.now(clock));
+                now);
         profileRepository.save(profile);
         return toResponse(profile);
     }
 
-    @Transactional(readOnly = true)
-    public boolean isProfilePublic(Long userId) {
-        return profileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
-                userId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC);
+    private static boolean isMissingLmsData(CandidateProfile profile) {
+        return profile.getProgram() == null
+                || profile.getClassCode() == null
+                || profile.getCourseName() == null;
     }
 
     private Optional<LmsStudent> fetchLmsStudent(Long userId) {

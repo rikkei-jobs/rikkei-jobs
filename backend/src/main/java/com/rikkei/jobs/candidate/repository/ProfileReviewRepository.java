@@ -3,6 +3,8 @@ package com.rikkei.jobs.candidate.repository;
 import com.rikkei.jobs.candidate.model.ProfileReview;
 import com.rikkei.jobs.candidate.model.ProfileReviewAction;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -10,9 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
-@Repository
 public interface ProfileReviewRepository extends JpaRepository<ProfileReview, Long> {
 
     Page<ProfileReview> findByUserId(Long userId, Pageable pageable);
@@ -24,7 +24,7 @@ public interface ProfileReviewRepository extends JpaRepository<ProfileReview, Lo
     @Query(
             "SELECT r.userId AS userId, COUNT(r) AS cnt FROM ProfileReview r "
                     + "WHERE r.userId IN :userIds AND r.action = :action GROUP BY r.userId")
-    java.util.List<RejectionCount> countByUserIdsAndAction(
+    List<RejectionCount> countByUserIdsAndAction(
             @Param("userIds") Collection<Long> userIds,
             @Param("action") ProfileReviewAction action);
 
@@ -35,8 +35,8 @@ public interface ProfileReviewRepository extends JpaRepository<ProfileReview, Lo
         Long getCnt();
     }
 
-    static Map<Long, Long> toMap(java.util.List<RejectionCount> rows) {
-        java.util.Map<Long, Long> map = new java.util.HashMap<>();
+    static Map<Long, Long> toMap(List<RejectionCount> rows) {
+        Map<Long, Long> map = new HashMap<>();
         for (RejectionCount row : rows) {
             map.put(row.getUserId(), row.getCnt());
         }

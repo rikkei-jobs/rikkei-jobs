@@ -9,7 +9,7 @@ description: Use when designing or updating REST API endpoints, DTO contracts, p
 
 This skill establishes the contract design, URL routing rules, pagination standards, and structured error representation for all REST APIs in the Rikkei Jobs platform.
 
-The API design guarantees strict predictability across Backend (Spring Boot 4.1.2), Frontend (React 19), and External Mock Services:
+The API design guarantees strict predictability across Backend (Spring Boot 4.2.0), Frontend (React 19), and External Mock Services:
 
 - Resource-oriented RESTful URIs with semantic HTTP methods.
 - Mandatory 1-based pagination with bounded page sizes.
