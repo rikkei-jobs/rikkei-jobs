@@ -74,8 +74,7 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       id: 'hr-interns',
       label: 'Thực tập sinh',
       icon: 'graduation-cap',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
+      path: '/hr/interns',
     },
   ],
   MENTOR: [
@@ -123,9 +122,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'staff-matching',
       label: 'Ghép thực tập',
+      path: '/staff/internship-placements',
       icon: 'network',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'staff-reports',

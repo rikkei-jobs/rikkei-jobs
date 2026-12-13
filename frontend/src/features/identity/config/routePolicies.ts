@@ -78,6 +78,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/hr/applications/:id',
     allowedRoles: ['HR'],
   },
+  hrInterns: {
+    id: 'hrInterns',
+    path: '/hr/interns',
+    allowedRoles: ['HR'],
+  },
   mentorHome: {
     id: 'mentorHome',
     path: '/mentor',
@@ -116,6 +121,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   staffDataSync: {
     id: 'staffDataSync',
     path: '/staff/data-sync',
+    allowedRoles: ['STAFF'],
+  },
+  staffInternshipPlacements: {
+    id: 'staffInternshipPlacements',
+    path: '/staff/internship-placements',
     allowedRoles: ['STAFF'],
   },
   adminHome: {

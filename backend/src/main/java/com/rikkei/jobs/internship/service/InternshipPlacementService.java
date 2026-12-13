@@ -16,12 +16,14 @@ import com.rikkei.jobs.internship.repository.*;
 import com.rikkei.jobs.recruitment.model.Application;
 import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.*;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,13 +42,13 @@ public class InternshipPlacementService {
     private final ObjectMapper objectMapper;
 
     public InternshipPlacementService(
-            JobRepository jobRepository,
-            ApplicationRepository applicationRepository,
-            InternshipPlacementRepository placementRepository,
-            InternshipRepository internshipRepository,
-            IdentityPublicService identityPublicService,
-            ExternalApiClient externalApiClient,
-            ObjectMapper objectMapper) {
+        JobRepository jobRepository,
+        ApplicationRepository applicationRepository,
+        InternshipPlacementRepository placementRepository,
+        InternshipRepository internshipRepository,
+        IdentityPublicService identityPublicService,
+        ExternalApiClient externalApiClient,
+        ObjectMapper objectMapper) {
 
         this.jobRepository = jobRepository;
         this.applicationRepository = applicationRepository;
@@ -61,69 +63,69 @@ public class InternshipPlacementService {
     public List<InternshipDemandResponse> getInternshipDemands() {
 
         return jobRepository.findByTypeAndStatusOrderByCreatedAtDesc(INTERNSHIP, APPROVED).stream()
-                .map(
-                        job ->
-                                new InternshipDemandResponse(
-                                        job.getId(),
-                                        job.getTitle(),
-                                        job.getCompanyId(),
-                                        job.getCompanyName(),
-                                        job.getPreferredBatch(),
-                                        job.getDurationWeeks(),
-                                        job.getDeadline(),
-                                        applicationRepository
-                                                .countHiredApplicationsWaitingPlacement(
-                                                        job.getId())))
-                .toList();
+            .map(
+                job ->
+                    new InternshipDemandResponse(
+                        job.getId(),
+                        job.getTitle(),
+                        job.getCompanyId(),
+                        job.getCompanyName(),
+                        job.getPreferredBatch(),
+                        job.getDurationWeeks(),
+                        job.getDeadline(),
+                        applicationRepository
+                            .countHiredApplicationsWaitingPlacement(
+                                job.getId())))
+            .toList();
     }
 
     @Transactional(rollbackFor = Exception.class)
     public InternshipPlacementResponse createPlacement(
-            CreateInternshipPlacementRequest request, Long staffUserId) {
+        CreateInternshipPlacementRequest request, Long staffUserId) {
 
         if (request == null
-                || request.jobId() == null
-                || request.userId() == null
-                || request.batchId() == null
-                || request.batchId().isBlank()) {
+            || request.jobId() == null
+            || request.userId() == null
+            || request.batchId() == null
+            || request.batchId().isBlank()) {
 
             throw new ValidationException("Thông tin ghép thực tập không hợp lệ");
         }
 
         Job job =
-                jobRepository
-                        .findById(request.jobId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy JD"));
+            jobRepository
+                .findById(request.jobId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy JD"));
 
         if (!INTERNSHIP.equalsIgnoreCase(job.getType())
-                || !APPROVED.equalsIgnoreCase(job.getStatus())) {
+            || !APPROVED.equalsIgnoreCase(job.getStatus())) {
 
             throw new ValidationException("Chỉ được ghép ứng viên vào JD thực tập đã duyệt");
         }
 
         Application application =
-                applicationRepository
-                        .findByJobIdAndUserIdAndStatus(
-                                job.getId(), request.userId(), ApplicationStatus.HIRED)
-                        .orElseThrow(
-                                () ->
-                                        new ValidationException(
-                                                "Ứng viên không có đơn HIRED thuộc JD này"));
+            applicationRepository
+                .findByJobIdAndUserIdAndStatus(
+                    job.getId(), request.userId(), ApplicationStatus.HIRED)
+                .orElseThrow(
+                    () ->
+                        new ValidationException(
+                            "Ứng viên không có đơn HIRED thuộc JD này"));
 
         String batchId = request.batchId().trim();
 
         if (placementRepository.existsByApplicationIdAndStatus(
-                        application.getId(), InternshipPlacementStatus.PLACED)
-                || placementRepository.existsByUserIdAndBatchIdAndStatus(
-                        request.userId(), batchId, InternshipPlacementStatus.PLACED)) {
+            application.getId(), InternshipPlacementStatus.PLACED)
+            || placementRepository.existsByUserIdAndBatchIdAndStatus(
+            request.userId(), batchId, InternshipPlacementStatus.PLACED)) {
 
             throw new ConflictException("Ứng viên đã được ghép vào đợt thực tập này");
         }
 
         String lmsUserId =
-                identityPublicService
-                        .findLmsUserIdByUserId(request.userId())
-                        .orElseThrow(() -> new ValidationException("Ứng viên chưa có LMS User ID"));
+            identityPublicService
+                .findLmsUserIdByUserId(request.userId())
+                .orElseThrow(() -> new ValidationException("Ứng viên chưa có LMS User ID"));
 
         String payload;
 
@@ -137,7 +139,7 @@ public class InternshipPlacementService {
 
         // Chỉ lưu placement sau khi PM xác nhận thành công.
         externalApiClient.executeRequest(
-                "POST", "/pm/batches/" + encodedBatchId + "/members", payload, null);
+            "POST", "/pm/batches/" + encodedBatchId + "/members", payload, null);
 
         InternshipPlacement placement = new InternshipPlacement();
 
@@ -156,12 +158,12 @@ public class InternshipPlacementService {
     public InternshipPlacementResponse cancelPlacement(Long placementId) {
 
         InternshipPlacement placement =
-                placementRepository
-                        .findByIdForUpdate(placementId)
-                        .orElseThrow(
-                                () ->
-                                        new ResourceNotFoundException(
-                                                "Không tìm thấy lượt ghép thực tập"));
+            placementRepository
+                .findByIdForUpdate(placementId)
+                .orElseThrow(
+                    () ->
+                        new ResourceNotFoundException(
+                            "Không tìm thấy lượt ghép thực tập"));
 
         if (placement.getStatus() == InternshipPlacementStatus.CANCELLED) {
 
@@ -181,18 +183,18 @@ public class InternshipPlacementService {
         }
 
         List<InternshipPlacement> placements =
-                placementRepository.findAllByStatusOrderByPlacedAtDesc(
-                        InternshipPlacementStatus.PLACED);
+            placementRepository.findAllByStatusOrderByPlacedAtDesc(
+                InternshipPlacementStatus.PLACED);
 
         List<InternshipPlacement> owned =
-                placements.stream()
-                        .filter(
-                                placement ->
-                                        jobRepository
-                                                .findById(placement.getJobId())
-                                                .map(job -> companyId.equals(job.getCompanyId()))
-                                                .orElse(false))
-                        .toList();
+            placements.stream()
+                .filter(
+                    placement ->
+                        jobRepository
+                            .findById(placement.getJobId())
+                            .map(job -> companyId.equals(job.getCompanyId()))
+                            .orElse(false))
+                .toList();
 
         Set<Long> userIds = new HashSet<>();
 
@@ -207,9 +209,9 @@ public class InternshipPlacementService {
             Job job = jobRepository.findById(placement.getJobId()).orElse(null);
 
             Internship internship =
-                    internshipRepository
-                            .findByUserIdAndBatchId(placement.getUserId(), placement.getBatchId())
-                            .orElse(null);
+                internshipRepository
+                    .findByUserIdAndBatchId(placement.getUserId(), placement.getBatchId())
+                    .orElse(null);
 
             UserSummaryDto user = users.get(placement.getUserId());
 
@@ -219,45 +221,46 @@ public class InternshipPlacementService {
             if (internship != null && internship.getTasks() != null) {
 
                 List<InternshipTask> accepted =
-                        internship.getTasks().stream()
-                                .filter(task -> task.getAcceptedAt() != null)
-                                .toList();
+                    internship.getTasks().stream()
+                        .filter(task -> task.getAcceptedAt() != null)
+                        .toList();
 
                 acceptedCount = accepted.size();
 
                 BigDecimal[] scores =
-                        accepted.stream()
-                                .map(InternshipTask::getAcceptedScore)
-                                .filter(Objects::nonNull)
-                                .toArray(BigDecimal[]::new);
+                    accepted.stream()
+                        .map(InternshipTask::getAcceptedScore)
+                        .filter(Objects::nonNull)
+                        .toArray(BigDecimal[]::new);
 
                 if (scores.length > 0) {
 
                     BigDecimal sum = Arrays.stream(scores).reduce(BigDecimal.ZERO, BigDecimal::add);
 
                     progressScore =
-                            sum.divide(BigDecimal.valueOf(scores.length), 2, RoundingMode.HALF_UP);
+                        sum.divide(BigDecimal.valueOf(scores.length), 2, RoundingMode.HALF_UP);
                 }
             }
 
             result.add(
-                    new CompanyInternResponse(
-                            placement.getId(),
-                            placement.getUserId(),
-                            user != null ? user.fullName() : null,
-                            user != null ? user.email() : null,
-                            job != null ? job.getId() : null,
-                            job != null ? job.getTitle() : null,
-                            placement.getBatchId(),
-                            internship != null ? internship.getBatchName() : null,
-                            internship != null ? internship.getGroupName() : null,
-                            internship != null ? internship.getTopicName() : null,
-                            internship != null ? internship.getStartDate() : null,
-                            internship != null ? internship.getEndDate() : null,
-                            acceptedCount,
-                            progressScore,
-                            internship != null ? internship.getFinalScore() : null,
-                            placement.getPlacedAt()));
+                new CompanyInternResponse(
+                    placement.getId(),
+                    placement.getUserId(),
+                    user != null ? user.fullName() : null,
+                    user != null ? user.email() : null,
+                    job != null ? job.getId() : null,
+                    job != null ? job.getTitle() : null,
+                    placement.getBatchId(),
+                    internship != null ? internship.getBatchName() : null,
+                    internship != null ? internship.getMentorEmail() : null,
+                    internship != null ? internship.getGroupName() : null,
+                    internship != null ? internship.getTopicName() : null,
+                    internship != null ? internship.getStartDate() : null,
+                    internship != null ? internship.getEndDate() : null,
+                    acceptedCount,
+                    progressScore,
+                    internship != null ? internship.getFinalScore() : null,
+                    placement.getPlacedAt()));
         }
 
         return result;
@@ -266,13 +269,13 @@ public class InternshipPlacementService {
     private InternshipPlacementResponse toResponse(InternshipPlacement placement) {
 
         return new InternshipPlacementResponse(
-                placement.getId(),
-                placement.getJobId(),
-                placement.getUserId(),
-                placement.getApplicationId(),
-                placement.getBatchId(),
-                placement.getStatus(),
-                placement.getPlacedBy(),
-                placement.getPlacedAt());
+            placement.getId(),
+            placement.getJobId(),
+            placement.getUserId(),
+            placement.getApplicationId(),
+            placement.getBatchId(),
+            placement.getStatus(),
+            placement.getPlacedBy(),
+            placement.getPlacedAt());
     }
 }

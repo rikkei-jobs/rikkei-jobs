@@ -193,7 +193,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Công ty', path: '/hr/company', disabled: false },
         { label: 'JD', path: undefined, disabled: true },
         { label: 'Tuyển dụng', path: '/hr/recruitment', disabled: false },
-        { label: 'Thực tập sinh', path: undefined, disabled: true },
+        { label: 'Thực tập sinh', path: '/hr/interns', disabled: false },
       ]);
 
       expect(
@@ -212,7 +212,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Duyệt hồ sơ', path: undefined, disabled: true },
         { label: 'Duyệt JD', path: undefined, disabled: true },
         { label: 'Doanh nghiệp', path: undefined, disabled: true },
-        { label: 'Ghép thực tập', path: undefined, disabled: true },
+        { label: 'Ghép thực tập', path: '/staff/internship-placements', disabled: false },
         { label: 'Báo cáo', path: undefined, disabled: true },
       ]);
 
