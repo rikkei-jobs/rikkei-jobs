@@ -63,6 +63,9 @@ const CandidateGapAnalysisPage = lazyRoute(
 const CandidateJobDetailPage = lazyRoute(
   () => import('./features/identity/pages/role-homes/CandidateJobDetailPage'),
 );
+const CandidateLearningPage = lazyRoute(
+  () => import('./features/learning/pages/CandidateLearningPage'),
+);
 const CandidateEvaluationsPage = lazyRoute(
   () => import('./features/candidate/pages/CandidateEvaluationsPage'),
 );
@@ -159,6 +162,11 @@ registerPrefixRoutePreloader(
   '/candidate/jobs/',
   CandidateJobDetailPage.preload,
   CandidateJobDetailPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateLearning.path,
+  CandidateLearningPage.preload,
+  CandidateLearningPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateEvaluations.path,
@@ -445,6 +453,15 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.candidateJobDetail.allowedRoles}
                 >
                   <CandidateJobDetailPage />
+                </RequireRole>
+              }
+            />
+
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateLearning.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateLearning.allowedRoles}>
+                  <CandidateLearningPage />
                 </RequireRole>
               }
             />

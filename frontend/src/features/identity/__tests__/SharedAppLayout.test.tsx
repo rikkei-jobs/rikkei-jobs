@@ -201,6 +201,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Ứng tuyển', path: '/candidate/applications', disabled: false },
         { label: 'CV của tôi', path: '/candidate/cvs', disabled: false },
         { label: 'Lộ trình', path: '/candidate/gap-analysis', disabled: false },
+        { label: 'Khoá học', path: '/candidate/learning', disabled: false },
         { label: 'Thực tập IOC', path: '/candidate/internships', disabled: false },
         { label: 'Trợ lý AI', path: undefined, disabled: true },
       ]);
@@ -260,11 +261,14 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         badgeClass: 'rj-role-candidate',
         icon: 'user' as const,
         expectedItems: [
+          'Hồ sơ của tôi',
+          'Portfolio',
           'Hồ sơ',
           'Việc làm',
           'Ứng tuyển',
           'CV của tôi',
           'Lộ trình',
+          'Khoá học',
           'Thực tập IOC',
           'Trợ lý AI',
         ],

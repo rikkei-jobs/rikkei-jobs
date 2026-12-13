@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 30 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 31 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(30);
+      expect(policies).toHaveLength(31);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -115,6 +115,7 @@ describe('roleUtils', () => {
         ['/candidate/jobs', ['CANDIDATE']],
         ['/candidate/jobs/:jobId', ['CANDIDATE']],
         ['/candidate/gap-analysis', ['CANDIDATE']],
+        ['/candidate/learning', ['CANDIDATE']],
         ['/candidate/evaluations', ['CANDIDATE']],
         ['/candidate/internships', ['CANDIDATE']],
         ['/candidate/applications', ['CANDIDATE']],
@@ -143,6 +144,7 @@ describe('roleUtils', () => {
 
     it('matches static and dynamic :jobId / :id routes and rejects nested extra or unknown routes', () => {
       expect(getAllowedRolesForPathname('/candidate/internships')).toEqual(['CANDIDATE']);
+      expect(getAllowedRolesForPathname('/candidate/learning')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications/42')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications/42/extra')).toBeNull();
@@ -166,6 +168,11 @@ describe('roleUtils', () => {
     it('enforces exact role matching in isPathAllowedForRole and fails closed on missing/unknown roles', () => {
       expect(isPathAllowedForRole('/candidate/internships', 'CANDIDATE')).toBe(true);
       expect(isPathAllowedForRole('/candidate/internships', 'HR')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'CANDIDATE')).toBe(true);
+      expect(isPathAllowedForRole('/candidate/learning', 'HR')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'STAFF')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'MENTOR')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'ADMIN')).toBe(false);
       expect(isPathAllowedForRole('/candidate/applications', 'CANDIDATE')).toBe(true);
       expect(isPathAllowedForRole('/candidate/applications/42', 'CANDIDATE')).toBe(true);
       expect(isPathAllowedForRole('/candidate/applications', 'HR')).toBe(false);
@@ -237,6 +244,7 @@ describe('roleUtils', () => {
       expect(resolvePostLoginPath('/candidate/gap-analysis', 'CANDIDATE')).toBe(
         '/candidate/gap-analysis',
       );
+      expect(resolvePostLoginPath('/candidate/learning', 'CANDIDATE')).toBe('/candidate/learning');
       expect(resolvePostLoginPath('/candidate/evaluations', 'CANDIDATE')).toBe(
         '/candidate/evaluations',
       );
