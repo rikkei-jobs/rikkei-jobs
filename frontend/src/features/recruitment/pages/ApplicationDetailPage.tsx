@@ -17,6 +17,7 @@ import { InterviewRoundsSection } from '../components/InterviewRoundsSection';
 import { StatusTransitionModal } from '../components/StatusTransitionModal';
 import { UpdateRoundModal } from '../components/UpdateRoundModal';
 import type { ApplicationProcessDetailResponse, InterviewRoundResponse } from '../types';
+import { CandidateInternships } from '../../internship/components/CandidateInternships';
 import '../styles/recruitment.css';
 
 export interface ApplicationDetailPageProps {
@@ -571,7 +572,12 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
         <article className="rj-surface-card rj-stack-md">
           <div className="rec-card-header">
             <div className="rec-card-title-group">
-              <h1 id="rec-process-heading" ref={mainHeadingRef} className="rec-detail-title" tabIndex={-1}>
+              <h1
+                id="rec-process-heading"
+                ref={mainHeadingRef}
+                className="rec-detail-title"
+                tabIndex={-1}
+              >
                 {candidateDisplayName}
               </h1>
               <p className="rec-card-company">
@@ -653,6 +659,13 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
             </p>
           </div>
         </article>
+        {canManage && detail.status === 'HIRED' && (
+          <CandidateInternships
+            userId={detail.candidateUserId}
+            candidateName={candidateDisplayName}
+            headingLevel={2}
+          />
+        )}
 
         <div className="rec-process-grid">
           <div className="rec-detail-primary">

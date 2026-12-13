@@ -22,19 +22,27 @@ export const internshipModuleConfig = {
 
 export type {
   InternshipTask,
+  WeeklyAcceptedTask,
+  InternshipMentorComment,
   CandidateInternship,
+  InternshipDetail,
   CandidateInternshipsData,
 } from './types';
+
 export {
   fetchMyInternships,
   fetchCandidateInternships,
+  fetchCandidateInternshipDetail,
 } from './api/candidateInternships';
+
 export {
   CandidateInternships,
   type CandidateInternshipsProps,
 } from './components/CandidateInternships';
+
 export {
   InternshipCard,
   type InternshipCardProps,
 } from './components/InternshipCard';
-export { CandidateInternshipsPage } from './pages/CandidateInternshipsPage';
+
+export { CompanyInternDetailPage } from './pages/CompanyInternDetailPage';

@@ -60,4 +60,7 @@ public interface EvaluationRepository extends JpaRepository<Evaluation, Long> {
             WHERE e.id = :evaluationId
             """)
     Optional<Evaluation> findByIdWithDetails(@Param("evaluationId") Long evaluationId);
+
+    Optional<Evaluation> findFirstByUserIdAndBatchIdAndContextAndStatusOrderBySubmittedAtDesc(
+            Long userId, String batchId, EvaluationContext context, EvaluationStatus status);
 }

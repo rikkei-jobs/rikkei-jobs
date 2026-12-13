@@ -1,8 +1,10 @@
 package com.rikkei.jobs.assessment.service.impl;
 
+import com.rikkei.jobs.assessment.dto.InternshipMentorCommentDto;
 import com.rikkei.jobs.assessment.dto.ProfileEvaluationDto;
 import com.rikkei.jobs.assessment.dto.ProfileEvaluationScoreDto;
 import com.rikkei.jobs.assessment.model.Evaluation;
+import com.rikkei.jobs.assessment.model.EvaluationContext;
 import com.rikkei.jobs.assessment.model.EvaluationScore;
 import com.rikkei.jobs.assessment.model.EvaluationStatus;
 import com.rikkei.jobs.assessment.repository.EvaluationRepository;
@@ -10,6 +12,7 @@ import com.rikkei.jobs.assessment.service.EvaluationPublicService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,5 +70,30 @@ public class EvaluationPublicServiceImpl implements EvaluationPublicService {
                 evaluation.getOverallComment(),
                 evaluation.getSubmittedAt(),
                 scores);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<InternshipMentorCommentDto> findLatestSubmittedInternshipComment(
+            Long candidateUserId, String batchId) {
+        if (candidateUserId == null
+                || candidateUserId <= 0
+                || batchId == null
+                || batchId.isBlank()) {
+            return Optional.empty();
+        }
+
+        return evaluationRepository
+                .findFirstByUserIdAndBatchIdAndContextAndStatusOrderBySubmittedAtDesc(
+                        candidateUserId,
+                        batchId.trim(),
+                        EvaluationContext.INTERNSHIP,
+                        EvaluationStatus.SUBMITTED)
+                .map(
+                        evaluation ->
+                                new InternshipMentorCommentDto(
+                                        evaluation.getMentorId(),
+                                        evaluation.getOverallComment(),
+                                        evaluation.getSubmittedAt()));
     }
 }

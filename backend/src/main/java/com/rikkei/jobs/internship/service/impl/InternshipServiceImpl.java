@@ -8,6 +8,7 @@ import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.internship.dto.InternshipDetailResponse;
 import com.rikkei.jobs.internship.dto.InternshipResponse;
 import com.rikkei.jobs.internship.service.InternshipPersistenceService;
 import com.rikkei.jobs.internship.service.InternshipService;
@@ -105,5 +106,35 @@ public class InternshipServiceImpl implements InternshipService {
         }
 
         return internshipPersistenceService.getStoredInternships(userId);
+    }
+
+    @Override
+    public InternshipDetailResponse getUserInternshipDetail(
+            Long userId, Long internshipId, Long currentUserId, String currentUserRole) {
+
+        if (userId == null || userId <= 0) {
+            throw new ValidationException("User ID không hợp lệ");
+        }
+
+        boolean isSelf =
+                OwnershipGuard.requireSelfOrRoles(
+                        currentUserId,
+                        currentUserRole,
+                        userId,
+                        Set.of(OwnershipGuard.ROLE_CANDIDATE),
+                        Set.of(OwnershipGuard.ROLE_HR),
+                        NOT_FOUND_MESSAGE);
+
+        if (isSelf) {
+            if (!identityPublicService.existsById(userId)) {
+                throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+            }
+        } else if (!candidatePublicService.isProfilePublic(userId)) {
+            throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+        }
+
+        return internshipPersistenceService
+                .getStoredInternship(userId, internshipId)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
     }
 }

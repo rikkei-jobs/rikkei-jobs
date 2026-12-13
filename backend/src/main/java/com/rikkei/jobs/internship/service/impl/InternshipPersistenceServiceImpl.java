@@ -1,12 +1,17 @@
 package com.rikkei.jobs.internship.service.impl;
 
+import com.rikkei.jobs.assessment.dto.InternshipMentorCommentDto;
+import com.rikkei.jobs.assessment.service.EvaluationPublicService;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.exception.ValidationException;
+import com.rikkei.jobs.internship.dto.InternshipDetailResponse;
+import com.rikkei.jobs.internship.dto.InternshipMentorCommentResponse;
 import com.rikkei.jobs.internship.dto.InternshipResponse;
 import com.rikkei.jobs.internship.dto.InternshipTaskResponse;
 import com.rikkei.jobs.internship.dto.PMInternshipResponse;
 import com.rikkei.jobs.internship.dto.PMInternshipTaskResponse;
+import com.rikkei.jobs.internship.dto.WeeklyAcceptedTaskResponse;
 import com.rikkei.jobs.internship.model.Internship;
 import com.rikkei.jobs.internship.model.InternshipTask;
 import com.rikkei.jobs.internship.repository.InternshipRepository;
@@ -37,16 +42,19 @@ public class InternshipPersistenceServiceImpl implements InternshipPersistenceSe
     private final InternshipTaskRepository internshipTaskRepository;
     private final CandidatePublicService candidatePublicService;
     private final Clock clock;
+    private final EvaluationPublicService evaluationPublicService;
 
     public InternshipPersistenceServiceImpl(
             InternshipRepository internshipRepository,
             InternshipTaskRepository internshipTaskRepository,
             CandidatePublicService candidatePublicService,
-            Clock clock) {
+            Clock clock,
+            EvaluationPublicService evaluationPublicService) {
         this.internshipRepository = internshipRepository;
         this.internshipTaskRepository = internshipTaskRepository;
         this.candidatePublicService = candidatePublicService;
         this.clock = clock;
+        this.evaluationPublicService = evaluationPublicService;
     }
 
     @Override
@@ -212,5 +220,75 @@ public class InternshipPersistenceServiceImpl implements InternshipPersistenceSe
     private InternshipTaskResponse toTaskResponse(InternshipTask task) {
         return new InternshipTaskResponse(
                 task.getId(), task.getTitle(), task.getAcceptedScore(), task.getAcceptedAt());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<InternshipDetailResponse> getStoredInternship(
+            Long userId, Long internshipId) {
+        if (userId == null || userId <= 0 || internshipId == null || internshipId <= 0) {
+            return java.util.Optional.empty();
+        }
+
+        return internshipRepository
+                .findByIdAndUserId(internshipId, userId)
+                .map(
+                        internship -> {
+                            List<InternshipTaskResponse> acceptedTasks =
+                                    internshipTaskRepository
+                                            .findByInternshipIdAndAcceptedAtIsNotNullOrderByAcceptedAtAsc(
+                                                    internship.getId())
+                                            .stream()
+                                            .map(this::toTaskResponse)
+                                            .toList();
+
+                            var progress =
+                                    internshipTaskRepository.getProgressSummary(internship.getId());
+
+                            List<WeeklyAcceptedTaskResponse> weekly =
+                                    internshipTaskRepository
+                                            .findWeeklyAcceptedTaskCounts(internship.getId())
+                                            .stream()
+                                            .map(
+                                                    item ->
+                                                            new WeeklyAcceptedTaskResponse(
+                                                                    item.getWeekStart(),
+                                                                    item.getTaskCount() == null
+                                                                            ? 0L
+                                                                            : item.getTaskCount()))
+                                            .toList();
+
+                            InternshipMentorCommentResponse mentorComment =
+                                    evaluationPublicService
+                                            .findLatestSubmittedInternshipComment(
+                                                    userId, internship.getBatchId())
+                                            .map(this::toMentorCommentResponse)
+                                            .orElse(null);
+
+                            return new InternshipDetailResponse(
+                                    internship.getId(),
+                                    internship.getBatchId(),
+                                    internship.getBatchName(),
+                                    internship.getGroupName(),
+                                    internship.getTopicName(),
+                                    internship.getMentorEmail(),
+                                    internship.getStartDate(),
+                                    internship.getEndDate(),
+                                    internship.getFinalScore(),
+                                    internship.getSyncedAt(),
+                                    progress == null || progress.getAcceptedTaskCount() == null
+                                            ? 0L
+                                            : progress.getAcceptedTaskCount(),
+                                    progress == null ? null : progress.getAverageAcceptedScore(),
+                                    acceptedTasks,
+                                    weekly,
+                                    mentorComment);
+                        });
+    }
+
+    private InternshipMentorCommentResponse toMentorCommentResponse(
+            InternshipMentorCommentDto comment) {
+        return new InternshipMentorCommentResponse(
+                comment.mentorId(), comment.overallComment(), comment.submittedAt());
     }
 }

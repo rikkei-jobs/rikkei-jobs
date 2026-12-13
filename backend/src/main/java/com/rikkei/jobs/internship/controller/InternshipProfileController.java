@@ -2,6 +2,7 @@ package com.rikkei.jobs.internship.controller;
 
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.identity.UserPrincipal;
+import com.rikkei.jobs.internship.dto.InternshipDetailResponse;
 import com.rikkei.jobs.internship.dto.InternshipResponse;
 import com.rikkei.jobs.internship.service.InternshipService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -119,5 +120,22 @@ public class InternshipProfileController {
             @PathVariable Long userId, @AuthenticationPrincipal UserPrincipal user) {
         return ResponseEntity.ok(
                 internshipService.getUserInternships(userId, user.getId(), user.getRoleName()));
+    }
+
+    @Operation(
+            summary = "Lấy chi tiết một đợt thực tập",
+            description =
+                    "Candidate chỉ xem được dữ liệu của bản thân; HR chỉ xem được hồ sơ đã công khai. "
+                            + "Chỉ trả về task đã nghiệm thu và nhận xét DG-01 đã gửi (nếu có).",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @GetMapping("/{userId}/internships/{id}")
+    @PreAuthorize("hasAnyRole('HR', 'CANDIDATE')")
+    public ResponseEntity<InternshipDetailResponse> getUserInternshipDetail(
+            @PathVariable Long userId,
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal user) {
+        return ResponseEntity.ok(
+                internshipService.getUserInternshipDetail(
+                        userId, id, user.getId(), user.getRoleName()));
     }
 }

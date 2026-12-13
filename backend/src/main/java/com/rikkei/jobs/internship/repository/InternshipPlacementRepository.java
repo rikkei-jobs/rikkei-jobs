@@ -25,4 +25,7 @@ public interface InternshipPlacementRepository extends JpaRepository<InternshipP
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM InternshipPlacement p WHERE p.id = :id")
     Optional<InternshipPlacement> findByIdForUpdate(@Param("id") Long id);
+
+    List<InternshipPlacement> findAllByUserIdAndStatusOrderByPlacedAtDesc(
+            Long userId, InternshipPlacementStatus status);
 }

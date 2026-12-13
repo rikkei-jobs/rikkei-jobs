@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon } from '../../../shared/components/Icon';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import { fetchCompanyInterns, type CompanyIntern } from '../api/internshipPlacementApi';
+import { Link } from 'react-router-dom';
 import '../styles/internshipPlacement.css';
 
 const formatScore = (value: number | null): string =>
@@ -129,7 +130,9 @@ export const CompanyInternsPage: React.FC = () => {
                   {interns.map((intern) => (
                     <tr key={intern.placementId}>
                       <td>
-                        <strong>{intern.fullName || `Ứng viên #${intern.userId}`}</strong>
+                        <Link to={`/hr/interns/${intern.userId}`} className="ip-intern-link">
+                          <strong>{intern.fullName || `Ứng viên #${intern.userId}`}</strong>
+                        </Link>
                         <small>{intern.email || 'Chưa có email'}</small>
                       </td>
 
@@ -147,7 +150,11 @@ export const CompanyInternsPage: React.FC = () => {
                       </td>
 
                       <td>{formatScore(intern.progressScore)}</td>
-                      <td>{formatScore(intern.finalScore)}</td>
+                      <td>
+                        {intern.finalScore == null
+                          ? 'Đang thực tập'
+                          : formatScore(intern.finalScore)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

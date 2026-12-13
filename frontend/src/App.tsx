@@ -81,6 +81,9 @@ const StaffInternshipPlacementsPage = lazyRoute(
 const CompanyInternsPage = lazyRoute(
   () => import('./features/internship/pages/CompanyInternsPage'),
 );
+const CompanyInternDetailPage = lazyRoute(
+  () => import('./features/internship/pages/CompanyInternDetailPage'),
+);
 const MyApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/MyApplicationsPage'),
 );
@@ -196,6 +199,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrInterns.path,
   CompanyInternsPage.preload,
   CompanyInternsPage.isLoaded,
+);
+registerPrefixRoutePreloader(
+  '/hr/interns/',
+  CompanyInternDetailPage.preload,
+  CompanyInternDetailPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.mentorHome.path,
@@ -361,7 +369,7 @@ export const HomeSkeleton: React.FC = () => {
                 </div>
               }
             >
-              <LazySkillProfilePage onLogout={() => logout()} />
+              <LazySkillProfilePage onLogout={() => logout()} showInternships />
             </Suspense>
           ) : (
             <section className="rj-surface-card rj-stack-md" aria-labelledby="sp-cta-heading">
@@ -690,6 +698,14 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInternships.allowedRoles}
                 >
                   <CandidateInternshipsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrInternDetail.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrInternDetail.allowedRoles}>
+                  <CompanyInternDetailPage />
                 </RequireRole>
               }
             />

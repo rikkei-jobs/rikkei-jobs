@@ -193,3 +193,99 @@
     animation-delay: 0ms;
   }
 }
+
+.ci-source-badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--rj-primitive-space-1);
+  margin-top: var(--rj-primitive-space-2);
+  padding: var(--rj-primitive-space-1) var(--rj-primitive-space-2);
+  border: 1px solid var(--rj-color-border-subtle);
+  border-radius: var(--rj-radius-full);
+  color: var(--rj-color-text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+
+.ci-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--rj-primitive-space-3);
+  border-top: 1px solid var(--rj-color-border-subtle);
+}
+
+.ci-detail-panel {
+  padding: var(--rj-primitive-space-4);
+}
+
+.ci-detail-title {
+  margin: 0;
+  color: var(--rj-color-text-primary);
+  font-family: var(--rj-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.ci-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--rj-primitive-space-2);
+  margin: 0;
+}
+
+.ci-detail-summary > div {
+  padding: var(--rj-primitive-space-3);
+  border-radius: var(--rj-radius-md);
+  background: var(--rj-color-surface-elevated);
+}
+
+.ci-detail-summary dt {
+  color: var(--rj-color-text-secondary);
+  font-size: 0.75rem;
+}
+
+.ci-detail-summary dd {
+  margin: var(--rj-primitive-space-1) 0 0;
+  color: var(--rj-color-text-primary);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.ci-detail-empty {
+  margin: 0;
+  color: var(--rj-color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.ci-mentor-comment {
+  padding-top: var(--rj-primitive-space-3);
+  border-top: 1px solid var(--rj-color-divider);
+}
+
+.ci-mentor-comment h4 {
+  margin: 0 0 var(--rj-primitive-space-2);
+  color: var(--rj-color-text-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.ci-mentor-comment p {
+  margin: 0;
+  color: var(--rj-color-text-secondary);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.ci-mentor-comment small {
+  display: block;
+  margin-top: var(--rj-primitive-space-2);
+  color: var(--rj-color-text-secondary);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .ci-detail-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

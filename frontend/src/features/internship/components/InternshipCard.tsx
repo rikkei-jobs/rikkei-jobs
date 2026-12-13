@@ -5,6 +5,7 @@ import { Icon } from '../../../shared/components/Icon';
 export interface InternshipCardProps {
   readonly internship: CandidateInternship;
   readonly animateEntrance?: boolean;
+  readonly onViewDetails?: () => void;
 }
 
 const VI_DATE_FORMATTER = new Intl.DateTimeFormat('vi-VN', {
@@ -15,46 +16,44 @@ const VI_DATE_FORMATTER = new Intl.DateTimeFormat('vi-VN', {
 });
 
 const formatInternshipDate = (value?: string | null): string | null => {
-  if (!value) {
-    return null;
-  }
+  if (!value) return null;
 
   const trimmed = value.trim();
-  if (!trimmed) {
-    return null;
-  }
+  if (!trimmed) return null;
 
-  // Interpret date-only strings in Vietnam timezone to avoid UTC midnight day shifts.
-  const isoInput = /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? `${trimmed}T00:00:00+07:00` : trimmed;
+  const isoInput = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00+07:00`
+    : trimmed;
+
   const parsed = new Date(isoInput);
-  if (Number.isNaN(parsed.getTime())) {
-    return null;
-  }
+
+  if (Number.isNaN(parsed.getTime())) return null;
 
   return VI_DATE_FORMATTER.format(parsed);
 };
 
-const formatDateRange = (startDate?: string | null, endDate?: string | null): string => {
+const formatDateRange = (
+  startDate?: string | null,
+  endDate?: string | null,
+): string => {
   const start = formatInternshipDate(startDate);
   const end = formatInternshipDate(endDate);
 
-  if (start && end) {
-    return `${start} – ${end}`;
-  }
-  if (start) {
-    return `Từ ${start}`;
-  }
-  if (end) {
-    return `Đến ${end}`;
-  }
+  if (start && end) return `${start} – ${end}`;
+  if (start) return `Từ ${start}`;
+  if (end) return `Đến ${end}`;
+
   return 'Chưa cập nhật thời gian';
 };
 
 export const InternshipCard: React.FC<InternshipCardProps> = ({
   internship,
   animateEntrance = false,
+  onViewDetails,
 }) => {
-  const taskCount = internship.tasks?.length ?? 0;
+  const taskCount =
+    internship.tasks?.filter((task) => task.acceptedAt != null).length ?? 0;
+
   const hasFinalScore =
     internship.finalScore !== null &&
     internship.finalScore !== undefined &&
@@ -71,11 +70,21 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
 
         <div className="ci-batch-info">
           <h2 className="ci-batch-name">
-            {internship.batchName || internship.batchId || 'Chưa cập nhật đợt thực tập'}
+            {internship.batchName ||
+              internship.batchId ||
+              'Chưa cập nhật đợt thực tập'}
           </h2>
+
           {internship.batchId && (
-            <span className="ci-batch-code rj-tabular-nums">{internship.batchId}</span>
+            <span className="ci-batch-code rj-tabular-nums">
+              {internship.batchId}
+            </span>
           )}
+
+          <span className="ci-source-badge">
+            <Icon name="badge-check" size={14} />
+            Đã xác thực từ lms-pm
+          </span>
         </div>
       </div>
 
@@ -85,6 +94,7 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
             <Icon name="file-check" size={16} />
             <span>Đề tài thực tập</span>
           </dt>
+
           <dd className="ci-dl-value rj-role-card-title">
             {internship.topicName || 'Chưa cập nhật đề tài'}
           </dd>
@@ -95,7 +105,10 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
             <Icon name="user" size={16} />
             <span>Nhóm</span>
           </dt>
-          <dd className="ci-dl-value">{internship.groupName || 'Chưa phân nhóm'}</dd>
+
+          <dd className="ci-dl-value">
+            {internship.groupName || 'Chưa phân nhóm'}
+          </dd>
         </div>
 
         <div className="ci-dl-row">
@@ -103,7 +116,10 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
             <Icon name="mail" size={16} />
             <span>Mentor</span>
           </dt>
-          <dd className="ci-dl-value">{internship.mentorEmail || 'Chưa có mentor'}</dd>
+
+          <dd className="ci-dl-value">
+            {internship.mentorEmail || 'Chưa có mentor'}
+          </dd>
         </div>
 
         <div className="ci-dl-row">
@@ -111,6 +127,7 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
             <Icon name="calendar" size={16} />
             <span>Thời gian thực tập</span>
           </dt>
+
           <dd className="ci-dl-value rj-tabular-nums">
             {formatDateRange(internship.startDate, internship.endDate)}
           </dd>
@@ -123,6 +140,7 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
             <Icon name="badge-check" size={16} />
             <span>Điểm cuối kỳ</span>
           </dt>
+
           <dd
             className={`ci-stat-value${hasFinalScore ? ' ci-stat-value--score rj-tabular-nums' : ' ci-stat-value--empty'}`}
           >
@@ -132,7 +150,7 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
                 <span className="ci-score-scale">/10</span>
               </>
             ) : (
-              'Chưa có điểm'
+              'Đang thực tập'
             )}
           </dd>
         </div>
@@ -142,12 +160,26 @@ export const InternshipCard: React.FC<InternshipCardProps> = ({
             <Icon name="check-circle" size={16} />
             <span>Hạng mục nghiệm thu</span>
           </dt>
+
           <dd className="ci-stat-value rj-tabular-nums">
             {taskCount}
             <span className="ci-score-scale"> hạng mục</span>
           </dd>
         </div>
       </dl>
+
+      {onViewDetails && (
+        <div className="ci-card-actions">
+          <button
+            type="button"
+            className="rj-btn rj-btn-secondary"
+            onClick={onViewDetails}
+          >
+            <Icon name="file-check" size={16} />
+            Xem danh sách task
+          </button>
+        </div>
+      )}
     </article>
   );
 };

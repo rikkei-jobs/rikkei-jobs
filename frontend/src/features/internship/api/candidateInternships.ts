@@ -1,9 +1,9 @@
-import type { CandidateInternshipsData } from '../types';
+import type { CandidateInternshipsData, InternshipDetail } from '../types';
 import { request } from '../../../shared/api/httpClient';
 
 /**
- * Fetches and syncs internship records for the authenticated candidate.
- * Endpoint: GET /api/v1/profiles/me/internships
+ * Lấy và đồng bộ danh sách thực tập của ứng viên đang đăng nhập.
+ * GET /api/v1/profiles/me/internships
  */
 export const fetchMyInternships = (
   signal?: AbortSignal,
@@ -14,8 +14,8 @@ export const fetchMyInternships = (
   });
 
 /**
- * Fetches stored internship records for a candidate profile by userId.
- * Endpoint: GET /api/v1/profiles/{userId}/internships
+ * Lấy danh sách thực tập đã lưu theo userId.
+ * GET /api/v1/profiles/{userId}/internships
  */
 export const fetchCandidateInternships = (
   userId: number,
@@ -25,3 +25,21 @@ export const fetchCandidateInternships = (
     method: 'GET',
     signal,
   });
+
+/**
+ * Lấy chi tiết một đợt thực tập:
+ * task nghiệm thu, thống kê theo tuần và nhận xét DG-01.
+ * GET /api/v1/profiles/{userId}/internships/{internshipId}
+ */
+export const fetchCandidateInternshipDetail = (
+  userId: number,
+  internshipId: number,
+  signal?: AbortSignal,
+): Promise<InternshipDetail> =>
+  request<InternshipDetail>(
+    `/api/v1/profiles/${userId}/internships/${internshipId}`,
+    {
+      method: 'GET',
+      signal,
+    },
+  );

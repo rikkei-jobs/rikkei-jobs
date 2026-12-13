@@ -1,4 +1,5 @@
 import { request } from '../../../shared/api/httpClient';
+import type { InternshipDetail } from '../types';
 
 export interface InternshipDemand {
   readonly jobId: number;
@@ -26,6 +27,21 @@ export interface InternshipPlacement {
   readonly status: 'PLACED' | 'CANCELLED';
   readonly placedBy: number;
   readonly placedAt: string;
+}
+
+export interface CompanyInternshipDetail {
+  readonly placementId: number;
+  readonly jobId: number;
+  readonly jobTitle: string;
+  readonly batchId: string;
+  readonly internship: InternshipDetail | null;
+}
+
+export interface CompanyInternDetail {
+  readonly userId: number;
+  readonly fullName: string | null;
+  readonly email: string | null;
+  readonly internships: readonly CompanyInternshipDetail[];
 }
 
 export interface CompanyIntern {
@@ -68,6 +84,15 @@ export const fetchCompanyInterns = (
   signal?: AbortSignal,
 ): Promise<CompanyIntern[]> =>
   request<CompanyIntern[]>('/api/v1/companies/me/interns', {
+    method: 'GET',
+    signal,
+  });
+
+export const fetchCompanyInternDetail = (
+  userId: number,
+  signal?: AbortSignal,
+): Promise<CompanyInternDetail> =>
+  request<CompanyInternDetail>(`/api/v1/companies/me/interns/${userId}`, {
     method: 'GET',
     signal,
   });

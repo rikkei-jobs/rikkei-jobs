@@ -21,4 +21,7 @@ public interface InternshipRepository extends JpaRepository<Internship, Long> {
 
     @EntityGraph(attributePaths = "tasks")
     Optional<Internship> findByUserIdAndBatchId(Long userId, String batchId);
+
+    @EntityGraph(attributePaths = "tasks")
+    Optional<Internship> findByIdAndUserId(Long id, Long userId);
 }

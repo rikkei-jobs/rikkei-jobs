@@ -83,6 +83,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/hr/interns',
     allowedRoles: ['HR'],
   },
+  hrInternDetail: {
+    id: 'hrInternDetail',
+    path: '/hr/interns/:userId',
+    allowedRoles: ['HR'],
+  },
   mentorHome: {
     id: 'mentorHome',
     path: '/mentor',

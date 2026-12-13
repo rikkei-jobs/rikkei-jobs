@@ -26,6 +26,7 @@ import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
 import '../skillProfile.css';
 import { CandidateSkillAssessment } from './CandidateSkillAssessment';
+import { CandidateInternships } from '../../internship/components/CandidateInternships';
 
 export interface SkillProfilePageProps {
   readonly onLogout?: () => void;
@@ -39,6 +40,8 @@ export interface SkillProfilePageProps {
   readonly showEvaluations?: boolean;
   /** Heading level for the primary section title; defaults to 2 for embedded use. */
   readonly headingLevel?: 1 | 2;
+  /** Show the candidate's IOC internship history on the profile. */
+  readonly showInternships?: boolean;
 }
 
 type ExtrasState = {
@@ -89,6 +92,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
   candidateName,
   showEvaluations = true,
   headingLevel = 2,
+  showInternships = false,
 }) => {
   const authContext = useContext(AuthContext);
   const handleLogout = onLogout ?? authContext?.logout ?? (() => {});
@@ -408,7 +412,15 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
 
             {showEvaluations && (
               <CandidateEvaluations
-                userId={resolvedUserId}
+                userId={authContext?.user?.id === resolvedUserId ? undefined : resolvedUserId}
+                candidateName={resolvedCandidateName}
+                headingLevel={2}
+              />
+            )}
+
+            {showInternships && resolvedUserId != null && (
+              <CandidateInternships
+                userId={authContext?.user?.id === resolvedUserId ? undefined : resolvedUserId}
                 candidateName={resolvedCandidateName}
                 headingLevel={2}
               />

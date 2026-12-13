@@ -2,6 +2,7 @@ package com.rikkei.jobs.internship.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rikkei.jobs.assessment.service.EvaluationPublicService;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
@@ -17,7 +18,6 @@ import com.rikkei.jobs.recruitment.model.Application;
 import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
@@ -38,6 +38,8 @@ public class InternshipPlacementService {
     private final IdentityPublicService identityPublicService;
     private final ExternalApiClient externalApiClient;
     private final ObjectMapper objectMapper;
+    private final InternshipTaskRepository internshipTaskRepository;
+    private final EvaluationPublicService evaluationPublicService;
 
     public InternshipPlacementService(
             JobRepository jobRepository,
@@ -46,7 +48,9 @@ public class InternshipPlacementService {
             InternshipRepository internshipRepository,
             IdentityPublicService identityPublicService,
             ExternalApiClient externalApiClient,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            InternshipTaskRepository internshipTaskRepository,
+            EvaluationPublicService evaluationPublicService) {
 
         this.jobRepository = jobRepository;
         this.applicationRepository = applicationRepository;
@@ -55,6 +59,8 @@ public class InternshipPlacementService {
         this.identityPublicService = identityPublicService;
         this.externalApiClient = externalApiClient;
         this.objectMapper = objectMapper;
+        this.internshipTaskRepository = internshipTaskRepository;
+        this.evaluationPublicService = evaluationPublicService;
     }
 
     @Transactional(readOnly = true)
@@ -216,27 +222,16 @@ public class InternshipPlacementService {
             long acceptedCount = 0;
             BigDecimal progressScore = null;
 
-            if (internship != null && internship.getTasks() != null) {
+            if (internship != null) {
+                var progress = internshipTaskRepository.getProgressSummary(internship.getId());
 
-                List<InternshipTask> accepted =
-                        internship.getTasks().stream()
-                                .filter(task -> task.getAcceptedAt() != null)
-                                .toList();
+                if (progress != null) {
+                    acceptedCount =
+                            progress.getAcceptedTaskCount() == null
+                                    ? 0L
+                                    : progress.getAcceptedTaskCount();
 
-                acceptedCount = accepted.size();
-
-                BigDecimal[] scores =
-                        accepted.stream()
-                                .map(InternshipTask::getAcceptedScore)
-                                .filter(Objects::nonNull)
-                                .toArray(BigDecimal[]::new);
-
-                if (scores.length > 0) {
-
-                    BigDecimal sum = Arrays.stream(scores).reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                    progressScore =
-                            sum.divide(BigDecimal.valueOf(scores.length), 2, RoundingMode.HALF_UP);
+                    progressScore = progress.getAverageAcceptedScore();
                 }
             }
 
@@ -275,5 +270,119 @@ public class InternshipPlacementService {
                 placement.getStatus(),
                 placement.getPlacedBy(),
                 placement.getPlacedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public CompanyInternDetailResponse getCompanyInternDetail(Long companyId, Long userId) {
+        if (companyId == null || companyId <= 0) {
+            throw new ValidationException("Tài khoản HR chưa được gắn doanh nghiệp");
+        }
+
+        if (userId == null || userId <= 0) {
+            throw new ValidationException("User ID không hợp lệ");
+        }
+
+        List<InternshipPlacement> placements =
+                placementRepository.findAllByUserIdAndStatusOrderByPlacedAtDesc(
+                        userId, InternshipPlacementStatus.PLACED);
+
+        List<CompanyInternshipDetailResponse> companyInternships = new ArrayList<>();
+
+        for (InternshipPlacement placement : placements) {
+            Job job =
+                    jobRepository
+                            .findById(placement.getJobId())
+                            .filter(item -> companyId.equals(item.getCompanyId()))
+                            .orElse(null);
+
+            if (job == null) {
+                continue;
+            }
+
+            Internship internship =
+                    internshipRepository
+                            .findByUserIdAndBatchId(userId, placement.getBatchId())
+                            .orElse(null);
+
+            companyInternships.add(
+                    new CompanyInternshipDetailResponse(
+                            placement.getId(),
+                            job.getId(),
+                            job.getTitle(),
+                            placement.getBatchId(),
+                            internship == null ? null : toInternshipDetail(internship)));
+        }
+
+        if (companyInternships.isEmpty()) {
+            throw new ResourceNotFoundException("Không tìm thấy thực tập sinh thuộc doanh nghiệp");
+        }
+
+        UserSummaryDto user = identityPublicService.getUserById(userId);
+
+        return new CompanyInternDetailResponse(
+                userId,
+                user != null ? user.fullName() : null,
+                user != null ? user.email() : null,
+                companyInternships);
+    }
+
+    private InternshipDetailResponse toInternshipDetail(Internship internship) {
+        List<InternshipTaskResponse> acceptedTasks =
+                internshipTaskRepository
+                        .findByInternshipIdAndAcceptedAtIsNotNullOrderByAcceptedAtAsc(
+                                internship.getId())
+                        .stream()
+                        .map(
+                                task ->
+                                        new InternshipTaskResponse(
+                                                task.getId(),
+                                                task.getTitle(),
+                                                task.getAcceptedScore(),
+                                                task.getAcceptedAt()))
+                        .toList();
+
+        var progress = internshipTaskRepository.getProgressSummary(internship.getId());
+
+        List<WeeklyAcceptedTaskResponse> weekly =
+                internshipTaskRepository.findWeeklyAcceptedTaskCounts(internship.getId()).stream()
+                        .map(
+                                item ->
+                                        new WeeklyAcceptedTaskResponse(
+                                                item.getWeekStart(),
+                                                item.getTaskCount() == null
+                                                        ? 0L
+                                                        : item.getTaskCount()))
+                        .toList();
+
+        InternshipMentorCommentResponse mentorComment =
+                evaluationPublicService
+                        .findLatestSubmittedInternshipComment(
+                                internship.getUserId(), internship.getBatchId())
+                        .map(
+                                comment ->
+                                        new InternshipMentorCommentResponse(
+                                                comment.mentorId(),
+                                                comment.overallComment(),
+                                                comment.submittedAt()))
+                        .orElse(null);
+
+        return new InternshipDetailResponse(
+                internship.getId(),
+                internship.getBatchId(),
+                internship.getBatchName(),
+                internship.getGroupName(),
+                internship.getTopicName(),
+                internship.getMentorEmail(),
+                internship.getStartDate(),
+                internship.getEndDate(),
+                internship.getFinalScore(),
+                internship.getSyncedAt(),
+                progress == null || progress.getAcceptedTaskCount() == null
+                        ? 0L
+                        : progress.getAcceptedTaskCount(),
+                progress == null ? null : progress.getAverageAcceptedScore(),
+                acceptedTasks,
+                weekly,
+                mentorComment);
     }
 }

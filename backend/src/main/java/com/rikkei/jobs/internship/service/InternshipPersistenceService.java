@@ -1,9 +1,11 @@
 package com.rikkei.jobs.internship.service;
 
+import com.rikkei.jobs.internship.dto.InternshipDetailResponse;
 import com.rikkei.jobs.internship.dto.InternshipResponse;
 import com.rikkei.jobs.internship.dto.PMInternshipResponse;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Transactional persistence boundary for internship entities and cross-module skill evidence
@@ -18,4 +20,6 @@ public interface InternshipPersistenceService {
             Map<String, String> sourcePayloadsByBatchId);
 
     List<InternshipResponse> getStoredInternships(Long userId);
+
+    Optional<InternshipDetailResponse> getStoredInternship(Long userId, Long internshipId);
 }
