@@ -471,6 +471,19 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_CANDIDATE),
                     RoutePolicy.roles(
                             HttpMethod.GET,
+                            "/api/v1/profiles/me/competency",
+                            true,
+                            "DG-03: candidate reads own overall competency score",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/{userId}/competency",
+                            true,
+                            "DG-03: CANDIDATE (own only -> else 404) and HR (public only -> else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
                             "/api/v1/profiles/{userId}/skills",
                             true,
                             "D6 Group C: CANDIDATE (own only -> else 404) and HR (public only -> else 404)",
@@ -481,6 +494,13 @@ public class RoutePolicyRegistry {
                             "/api/v1/profiles/{userId}/evaluations",
                             true,
                             "CANDIDATE (own only -> else 404) and HR (public only -> else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/{userId}/badges",
+                            true,
+                            "CANDIDATE (own only -> else 404) and HR (public only -> else 404): view verified badges",
                             OwnershipGuard.ROLE_CANDIDATE,
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
@@ -868,7 +888,21 @@ public class RoutePolicyRegistry {
                             "/api/v1/ai-drafts/{id}/discard",
                             true,
                             "AI-02: candidate discards an own AI draft; CV stays unchanged",
-                            OwnershipGuard.ROLE_CANDIDATE));
+                            OwnershipGuard.ROLE_CANDIDATE),
+
+                    // 13. DG-03 Admin Score Adjustments
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/admin/users/{id}/skills/{skillId}/score",
+                            true,
+                            "DG-03: ADMIN manually adjusts a candidate's verified skill score",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/admin/users/{id}/skills/{skillId}/score",
+                            true,
+                            "DG-03: ADMIN removes a manual score adjustment and recomputes",
+                            OwnershipGuard.ROLE_ADMIN));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

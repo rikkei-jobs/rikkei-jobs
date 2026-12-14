@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (93 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (97 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -655,20 +655,48 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("LearningPathRadarSkillDto"));
             assertTrue(schemas.has("LearningPathHistoryDto"));
 
+            // Spot-check DG-03 Composite Competency, Badges & Admin Score Adjustment endpoints
+            JsonNode myCompetencyGet = paths.path("/api/v1/profiles/me/competency").path("get");
+            assertErrorResponsesAnd403(myCompetencyGet, "CANDIDATE", "401", "403");
+            assertTrue(myCompetencyGet.path("responses").has("200"));
+
+            JsonNode userCompetencyGet =
+                    paths.path("/api/v1/profiles/{userId}/competency").path("get");
+            assertErrorResponsesAnd403(userCompetencyGet, "CANDIDATE", "400", "401", "403", "404");
+            assertErrorResponsesAnd403(userCompetencyGet, "HR", "400", "401", "403", "404");
+            assertTrue(userCompetencyGet.path("responses").has("200"));
+
+            JsonNode userBadgesGet = paths.path("/api/v1/profiles/{userId}/badges").path("get");
+            assertErrorResponsesAnd403(userBadgesGet, "CANDIDATE", "400", "401", "403", "404");
+            assertErrorResponsesAnd403(userBadgesGet, "HR", "400", "401", "403", "404");
+            assertTrue(userBadgesGet.path("responses").has("200"));
+
+            JsonNode adminScorePut =
+                    paths.path("/api/v1/admin/users/{id}/skills/{skillId}/score").path("put");
+            assertErrorResponsesAnd403(adminScorePut, "ADMIN", "400", "401", "403", "404");
+            assertTrue(adminScorePut.path("responses").has("204"));
+
+            JsonNode adminScoreDelete =
+                    paths.path("/api/v1/admin/users/{id}/skills/{skillId}/score").path("delete");
+            assertErrorResponsesAnd403(adminScoreDelete, "ADMIN", "400", "401", "403", "404");
+            assertTrue(adminScoreDelete.path("responses").has("204"));
+
+            assertTrue(schemas.has("OverallCompetencyDto"));
+            assertTrue(schemas.has("BadgeResponse"));
+            assertTrue(schemas.has("BadgeRuleDto"));
+            assertTrue(schemas.has("ScoreAdjustmentRequest"));
+            assertTrue(schemas.has("SkillSourceContributionDto"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 52 paths / 56 operations before
-            // HS-02/HS-03/DG-02/HS-05/HS-04/HS-06/AI-02/DT-02/DT-03;
-            // HS-02/HS-03 add 15 paths (profile 6, files 2, portfolio 7) and 22 operations
-            // (11 + 2 + 9); DG-02 adds 3 paths and 3 operations; HS-05 adds 7 paths and 7
-            // operations; HS-04 adds 6 paths and 9 operations; HS-06 adds 2 paths and 2 operations;
-            // AI-02 adds 4 paths and 4 operations; DT-02 adds 3 paths and 4 operations; DT-03 adds
-            // 1 path (/api/v1/me/learning-path) and 2 operations (GET, POST).
-            assertEquals(93, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(109, operationCount, "Default /api/api-docs operation count mismatch");
+            // 93 paths / 109 operations before DG-03; DG-03 adds 4 paths (/profiles/me/competency,
+            // /profiles/{userId}/competency, /profiles/{userId}/badges,
+            // /admin/users/{id}/skills/{skillId}/score) and 5 operations.
+            assertEquals(97, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(114, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

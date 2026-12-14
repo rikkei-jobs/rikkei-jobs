@@ -12,8 +12,20 @@ import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
-import { fetchMySkills, recomputeMySkills, type SkillProfileItem } from '../api/skillProfile';
+import {
+  fetchMyCompetency,
+  fetchMySkills,
+  fetchUserBadges,
+  fetchUserCompetency,
+  fetchUserSkills,
+  recomputeMySkills,
+  type CandidateBadge,
+  type OverallCompetency,
+  type SkillLevel,
+  type SkillProfileItem,
+} from '../api/skillProfile';
 import { GROUP_LABELS, GROUP_ORDER, LEVEL_LABELS, LEVEL_RANGES } from '../skillLabels';
+import { BadgeStrip } from './BadgeStrip';
 import { SkillItem } from './SkillItem';
 import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
@@ -34,10 +46,35 @@ export interface SkillProfilePageProps {
   readonly headingLevel?: 1 | 2;
 }
 
+type ExtrasState = {
+  readonly userId: number;
+  readonly competency: OverallCompetency | null;
+  readonly badges: readonly CandidateBadge[];
+  readonly competencyError: boolean;
+  readonly badgesError: boolean;
+  readonly loading: boolean;
+};
+
 type LoadState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'ready'; readonly items: readonly SkillProfileItem[] };
+
+const EMPTY_EXTRAS: ExtrasState = {
+  userId: -1,
+  competency: null,
+  badges: [],
+  competencyError: false,
+  badgesError: false,
+  loading: true,
+};
+
+const LEVEL_BADGE_CLASS: Readonly<Record<SkillLevel, string>> = {
+  BASIC: 'rj-badge-neutral',
+  INTERMEDIATE: 'rj-badge-warning',
+  ADVANCED: 'rj-badge-info',
+  EXPERT: 'rj-badge-success',
+};
 
 const groupItems = (items: readonly SkillProfileItem[]) => {
   const groups = new Map<string, SkillProfileItem[]>();
@@ -63,12 +100,18 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
   const handleLogout = onLogout ?? authContext?.logout ?? (() => {});
   const resolvedUserId = userId ?? authContext?.user?.id;
   const resolvedCandidateName = candidateName ?? authContext?.user?.fullName;
+  const isAuthenticated = Boolean(authContext?.isAuthenticated || authContext?.user?.id != null);
+  const isOwnProfile =
+    userId == null || (authContext?.user?.id != null && userId === authContext.user.id);
+  const shouldLoadExtras = (isAuthenticated || userId != null) && resolvedUserId != null;
 
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [recomputing, setRecomputing] = useState(false);
   const [recomputeError, setRecomputeError] = useState<string | null>(null);
   const [recomputeErrorSeq, setRecomputeErrorSeq] = useState(0);
   const [retryCount, setRetryCount] = useState(0);
+  const [extrasRetryCount, setExtrasRetryCount] = useState(0);
+  const [extras, setExtras] = useState<ExtrasState>(EMPTY_EXTRAS);
 
   const isMountedRef = useRef(true);
   const recomputeAbortRef = useRef<AbortController | null>(null);
@@ -108,8 +151,12 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
   useEffect(() => {
     const controller = new AbortController();
     const load = async () => {
+      setState({ kind: 'loading' });
       try {
-        const items = await fetchMySkills(controller.signal);
+        const items =
+          isOwnProfile || resolvedUserId == null
+            ? await fetchMySkills(controller.signal)
+            : await fetchUserSkills(resolvedUserId, controller.signal);
         if (!controller.signal.aborted) {
           setState({ kind: 'ready', items });
         }
@@ -122,7 +169,70 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
     };
     void load();
     return () => controller.abort();
-  }, [describeError, retryCount]);
+  }, [describeError, isOwnProfile, resolvedUserId, retryCount]);
+
+  // Fetch competency and badges only when authenticated or when an explicit userId prop is provided.
+  useEffect(() => {
+    if (!shouldLoadExtras || resolvedUserId == null) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const loadExtras = async () => {
+      const competencyPromise = isOwnProfile
+        ? fetchMyCompetency(controller.signal)
+        : fetchUserCompetency(resolvedUserId, controller.signal);
+      const badgesPromise = fetchUserBadges(resolvedUserId, controller.signal);
+
+      const [competencyResult, badgesResult] = await Promise.allSettled([
+        competencyPromise,
+        badgesPromise,
+      ]);
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      const rawCompetency = competencyResult.status === 'fulfilled' ? competencyResult.value : null;
+      const normalizedCompetency: OverallCompetency | null =
+        rawCompetency &&
+        typeof rawCompetency === 'object' &&
+        !Array.isArray(rawCompetency) &&
+        ('score' in rawCompetency || 'level' in rawCompetency)
+          ? {
+              score:
+                typeof rawCompetency.score === 'number' && Number.isFinite(rawCompetency.score)
+                  ? rawCompetency.score
+                  : null,
+              level: rawCompetency.level ?? null,
+            }
+          : null;
+      const rawBadges = badgesResult.status === 'fulfilled' ? badgesResult.value : [];
+
+      setExtras({
+        userId: resolvedUserId,
+        competency: normalizedCompetency,
+        badges: Array.isArray(rawBadges) ? rawBadges : [],
+        competencyError: competencyResult.status === 'rejected',
+        badgesError: badgesResult.status === 'rejected',
+        loading: false,
+      });
+    };
+
+    void loadExtras();
+    return () => controller.abort();
+  }, [shouldLoadExtras, isOwnProfile, resolvedUserId, extrasRetryCount]);
+
+  const displayedExtras = useMemo<ExtrasState>(() => {
+    if (!shouldLoadExtras || resolvedUserId == null) {
+      return { ...EMPTY_EXTRAS, loading: false };
+    }
+    if (extras.userId !== resolvedUserId) {
+      return { ...EMPTY_EXTRAS, userId: resolvedUserId, loading: true };
+    }
+    return extras;
+  }, [extras, resolvedUserId, shouldLoadExtras]);
 
   useLayoutEffect(() => {
     if (recomputeErrorSeq > 0 && recomputeError !== null) {
@@ -158,6 +268,9 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
         if (!controller.signal.aborted && isMountedRef.current) {
           setState({ kind: 'ready', items });
           setRecomputeError(null);
+          if (shouldLoadExtras) {
+            setExtrasRetryCount((count) => count + 1);
+          }
         }
       } catch (err: unknown) {
         if (controller.signal.aborted || !isMountedRef.current) {
@@ -174,7 +287,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
         }
       }
     },
-    [describeRecomputeError],
+    [describeRecomputeError, shouldLoadExtras],
   );
 
   const items = useMemo(() => (state.kind === 'ready' ? state.items : []), [state]);
@@ -195,7 +308,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
             </p>
           </div>
           <div className="rj-row">
-            {state.kind === 'ready' && (
+            {state.kind === 'ready' && isOwnProfile && (
               <button
                 ref={recomputeBtnRef}
                 type="button"
@@ -276,6 +389,103 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
 
       {state.kind === 'ready' && (
         <div>
+          {shouldLoadExtras && (
+            <div
+              className="rj-split-console rj-split-50-50"
+              style={{ marginBottom: 'var(--rj-primitive-space-6)' }}
+            >
+              <section className="rj-surface-card rj-stack-sm" aria-labelledby="sp-overall-title">
+                <SectionHeadingTag id="sp-overall-title" className="rj-role-card-title">
+                  Chỉ số năng lực chung
+                </SectionHeadingTag>
+
+                {displayedExtras.loading ? (
+                  <p className="rj-role-card-desc" role="status">
+                    Đang tải chỉ số năng lực chung...
+                  </p>
+                ) : displayedExtras.competencyError ? (
+                  <p className="rj-error-state-message" role="alert">
+                    <span className="rj-error-state-prefix">Lỗi:</span> Chưa tải được chỉ số năng
+                    lực chung.
+                  </p>
+                ) : displayedExtras.competency &&
+                  typeof displayedExtras.competency.score === 'number' &&
+                  Number.isFinite(displayedExtras.competency.score) ? (
+                  <>
+                    <div className="rj-row" style={{ alignItems: 'baseline' }}>
+                      <strong className="rj-kpi-val rj-mono" data-testid="overall-competency-score">
+                        {displayedExtras.competency.score.toFixed(2)}
+                      </strong>
+                      <span className="rj-role-card-desc">/100</span>
+                      {displayedExtras.competency.level && (
+                        <span
+                          className={`rj-badge ${LEVEL_BADGE_CLASS[displayedExtras.competency.level]}`}
+                          data-testid="overall-competency-level"
+                        >
+                          {LEVEL_LABELS[displayedExtras.competency.level]}
+                        </span>
+                      )}
+                    </div>
+                    <p className="rj-role-card-desc">
+                      Trung bình các kỹ năng thuộc vị trí mục tiêu (DT-01).
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="rj-row" style={{ alignItems: 'baseline' }}>
+                      <strong className="rj-kpi-val rj-mono" data-testid="overall-competency-score">
+                        —
+                      </strong>
+                      <span className="rj-role-card-desc">/100</span>
+                      <span
+                        className="rj-badge rj-badge-neutral"
+                        data-testid="overall-competency-level"
+                      >
+                        Chưa xác định bậc
+                      </span>
+                    </div>
+                    <p className="rj-role-card-desc">
+                      Chưa chọn vị trí mục tiêu hoặc chưa có điểm kỹ năng mục tiêu để tính chỉ số
+                      chung.
+                    </p>
+                  </>
+                )}
+              </section>
+
+              {displayedExtras.loading ? (
+                <section
+                  className="rj-surface-card rj-stack-sm"
+                  aria-labelledby="sp-badges-loading-title"
+                >
+                  <SectionHeadingTag id="sp-badges-loading-title" className="rj-role-card-title">
+                    Huy hiệu năng lực
+                  </SectionHeadingTag>
+                  <p className="rj-role-card-desc" role="status">
+                    Đang tải danh sách huy hiệu...
+                  </p>
+                </section>
+              ) : displayedExtras.badgesError ? (
+                <section
+                  className="rj-surface-card rj-stack-sm"
+                  aria-labelledby="sp-badges-error-title"
+                >
+                  <SectionHeadingTag id="sp-badges-error-title" className="rj-role-card-title">
+                    Huy hiệu năng lực
+                  </SectionHeadingTag>
+                  <p className="rj-error-state-message" role="alert">
+                    <span className="rj-error-state-prefix">Lỗi:</span> Chưa tải được danh sách huy
+                    hiệu.
+                  </p>
+                </section>
+              ) : (
+                <BadgeStrip
+                  badges={displayedExtras.badges}
+                  headingLevel={headingLevel === 1 ? 2 : 3}
+                />
+              )}
+            </div>
+          )}
+
           <section className="rj-surface-card rj-sp-scale-bar" aria-label="Thang bậc và chú giải">
             <div className="rj-row-between">
               <SectionHeadingTag className="rj-role-card-title">Thang bậc</SectionHeadingTag>

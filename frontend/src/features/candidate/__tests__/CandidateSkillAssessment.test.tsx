@@ -259,6 +259,7 @@ describe('CandidateSkillAssessment & SkillProfilePage integration', () => {
         />
       </AuthProvider>,
     );
+    expect(await screen.findByTestId('overall-competency-score')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Đánh giá năng lực' })).not.toBeInTheDocument();
   });
 });

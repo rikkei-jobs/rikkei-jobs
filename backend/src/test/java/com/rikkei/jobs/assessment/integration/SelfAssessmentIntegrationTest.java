@@ -347,7 +347,7 @@ class SelfAssessmentIntegrationTest {
                         .andReturn();
         JsonNode cmpAfterRecompute =
                 objectMapper.readTree(afterRecomputeCmp.getResponse().getContentAsString());
-        assertComparisonItem(cmpAfterRecompute, "JAVA", "79.07", "92.00", "12.93", "MATCH");
+        assertComparisonItem(cmpAfterRecompute, "JAVA", "80.33", "92.00", "11.67", "MATCH");
         // Unrelated HS-01 SELF skill COMMUNICATION (from V4) must remain preserved!
         assertComparisonItem(cmpAfterRecompute, "COMMUNICATION", null, "70.00", null, null);
 
@@ -371,7 +371,7 @@ class SelfAssessmentIntegrationTest {
                         .andReturn();
         JsonNode cmpAfterHs01 =
                 objectMapper.readTree(afterHs01Cmp.getResponse().getContentAsString());
-        assertComparisonItem(cmpAfterHs01, "JAVA", "79.07", "55.00", "-24.07", "UNDER");
+        assertComparisonItem(cmpAfterHs01, "JAVA", "80.33", "55.00", "-25.33", "UNDER");
 
         // Move stored submitted_at back 7 days -> allowed again!
         jdbcTemplate.update(

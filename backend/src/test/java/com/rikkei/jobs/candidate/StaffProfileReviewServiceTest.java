@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.SkillProfileItemDto;
+import com.rikkei.jobs.candidate.dto.SkillSourceContributionDto;
 import com.rikkei.jobs.candidate.dto.StaffProfilePreviewResponse;
 import com.rikkei.jobs.candidate.dto.StaffSelfDeclaredEditRequest;
 import com.rikkei.jobs.candidate.model.CandidateProfile;
@@ -27,6 +29,7 @@ import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.candidate.service.CandidateSkillLockService;
 import com.rikkei.jobs.candidate.service.CertificateService;
 import com.rikkei.jobs.candidate.service.EducationService;
+import com.rikkei.jobs.candidate.service.SkillProfileService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.candidate.service.StaffProfileReviewService;
 import com.rikkei.jobs.common.exception.ValidationException;
@@ -66,6 +69,7 @@ class StaffProfileReviewServiceTest {
     @Mock private CertificateService certificateService;
     @Mock private SkillRecomputeService skillRecomputeService;
     @Mock private CandidateSkillLockService candidateSkillLockService;
+    @Mock private SkillProfileService skillProfileService;
 
     private StaffProfileReviewService service() {
         return new StaffProfileReviewService(
@@ -79,16 +83,29 @@ class StaffProfileReviewServiceTest {
                 certificateService,
                 skillRecomputeService,
                 candidateSkillLockService,
+                skillProfileService,
                 FIXED_CLOCK);
     }
 
     @Test
-    void previewFallsBackToUserIdWhenFullNameIsNullOrBlank() {
+    void previewFallsBackToUserIdWhenFullNameIsNullOrBlankAndDelegatesSkills() {
         CandidateProfile profile = new CandidateProfile(42L, OffsetDateTime.now(FIXED_CLOCK));
+        SkillProfileItemDto item =
+                new SkillProfileItemDto(
+                        new SkillDto(1, "JAVA", "Java", "PROGRAMMING"),
+                        new BigDecimal("88.00"),
+                        null,
+                        "EXPERT",
+                        List.of(),
+                        List.of(
+                                new SkillSourceContributionDto(
+                                        "LMS",
+                                        new BigDecimal("88.00"),
+                                        new BigDecimal("30"),
+                                        new BigDecimal("88.00"))),
+                        true);
         when(profileRepository.findById(42L)).thenReturn(Optional.of(profile));
-        when(skillScoreRepository.findByUserId(42L)).thenReturn(List.of());
-        when(skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(42L)).thenReturn(List.of());
-        when(skillCatalogService.findByIds(List.of())).thenReturn(Map.of());
+        when(skillProfileService.loadSkillItemsForUser(42L)).thenReturn(List.of(item));
         when(reviewRepository.countByUserIdsAndAction(any(), any())).thenReturn(List.of());
         when(editRepository.findByUserIdOrderByCreatedAtDescIdDesc(42L)).thenReturn(List.of());
         when(educationService.list(42L)).thenReturn(List.of());
@@ -96,6 +113,7 @@ class StaffProfileReviewServiceTest {
 
         StaffProfilePreviewResponse preview = service().preview(42L);
         assertEquals("Ứng viên #42", preview.fullName());
+        assertEquals(List.of(item), preview.skills());
     }
 
     @Test
@@ -141,9 +159,7 @@ class StaffProfileReviewServiceTest {
                 .thenReturn(Map.of(1, new SkillDto(1, "JAVA", "Java", "BACKEND")));
         when(skillScoreRepository.findById(new SkillScoreId(1L, 1)))
                 .thenReturn(Optional.of(new SkillScore(1L, 1)));
-        when(skillScoreRepository.findByUserId(1L)).thenReturn(List.of());
-        when(skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(1L)).thenReturn(List.of());
-        when(skillCatalogService.findByIds(List.of())).thenReturn(Map.of());
+        when(skillProfileService.loadSkillItemsForUser(1L)).thenReturn(List.of());
         when(reviewRepository.countByUserIdsAndAction(any(), any())).thenReturn(List.of());
         when(editRepository.findByUserIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of());
         when(educationService.list(1L)).thenReturn(List.of());

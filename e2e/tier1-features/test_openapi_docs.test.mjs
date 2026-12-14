@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 93-path / 109-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 97-path / 114-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -112,6 +112,10 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/cvs/{id}/ai-drafts", ["get"]],
   ["/api/v1/ai-drafts/{id}/accept", ["post"]],
   ["/api/v1/ai-drafts/{id}/discard", ["post"]],
+  ["/api/v1/profiles/me/competency", ["get"]],
+  ["/api/v1/profiles/{userId}/competency", ["get"]],
+  ["/api/v1/profiles/{userId}/badges", ["get"]],
+  ["/api/v1/admin/users/{id}/skills/{skillId}/score", ["put", "delete"]],
 ]);
 
 const PUBLIC_OPERATIONS = new Set([
@@ -372,7 +376,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 93 paths / 109 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 97 paths / 114 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -483,13 +487,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      93,
-      `Expected 93 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      97,
+      `Expected 97 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      109,
-      `Expected 109 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      114,
+      `Expected 114 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1510,6 +1514,104 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[dt03SchemaName],
         `OpenAPI components.schemas must include ${dt03SchemaName}`,
+      );
+    }
+
+    // Spot-check DG-03 Composite Competency, Badges & Admin Score Adjustment endpoints & schemas
+    const myCompetencyGet = paths["/api/v1/profiles/me/competency"]?.get;
+    assertErrorResponsesAnd403(
+      myCompetencyGet,
+      "GET /api/v1/profiles/me/competency",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const myCompetency200 =
+      myCompetencyGet.responses?.["200"]?.content?.["application/json"] ??
+      myCompetencyGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      myCompetency200?.schema?.$ref,
+      "#/components/schemas/OverallCompetencyDto",
+    );
+
+    const userCompetencyGet = paths["/api/v1/profiles/{userId}/competency"]?.get;
+    assertErrorResponsesAnd403(
+      userCompetencyGet,
+      "GET /api/v1/profiles/{userId}/competency",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (userCompetencyGet.responses?.["403"]?.description || "").includes("HR"),
+      "GET /api/v1/profiles/{userId}/competency 403 description must mention HR",
+    );
+    const userCompetency200 =
+      userCompetencyGet.responses?.["200"]?.content?.["application/json"] ??
+      userCompetencyGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      userCompetency200?.schema?.$ref,
+      "#/components/schemas/OverallCompetencyDto",
+    );
+
+    const userBadgesGet = paths["/api/v1/profiles/{userId}/badges"]?.get;
+    assertErrorResponsesAnd403(
+      userBadgesGet,
+      "GET /api/v1/profiles/{userId}/badges",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (userBadgesGet.responses?.["403"]?.description || "").includes("HR"),
+      "GET /api/v1/profiles/{userId}/badges 403 description must mention HR",
+    );
+    const userBadges200 =
+      userBadgesGet.responses?.["200"]?.content?.["application/json"] ??
+      userBadgesGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      userBadges200?.schema?.type,
+      "array",
+      "GET /api/v1/profiles/{userId}/badges 200 must return an array",
+    );
+    assert.strictEqual(
+      userBadges200?.schema?.items?.$ref,
+      "#/components/schemas/BadgeResponse",
+    );
+
+    const adminScorePut =
+      paths["/api/v1/admin/users/{id}/skills/{skillId}/score"]?.put;
+    assertErrorResponsesAnd403(
+      adminScorePut,
+      "PUT /api/v1/admin/users/{id}/skills/{skillId}/score",
+      "ADMIN",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      adminScorePut.responses?.["204"],
+      "PUT /api/v1/admin/users/{id}/skills/{skillId}/score must document 204",
+    );
+
+    const adminScoreDelete =
+      paths["/api/v1/admin/users/{id}/skills/{skillId}/score"]?.delete;
+    assertErrorResponsesAnd403(
+      adminScoreDelete,
+      "DELETE /api/v1/admin/users/{id}/skills/{skillId}/score",
+      "ADMIN",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      adminScoreDelete.responses?.["204"],
+      "DELETE /api/v1/admin/users/{id}/skills/{skillId}/score must document 204",
+    );
+
+    for (const dg03SchemaName of [
+      "OverallCompetencyDto",
+      "BadgeResponse",
+      "BadgeRuleDto",
+      "ScoreAdjustmentRequest",
+      "SkillSourceContributionDto",
+    ]) {
+      assert.ok(
+        schemas[dg03SchemaName],
+        `OpenAPI components.schemas must include ${dg03SchemaName}`,
       );
     }
 

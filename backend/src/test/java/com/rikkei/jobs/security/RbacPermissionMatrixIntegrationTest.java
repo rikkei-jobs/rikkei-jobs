@@ -168,6 +168,27 @@ class RbacPermissionMatrixIntegrationTest {
                                 null),
                         new RoleAccessCase(
                                 "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/me/competency",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/1/competency",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/1/badges",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
                                 HttpMethod.PUT,
                                 "/api/v1/me/target",
                                 "{\"positionId\":1}",
@@ -400,6 +421,20 @@ class RbacPermissionMatrixIntegrationTest {
                                 null,
                                 403,
                                 "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.PUT,
+                                "/api/v1/admin/users/1/skills/1/score",
+                                "{\"score\":85.00,\"reason\":\"Blocked\"}",
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.DELETE,
+                                "/api/v1/admin/users/1/skills/1/score",
+                                null,
+                                403,
+                                "FORBIDDEN"),
 
                         // HR allowed
                         new RoleAccessCase(
@@ -434,6 +469,20 @@ class RbacPermissionMatrixIntegrationTest {
                                 "hr2@rikkeijobs.test",
                                 HttpMethod.GET,
                                 "/api/v1/profiles/2/evaluations",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/competency",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/badges",
                                 null,
                                 200,
                                 null),
@@ -584,6 +633,27 @@ class RbacPermissionMatrixIntegrationTest {
                         new RoleAccessCase(
                                 "hr2@rikkeijobs.test",
                                 HttpMethod.GET,
+                                "/api/v1/profiles/me/competency",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.PUT,
+                                "/api/v1/admin/users/1/skills/1/score",
+                                "{\"score\":85.00,\"reason\":\"Blocked\"}",
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.DELETE,
+                                "/api/v1/admin/users/1/skills/1/score",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
                                 "/api/v1/me/target",
                                 null,
                                 403,
@@ -728,6 +798,41 @@ class RbacPermissionMatrixIntegrationTest {
                                 "mentor1@rikkeijobs.test",
                                 HttpMethod.GET,
                                 "/api/v1/profiles/2/evaluations",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/me/competency",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/competency",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/badges",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.PUT,
+                                "/api/v1/admin/users/1/skills/1/score",
+                                "{\"score\":85.00,\"reason\":\"Blocked\"}",
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.DELETE,
+                                "/api/v1/admin/users/1/skills/1/score",
                                 null,
                                 403,
                                 "FORBIDDEN"),
@@ -1041,6 +1146,41 @@ class RbacPermissionMatrixIntegrationTest {
                         new RoleAccessCase(
                                 "staff1@rikkeijobs.test",
                                 HttpMethod.GET,
+                                "/api/v1/profiles/me/competency",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/competency",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/badges",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.PUT,
+                                "/api/v1/admin/users/1/skills/1/score",
+                                "{\"score\":85.00,\"reason\":\"Blocked\"}",
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.DELETE,
+                                "/api/v1/admin/users/1/skills/1/score",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
                                 "/api/v1/me/target",
                                 null,
                                 403,
@@ -1233,6 +1373,34 @@ class RbacPermissionMatrixIntegrationTest {
                         new RoleAccessCase(
                                 "admin1@rikkeijobs.test",
                                 HttpMethod.GET,
+                                "/api/v1/profiles/me/competency",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "admin1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/competency",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "admin1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/profiles/2/badges",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "admin1@rikkeijobs.test",
+                                HttpMethod.DELETE,
+                                "/api/v1/admin/users/1/skills/999/score",
+                                null,
+                                404,
+                                "NOT_FOUND"),
+                        new RoleAccessCase(
+                                "admin1@rikkeijobs.test",
+                                HttpMethod.GET,
                                 "/api/v1/me/target",
                                 null,
                                 403,
@@ -1414,6 +1582,11 @@ class RbacPermissionMatrixIntegrationTest {
                 Arguments.of(HttpMethod.POST, "/api/v1/profiles/me/skills/recompute"),
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/skills"),
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/evaluations"),
+                Arguments.of(HttpMethod.GET, "/api/v1/profiles/me/competency"),
+                Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/competency"),
+                Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/badges"),
+                Arguments.of(HttpMethod.PUT, "/api/v1/admin/users/1/skills/1/score"),
+                Arguments.of(HttpMethod.DELETE, "/api/v1/admin/users/1/skills/1/score"),
                 Arguments.of(HttpMethod.PUT, "/api/v1/me/target"),
                 Arguments.of(HttpMethod.GET, "/api/v1/me/target"),
                 Arguments.of(HttpMethod.GET, "/api/v1/me/gap-analysis"),
@@ -1667,6 +1840,28 @@ class RbacPermissionMatrixIntegrationTest {
                                 .with(asEmail("hr2@rikkeijobs.test")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        // DG-03 cross-candidate 404 on /competency and /badges; HR sees public only
+        mockMvc.perform(
+                        get("/api/v1/profiles/2/competency")
+                                .with(asEmail("candidate1@rikkeijobs.test")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mockMvc.perform(
+                        get("/api/v1/profiles/2/badges")
+                                .with(asEmail("candidate1@rikkeijobs.test")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mockMvc.perform(get("/api/v1/profiles/2/competency").with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/profiles/1/competency").with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mockMvc.perform(get("/api/v1/profiles/2/badges").with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/profiles/1/badges").with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
     @ParameterizedTest(name = "GET /api/v1/jobs for {0}")
@@ -1700,6 +1895,9 @@ class RbacPermissionMatrixIntegrationTest {
                 new String[] {
                     "/api/v1/me/target",
                     "/api/v1/profiles/me/skills",
+                    "/api/v1/profiles/me/competency",
+                    "/api/v1/profiles/2/competency",
+                    "/api/v1/profiles/2/badges",
                     "/api/v1/companies/1",
                     "/api/v1/jobs/1",
                     "/api/v1/target-positions",

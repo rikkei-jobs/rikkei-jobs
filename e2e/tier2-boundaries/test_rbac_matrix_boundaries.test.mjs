@@ -1,7 +1,8 @@
 // Tier 2: Boundaries & Security — NT-02 5-Role RBAC Matrix (Opaque-Box)
 // Verifies declarative route policies and ownership guards across CANDIDATE, HR, MENTOR, STAFF, ADMIN, and Anonymous
 // via HTTP/Nginx/Mock/Mailpit only (never mutates hr1 password so must_change_password remains true)
-// Also verifies 401/403 RBAC matrix and Nginx :3000 parity across all 5 NT-05 D10 data-sync endpoints (TC-T2-RBAC-15)
+// Also verifies 401/403 RBAC matrix and Nginx :3000 parity across all 5 NT-05 D10 data-sync endpoints (TC-T2-RBAC-15),
+// DT-02/DT-03 learning endpoints (TC-T2-RBAC-16), and all 5 DG-03 competency/badges/admin-score endpoints (TC-T2-RBAC-17)
 
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -965,6 +966,131 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       assert.strictEqual(directRes.status, 200, `CANDIDATE :8080 ${path} expected 200, got ${directRes.status}`);
       assert.strictEqual(proxyRes.status, 200, `CANDIDATE :3000 ${path} expected 200, got ${proxyRes.status}`);
       assert.deepStrictEqual(directRes.body, proxyRes.body, `CANDIDATE ${path} must match across :8080 and :3000`);
+    }
+  });
+
+  it('TC-T2-RBAC-17: Should enforce 5-role 401/403/404 RBAC matrix and Nginx :3000 parity across all 5 DG-03 competency, badge & admin score endpoints', async () => {
+    assert.ok(backendOnline && frontendOnline, 'Backend and frontend proxy must be reachable');
+
+    const callEndpoint = (baseUrl, method, path, headers = {}, body = null) => {
+      const url = `${baseUrl}${path}`;
+      if (method === 'get') {
+        return http.get(url, { headers });
+      }
+      if (method === 'put') {
+        return http.put(url, body, { headers });
+      }
+      return http.delete(url, { headers });
+    };
+
+    const dg03RoleMatrix = [
+      {
+        label: 'GET /profiles/me/competency',
+        method: 'get',
+        path: '/api/v1/profiles/me/competency',
+        forbiddenActors: [['HR', hr2], ['MENTOR', mentor1], ['STAFF', staff1], ['ADMIN', admin1]],
+        allowedActors: [['CANDIDATE', cand1]]
+      },
+      {
+        label: 'GET /profiles/1/competency',
+        method: 'get',
+        path: '/api/v1/profiles/1/competency',
+        forbiddenActors: [['MENTOR', mentor1], ['STAFF', staff1], ['ADMIN', admin1]],
+        allowedActors: [['CANDIDATE', cand1]]
+      },
+      {
+        label: 'GET /profiles/1/badges',
+        method: 'get',
+        path: '/api/v1/profiles/1/badges',
+        forbiddenActors: [['MENTOR', mentor1], ['STAFF', staff1], ['ADMIN', admin1]],
+        allowedActors: [['CANDIDATE', cand1]]
+      },
+      {
+        label: 'PUT /admin/users/1/skills/1/score',
+        method: 'put',
+        path: '/api/v1/admin/users/1/skills/1/score',
+        body: { score: 85, reason: 'RBAC guard probe' },
+        forbiddenActors: [['CANDIDATE', cand1], ['HR', hr2], ['MENTOR', mentor1], ['STAFF', staff1]],
+        allowedActors: []
+      },
+      {
+        label: 'DELETE /admin/users/1/skills/1/score',
+        method: 'delete',
+        path: '/api/v1/admin/users/1/skills/1/score',
+        forbiddenActors: [['CANDIDATE', cand1], ['HR', hr2], ['MENTOR', mentor1], ['STAFF', staff1]],
+        allowedActors: []
+      }
+    ];
+
+    for (const [originLabel, baseUrl] of [
+      [':8080', BACKEND_BASE_URL],
+      [':3000', FRONTEND_BASE_URL]
+    ]) {
+      for (const ep of dg03RoleMatrix) {
+        const anonRes = await callEndpoint(baseUrl, ep.method, ep.path, {}, ep.body);
+        assertErrorStatusAndCode(anonRes, 401, 'UNAUTHORIZED', `${originLabel} ${ep.label} (anonymous)`);
+
+        for (const [roleLabel, actor] of ep.forbiddenActors) {
+          const forbiddenRes = await callEndpoint(baseUrl, ep.method, ep.path, authHeaders(actor.token), ep.body);
+          assertErrorStatusAndCode(forbiddenRes, 403, 'FORBIDDEN', `${originLabel} ${ep.label} (${roleLabel})`);
+        }
+
+        const hr1Res = await callEndpoint(baseUrl, ep.method, ep.path, authHeaders(hr1.token), ep.body);
+        assertErrorStatusAndCode(hr1Res, 403, 'MUST_CHANGE_PASSWORD', `${originLabel} ${ep.label} (hr1)`);
+
+        for (const [roleLabel, actor] of ep.allowedActors) {
+          const okRes = await callEndpoint(baseUrl, ep.method, ep.path, authHeaders(actor.token), ep.body);
+          assert.strictEqual(okRes.status, 200, `${originLabel} ${ep.label} (${roleLabel}) expected 200, got ${okRes.status}`);
+        }
+      }
+
+      // HR Two-Key visibility & cross-candidate isolation on /competency and /badges
+      for (const suffix of ['competency', 'badges']) {
+        const hr2Pub = await http.get(`${baseUrl}/api/v1/profiles/${cand2.user.id}/${suffix}`, {
+          headers: authHeaders(hr2.token)
+        });
+        assert.strictEqual(hr2Pub.status, 200, `${originLabel} hr2 PUBLIC cand2 /${suffix} expected 200, got ${hr2Pub.status}`);
+
+        const hr2Priv = await http.get(`${baseUrl}/api/v1/profiles/${cand1.user.id}/${suffix}`, {
+          headers: authHeaders(hr2.token)
+        });
+        assertErrorStatusAndCode(hr2Priv, 404, 'NOT_FOUND', `${originLabel} hr2 PRIVATE cand1 /${suffix}`);
+
+        const cand1Other = await http.get(`${baseUrl}/api/v1/profiles/${cand2.user.id}/${suffix}`, {
+          headers: authHeaders(cand1.token)
+        });
+        assertErrorStatusAndCode(cand1Other, 404, 'NOT_FOUND', `${originLabel} cand1->cand2 /${suffix}`);
+      }
+
+      // ADMIN reaches PUT & DELETE endpoints on missing 999999 -> 404 NOT_FOUND across :8080 and :3000 without mutating DB
+      const adminPutMissing = await http.put(
+        `${baseUrl}/api/v1/admin/users/999999/skills/1/score`,
+        { score: 85, reason: 'RBAC admin reachability probe' },
+        { headers: authHeaders(admin1.token) }
+      );
+      assertErrorStatusAndCode(adminPutMissing, 404, 'NOT_FOUND', `${originLabel} ADMIN PUT missing user`);
+
+      const adminDelMissing = await http.delete(
+        `${baseUrl}/api/v1/admin/users/999999/skills/1/score`,
+        { headers: authHeaders(admin1.token) }
+      );
+      assertErrorStatusAndCode(adminDelMissing, 404, 'NOT_FOUND', `${originLabel} ADMIN DELETE missing user`);
+    }
+
+    // Cross-origin payload parity for candidate1 & hr2 reads
+    for (const [actorLabel, actor, path] of [
+      ['cand1', cand1, '/api/v1/profiles/me/competency'],
+      ['cand1', cand1, `/api/v1/profiles/${cand1.user.id}/badges`],
+      ['hr2', hr2, `/api/v1/profiles/${cand2.user.id}/competency`],
+      ['hr2', hr2, `/api/v1/profiles/${cand2.user.id}/badges`]
+    ]) {
+      const [directRes, proxyRes] = await Promise.all([
+        http.get(`${BACKEND_BASE_URL}${path}`, { headers: authHeaders(actor.token) }),
+        http.get(`${FRONTEND_BASE_URL}${path}`, { headers: authHeaders(actor.token) })
+      ]);
+      assert.strictEqual(directRes.status, 200);
+      assert.strictEqual(proxyRes.status, 200);
+      assert.deepStrictEqual(directRes.body, proxyRes.body, `${actorLabel} ${path} must match across :8080 and :3000`);
     }
   });
 });

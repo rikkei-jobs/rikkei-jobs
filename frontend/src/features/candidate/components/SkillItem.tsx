@@ -14,6 +14,7 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
   const panelId = useId();
   const EvidenceHeadingTag = headingLevel === 3 ? 'h3' : 'h4';
   const { skill, verifiedScore, selfScore, level, evidences } = item;
+  const sourceContributions = item.sourceContributions ?? [];
   const isVerified = verifiedScore !== null;
   const shownScore = isVerified ? verifiedScore : selfScore;
 
@@ -66,6 +67,7 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
               Tự khai
             </span>
           )}
+          {item.manuallyAdjusted && <span className="rj-badge rj-badge-info">Chỉnh tay</span>}
           {selfScore !== null && (
             <span className="sp-self-note">Tự đánh giá {formatScore(selfScore)}</span>
           )}
@@ -77,6 +79,48 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
       </button>
 
       <div id={panelId} className="sp-evidences" hidden={!open}>
+        {sourceContributions.length > 0 && (
+          <div
+            className="rj-surface-card--inset rj-stack-xs"
+            style={{ marginBottom: 'var(--rj-primitive-space-3)' }}
+            aria-label={`Đóng góp theo nguồn của ${skill.name}`}
+          >
+            <EvidenceHeadingTag className="sp-evidences-title rj-mb-0">
+              Đóng góp theo nguồn
+            </EvidenceHeadingTag>
+            <ul className="rj-list-reset rj-stack-xs">
+              {sourceContributions.map((source, index) => (
+                <li
+                  key={source.source}
+                  className={`rj-row-between${index > 0 ? ' rj-divider-top' : ''}`}
+                >
+                  <span className="sp-evidence-source" style={{ flex: '1 1 8rem' }}>
+                    {SOURCE_LABELS[source.source] ?? source.source}
+                  </span>
+                  <span
+                    className="rj-row rj-mono"
+                    style={{ flex: '1 1 12rem', justifyContent: 'flex-end' }}
+                  >
+                    <span>Điểm {formatScore(source.score)}</span>
+                    <span>Trọng số {formatScore(source.weight)}%</span>
+                    <strong>+{formatScore(source.contribution)}</strong>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {item.manuallyAdjusted && (
+          <div className="rj-row" style={{ marginBottom: 'var(--rj-primitive-space-3)' }}>
+            <span className="rj-badge rj-badge-info">
+              <Icon name="sliders" size={14} />
+              Đã chỉnh tay
+            </span>
+            <span className="rj-role-card-desc">
+              Điểm đang được điều chỉnh thủ công bởi quản trị viên.
+            </span>
+          </div>
+        )}
         <EvidenceHeadingTag className="sp-evidences-title">
           Bằng chứng ({evidences.length})
         </EvidenceHeadingTag>

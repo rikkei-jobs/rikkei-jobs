@@ -38,7 +38,8 @@ public class CandidateInternshipProviderImpl implements CandidateInternshipProvi
                                         internship.getGroupName(),
                                         internship.getTopicName(),
                                         internship.getStartDate(),
-                                        internship.getEndDate()))
+                                        internship.getEndDate(),
+                                        internship.getFinalScore()))
                 .toList();
     }
 }

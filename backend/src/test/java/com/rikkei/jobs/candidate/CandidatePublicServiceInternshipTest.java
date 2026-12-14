@@ -533,7 +533,7 @@ class CandidatePublicServiceInternshipTest {
                                         + " ss.skill_id = s.id WHERE ss.user_id = 1 AND s.code ="
                                         + " 'AGILE'",
                                 BigDecimal.class);
-                assertEquals(new BigDecimal("79.07"), javaScore);
+                assertEquals(new BigDecimal("80.33"), javaScore);
                 assertEquals(new BigDecimal("85.00"), agileScore);
             } finally {
                 restoreUser1Seed();
@@ -586,9 +586,9 @@ class CandidatePublicServiceInternshipTest {
                                 BigDecimal.class);
 
                 assertEquals(new BigDecimal("95.00"), agileScore);
-                assertEquals(new BigDecimal("81.00"), springScore);
-                assertEquals(new BigDecimal("92.50"), teamworkScore);
-                assertEquals(new BigDecimal("80.47"), javaScore);
+                assertEquals(new BigDecimal("84.09"), springScore);
+                assertEquals(new BigDecimal("92.27"), teamworkScore);
+                assertEquals(new BigDecimal("83.67"), javaScore);
             } finally {
                 restoreUser1Seed();
             }
