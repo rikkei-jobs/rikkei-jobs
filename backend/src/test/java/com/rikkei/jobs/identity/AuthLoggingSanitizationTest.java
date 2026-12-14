@@ -58,8 +58,6 @@ public class AuthLoggingSanitizationTest {
         registry.add("spring.datasource.password", postgres::getPassword);
     }
 
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
     private static final Pattern BCRYPT_PREFIX_PATTERN = Pattern.compile("\\$2[aby]\\$");
 
     @MockitoBean private ExternalApiClient externalApiClient;

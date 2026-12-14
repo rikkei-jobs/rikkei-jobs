@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { UserAvatar } from '../../../shared/components/Avatar';
 import { BrandMark } from '../../../shared/components/BrandMark';
 import { Icon, type IconName } from '../../../shared/components/Icon';
 import { ThemeSwitch } from '../../../shared/components/ThemeSwitch';
@@ -18,6 +19,9 @@ import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { getRoleMenuItems, type RoleMenuItem } from '../config/roleMenuConfig';
 import { useAuth } from '../context/useAuth';
 import { getRoleHomePath } from '../utils/roleUtils';
+import { MobileBottomNav } from './MobileBottomNav';
+import { MobileDrawer } from './MobileDrawer';
+import { TopNav } from './TopNav';
 
 interface ActiveIndicatorMetric {
   top: number;
@@ -47,7 +51,38 @@ interface TooltipState {
 export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'rj_sidebar_collapsed';
 
 const MOBILE_BREAKPOINT_PX = 767;
+const COMPACT_BREAKPOINT_PX = 1023;
 const DESKTOP_EXPANDED_MIN_PX = 1280;
+const CANDIDATE_BOTTOM_NAV_ORDER: readonly string[] = [
+  'role-home',
+  'candidate-jobs',
+  'candidate-applications',
+  'candidate-skills',
+];
+
+function isRoleNavItemActive(item: RoleMenuItem, pathname: string): boolean {
+  if (!item.path) {
+    return false;
+  }
+  if (item.id === 'role-home') {
+    return pathname === item.path;
+  }
+  return (
+    pathname === item.path ||
+    (item.path === '/candidate/jobs' && pathname.startsWith('/candidate/jobs/')) ||
+    (item.path === '/hr/recruitment' &&
+      (pathname.startsWith('/hr/jobs/') || pathname.startsWith('/hr/applications/'))) ||
+    (item.path === '/mentor/evaluations' && pathname.startsWith('/mentor/evaluations/')) ||
+    (item.path === '/staff/applications' && pathname.startsWith('/staff/applications/'))
+  );
+}
+
+function getIsCompactViewport(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  return window.innerWidth <= COMPACT_BREAKPOINT_PX;
+}
 
 function getViewportMode(): ViewportMode {
   if (typeof window === 'undefined') {
@@ -122,8 +157,10 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
   const { requestNavigation } = useUnsavedChanges();
   const locationRouteKey = `${location.key ?? ''}|${location.pathname}${location.search}${location.hash}`;
   const sidebarId = useId();
+  const candidateDrawerId = useId();
   const tooltipIdPrefix = useId();
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const candidateMoreButtonRef = useRef<HTMLButtonElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const drawerCloseRef = useRef<HTMLButtonElement | null>(null);
   const navListRef = useRef<HTMLUListElement | null>(null);
@@ -146,6 +183,7 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
     };
   }, []);
   const [viewportMode, setViewportMode] = useState<ViewportMode>(getViewportMode);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(getIsCompactViewport);
   const [desktopCollapsed, setDesktopCollapsed] = useState<boolean>(() => {
     const stored = readStoredSidebarCollapsed();
     if (stored !== null) {
@@ -166,10 +204,13 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
 
   const homePath = getRoleHomePath(user?.role);
   const roleMenuItems = getRoleMenuItems(user?.role);
-  const hasSidebarNav = homePath !== '/login' || roleMenuItems.length > 0;
+  const hasRoleNav = homePath !== '/login' || roleMenuItems.length > 0;
+  const isCandidateRole = user?.role?.trim().toUpperCase() === 'CANDIDATE';
+  const useCandidateTopShell = isCandidateRole && hasRoleNav;
+  const hasSidebarNav = hasRoleNav && !useCandidateTopShell;
 
-  const sidebarItems = useMemo<readonly RoleMenuItem[]>(() => {
-    if (!hasSidebarNav) {
+  const roleNavItems = useMemo<readonly RoleMenuItem[]>(() => {
+    if (!hasRoleNav) {
       return [];
     }
     const homeItem: RoleMenuItem = {
@@ -179,11 +220,36 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
       icon: 'home',
     };
     return [homeItem, ...roleMenuItems];
-  }, [hasSidebarNav, homePath, roleMenuItems]);
+  }, [hasRoleNav, homePath, roleMenuItems]);
+
+  const sidebarItems = hasSidebarNav ? roleNavItems : [];
+
+  const activeItemId = useMemo<string | null>(() => {
+    const matched = roleNavItems.find((item) => isRoleNavItemActive(item, location.pathname));
+    return matched ? matched.id : null;
+  }, [roleNavItems, location.pathname]);
+
+  const candidateBottomItems = useMemo<readonly RoleMenuItem[]>(() => {
+    if (!useCandidateTopShell) {
+      return [];
+    }
+    return CANDIDATE_BOTTOM_NAV_ORDER.map((id) =>
+      roleNavItems.find((item) => item.id === id),
+    ).filter((item): item is RoleMenuItem => Boolean(item));
+  }, [roleNavItems, useCandidateTopShell]);
+
+  const candidateDrawerItems = useMemo<readonly RoleMenuItem[]>(() => {
+    if (!useCandidateTopShell) {
+      return [];
+    }
+    return roleNavItems.filter((item) => !CANDIDATE_BOTTOM_NAV_ORDER.includes(item.id));
+  }, [roleNavItems, useCandidateTopShell]);
 
   const isMobileViewport = viewportMode === 'mobile';
   const isMobileMenuOpen =
     isMobileViewport && hasSidebarNav && openMenuLocationKey === locationRouteKey;
+  const isCandidateDrawerOpen =
+    isCompactViewport && useCandidateTopShell && openMenuLocationKey === locationRouteKey;
   const isCollapsedRail = !isMobileViewport && desktopCollapsed;
 
   useEffect(() => {
@@ -192,18 +258,26 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
     }
     const handleResize = () => {
       const nextMode = getViewportMode();
+      const nextCompact = getIsCompactViewport();
       setViewportMode(nextMode);
+      setIsCompactViewport(nextCompact);
       setTooltipState(null);
-      if (nextMode !== 'mobile') {
+      if (nextMode !== 'mobile' && !nextCompact) {
         setOpenMenuLocationKey(null);
-        if (!hasUserToggledDesktopRef.current && readStoredSidebarCollapsed() === null) {
-          setDesktopCollapsed(nextMode !== 'desktop');
-        }
+      } else if (!useCandidateTopShell && nextMode !== 'mobile') {
+        setOpenMenuLocationKey(null);
+      }
+      if (
+        nextMode !== 'mobile' &&
+        !hasUserToggledDesktopRef.current &&
+        readStoredSidebarCollapsed() === null
+      ) {
+        setDesktopCollapsed(nextMode !== 'desktop');
       }
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [useCandidateTopShell]);
 
   useScrollLock(isMobileMenuOpen);
 
@@ -433,60 +507,40 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
     sidebarClasses.push('is-drawer-open');
   }
 
+  const handlePreloadPath = (targetPath: string) => {
+    void preloadRouteForPath(targetPath);
+  };
+
   return (
-    <div className="rj-dashboard" data-density={effectiveDensity}>
+    <div
+      className={`rj-dashboard${useCandidateTopShell ? ' rj-dashboard--candidate-shell' : ''}`}
+      data-density={effectiveDensity}
+    >
       <a href="#main-content" className="rj-skip-link">
         Bỏ qua tới nội dung chính
       </a>
 
       <header className="rj-dashboard-nav">
-        <div className="rj-nav-top">
-          <div className="rj-nav-brand-group">
-            {hasSidebarNav && isMobileViewport && (
-              <button
-                ref={mobileToggleRef}
-                type="button"
-                className="rj-btn rj-btn-secondary rj-mobile-menu-toggle"
-                aria-expanded={isMobileMenuOpen}
-                aria-controls={sidebarId}
-                aria-label={isMobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
-                onClick={() =>
-                  setOpenMenuLocationKey((prev) =>
-                    prev === locationRouteKey ? null : locationRouteKey,
-                  )
-                }
+        {useCandidateTopShell && isCompactViewport ? (
+          <div className="rj-nav-top rj-nav-top--candidate-mobile">
+            <div className="rj-nav-brand-group">
+              <Link
+                to={homePath}
+                className="rj-nav-brand rj-nav-brand-link"
+                data-unsaved-guard-handled="true"
+                onMouseEnter={() => {
+                  void preloadRouteForPath(homePath);
+                }}
+                onFocus={() => {
+                  void preloadRouteForPath(homePath);
+                }}
+                onClick={(event) => handleShellNavigate(event, homePath)}
               >
-                <Icon name={isMobileMenuOpen ? 'x' : 'menu'} size={20} />
-              </button>
-            )}
+                <BrandMark size={24} sharedTransition />
+                <span>Rikkei Jobs</span>
+              </Link>
+            </div>
 
-            <Link
-              to={homePath}
-              className="rj-nav-brand rj-nav-brand-link"
-              data-unsaved-guard-handled="true"
-              onMouseEnter={() => {
-                void preloadRouteForPath(homePath);
-              }}
-              onFocus={() => {
-                void preloadRouteForPath(homePath);
-              }}
-              onClick={(event) => handleShellNavigate(event, homePath)}
-            >
-              <BrandMark size={24} sharedTransition />
-              <span>Rikkei Jobs</span>
-            </Link>
-          </div>
-
-          <div className="rj-nav-user">
-            {user && (
-              <div className="rj-user-profile">
-                <span className={`rj-role-badge ${roleBadgeClass}`}>
-                  <Icon name={roleIcon} size={14} />
-                  <span>{getRoleLabel(user.role)}</span>
-                </span>
-                <span className="rj-user-name">{user.fullName}</span>
-              </div>
-            )}
             <div className="rj-nav-actions">
               <ThemeSwitch
                 dismissKey={locationRouteKey}
@@ -494,17 +548,95 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
                   setTooltipState(null);
                 }}
               />
-              <button
-                type="button"
-                className="rj-btn rj-btn-secondary rj-nav-logout"
-                onClick={handleLogout}
-              >
-                <Icon name="logout" size={16} />
-                <span>Đăng xuất</span>
-              </button>
+              {user && (
+                <UserAvatar
+                  name={user.fullName || 'Người dùng'}
+                  size="sm"
+                  aria-label={user.fullName || 'Người dùng'}
+                />
+              )}
             </div>
           </div>
-        </div>
+        ) : (
+          <div className={`rj-nav-top${useCandidateTopShell ? ' rj-nav-top--candidate' : ''}`}>
+            <div className="rj-nav-brand-group">
+              {hasSidebarNav && isMobileViewport && (
+                <button
+                  ref={mobileToggleRef}
+                  type="button"
+                  className="rj-btn rj-btn-secondary rj-btn-icon rj-mobile-menu-toggle"
+                  aria-expanded={isMobileMenuOpen}
+                  aria-controls={sidebarId}
+                  aria-label={isMobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+                  onClick={() =>
+                    setOpenMenuLocationKey((prev) =>
+                      prev === locationRouteKey ? null : locationRouteKey,
+                    )
+                  }
+                >
+                  <Icon name={isMobileMenuOpen ? 'x' : 'menu'} size={20} />
+                </button>
+              )}
+
+              <Link
+                to={homePath}
+                className="rj-nav-brand rj-nav-brand-link"
+                data-unsaved-guard-handled="true"
+                onMouseEnter={() => {
+                  void preloadRouteForPath(homePath);
+                }}
+                onFocus={() => {
+                  void preloadRouteForPath(homePath);
+                }}
+                onClick={(event) => handleShellNavigate(event, homePath)}
+              >
+                <BrandMark size={24} sharedTransition />
+                <span>Rikkei Jobs</span>
+              </Link>
+            </div>
+
+            {useCandidateTopShell && (
+              <TopNav
+                items={roleNavItems}
+                activeItemId={activeItemId}
+                dismissKey={locationRouteKey}
+                onNavigate={(event, targetPath) => handleShellNavigate(event, targetPath)}
+                onPreload={handlePreloadPath}
+              />
+            )}
+
+            <div className="rj-nav-user">
+              {user && (
+                <div className="rj-user-profile">
+                  {useCandidateTopShell && (
+                    <UserAvatar name={user.fullName || 'Người dùng'} size="sm" />
+                  )}
+                  <span className={`rj-role-badge ${roleBadgeClass}`}>
+                    <Icon name={roleIcon} size={14} />
+                    <span>{getRoleLabel(user.role)}</span>
+                  </span>
+                  <span className="rj-user-name">{user.fullName}</span>
+                </div>
+              )}
+              <div className="rj-nav-actions">
+                <ThemeSwitch
+                  dismissKey={locationRouteKey}
+                  onTooltipOpen={() => {
+                    setTooltipState(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-secondary rj-nav-logout"
+                  onClick={handleLogout}
+                >
+                  <Icon name="logout" size={16} />
+                  <span>Đăng xuất</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       <div className="rj-dashboard-body">
@@ -526,7 +658,7 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
             aria-modal={isMobileMenuOpen ? true : undefined}
             aria-label={isMobileMenuOpen ? 'Điều hướng theo vai trò' : undefined}
           >
-            <div className="rj-sidebar-header">
+            <div className="rj-row">
               {!isMobileViewport && (
                 <div
                   className="rj-sidebar-toggle-wrap"
@@ -579,7 +711,7 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
                 <button
                   ref={drawerCloseRef}
                   type="button"
-                  className="rj-btn rj-btn-secondary rj-sidebar-drawer-close"
+                  className="rj-btn rj-btn-secondary rj-btn-icon rj-sidebar-drawer-close"
                   aria-label="Đóng bảng điều hướng"
                   onClick={handleCloseMobileDrawer}
                 >
@@ -717,6 +849,40 @@ export const SharedAppLayout: React.FC<SharedAppLayoutProps> = ({
           {children}
         </main>
       </div>
+
+      {useCandidateTopShell && isCompactViewport && (
+        <>
+          <MobileBottomNav
+            items={candidateBottomItems}
+            activeItemId={activeItemId}
+            isDrawerOpen={isCandidateDrawerOpen}
+            hasActiveDrawerItem={candidateDrawerItems.some((item) => item.id === activeItemId)}
+            drawerId={candidateDrawerId}
+            moreButtonRef={candidateMoreButtonRef}
+            onToggleDrawer={() =>
+              setOpenMenuLocationKey((prev) =>
+                prev === locationRouteKey ? null : locationRouteKey,
+              )
+            }
+            onNavigate={(event, targetPath) => handleShellNavigate(event, targetPath)}
+            onPreload={handlePreloadPath}
+          />
+          <MobileDrawer
+            id={candidateDrawerId}
+            isOpen={isCandidateDrawerOpen}
+            user={user}
+            roleBadgeClass={roleBadgeClass}
+            roleIcon={roleIcon}
+            items={candidateDrawerItems}
+            activeItemId={activeItemId}
+            returnFocusRef={candidateMoreButtonRef}
+            onClose={() => setOpenMenuLocationKey(null)}
+            onNavigate={handleShellNavigate}
+            onPreload={handlePreloadPath}
+            onLogout={handleLogout}
+          />
+        </>
+      )}
     </div>
   );
 };

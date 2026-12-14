@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
 import com.rikkei.jobs.identity.dto.ResetPasswordRequest;
@@ -25,7 +24,6 @@ import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.model.UserStatus;
 import com.rikkei.jobs.identity.repository.PasswordResetTokenRepository;
 import com.rikkei.jobs.identity.repository.RoleRepository;
-import com.rikkei.jobs.identity.repository.UsedSsoTicketRepository;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
 import com.rikkei.jobs.identity.service.AuthService;
@@ -89,11 +87,9 @@ public class AdversarialSecurityIntegrationTest {
     @Autowired private AuthService authService;
     @Autowired private UserRepository userRepository;
     @Autowired private RoleRepository roleRepository;
-    @Autowired private UsedSsoTicketRepository usedSsoTicketRepository;
     @Autowired private PasswordResetTokenRepository passwordResetTokenRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
-    @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private MockMvc mockMvc;
@@ -127,7 +123,6 @@ public class AdversarialSecurityIntegrationTest {
         when(externalApiClient.verifySsoTicket(sharedTicket)).thenReturn(lmsJson);
 
         int threadCount = 20;
-        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
         CountDownLatch readyLatch = new CountDownLatch(threadCount);
         CountDownLatch startLatch = new CountDownLatch(1);
         CountDownLatch doneLatch = new CountDownLatch(threadCount);
@@ -138,29 +133,34 @@ public class AdversarialSecurityIntegrationTest {
 
         List<Future<?>> futures = new ArrayList<>();
 
-        for (int i = 0; i < threadCount; i++) {
-            futures.add(
-                    executor.submit(
-                            () -> {
-                                readyLatch.countDown();
-                                try {
-                                    startLatch.await();
-                                    authService.ssoLogin(new SsoLoginRequest(sharedTicket));
-                                    successCount.incrementAndGet();
-                                } catch (TicketAlreadyUsedException e) {
-                                    ticketAlreadyUsedCount.incrementAndGet();
-                                } catch (Throwable t) {
-                                    otherErrorCount.incrementAndGet();
-                                } finally {
-                                    doneLatch.countDown();
-                                }
-                            }));
-        }
+        try (ExecutorService executor = Executors.newFixedThreadPool(threadCount)) {
+            try {
+                for (int i = 0; i < threadCount; i++) {
+                    futures.add(
+                            executor.submit(
+                                    () -> {
+                                        readyLatch.countDown();
+                                        try {
+                                            startLatch.await();
+                                            authService.ssoLogin(new SsoLoginRequest(sharedTicket));
+                                            successCount.incrementAndGet();
+                                        } catch (TicketAlreadyUsedException e) {
+                                            ticketAlreadyUsedCount.incrementAndGet();
+                                        } catch (Throwable t) {
+                                            otherErrorCount.incrementAndGet();
+                                        } finally {
+                                            doneLatch.countDown();
+                                        }
+                                    }));
+                }
 
-        readyLatch.await();
-        startLatch.countDown(); // Fire all 20 threads at the exact same millisecond
-        doneLatch.await();
-        executor.shutdown();
+                readyLatch.await();
+                startLatch.countDown(); // Fire all 20 threads at the exact same millisecond
+                doneLatch.await();
+            } finally {
+                executor.shutdownNow();
+            }
+        }
 
         assertEquals(
                 1, successCount.get(), "Exactly ONE thread must succeed in consuming the ticket");
@@ -479,7 +479,6 @@ public class AdversarialSecurityIntegrationTest {
         passwordResetTokenRepository.save(token);
 
         int threadCount = 10;
-        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
         CountDownLatch readyLatch = new CountDownLatch(threadCount);
         CountDownLatch startLatch = new CountDownLatch(1);
         CountDownLatch doneLatch = new CountDownLatch(threadCount);
@@ -489,32 +488,38 @@ public class AdversarialSecurityIntegrationTest {
         AtomicInteger otherErrorCount = new AtomicInteger(0);
 
         List<Future<?>> futures = new ArrayList<>();
-        for (int i = 0; i < threadCount; i++) {
-            final int index = i;
-            futures.add(
-                    executor.submit(
-                            () -> {
-                                readyLatch.countDown();
-                                try {
-                                    startLatch.await();
-                                    authService.resetPassword(
-                                            new ResetPasswordRequest(
-                                                    rawToken, "NewPass#" + index + "#Valid2026"));
-                                    successCount.incrementAndGet();
-                                } catch (ResetTokenExpiredException e) {
-                                    expiredOrUsedCount.incrementAndGet();
-                                } catch (Throwable t) {
-                                    otherErrorCount.incrementAndGet();
-                                } finally {
-                                    doneLatch.countDown();
-                                }
-                            }));
-        }
+        try (ExecutorService executor = Executors.newFixedThreadPool(threadCount)) {
+            try {
+                for (int i = 0; i < threadCount; i++) {
+                    final int index = i;
+                    futures.add(
+                            executor.submit(
+                                    () -> {
+                                        readyLatch.countDown();
+                                        try {
+                                            startLatch.await();
+                                            authService.resetPassword(
+                                                    new ResetPasswordRequest(
+                                                            rawToken,
+                                                            "NewPass#" + index + "#Valid2026"));
+                                            successCount.incrementAndGet();
+                                        } catch (ResetTokenExpiredException e) {
+                                            expiredOrUsedCount.incrementAndGet();
+                                        } catch (Throwable t) {
+                                            otherErrorCount.incrementAndGet();
+                                        } finally {
+                                            doneLatch.countDown();
+                                        }
+                                    }));
+                }
 
-        readyLatch.await();
-        startLatch.countDown();
-        doneLatch.await();
-        executor.shutdown();
+                readyLatch.await();
+                startLatch.countDown();
+                doneLatch.await();
+            } finally {
+                executor.shutdownNow();
+            }
+        }
 
         assertEquals(
                 1,

@@ -106,6 +106,8 @@ class CandidatePublicServiceInternshipTest {
                             clock,
                             candidateSkillLockService,
                             normalizer,
+                            null,
+                            null,
                             gapAnalysisService,
                             jacksonConfig.objectMapper());
             serviceLogger = (Logger) LoggerFactory.getLogger(CandidatePublicServiceImpl.class);

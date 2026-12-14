@@ -1,6 +1,7 @@
 package com.rikkei.jobs.learning;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -20,13 +22,18 @@ import com.rikkei.jobs.assessment.service.SkillCatalogService;
 import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
+import com.rikkei.jobs.candidate.dto.CandidateTargetEvaluationDto;
+import com.rikkei.jobs.candidate.dto.CandidateTargetSkillDto;
 import com.rikkei.jobs.candidate.dto.GapTargetDto;
+import com.rikkei.jobs.candidate.dto.TargetKey;
+import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
 import com.rikkei.jobs.candidate.model.GapPriority;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.config.JacksonConfig;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ExternalUnavailableException;
+import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import com.rikkei.jobs.learning.dto.CourseSuggestionsResponse;
@@ -40,13 +47,16 @@ import com.rikkei.jobs.learning.model.EnrollmentStatus;
 import com.rikkei.jobs.learning.model.LearningPath;
 import com.rikkei.jobs.learning.model.LearningPathStatus;
 import com.rikkei.jobs.learning.model.LearningPathStep;
+import com.rikkei.jobs.learning.model.LearningPathStepStatus;
 import com.rikkei.jobs.learning.model.SkillCourseMapping;
 import com.rikkei.jobs.learning.repository.EnrollmentRepository;
 import com.rikkei.jobs.learning.repository.LearningPathRepository;
 import com.rikkei.jobs.learning.repository.LearningPathStepRepository;
 import com.rikkei.jobs.learning.repository.SkillCourseMappingRepository;
+import com.rikkei.jobs.learning.service.LearningPersistenceService;
 import com.rikkei.jobs.learning.service.LearningService;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -60,12 +70,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-/** DT-02 unit coverage: suggestion mapping, duplicate enrollment, and refresh completion flow. */
+/** DT-02 & DT-03 unit coverage: suggestions, enrollment, refresh, and learning path generation. */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("LearningService DT-02 unit tests")
+@DisplayName("LearningService DT-02 & DT-03 unit tests")
 class LearningServiceTest {
 
     private static final long USER_ID = 1L;
@@ -82,19 +96,24 @@ class LearningServiceTest {
     @Mock private ExternalApiClient externalApiClient;
 
     private final ObjectMapper objectMapper = new JacksonConfig().objectMapper();
+    private LearningPersistenceService persistenceService;
     private LearningService service;
 
     @BeforeEach
     void setUp() {
-        service =
-                new LearningService(
+        persistenceService =
+                new LearningPersistenceService(
                         mappingRepository,
                         enrollmentRepository,
                         learningPathRepository,
                         learningPathStepRepository,
                         candidatePublicService,
+                        skillCatalogService);
+        service =
+                new LearningService(
+                        persistenceService,
+                        candidatePublicService,
                         identityPublicService,
-                        skillCatalogService,
                         externalApiClient,
                         objectMapper,
                         FIXED_CLOCK);
@@ -112,6 +131,53 @@ class LearningServiceTest {
                 GapPriority.HIGH,
                 level,
                 true);
+    }
+
+    private static CandidateMissingSkillDto missingWith(
+            int skillId, String code, BigDecimal gap, GapPriority priority, boolean mandatory) {
+        return new CandidateMissingSkillDto(
+                skillId,
+                code,
+                code + " skill",
+                new BigDecimal("70.00"),
+                new BigDecimal("70.00").subtract(gap),
+                gap,
+                priority,
+                "BASIC",
+                mandatory);
+    }
+
+    private CandidateGapSnapshotDto pathSnapshot(List<CandidateMissingSkillDto> missing) {
+        return new CandidateGapSnapshotDto(
+                new GapTargetDto(
+                        "POSITION", 1L, "JAVA_BACKEND_FRESHER", "Java Backend Fresher", null),
+                71,
+                missing,
+                List.of(9, 12));
+    }
+
+    private static CandidateTargetEvaluationDto targetEvaluation() {
+        return new CandidateTargetEvaluationDto(
+                new GapTargetDto(
+                        "POSITION", 1L, "JAVA_BACKEND_FRESHER", "Java Backend Fresher", null),
+                71,
+                List.of(
+                        new CandidateTargetSkillDto(
+                                9,
+                                "DOCKER",
+                                "Docker",
+                                new BigDecimal("70.00"),
+                                new BigDecimal("10.00"),
+                                new BigDecimal("60.00"),
+                                true),
+                        new CandidateTargetSkillDto(
+                                12,
+                                "LINUX",
+                                "Linux",
+                                new BigDecimal("70.00"),
+                                new BigDecimal("30.00"),
+                                new BigDecimal("40.00"),
+                                false)));
     }
 
     private static SkillCourseMapping mapping(
@@ -172,6 +238,11 @@ class LearningServiceTest {
                                 mapping(1, "LMS-C-JAVA-01", "Java cơ bản", "BASIC", "BASIC")));
         when(enrollmentRepository.findByUserIdOrderByEnrolledAtDescIdDesc(USER_ID))
                 .thenReturn(List.of());
+        when(externalApiClient.getCourses(null))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"skills\":[\"DOCKER\"]},"
+                                + "{\"courseId\":\"LMS-C-JAVA-02\",\"skills\":[\"JAVA\",\"OOP\"]},"
+                                + "{\"courseId\":\"LMS-C-JAVA-01\",\"skills\":[\"JAVA\"]}]");
 
         CourseSuggestionsResponse response = service.suggestCourses(USER_ID);
 
@@ -211,6 +282,8 @@ class LearningServiceTest {
                                         9,
                                         EnrollmentStatus.IN_PROGRESS,
                                         40)));
+        when(externalApiClient.getCourses(null))
+                .thenReturn("[{\"courseId\":\"LMS-C-DOCKER-01\",\"skills\":[\"DOCKER\"]}]");
 
         CourseSuggestionsResponse response = service.suggestCourses(USER_ID);
 
@@ -269,6 +342,7 @@ class LearningServiceTest {
                                         USER_ID, new EnrollCourseRequest("LMS-C-DOCKER-01", 9)));
         assertEquals("ALREADY_ENROLLED", ex.getCode());
         verify(enrollmentRepository, never()).save(any());
+        verify(enrollmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -298,6 +372,7 @@ class LearningServiceTest {
                                         USER_ID, new EnrollCourseRequest("LMS-C-DOCKER-01", 9)));
         assertEquals("ALREADY_ENROLLED", ex.getCode());
         verify(enrollmentRepository, never()).save(any());
+        verify(enrollmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -323,6 +398,7 @@ class LearningServiceTest {
                 ExternalUnavailableException.class,
                 () -> service.enroll(USER_ID, new EnrollCourseRequest("LMS-C-DOCKER-01", 9)));
         verify(enrollmentRepository, never()).save(any());
+        verify(enrollmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -342,11 +418,25 @@ class LearningServiceTest {
         when(identityPublicService.findLmsUserIdByUserId(USER_ID))
                 .thenReturn(Optional.of("lms-student-01"));
         when(externalApiClient.enrollCourse("lms-student-01", "LMS-C-DOCKER-01")).thenReturn("{}");
+        when(enrollmentRepository.saveAndFlush(any(Enrollment.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
 
         EnrollmentDto dto = service.enroll(USER_ID, new EnrollCourseRequest("LMS-C-DOCKER-01", 9));
 
         ArgumentCaptor<Enrollment> captor = ArgumentCaptor.forClass(Enrollment.class);
-        verify(enrollmentRepository).save(captor.capture());
+        InOrder order =
+                inOrder(
+                        externalApiClient,
+                        candidatePublicService,
+                        enrollmentRepository,
+                        learningPathRepository);
+        order.verify(externalApiClient).enrollCourse("lms-student-01", "LMS-C-DOCKER-01");
+        order.verify(candidatePublicService).acquireCandidateSkillLock(USER_ID);
+        order.verify(enrollmentRepository).saveAndFlush(captor.capture());
+        order.verify(learningPathRepository)
+                .findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE);
         assertEquals("ENROLLED", dto.status());
         assertEquals(0, dto.progress());
         assertEquals("LMS-C-DOCKER-01", captor.getValue().getLmsCourseId());
@@ -380,6 +470,8 @@ class LearningServiceTest {
                 .thenReturn(
                         "[{\"courseId\":\"LMS-C-DOCKER-01\",\"progress\":40,\"score\":null,"
                                 + "\"status\":\"IN_PROGRESS\"}]");
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
 
         EnrollmentRefreshResponse response = service.refresh(USER_ID);
 
@@ -414,6 +506,8 @@ class LearningServiceTest {
                                         "Docker căn bản",
                                         "BASIC",
                                         "INTERMEDIATE")));
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
         when(candidatePublicService.getVerifiedSkillScores(USER_ID))
                 .thenReturn(
                         List.of(
@@ -439,12 +533,15 @@ class LearningServiceTest {
         assertEquals(1, response.completed());
         assertEquals(EnrollmentStatus.COMPLETED, enrollment.getStatus());
         assertEquals(0, new BigDecimal("92.00").compareTo(enrollment.getScore()));
+        InOrder order = inOrder(candidatePublicService, enrollmentRepository);
+        order.verify(candidatePublicService).acquireCandidateSkillLock(USER_ID);
+        order.verify(enrollmentRepository).findByUserIdOrderByEnrolledAtDescIdDesc(USER_ID);
         verify(candidatePublicService)
                 .recordLmsCourseCompletion(
                         eq(USER_ID),
                         eq("LMS-C-DOCKER-01"),
                         eq("Docker căn bản"),
-                        eq(new BigDecimal("9.2")),
+                        eq(new BigDecimal("9.2000")),
                         any(OffsetDateTime.class));
         assertEquals(2, response.skillDeltas().size(), "deltas=" + response.skillDeltas());
         assertEquals(
@@ -495,51 +592,303 @@ class LearningServiceTest {
         assertEquals(firstCompletion, enrollment.getCompletedAt(), "completedAt is stamped once");
     }
 
-    private static CandidateMissingSkillDto missingWith(
-            int skillId, String code, BigDecimal gap, GapPriority priority, boolean mandatory) {
-        return new CandidateMissingSkillDto(
-                skillId,
-                code,
-                code + " skill",
-                new BigDecimal("70.00"),
-                new BigDecimal("70.00").subtract(gap),
-                gap,
-                priority,
-                "BASIC",
-                mandatory);
+    @Test
+    @DisplayName(
+            "LearningService keeps HTTP calls outside @Transactional and repositories omit @Repository")
+    void architectureBoundariesHold() throws NoSuchMethodException {
+        assertNull(
+                LearningService.class.getAnnotation(Transactional.class),
+                "LearningService must not open class-level @Transactional around HTTP calls");
+        for (Method method : LearningService.class.getDeclaredMethods()) {
+            assertNull(
+                    method.getAnnotation(Transactional.class),
+                    "LearningService." + method.getName() + " must not declare @Transactional");
+        }
+        assertNull(EnrollmentRepository.class.getAnnotation(Repository.class));
+        assertNull(SkillCourseMappingRepository.class.getAnnotation(Repository.class));
+        assertNull(LearningPathRepository.class.getAnnotation(Repository.class));
+        assertNull(LearningPathStepRepository.class.getAnnotation(Repository.class));
+        Transactional applyTx =
+                LearningPersistenceService.class
+                        .getDeclaredMethod(
+                                "applySyncedSnapshots", Long.class, Map.class, OffsetDateTime.class)
+                        .getAnnotation(Transactional.class);
+        assertTrue(applyTx != null && !applyTx.readOnly());
+        Transactional generateTx =
+                LearningPersistenceService.class
+                        .getDeclaredMethod(
+                                "saveGeneratedPath",
+                                Long.class,
+                                Optional.class,
+                                OffsetDateTime.class)
+                        .getAnnotation(Transactional.class);
+        assertTrue(generateTx != null && !generateTx.readOnly());
     }
 
-    private CandidateGapSnapshotDto pathSnapshot(List<CandidateMissingSkillDto> missing) {
-        return new CandidateGapSnapshotDto(
-                new GapTargetDto(
-                        "POSITION", 1L, "JAVA_BACKEND_FRESHER", "Java Backend Fresher", null),
-                71,
-                missing,
-                List.of(1, 9, 12));
+    @Test
+    @DisplayName("Suggestions filter mapped courses against live GET /lms/courses catalog")
+    void suggestionsFilterAgainstLiveLmsCatalog() throws Exception {
+        when(candidatePublicService.getMissingSkills(USER_ID))
+                .thenReturn(List.of(missing(9, "DOCKER", "BASIC", BigDecimal.ZERO)));
+        when(mappingRepository.findBySkillIdIn(List.of(9)))
+                .thenReturn(
+                        List.of(
+                                mapping(
+                                        9,
+                                        "LMS-C-DOCKER-01",
+                                        "Docker căn bản",
+                                        "BASIC",
+                                        "INTERMEDIATE"),
+                                mapping(
+                                        9,
+                                        "LMS-C-DOCKER-RETIRED",
+                                        "Docker cũ",
+                                        "BASIC",
+                                        "INTERMEDIATE")));
+        when(enrollmentRepository.findByUserIdOrderByEnrolledAtDescIdDesc(USER_ID))
+                .thenReturn(List.of());
+        when(externalApiClient.getCourses(null))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"name\":\"Docker căn bản\","
+                                + "\"skills\":[\"DOCKER\",\"LINUX\"]}]");
+
+        CourseSuggestionsResponse response = service.suggestCourses(USER_ID);
+
+        verify(externalApiClient).getCourses(null);
+        assertEquals(1, response.skills().size());
+        assertEquals(1, response.skills().get(0).courses().size());
+        assertEquals("LMS-C-DOCKER-01", response.skills().get(0).courses().get(0).lmsCourseId());
+    }
+
+    @Test
+    @DisplayName("Suggestions fall back to local mappings when GET /lms/courses is unavailable")
+    void suggestionsFallbackWhenLmsCatalogUnavailable() throws Exception {
+        when(candidatePublicService.getMissingSkills(USER_ID))
+                .thenReturn(List.of(missing(9, "DOCKER", "BASIC", BigDecimal.ZERO)));
+        when(mappingRepository.findBySkillIdIn(List.of(9)))
+                .thenReturn(
+                        List.of(
+                                mapping(
+                                        9,
+                                        "LMS-C-DOCKER-01",
+                                        "Docker căn bản",
+                                        "BASIC",
+                                        "INTERMEDIATE")));
+        when(enrollmentRepository.findByUserIdOrderByEnrolledAtDescIdDesc(USER_ID))
+                .thenReturn(List.of());
+        when(externalApiClient.getCourses(null))
+                .thenThrow(new ExternalUnavailableException("LMS offline"));
+
+        CourseSuggestionsResponse response = service.suggestCourses(USER_ID);
+
+        assertEquals(1, response.skills().size());
+        assertEquals("LMS-C-DOCKER-01", response.skills().get(0).courses().get(0).lmsCourseId());
+    }
+
+    @Test
+    @DisplayName("Concurrent DB unique violation on saveAndFlush maps to 409 ALREADY_ENROLLED")
+    void enrollTranslatesUniqueConstraintRaceToAlreadyEnrolled() throws Exception {
+        when(mappingRepository.findBySkillId(9))
+                .thenReturn(
+                        List.of(
+                                mapping(
+                                        9,
+                                        "LMS-C-DOCKER-01",
+                                        "Docker căn bản",
+                                        "BASIC",
+                                        "INTERMEDIATE")));
+        when(enrollmentRepository.existsByUserIdAndLmsCourseId(USER_ID, "LMS-C-DOCKER-01"))
+                .thenReturn(false);
+        when(identityPublicService.findLmsUserIdByUserId(USER_ID))
+                .thenReturn(Optional.of("lms-student-01"));
+        when(externalApiClient.enrollCourse("lms-student-01", "LMS-C-DOCKER-01")).thenReturn("{}");
+        when(enrollmentRepository.saveAndFlush(any(Enrollment.class)))
+                .thenThrow(new DataIntegrityViolationException("uq_enrollments_user_course"));
+
+        ConflictException ex =
+                assertThrows(
+                        ConflictException.class,
+                        () ->
+                                service.enroll(
+                                        USER_ID, new EnrollCourseRequest("LMS-C-DOCKER-01", 9)));
+        assertEquals("ALREADY_ENROLLED", ex.getCode());
+    }
+
+    @Test
+    @DisplayName("Refresh clamps negative score to 0.00 and divides with scale=4 precision")
+    void refreshClampsNegativeScoreAndPreservesScale4Precision() throws Exception {
+        Enrollment negativeCourse =
+                enrollment(5, "LMS-C-DOCKER-01", 9, EnrollmentStatus.IN_PROGRESS, 80);
+        Enrollment fractionalCourse =
+                enrollment(6, "LMS-C-GIT-01", 4, EnrollmentStatus.IN_PROGRESS, 80);
+        when(enrollmentRepository.findByUserIdOrderByEnrolledAtDescIdDesc(USER_ID))
+                .thenReturn(List.of(negativeCourse, fractionalCourse));
+        when(identityPublicService.findLmsUserIdByUserId(USER_ID))
+                .thenReturn(Optional.of("lms-student-01"));
+        when(externalApiClient.getEnrollments("lms-student-01"))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"progress\":100,\"score\":-1.5,"
+                                + "\"status\":\"COMPLETED\"},"
+                                + "{\"courseId\":\"LMS-C-GIT-01\",\"progress\":100,\"score\":8.55,"
+                                + "\"status\":\"COMPLETED\"}]");
+        when(mappingRepository.findBySkillIdIn(List.of(9, 4)))
+                .thenReturn(
+                        List.of(
+                                mapping(
+                                        9,
+                                        "LMS-C-DOCKER-01",
+                                        "Docker căn bản",
+                                        "BASIC",
+                                        "INTERMEDIATE"),
+                                mapping(
+                                        4,
+                                        "LMS-C-GIT-01",
+                                        "Git cho người mới",
+                                        "BASIC",
+                                        "INTERMEDIATE")));
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+
+        service.refresh(USER_ID);
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(negativeCourse.getScore()));
+        assertEquals(0, new BigDecimal("85.50").compareTo(fractionalCourse.getScore()));
+        verify(candidatePublicService)
+                .recordLmsCourseCompletion(
+                        eq(USER_ID),
+                        eq("LMS-C-DOCKER-01"),
+                        eq("Docker căn bản"),
+                        eq(new BigDecimal("0.0000")),
+                        any(OffsetDateTime.class));
+        verify(candidatePublicService)
+                .recordLmsCourseCompletion(
+                        eq(USER_ID),
+                        eq("LMS-C-GIT-01"),
+                        eq("Git cho người mới"),
+                        eq(new BigDecimal("8.5500")),
+                        any(OffsetDateTime.class));
     }
 
     @Test
     @DisplayName(
-            "DT-03 path generation orders mandatory first, caps two courses per skill, dedupes")
+            "Refresh skips completion evidence and save when already COMPLETED with unchanged score")
+    void refreshSkipsCompletionEvidenceWhenCompletedScoreUnchanged() throws Exception {
+        Enrollment completed = enrollment(5, "LMS-C-DOCKER-01", 9, EnrollmentStatus.COMPLETED, 100);
+        set(completed, "score", new BigDecimal("92.00"));
+        OffsetDateTime initialUpdatedAt = completed.getUpdatedAt();
+        when(enrollmentRepository.findByUserIdOrderByEnrolledAtDescIdDesc(USER_ID))
+                .thenReturn(List.of(completed));
+        when(identityPublicService.findLmsUserIdByUserId(USER_ID))
+                .thenReturn(Optional.of("lms-student-01"));
+        when(externalApiClient.getEnrollments("lms-student-01"))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"progress\":100,\"score\":9.2,"
+                                + "\"status\":\"COMPLETED\"}]");
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+
+        EnrollmentRefreshResponse response = service.refresh(USER_ID);
+
+        assertEquals(1, response.checked());
+        assertEquals(0, response.updated());
+        assertEquals(0, response.completed());
+        assertEquals(initialUpdatedAt, completed.getUpdatedAt());
+        verify(enrollmentRepository, never()).save(any());
+        verify(candidatePublicService, never())
+                .recordLmsCourseCompletion(anyLong(), anyString(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName(
+            "Refresh records evidence once score arrives on an unscored completion and updates when score changes")
+    void refreshHandlesUnscoredCompletionThenDelayedScoreAndScoreChange() throws Exception {
+        Enrollment enrollment =
+                enrollment(5, "LMS-C-DOCKER-01", 9, EnrollmentStatus.IN_PROGRESS, 80);
+        when(enrollmentRepository.findByUserIdOrderByEnrolledAtDescIdDesc(USER_ID))
+                .thenReturn(List.of(enrollment));
+        when(identityPublicService.findLmsUserIdByUserId(USER_ID))
+                .thenReturn(Optional.of("lms-student-01"));
+        when(mappingRepository.findBySkillIdIn(List.of(9)))
+                .thenReturn(
+                        List.of(
+                                mapping(
+                                        9,
+                                        "LMS-C-DOCKER-01",
+                                        "Docker căn bản",
+                                        "BASIC",
+                                        "INTERMEDIATE")));
+        when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+
+        when(externalApiClient.getEnrollments("lms-student-01"))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"progress\":100,\"score\":null,"
+                                + "\"status\":\"COMPLETED\"}]");
+        EnrollmentRefreshResponse first = service.refresh(USER_ID);
+        assertEquals(1, first.completed());
+        assertEquals(EnrollmentStatus.COMPLETED, enrollment.getStatus());
+        assertNull(enrollment.getScore());
+        verify(candidatePublicService, never())
+                .recordLmsCourseCompletion(anyLong(), anyString(), any(), any(), any());
+
+        when(externalApiClient.getEnrollments("lms-student-01"))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"progress\":100,\"score\":8.55,"
+                                + "\"status\":\"COMPLETED\"}]");
+        service.refresh(USER_ID);
+        verify(candidatePublicService)
+                .recordLmsCourseCompletion(
+                        eq(USER_ID),
+                        eq("LMS-C-DOCKER-01"),
+                        eq("Docker căn bản"),
+                        eq(new BigDecimal("8.5500")),
+                        any(OffsetDateTime.class));
+
+        when(externalApiClient.getEnrollments("lms-student-01"))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"progress\":100,\"score\":9.1,"
+                                + "\"status\":\"COMPLETED\"}]");
+        service.refresh(USER_ID);
+        verify(candidatePublicService)
+                .recordLmsCourseCompletion(
+                        eq(USER_ID),
+                        eq("LMS-C-DOCKER-01"),
+                        eq("Docker căn bản"),
+                        eq(new BigDecimal("9.1000")),
+                        any(OffsetDateTime.class));
+    }
+
+    @Test
+    @DisplayName(
+            "DT-03 path generation locks before getGapSnapshot, caps 2 courses/skill, dedupes, and builds radarSkills")
     void generateLearningPathOrdersCapsAndDedupes() throws Exception {
         CandidateGapSnapshotDto snapshot =
                 pathSnapshot(
                         List.of(
                                 missingWith(
-                                        12,
-                                        "LINUX",
-                                        new BigDecimal("40.00"),
-                                        GapPriority.MEDIUM,
-                                        false),
-                                missingWith(
                                         9,
                                         "DOCKER",
                                         new BigDecimal("60.00"),
                                         GapPriority.HIGH,
-                                        true)));
+                                        true),
+                                missingWith(
+                                        12,
+                                        "LINUX",
+                                        new BigDecimal("40.00"),
+                                        GapPriority.MEDIUM,
+                                        false)));
+        when(externalApiClient.getCourses(null))
+                .thenThrow(new ExternalUnavailableException("fallback"));
         when(candidatePublicService.getGapSnapshot(USER_ID)).thenReturn(snapshot);
         when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
                 .thenReturn(Optional.empty());
+        when(learningPathRepository.save(any(LearningPath.class)))
+                .thenAnswer(
+                        inv -> {
+                            LearningPath p = inv.getArgument(0);
+                            set(p, "id", 7L);
+                            return p;
+                        });
         when(mappingRepository.findBySkillIdIn(anyCollection()))
                 .thenReturn(
                         List.of(
@@ -548,77 +897,141 @@ class LearningServiceTest {
                                 mapping(9, "LMS-C-DOCKER-01", "Docker", "BASIC", "INTERMEDIATE"),
                                 mapping(9, "LMS-C-DOCKER-02", "Docker2", "BASIC", "INTERMEDIATE"),
                                 mapping(9, "LMS-C-DOCKER-03", "Docker3", "BASIC", "EXPERT")));
-
-        ArgumentCaptor<LearningPathStep> stepCaptor =
-                ArgumentCaptor.forClass(LearningPathStep.class);
-        when(learningPathStepRepository.save(stepCaptor.capture()))
+        when(learningPathStepRepository.saveAll(anyCollection()))
                 .thenAnswer(inv -> inv.getArgument(0));
-        when(learningPathRepository.findActiveWithStepsByUserId(USER_ID, LearningPathStatus.ACTIVE))
-                .thenAnswer(
-                        inv -> {
-                            LearningPath active =
-                                    new LearningPath(
-                                            USER_ID,
-                                            "POSITION",
-                                            1L,
-                                            71,
-                                            OffsetDateTime.now(FIXED_CLOCK));
-                            set(active, "id", 7L);
-                            active.getSteps().addAll(stepCaptor.getAllValues());
-                            return Optional.of(active);
-                        });
         when(skillCatalogService.findByIds(any()))
                 .thenReturn(
                         Map.of(
                                 9, new SkillDto(9, "DOCKER", "Docker", "DEVOPS"),
                                 12, new SkillDto(12, "LINUX", "Linux", "DEVOPS")));
-        when(candidatePublicService.getReadinessForTarget(USER_ID, "POSITION", 1L)).thenReturn(71);
+        when(candidatePublicService.getTargetEvaluation(USER_ID, "POSITION", 1L))
+                .thenReturn(Optional.of(targetEvaluation()));
+        when(learningPathRepository.findByUserIdAndStatusOrderByCreatedAtDescIdDesc(
+                        USER_ID, LearningPathStatus.ARCHIVED))
+                .thenReturn(List.of());
 
         LearningPathResponse response = service.generateLearningPath(USER_ID);
 
-        assertEquals(4, response.steps().size(), "steps=" + response.steps());
-        assertEquals(
-                "LINUX",
-                response.steps().get(0).skillCode(),
-                "snapshot order is preserved in the unit stub");
+        InOrder order = inOrder(externalApiClient, candidatePublicService);
+        order.verify(externalApiClient).getCourses(null);
+        order.verify(candidatePublicService).acquireCandidateSkillLock(USER_ID);
+        order.verify(candidatePublicService).getGapSnapshot(USER_ID);
+        verify(candidatePublicService, org.mockito.Mockito.times(1)).getGapSnapshot(USER_ID);
+
+        assertEquals(3, response.steps().size(), "steps=" + response.steps());
+        assertEquals("DOCKER", response.steps().get(0).skillCode());
         assertEquals("LMS-C-DOCKER-01", response.steps().get(0).lmsCourseId());
-        assertEquals("LMS-C-LINUX-01", response.steps().get(1).lmsCourseId());
-        assertEquals("DOCKER", response.steps().get(2).skillCode());
+        assertEquals("LMS-C-DOCKER-02", response.steps().get(1).lmsCourseId());
+        assertEquals("LINUX", response.steps().get(2).skillCode());
         assertEquals(
-                "LMS-C-DOCKER-02",
+                "LMS-C-LINUX-01",
                 response.steps().get(2).lmsCourseId(),
-                "shared course not repeated");
-        assertEquals(
-                "LMS-C-DOCKER-03",
-                response.steps().get(3).lmsCourseId(),
-                "capped at two per skill");
+                "shared course LMS-C-DOCKER-01 not repeated");
         assertEquals(0, response.completionPercent());
         assertEquals(71, response.currentReadiness());
+        assertEquals(2, response.radarSkills().size());
     }
 
     @Test
     @DisplayName("DT-03 path generation archives the previous ACTIVE path")
     void generateLearningPathArchivesPrevious() throws Exception {
+        when(externalApiClient.getCourses(null))
+                .thenThrow(new ExternalUnavailableException("fallback"));
         when(candidatePublicService.getGapSnapshot(USER_ID)).thenReturn(pathSnapshot(List.of()));
         LearningPath previous =
                 new LearningPath(USER_ID, "POSITION", 1L, 60, OffsetDateTime.now(FIXED_CLOCK));
         set(previous, "id", 3L);
         when(learningPathRepository.findByUserIdAndStatus(USER_ID, LearningPathStatus.ACTIVE))
                 .thenReturn(Optional.of(previous));
+        when(learningPathRepository.save(any(LearningPath.class)))
+                .thenAnswer(
+                        inv -> {
+                            LearningPath p = inv.getArgument(0);
+                            set(p, "id", 4L);
+                            return p;
+                        });
+        when(candidatePublicService.getTargetEvaluation(USER_ID, "POSITION", 1L))
+                .thenReturn(Optional.of(targetEvaluation()));
+        when(learningPathRepository.findByUserIdAndStatusOrderByCreatedAtDescIdDesc(
+                        USER_ID, LearningPathStatus.ARCHIVED))
+                .thenReturn(List.of(previous));
+        when(learningPathStepRepository.findByPathIdIn(List.of(3L))).thenReturn(List.of());
+        when(candidatePublicService.getTargetSummaries(List.of(new TargetKey("POSITION", 1L))))
+                .thenReturn(
+                        Map.of(
+                                new TargetKey("POSITION", 1L),
+                                new TargetSummaryDto(
+                                        "POSITION",
+                                        1L,
+                                        "JAVA_BACKEND_FRESHER",
+                                        "Java Backend Fresher")));
 
-        assertThrows(
-                com.rikkei.jobs.common.exception.ResourceNotFoundException.class,
-                () -> service.generateLearningPath(USER_ID));
+        LearningPathResponse response = service.generateLearningPath(USER_ID);
+
         assertEquals(LearningPathStatus.ARCHIVED, previous.getStatus());
+        verify(learningPathRepository).saveAndFlush(previous);
+        assertEquals(1, response.history().size());
+        assertEquals(3L, response.history().get(0).id());
     }
 
     @Test
-    @DisplayName("DT-03 reading a path when none exists answers 404 semantics")
-    void getLearningPathWithoutActiveThrows() {
+    @DisplayName("DT-03 reading a path when none exists answers 404 and never calls getGapSnapshot")
+    void getLearningPathWithoutActiveThrowsAndNeverCallsGapSnapshot() throws Exception {
         when(learningPathRepository.findActiveWithStepsByUserId(USER_ID, LearningPathStatus.ACTIVE))
                 .thenReturn(Optional.empty());
-        assertThrows(
-                com.rikkei.jobs.common.exception.ResourceNotFoundException.class,
-                () -> service.getLearningPath(USER_ID));
+        assertThrows(ResourceNotFoundException.class, () -> service.getLearningPath(USER_ID));
+        verify(candidatePublicService, never()).getGapSnapshot(anyLong());
+
+        LearningPath active =
+                new LearningPath(USER_ID, "POSITION", 1L, 71, OffsetDateTime.now(FIXED_CLOCK));
+        set(active, "id", 2L);
+        when(learningPathRepository.findActiveWithStepsByUserId(USER_ID, LearningPathStatus.ACTIVE))
+                .thenReturn(Optional.of(active));
+        when(candidatePublicService.getTargetEvaluation(USER_ID, "POSITION", 1L))
+                .thenReturn(Optional.of(targetEvaluation()));
+        when(learningPathRepository.findByUserIdAndStatusOrderByCreatedAtDescIdDesc(
+                        USER_ID, LearningPathStatus.ARCHIVED))
+                .thenReturn(List.of());
+
+        LearningPathResponse res = service.getLearningPath(USER_ID);
+        assertEquals(2L, res.id());
+        verify(candidatePublicService, never()).getGapSnapshot(anyLong());
+    }
+
+    @Test
+    @DisplayName("DT-03 LearningPathStep.syncWithEnrollment no-op guard prevents @Version bump")
+    void learningPathStepSyncWithEnrollmentNoOpGuard() throws Exception {
+        OffsetDateTime t0 = OffsetDateTime.now(FIXED_CLOCK);
+        LearningPath path = new LearningPath(USER_ID, "POSITION", 1L, 71, t0);
+        LearningPathStep step = new LearningPathStep(path, 1, 9, "LMS-C-DOCKER-01", t0);
+
+        assertFalse(
+                step.syncWithEnrollment(LearningPathStepStatus.PENDING, null, t0.plusMinutes(1)),
+                "PENDING -> PENDING must be a no-op");
+        assertEquals(t0, step.getUpdatedAt());
+
+        assertTrue(
+                step.syncWithEnrollment(LearningPathStepStatus.DOING, null, t0.plusMinutes(2)),
+                "PENDING -> DOING must report changed");
+        assertEquals(t0.plusMinutes(2), step.getUpdatedAt());
+
+        assertFalse(
+                step.syncWithEnrollment(LearningPathStepStatus.DOING, null, t0.plusMinutes(3)),
+                "DOING -> DOING must be a no-op");
+        assertEquals(t0.plusMinutes(2), step.getUpdatedAt());
+
+        OffsetDateTime completedAt = t0.plusMinutes(5);
+        assertTrue(
+                step.syncWithEnrollment(
+                        LearningPathStepStatus.DONE, completedAt, t0.plusMinutes(6)),
+                "DOING -> DONE must report changed and stamp doneAt");
+        assertEquals(completedAt, step.getDoneAt());
+        assertEquals(t0.plusMinutes(6), step.getUpdatedAt());
+
+        assertFalse(
+                step.syncWithEnrollment(LearningPathStepStatus.DOING, null, t0.plusMinutes(10)),
+                "DONE is terminal and must be a no-op");
+        assertEquals(completedAt, step.getDoneAt());
+        assertEquals(t0.plusMinutes(6), step.getUpdatedAt());
     }
 }

@@ -6,9 +6,7 @@ import type {
   EnrollmentRefreshResponse,
 } from '../types';
 
-export const fetchCourseSuggestions = (
-  signal?: AbortSignal,
-): Promise<CourseSuggestionsResponse> =>
+export const fetchCourseSuggestions = (signal?: AbortSignal): Promise<CourseSuggestionsResponse> =>
   request<CourseSuggestionsResponse>('/api/v1/me/course-suggestions', {
     method: 'GET',
     signal,

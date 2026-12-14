@@ -165,8 +165,8 @@ public class GapAnalysisService {
                         .filter(score -> score.getVerifiedScore() != null)
                         .collect(
                                 Collectors.toMap(
-                                        SkillScore::getSkillId,
-                                        SkillScore::getVerifiedScore,
+                                        score -> score.getSkillId(),
+                                        score -> score.getVerifiedScore(),
                                         (first, second) -> first));
 
         GapAnalysisCalculator.Outcome outcome =
@@ -223,7 +223,7 @@ public class GapAnalysisService {
                 positionSkillRepository.findByPositionId(position.getId());
         Map<Integer, SkillDto> catalogue =
                 skillCatalogService.findByIds(
-                        positionSkills.stream().map(PositionSkill::getSkillId).distinct().toList());
+                        positionSkills.stream().map(ps -> ps.getSkillId()).distinct().toList());
 
         List<GapAnalysisCalculator.Requirement> requirements =
                 positionSkills.stream()
@@ -232,7 +232,7 @@ public class GapAnalysisService {
                                         toPositionRequirement(
                                                 positionSkill,
                                                 catalogue.get(positionSkill.getSkillId())))
-                        .sorted(Comparator.comparing(GapAnalysisCalculator.Requirement::skillCode))
+                        .sorted(Comparator.comparing(req -> req.skillCode()))
                         .toList();
 
         GapTargetDto dto =
@@ -249,7 +249,7 @@ public class GapAnalysisService {
         Map<String, SkillDto> catalogue =
                 skillCatalogService.findByCodes(
                         job.requiredSkills().stream()
-                                .map(JobSkillRequirementDto::skillCode)
+                                .map(req -> req.skillCode())
                                 .distinct()
                                 .toList());
 
@@ -271,7 +271,7 @@ public class GapAnalysisService {
 
         List<GapAnalysisCalculator.Requirement> requirements =
                 bySkillId.values().stream()
-                        .sorted(Comparator.comparing(GapAnalysisCalculator.Requirement::skillCode))
+                        .sorted(Comparator.comparing(req -> req.skillCode()))
                         .toList();
         GapTargetDto dto =
                 new GapTargetDto(

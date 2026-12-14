@@ -64,6 +64,36 @@ public class RoutePolicyRegistry {
                             true,
                             "Public minimal Actuator health endpoint"),
                     RoutePolicy.publicWildcard("/error", false, "Spring Boot error dispatch"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/profiles/{publicToken}",
+                            false,
+                            true,
+                            false,
+                            "HS-04 QR landing page: public, verified data only"),
+
+                    // 1b. Public Job Search (literal /facets strictly BEFORE /{jobId})
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs",
+                            false,
+                            false,
+                            false,
+                            "Public paginated job search (methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs/facets",
+                            false,
+                            false,
+                            false,
+                            "Public open-job location and skill facets (declared BEFORE /{jobId}; methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/public/jobs/{jobId}",
+                            false,
+                            false,
+                            false,
+                            "Public approved non-expired job detail (methodScoped=false preserves 405)"),
 
                     // 2. OpenAPI & Swagger UI (dev serves docs; prod disables springdoc so paths
                     // fall through to DispatcherServlet -> 404 NOT_FOUND)
@@ -92,6 +122,10 @@ public class RoutePolicyRegistry {
                             true,
                             true,
                             "OpenAPI YAML spec under /api prefix"),
+                    RoutePolicy.publicWildcard(
+                            "/api/api-docs.yaml/**",
+                            false,
+                            "OpenAPI grouped YAML specs under /api prefix"),
                     RoutePolicy.publicWildcard(
                             "/api/api-docs/**",
                             false,
@@ -488,6 +522,24 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_CANDIDATE),
                     RoutePolicy.roles(
                             HttpMethod.GET,
+                            "/api/v1/me/self-assessment/template",
+                            true,
+                            "Candidate retrieves the self-assessment template",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/self-assessments",
+                            true,
+                            "Candidate submits a self-assessment",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/skill-comparison",
+                            true,
+                            "Candidate retrieves self-assessment and verified skill score comparison",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
                             "/api/v1/me/course-suggestions",
                             true,
                             "DT-02: candidate reads supplementary LMS course suggestions for the gap",
@@ -733,7 +785,90 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/sync/candidates",
                             true,
                             "STAFF searches candidates eligible for external sync",
-                            OwnershipGuard.ROLE_STAFF));
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 11. HS-04 Candidate CV Builder (owner-scoped; foreign ids -> 404)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs",
+                            true,
+                            "HS-04: candidate lists own CVs (max 5)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/cvs",
+                            true,
+                            "HS-04: candidate creates a CV for a target position",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}",
+                            true,
+                            "HS-04: candidate reads own CV selection (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/cvs/{id}",
+                            true,
+                            "HS-04: candidate renames or retargets own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/cvs/{id}",
+                            true,
+                            "HS-04: candidate deletes own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/cvs/{id}/sections",
+                            true,
+                            "HS-04: candidate replaces own CV section selection (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/catalog",
+                            true,
+                            "HS-04: candidate loads the profile item catalogue for the builder",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/preview",
+                            true,
+                            "HS-04: candidate previews own CV assembled from the live profile",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/pdf",
+                            true,
+                            "HS-04: candidate downloads own CV PDF with QR (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+
+                    // 12. AI-02 AI CV drafts (owner-scoped; draft rows live in ai_drafts, the CV
+                    // write happens only through the candidate module on accept)
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/cvs/{id}/ai-write",
+                            true,
+                            "AI-02: candidate generates an AI draft for own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/cvs/{id}/ai-drafts",
+                            true,
+                            "AI-02: candidate lists AI draft history of own CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/ai-drafts/{id}/accept",
+                            true,
+                            "AI-02: candidate applies an own AI draft into the CV (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/ai-drafts/{id}/discard",
+                            true,
+                            "AI-02: candidate discards an own AI draft; CV stays unchanged",
+                            OwnershipGuard.ROLE_CANDIDATE));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

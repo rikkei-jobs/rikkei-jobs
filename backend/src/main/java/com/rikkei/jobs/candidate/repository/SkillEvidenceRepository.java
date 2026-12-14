@@ -8,9 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
-@Repository
 public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Long> {
 
     List<SkillEvidence> findByUserIdOrderByRecordedAtDesc(Long userId);
@@ -32,10 +30,10 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
-            "DELETE FROM SkillEvidence e WHERE e.userId = :userId AND e.skillId = :skillId"
-                    + " AND e.source = :source")
-    int deleteByUserIdAndSkillIdAndSource(
+            "DELETE FROM SkillEvidence e WHERE e.userId = :userId AND e.source = :source"
+                    + " AND e.skillId IN :skillIds")
+    int deleteByUserIdAndSourceAndSkillIdIn(
             @Param("userId") Long userId,
-            @Param("skillId") Integer skillId,
-            @Param("source") EvidenceSource source);
+            @Param("source") EvidenceSource source,
+            @Param("skillIds") Collection<Integer> skillIds);
 }

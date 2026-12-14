@@ -79,7 +79,7 @@ public class InternshipProfileController {
             description =
                     "Ứng viên (CANDIDATE) chỉ xem được dữ liệu thực tập đã lưu của chính mình; nhà"
                             + " tuyển dụng (HR) xem được dữ liệu đã lưu của hồ sơ công khai"
-                            + " (is_public = true).",
+                            + " (is_public = true và visibility = PUBLIC).",
             security = @SecurityRequirement(name = "bearerAuth"),
             responses = {
                 @ApiResponse(

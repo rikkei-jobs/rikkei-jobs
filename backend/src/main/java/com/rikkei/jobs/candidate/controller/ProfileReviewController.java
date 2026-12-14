@@ -10,6 +10,7 @@ import com.rikkei.jobs.candidate.service.ProfileVisibilityService;
 import com.rikkei.jobs.candidate.service.StaffProfileReviewService;
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.common.dto.PageResponse;
+import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -55,12 +56,10 @@ public class ProfileReviewController {
     @Operation(
             summary = "Danh sách hồ sơ chờ duyệt",
             description =
-                    "Chỉ hỗ trợ status=PENDING; cũ nhất trước. Phân trang từ 1, mặc định 20, tối đa 100.",
+                    "Chỉ hỗ trợ status=PENDING; cũ nhất trước. Hỗ trợ lọc theo họ tên (q), mã lớp,"
+                            + " khoá; phân trang từ 1, mặc định 20, tối đa 100.",
             responses = {
-                @ApiResponse(
-                        responseCode = "200",
-                        description = "Hồ sơ đang chờ duyệt",
-                        content = @Content(schema = @Schema(implementation = PageResponse.class))),
+                @ApiResponse(responseCode = "200", description = "Hồ sơ đang chờ duyệt"),
                 @ApiResponse(
                         responseCode = "400",
                         description = "Trạng thái không hỗ trợ: VALIDATION_ERROR",
@@ -82,7 +81,7 @@ public class ProfileReviewController {
     public PageResponse<PendingProfileReviewResponse> pending(
             @Parameter(description = "Chỉ hỗ trợ PENDING") @RequestParam(defaultValue = "PENDING")
                     String status,
-            @Parameter(description = "Từ khóa tìm theo tên (lọc ở giao diện trên trang hiện tại)")
+            @Parameter(description = "Từ khóa tìm theo họ tên (không tìm trên email/SĐT)")
                     @RequestParam(required = false)
                     String q,
             @Parameter(description = "Mã lớp, ví dụ KS25-CNTT1") @RequestParam(required = false)
@@ -95,12 +94,9 @@ public class ProfileReviewController {
                     @RequestParam(defaultValue = "submittedAt,asc")
                     String sort) {
         if (!"PENDING".equalsIgnoreCase(status)) {
-            throw new com.rikkei.jobs.common.exception.ValidationException(
-                    "Chỉ hỗ trợ trạng thái PENDING");
+            throw new ValidationException("Chỉ hỗ trợ trạng thái PENDING");
         }
-        // q is accepted for contract compatibility; name search runs client-side over the
-        // returned page so the queue query stays a single bounded SELECT (no PII scan).
-        return queueService.pending(page, size, sort, classCode, courseName);
+        return queueService.pending(page, size, sort, q, classCode, courseName);
     }
 
     @Operation(
@@ -116,6 +112,10 @@ public class ProfileReviewController {
                                                 @Schema(
                                                         implementation =
                                                                 ProfileVisibilityResponse.class))),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "Mã người dùng không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực tài khoản: UNAUTHORIZED",
@@ -197,7 +197,8 @@ public class ProfileReviewController {
     @Operation(
             summary = "Xem trước hồ sơ như nhà tuyển dụng thấy",
             description =
-                    "Email/phone luôn bị che; chỉ phần đã công khai nếu duyệt sẽ hiển thị tương tự.",
+                    "Email/phone luôn bị che theo UT-03; chỉ phần đã công khai nếu duyệt sẽ hiển"
+                            + " thị tương tự.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",
@@ -209,6 +210,10 @@ public class ProfileReviewController {
                                                         implementation =
                                                                 StaffProfilePreviewResponse
                                                                         .class))),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "Mã người dùng không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực tài khoản: UNAUTHORIZED",
@@ -266,6 +271,10 @@ public class ProfileReviewController {
                 @ApiResponse(
                         responseCode = "404",
                         description = "Không tìm thấy hồ sơ: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description = "Xung đột cập nhật đồng thời: CONFLICT",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @SecurityRequirement(name = "bearerAuth")

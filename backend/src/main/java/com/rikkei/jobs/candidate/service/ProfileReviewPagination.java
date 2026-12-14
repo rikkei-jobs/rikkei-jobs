@@ -1,6 +1,7 @@
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.common.exception.ValidationException;
+import org.springframework.data.core.TypedPropertyPath;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
@@ -9,8 +10,13 @@ final class ProfileReviewPagination {
 
     private ProfileReviewPagination() {}
 
-    static PageRequest request(
-            int page, int size, String sort, String field, String property, String tieBreaker) {
+    static <T> PageRequest request(
+            int page,
+            int size,
+            String sort,
+            String field,
+            TypedPropertyPath<T, ?> primary,
+            TypedPropertyPath<T, ?> tieBreaker) {
         if (page < 1 || size < 1 || size > 100) {
             throw new ValidationException(
                     "Tham số phân trang không hợp lệ (page >= 1, 1 <= size <= 100)");
@@ -22,6 +28,6 @@ final class ProfileReviewPagination {
             throw new ValidationException("Tham số sắp xếp không hợp lệ");
         }
         Sort.Direction direction = Sort.Direction.fromString(parts[1]);
-        return PageRequest.of(page - 1, size, Sort.by(direction, property, tieBreaker));
+        return PageRequest.of(page - 1, size, Sort.by(direction, primary, tieBreaker));
     }
 }

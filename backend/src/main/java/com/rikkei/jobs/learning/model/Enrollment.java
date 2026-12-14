@@ -12,6 +12,7 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 /**
  * Supplementary training enrollment of one candidate in one LMS course. Table: enrollments. Every
@@ -78,16 +79,25 @@ public class Enrollment {
     /**
      * Applies progress reported by the LMS. Status becomes COMPLETED the first time the course is
      * reported completed; {@code completedAt} is stamped only once. A completed enrollment is never
-     * downgraded by a stale progress report.
+     * downgraded by a stale progress report. Only updates {@code updatedAt} when status, progress,
+     * or score actually changes so no-op refreshes do not trigger dirty JPA writes or bump {@code
+     * version}.
+     *
+     * @return {@code true} if status, progress, or score changed
      */
-    public void applyProgress(
+    public boolean applyProgress(
             EnrollmentStatus reportedStatus,
             int reportedProgress,
             BigDecimal reportedScore,
             OffsetDateTime now) {
+        EnrollmentStatus previousStatus = this.status;
+        int previousProgress = this.progress;
+        BigDecimal previousScore = this.score;
+
         int normalizedProgress = Math.max(0, Math.min(100, reportedProgress));
         this.progress = Math.max(this.progress, normalizedProgress);
-        if (reportedScore != null) {
+        if (reportedScore != null
+                && (this.score == null || this.score.compareTo(reportedScore) != 0)) {
             this.score = reportedScore;
         }
         if (reportedStatus == EnrollmentStatus.COMPLETED
@@ -100,7 +110,15 @@ public class Enrollment {
         } else if (this.progress > 0) {
             this.status = EnrollmentStatus.IN_PROGRESS;
         }
-        this.updatedAt = now;
+
+        boolean changed =
+                this.status != previousStatus
+                        || this.progress != previousProgress
+                        || !Objects.equals(this.score, previousScore);
+        if (changed) {
+            this.updatedAt = now;
+        }
+        return changed;
     }
 
     public Long getId() {

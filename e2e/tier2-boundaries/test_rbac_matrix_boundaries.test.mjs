@@ -284,11 +284,13 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/gap-analysis`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/gap-analysis`);
       assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/course-suggestions`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/course-suggestions`);
       assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/enrollments`);
+      assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { lmsCourseId: 'LMS-C-DOCKER-01', skillId: 9 }, { headers: h }), 403, 'FORBIDDEN', `${roleName} POST /me/enrollments`);
+      assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments/refresh`, {}, { headers: h }), 403, 'FORBIDDEN', `${roleName} POST /me/enrollments/refresh`);
       assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/learning-path`);
       assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, {}, { headers: h }), 403, 'FORBIDDEN', `${roleName} POST /me/learning-path`);
     }
 
-    // hr1 receives 403 MUST_CHANGE_PASSWORD on all 5 /me endpoints
+    // hr1 receives 403 MUST_CHANGE_PASSWORD on all /me endpoints
     const hr1Headers = authHeaders(hr1.token);
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/profiles/me/skills`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /profiles/me/skills');
     assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/profiles/me/skills/recompute`, {}, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 POST /profiles/me/skills/recompute');
@@ -297,6 +299,8 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/gap-analysis`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/gap-analysis');
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/course-suggestions`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/course-suggestions');
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/enrollments');
+    assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { lmsCourseId: 'LMS-C-DOCKER-01', skillId: 9 }, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 POST /me/enrollments');
+    assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments/refresh`, {}, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 POST /me/enrollments/refresh');
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/learning-path');
     assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, {}, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 POST /me/learning-path');
   });
@@ -896,6 +900,71 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
           `${originLabel} ${ep.label} (hr1 mustChangePassword)`
         );
       }
+    }
+  });
+
+  it('TC-T2-RBAC-16: Should enforce 401/403 RBAC matrix and Nginx :3000 parity across all 4 DT-02 and 2 DT-03 learning endpoints', async () => {
+    assert.ok(backendOnline && frontendOnline && mockOnline, 'Backend, frontend proxy, and mock must be reachable');
+
+    const learningEndpoints = [
+      { label: 'GET /me/course-suggestions', method: 'get', path: '/api/v1/me/course-suggestions' },
+      { label: 'GET /me/enrollments', method: 'get', path: '/api/v1/me/enrollments' },
+      {
+        label: 'POST /me/enrollments',
+        method: 'post',
+        path: '/api/v1/me/enrollments',
+        body: { lmsCourseId: 'LMS-C-DOCKER-01', skillId: 9 }
+      },
+      { label: 'POST /me/enrollments/refresh', method: 'post', path: '/api/v1/me/enrollments/refresh', body: {} },
+      { label: 'GET /me/learning-path', method: 'get', path: '/api/v1/me/learning-path' },
+      { label: 'POST /me/learning-path', method: 'post', path: '/api/v1/me/learning-path', body: {} }
+    ];
+
+    const callEndpoint = (baseUrl, endpoint, headers = {}) => {
+      const url = `${baseUrl}${endpoint.path}`;
+      if (endpoint.method === 'get') {
+        return http.get(url, { headers });
+      }
+      return http.post(url, endpoint.body, { headers });
+    };
+
+    for (const [originLabel, baseUrl] of [
+      [':8080', BACKEND_BASE_URL],
+      [':3000', FRONTEND_BASE_URL]
+    ]) {
+      for (const ep of learningEndpoints) {
+        const anonRes = await callEndpoint(baseUrl, ep);
+        assertErrorStatusAndCode(anonRes, 401, 'UNAUTHORIZED', `${originLabel} ${ep.label} (anonymous)`);
+
+        for (const [roleLabel, actor] of [
+          ['HR', hr2],
+          ['MENTOR', mentor1],
+          ['STAFF', staff1],
+          ['ADMIN', admin1]
+        ]) {
+          const forbiddenRes = await callEndpoint(baseUrl, ep, authHeaders(actor.token));
+          assertErrorStatusAndCode(forbiddenRes, 403, 'FORBIDDEN', `${originLabel} ${ep.label} (${roleLabel})`);
+        }
+
+        const mustChangeRes = await callEndpoint(baseUrl, ep, authHeaders(hr1.token));
+        assertErrorStatusAndCode(
+          mustChangeRes,
+          403,
+          'MUST_CHANGE_PASSWORD',
+          `${originLabel} ${ep.label} (hr1 mustChangePassword)`
+        );
+      }
+    }
+
+    // CANDIDATE (cand1) succeeds on read endpoints with :8080 and :3000 parity without mutating DB
+    for (const path of ['/api/v1/me/course-suggestions', '/api/v1/me/enrollments', '/api/v1/me/learning-path']) {
+      const [directRes, proxyRes] = await Promise.all([
+        http.get(`${BACKEND_BASE_URL}${path}`, { headers: authHeaders(cand1.token) }),
+        http.get(`${FRONTEND_BASE_URL}${path}`, { headers: authHeaders(cand1.token) })
+      ]);
+      assert.strictEqual(directRes.status, 200, `CANDIDATE :8080 ${path} expected 200, got ${directRes.status}`);
+      assert.strictEqual(proxyRes.status, 200, `CANDIDATE :3000 ${path} expected 200, got ${proxyRes.status}`);
+      assert.deepStrictEqual(directRes.body, proxyRes.body, `CANDIDATE ${path} must match across :8080 and :3000`);
     }
   });
 });

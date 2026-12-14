@@ -13,6 +13,7 @@ import com.rikkei.jobs.candidate.model.ProfileEditField;
 import com.rikkei.jobs.candidate.model.ProfileReviewAction;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
+import com.rikkei.jobs.candidate.model.SkillScoreId;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
 import com.rikkei.jobs.candidate.repository.ProfileEditRepository;
 import com.rikkei.jobs.candidate.repository.ProfileReviewRepository;
@@ -21,10 +22,12 @@ import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -40,6 +43,10 @@ public class StaffProfileReviewService {
 
     private static final String NOT_FOUND_MESSAGE = "Không tìm thấy hồ sơ ứng viên";
     private static final String SELF_TITLE = "Tự khai";
+    private static final int MAX_HEADLINE_LENGTH = 200;
+    private static final int MAX_SUMMARY_LENGTH = 2000;
+    private static final int MAX_REASON_LENGTH = 500;
+    private static final BigDecimal MAX_SELF_SCORE = new BigDecimal("100");
 
     private final CandidateProfileRepository profileRepository;
     private final ProfileReviewRepository reviewRepository;
@@ -50,6 +57,7 @@ public class StaffProfileReviewService {
     private final EducationService educationService;
     private final CertificateService certificateService;
     private final SkillRecomputeService skillRecomputeService;
+    private final CandidateSkillLockService candidateSkillLockService;
     private final Clock clock;
 
     public StaffProfileReviewService(
@@ -62,6 +70,7 @@ public class StaffProfileReviewService {
             EducationService educationService,
             CertificateService certificateService,
             SkillRecomputeService skillRecomputeService,
+            CandidateSkillLockService candidateSkillLockService,
             Clock clock) {
         this.profileRepository = profileRepository;
         this.reviewRepository = reviewRepository;
@@ -72,6 +81,7 @@ public class StaffProfileReviewService {
         this.educationService = educationService;
         this.certificateService = certificateService;
         this.skillRecomputeService = skillRecomputeService;
+        this.candidateSkillLockService = candidateSkillLockService;
         this.clock = clock;
     }
 
@@ -122,7 +132,7 @@ public class StaffProfileReviewService {
                         .toList();
         return new StaffProfilePreviewResponse(
                 profile.getUserId(),
-                profile.getFullName(),
+                ProfileReviewQueueService.displayName(profile),
                 profile.getDob(),
                 profile.getGender(),
                 profile.getHeadline(),
@@ -152,30 +162,43 @@ public class StaffProfileReviewService {
         if (reason.isBlank()) {
             throw new ValidationException("Lý do sửa hồ sơ không được để trống");
         }
+        if (reason.length() > MAX_REASON_LENGTH) {
+            throw new ValidationException("Lý do sửa hồ sơ tối đa 500 ký tự");
+        }
         ProfileEditField field = parseField(request.field());
-        CandidateProfile profile = requireProfile(userId);
         OffsetDateTime now = OffsetDateTime.now(clock);
         switch (field) {
             case HEADLINE -> {
                 String newValue = trimToNull(request.value());
+                if (newValue != null && newValue.length() > MAX_HEADLINE_LENGTH) {
+                    throw new ValidationException("Tiêu đề nghề nghiệp tối đa 200 ký tự");
+                }
+                CandidateProfile profile = requireProfile(userId);
                 String oldValue = profile.getHeadline();
                 profile.updateHeadlineByStaff(newValue, now);
+                // Flush versioned update before writing audit history so optimistic lock conflicts
+                // fail fast with 409 and roll back profile_edits.
+                profileRepository.saveAndFlush(profile);
                 saveEdit(userId, field, oldValue, newValue, reason, staffId, now);
             }
             case SUMMARY -> {
                 String newValue = trimToNull(request.value());
+                if (newValue != null && newValue.length() > MAX_SUMMARY_LENGTH) {
+                    throw new ValidationException("Giới thiệu bản thân tối đa 2000 ký tự");
+                }
+                CandidateProfile profile = requireProfile(userId);
                 String oldValue = profile.getSummary();
                 profile.updateSummaryByStaff(newValue, now);
+                profileRepository.saveAndFlush(profile);
                 saveEdit(userId, field, oldValue, newValue, reason, staffId, now);
             }
-            case SELF_SKILL -> editSelfSkill(profile, request, reason, staffId, now);
+            case SELF_SKILL -> editSelfSkill(userId, request, reason, staffId, now);
         }
-        profileRepository.save(profile);
         return preview(userId);
     }
 
     private void editSelfSkill(
-            CandidateProfile profile,
+            Long userId,
             StaffSelfDeclaredEditRequest request,
             String reason,
             Long staffId,
@@ -189,22 +212,24 @@ public class StaffProfileReviewService {
         if (!catalogue.containsKey(request.skillId())) {
             throw new ValidationException("Kỹ năng không tồn tại: " + request.skillId());
         }
+        requireProfile(userId);
+        // Serialize skill evidence writes per candidate with SkillRecomputeService /
+        // SelfAssessmentService.
+        candidateSkillLockService.acquireUserLock(userId);
         SkillScore score =
                 skillScoreRepository
-                        .findById(
-                                new com.rikkei.jobs.candidate.model.SkillScoreId(
-                                        profile.getUserId(), request.skillId()))
+                        .findById(new SkillScoreId(userId, request.skillId()))
                         .orElse(null);
         String oldValue =
                 score == null || score.getSelfScore() == null
                         ? null
-                        : score.getSelfScore().toPlainString();
+                        : score.getSelfScore().setScale(2, RoundingMode.HALF_UP).toPlainString();
         // Verified evidence and verified_score stay untouched: only the SELF row changes.
-        skillEvidenceRepository.deleteByUserIdAndSkillIdAndSource(
-                profile.getUserId(), request.skillId(), EvidenceSource.SELF);
+        skillEvidenceRepository.deleteByUserIdAndSourceAndSkillIdIn(
+                userId, EvidenceSource.SELF, List.of(request.skillId()));
         skillEvidenceRepository.save(
                 new SkillEvidence(
-                        profile.getUserId(),
+                        userId,
                         request.skillId(),
                         EvidenceSource.SELF,
                         null,
@@ -213,9 +238,9 @@ public class StaffProfileReviewService {
                         BigDecimal.ONE,
                         now,
                         false));
-        skillRecomputeService.recomputeSkills(profile.getUserId());
+        skillRecomputeService.recomputeSkills(userId);
         saveEdit(
-                profile.getUserId(),
+                userId,
                 ProfileEditField.SELF_SKILL,
                 oldValue,
                 newScore.toPlainString(),
@@ -247,7 +272,7 @@ public class StaffProfileReviewService {
             throw new ValidationException("Trường cần sửa không được để trống");
         }
         try {
-            return ProfileEditField.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
+            return ProfileEditField.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             throw new ValidationException(
                     "Chỉ được sửa phần tự khai (HEADLINE, SUMMARY, SELF_SKILL)");
@@ -264,10 +289,10 @@ public class StaffProfileReviewService {
         } catch (NumberFormatException ex) {
             throw new ValidationException("Điểm tự khai phải là số trong khoảng 0 đến 100");
         }
-        if (value.compareTo(BigDecimal.ZERO) < 0 || value.compareTo(new BigDecimal("100")) > 0) {
+        if (value.compareTo(BigDecimal.ZERO) < 0 || value.compareTo(MAX_SELF_SCORE) > 0) {
             throw new ValidationException("Điểm tự khai phải nằm trong khoảng 0 đến 100");
         }
-        return value;
+        return value.setScale(2, RoundingMode.HALF_UP);
     }
 
     private static String trimToNull(String value) {

@@ -30,7 +30,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /** HS-05 state machine, consent gate, rejection reason and recruiter-visibility rule. */
@@ -130,7 +132,7 @@ class ProfileVisibilityServiceTest {
     void privateBecomesPending() {
         CandidateProfile profile = profile(ProfileVisibility.PRIVATE);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
-        when(profileRepository.save(any(CandidateProfile.class)))
+        when(profileRepository.saveAndFlush(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service().submit(1L, true);
@@ -138,7 +140,9 @@ class ProfileVisibilityServiceTest {
         assertEquals("PENDING", response.visibility());
         assertNotNull(profile.getConsentAt());
         ArgumentCaptor<ProfileReview> captor = ArgumentCaptor.forClass(ProfileReview.class);
-        verify(reviewRepository).save(captor.capture());
+        InOrder inOrder = Mockito.inOrder(profileRepository, reviewRepository);
+        inOrder.verify(profileRepository).saveAndFlush(profile);
+        inOrder.verify(reviewRepository).save(captor.capture());
         assertEquals(ProfileReviewAction.SUBMIT, captor.getValue().getAction());
         assertEquals(1L, captor.getValue().getActorId());
     }
@@ -148,7 +152,7 @@ class ProfileVisibilityServiceTest {
     void rejectedCanResubmit() {
         CandidateProfile profile = profile(ProfileVisibility.REJECTED);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
-        when(profileRepository.save(any(CandidateProfile.class)))
+        when(profileRepository.saveAndFlush(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         assertEquals("PENDING", service().submit(1L, true).visibility());
@@ -168,7 +172,7 @@ class ProfileVisibilityServiceTest {
     void withdrawPublicBecomesPrivate() {
         CandidateProfile profile = profile(ProfileVisibility.PUBLIC);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
-        when(profileRepository.save(any(CandidateProfile.class)))
+        when(profileRepository.saveAndFlush(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service().withdraw(1L);
@@ -176,6 +180,9 @@ class ProfileVisibilityServiceTest {
         assertEquals("PRIVATE", response.visibility());
         assertFalse(response.visibleToRecruiters());
         assertNotNull(profile.getConsentWithdrawnAt());
+        InOrder inOrder = Mockito.inOrder(profileRepository, reviewRepository);
+        inOrder.verify(profileRepository).saveAndFlush(profile);
+        inOrder.verify(reviewRepository).save(any(ProfileReview.class));
     }
 
     @Test
@@ -202,7 +209,7 @@ class ProfileVisibilityServiceTest {
     void approvePendingBecomesPublic() {
         CandidateProfile profile = profile(ProfileVisibility.PENDING);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
-        when(profileRepository.save(any(CandidateProfile.class)))
+        when(profileRepository.saveAndFlush(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service().approve(9L, 1L);
@@ -211,7 +218,9 @@ class ProfileVisibilityServiceTest {
         assertTrue(response.visibleToRecruiters());
 
         ArgumentCaptor<ProfileReview> captor = ArgumentCaptor.forClass(ProfileReview.class);
-        verify(reviewRepository).save(captor.capture());
+        InOrder inOrder = Mockito.inOrder(profileRepository, reviewRepository);
+        inOrder.verify(profileRepository).saveAndFlush(profile);
+        inOrder.verify(reviewRepository).save(captor.capture());
         assertEquals(ProfileReviewAction.APPROVE, captor.getValue().getAction());
         assertEquals(9L, captor.getValue().getActorId(), "staff actor is recorded");
     }
@@ -228,7 +237,7 @@ class ProfileVisibilityServiceTest {
     void rejectStoresReason() {
         CandidateProfile profile = profile(ProfileVisibility.PENDING);
         when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
-        when(profileRepository.save(any(CandidateProfile.class)))
+        when(profileRepository.saveAndFlush(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(reviewRepository.findFirstByUserIdAndActionOrderByCreatedAtDescIdDesc(
                         1L, ProfileReviewAction.REJECT))
@@ -250,7 +259,9 @@ class ProfileVisibilityServiceTest {
         assertEquals("Bổ sung vai trò dự án", response.lastRejectionReason());
 
         ArgumentCaptor<ProfileReview> captor = ArgumentCaptor.forClass(ProfileReview.class);
-        verify(reviewRepository).save(captor.capture());
+        InOrder inOrder = Mockito.inOrder(profileRepository, reviewRepository);
+        inOrder.verify(profileRepository).saveAndFlush(profile);
+        inOrder.verify(reviewRepository).save(captor.capture());
         assertEquals("Bổ sung vai trò dự án", captor.getValue().getReason());
     }
 
@@ -271,14 +282,14 @@ class ProfileVisibilityServiceTest {
     @DisplayName("A fresh candidate can submit for review without a pre-existing profile row")
     void freshCandidateCanSubmit() {
         when(profileRepository.findById(1L)).thenReturn(Optional.empty());
-        when(profileRepository.save(any(CandidateProfile.class)))
+        when(profileRepository.saveAndFlush(any(CandidateProfile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service().submit(1L, true);
 
         assertEquals("PENDING", response.visibility());
         assertTrue(response.publicProfile());
-        verify(profileRepository).save(any(CandidateProfile.class));
+        verify(profileRepository).saveAndFlush(any(CandidateProfile.class));
         verify(reviewRepository).save(any(ProfileReview.class));
     }
 

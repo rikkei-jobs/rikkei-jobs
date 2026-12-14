@@ -89,6 +89,9 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public EvaluationResponse createEvaluation(CreateEvaluationRequest request, Long mentorId) {
+        if (request.context() == EvaluationContext.SELF_ASSESSMENT) {
+            throw new ValidationException("Context đánh giá không hợp lệ");
+        }
         // 1. Tìm mẫu phiếu đánh giá
         EvaluationTemplate template =
                 templateRepository
@@ -207,8 +210,7 @@ public class EvaluationServiceImpl implements EvaluationService {
                 request.scores() == null ? List.of() : request.scores();
 
         // 11. Kiểm tra criterionId bị trùng
-        List<Long> criterionIds =
-                requestScores.stream().map(EvaluationScoreRequest::criterionId).toList();
+        List<Long> criterionIds = requestScores.stream().map(score -> score.criterionId()).toList();
 
         if (new HashSet<>(criterionIds).size() != criterionIds.size()) {
             throw new ValidationException("Tiêu chí đánh giá bị trùng lặp");
@@ -219,12 +221,12 @@ public class EvaluationServiceImpl implements EvaluationService {
                 requestScores.stream()
                         .collect(
                                 Collectors.toMap(
-                                        EvaluationScoreRequest::criterionId, Function.identity()));
+                                        score -> score.criterionId(), Function.identity()));
 
         // 13. Kiểm tra tất cả criterionId gửi lên có thuộc template không
         Set<Long> templateCriterionIds =
                 templateCriteria.stream()
-                        .map(EvaluationCriteria::getId)
+                        .map(criterion -> criterion.getId())
                         .collect(Collectors.toSet());
 
         for (Long criterionId : criterionIds) {
@@ -298,8 +300,7 @@ public class EvaluationServiceImpl implements EvaluationService {
                 request.scores() == null ? List.of() : request.scores();
 
         // 5. Kiểm tra criterionId trùng nhau
-        List<Long> criterionIds =
-                requests.stream().map(UpdateEvaluationRequest.ScoreRequest::criterionId).toList();
+        List<Long> criterionIds = requests.stream().map(score -> score.criterionId()).toList();
 
         if (new HashSet<>(criterionIds).size() != criterionIds.size()) {
             throw new ValidationException("Tiêu chí đánh giá bị trùng lặp");

@@ -1,7 +1,12 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { CompanyAvatar } from '../../../shared/components/Avatar';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
-import { Select } from '../../../shared/components/Select';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
+import { Pagination } from '../../../shared/components/Pagination';
 import {
   hasPlayedMotionOnce,
   markMotionPlayed,
@@ -12,22 +17,113 @@ import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
   APPLICATION_STATUS_META,
   APPLICATION_STATUS_ORDER,
+  formatApplicationDateTime,
   isAbortError,
   isOpenApplicationStatus,
+  MAIN_PIPELINE_STATUSES,
   mapRecruitmentError,
   recruitmentApi,
 } from '../api/recruitmentApi';
-import { ApplicationCard } from '../components/ApplicationCard';
 import { ApplicationDetailView } from '../components/ApplicationDetailView';
-import type {
-  ApplicationStatus,
-  ApplicationSummaryResponse,
-  PageResponse,
-} from '../types';
+import { ApplicationStatusBadge } from '../components/ApplicationStatusBadge';
+import type { ApplicationStatus, ApplicationSummaryResponse, PageResponse } from '../types';
 import '../styles/recruitment.css';
 
 const APPLICATIONS_MOTION_KEY = 'candidate-applications-entrance';
 const PAGE_SIZE = 10;
+
+const CARD_STEPPER_SHORT_LABELS: Record<ApplicationStatus, string> = {
+  SUBMITTED: 'Đã gửi',
+  SCREENING: 'Sàng lọc',
+  INTERVIEW: 'Phỏng vấn',
+  OFFER: 'Đề nghị',
+  HIRED: 'Nhận việc',
+  REJECTED: 'Không đạt',
+  WITHDRAWN: 'Đã rút',
+};
+
+const APPLICATION_FILTER_TABS: readonly {
+  readonly value: ApplicationStatus | '';
+  readonly label: string;
+}[] = [
+  { value: '', label: 'Tất cả' },
+  ...APPLICATION_STATUS_ORDER.map((status) => ({
+    value: status,
+    label: APPLICATION_STATUS_META[status].label,
+  })),
+];
+
+function getCardStepperStates(status: ApplicationStatus): readonly {
+  readonly key: ApplicationStatus;
+  readonly label: string;
+  readonly toneClass: string;
+}[] {
+  const isRejected = status === 'REJECTED';
+  const isWithdrawn = status === 'WITHDRAWN';
+  const activeIndex = MAIN_PIPELINE_STATUSES.indexOf(status);
+
+  return MAIN_PIPELINE_STATUSES.map((stepStatus, idx) => {
+    if (isRejected) {
+      if (idx === 0) {
+        return {
+          key: stepStatus,
+          label: CARD_STEPPER_SHORT_LABELS[stepStatus],
+          toneClass: 'is-done',
+        };
+      }
+      if (idx === 1) {
+        return {
+          key: 'REJECTED',
+          label: CARD_STEPPER_SHORT_LABELS.REJECTED,
+          toneClass: 'is-rejected',
+        };
+      }
+      return { key: stepStatus, label: CARD_STEPPER_SHORT_LABELS[stepStatus], toneClass: '' };
+    }
+
+    if (isWithdrawn) {
+      if (idx === 0) {
+        return {
+          key: stepStatus,
+          label: CARD_STEPPER_SHORT_LABELS[stepStatus],
+          toneClass: 'is-done',
+        };
+      }
+      if (idx === 1) {
+        return {
+          key: 'WITHDRAWN',
+          label: CARD_STEPPER_SHORT_LABELS.WITHDRAWN,
+          toneClass: 'is-withdrawn',
+        };
+      }
+      return { key: stepStatus, label: CARD_STEPPER_SHORT_LABELS[stepStatus], toneClass: '' };
+    }
+
+    if (status === 'HIRED') {
+      return {
+        key: stepStatus,
+        label: CARD_STEPPER_SHORT_LABELS[stepStatus],
+        toneClass: 'is-done',
+      };
+    }
+
+    if (idx < activeIndex) {
+      return {
+        key: stepStatus,
+        label: CARD_STEPPER_SHORT_LABELS[stepStatus],
+        toneClass: 'is-done',
+      };
+    }
+    if (idx === activeIndex) {
+      return {
+        key: stepStatus,
+        label: CARD_STEPPER_SHORT_LABELS[stepStatus],
+        toneClass: 'is-current',
+      };
+    }
+    return { key: stepStatus, label: CARD_STEPPER_SHORT_LABELS[stepStatus], toneClass: '' };
+  });
+}
 
 interface AnimatedMetricProps {
   readonly value: number;
@@ -53,7 +149,7 @@ export const MyApplicationsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const detailIdRaw = searchParams.get('id');
 
-  const filterId = useId();
+  const tablistId = useId();
   const [playEntrance, setPlayEntrance] = useState<boolean>(
     () => !prefersReducedMotion() && !hasPlayedMotionOnce(APPLICATIONS_MOTION_KEY),
   );
@@ -124,15 +220,15 @@ export const MyApplicationsPage: React.FC = () => {
     const parsedId = Number(detailIdRaw);
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
       pageBody = (
-        <section className="rj-stack-lg rec-page" aria-labelledby="rec-invalid-id">
+        <section className="rj-stack-lg rj-page" aria-labelledby="rec-invalid-id">
           <Link to="/candidate/applications" className="rj-btn rj-btn-ghost rec-back-btn">
             <Icon name="arrow-left" size={16} />
             <span>Quay lại danh sách ứng tuyển</span>
           </Link>
           <div className="rj-alert rj-alert-danger" role="alert">
             <Icon name="alert-circle" size={20} />
-            <div>
-              <h1 id="rec-invalid-id" className="rec-detail-title rec-alert-heading">
+            <div className="rj-stack-xs">
+              <h1 id="rec-invalid-id" className="rec-detail-title">
                 Mã hồ sơ không hợp lệ
               </h1>
               <p>Không thể mở chi tiết hồ sơ ứng tuyển với đường dẫn hiện tại.</p>
@@ -158,35 +254,36 @@ export const MyApplicationsPage: React.FC = () => {
     const closedLabel = isPaginated ? 'Đã kết thúc (trang này)' : 'Đã kết thúc';
 
     pageBody = (
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-page-heading">
-        <header className="rj-page-header">
-          <h1 id="rec-page-heading" className="rj-page-title">
-            Ứng tuyển của tôi
-          </h1>
-          <p className="rj-page-subtitle">
-            Theo dõi hồ sơ đã nộp, tiến độ tuyển dụng từng bước và lịch sử cập nhật từ doanh
-            nghiệp.
-          </p>
-        </header>
+      <section className="rj-stack-lg rj-page" aria-label="Ứng tuyển của tôi">
+        <PageHeader
+          title="Ứng tuyển của tôi"
+          subtitle="Theo dõi hồ sơ đã nộp, tiến độ tuyển dụng từng bước và lịch sử cập nhật từ doanh nghiệp."
+          actions={
+            <Link to="/jobs" className="rj-btn rj-btn-secondary">
+              <Icon name="search" size={16} />
+              <span>Tìm thêm việc làm</span>
+            </Link>
+          }
+        />
 
         {isReady && (
-          <div className="rec-metrics-strip" aria-label="Thống kê hồ sơ ứng tuyển">
+          <div className="rj-metrics-strip" aria-label="Thống kê hồ sơ ứng tuyển">
             <div className="rj-cand-tile rj-stack-xs">
-              <span className="rj-cand-kicker">{totalLabel}</span>
+              <span className="rj-page-header-kicker">{totalLabel}</span>
               <strong className="rj-cand-metric-val rec-metric-val rj-tabular-nums">
                 <AnimatedMetric value={totalItems} active={isReady} animate={playEntrance} />
               </strong>
             </div>
 
             <div className="rj-cand-tile rj-stack-xs">
-              <span className="rj-cand-kicker">{activeLabel}</span>
+              <span className="rj-page-header-kicker">{activeLabel}</span>
               <strong className="rj-cand-metric-val rec-metric-val rj-tabular-nums">
                 <AnimatedMetric value={activeCount} active={isReady} animate={playEntrance} />
               </strong>
             </div>
 
             <div className="rj-cand-tile rj-stack-xs">
-              <span className="rj-cand-kicker">{closedLabel}</span>
+              <span className="rj-page-header-kicker">{closedLabel}</span>
               <strong className="rj-cand-metric-val rec-metric-val rj-tabular-nums">
                 <AnimatedMetric value={closedCount} active={isReady} animate={playEntrance} />
               </strong>
@@ -194,25 +291,59 @@ export const MyApplicationsPage: React.FC = () => {
           </div>
         )}
 
-        <div className="rec-toolbar">
-          <div className="rec-filter-control">
-            <Select
-              id={filterId}
-              label="Lọc theo trạng thái"
-              value={statusFilter}
-              onChange={(event) => {
-                setPlayEntrance(false);
-                setStatusFilter(event.target.value as ApplicationStatus | '');
-                setPage(1);
-              }}
-            >
-              <option value="">Tất cả trạng thái</option>
-              {APPLICATION_STATUS_ORDER.map((status) => (
-                <option key={status} value={status}>
-                  {APPLICATION_STATUS_META[status].label}
-                </option>
-              ))}
-            </Select>
+        <div className="rj-row-between rec-toolbar">
+          <div
+            id={tablistId}
+            role="tablist"
+            aria-label="Lọc theo trạng thái đơn ứng tuyển"
+            className="rj-tabs"
+          >
+            {APPLICATION_FILTER_TABS.map((tab, tabIndex) => {
+              const selected = statusFilter === tab.value;
+              return (
+                <button
+                  key={tab.value || 'ALL'}
+                  type="button"
+                  role="tab"
+                  id={`${tablistId}-tab-${tab.value || 'all'}`}
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  className="rj-tab"
+                  onClick={() => {
+                    setPlayEntrance(false);
+                    setStatusFilter(tab.value);
+                    setPage(1);
+                  }}
+                  onKeyDown={(event) => {
+                    let nextIndex: number;
+                    if (event.key === 'ArrowRight') {
+                      nextIndex = (tabIndex + 1) % APPLICATION_FILTER_TABS.length;
+                    } else if (event.key === 'ArrowLeft') {
+                      nextIndex =
+                        (tabIndex - 1 + APPLICATION_FILTER_TABS.length) %
+                        APPLICATION_FILTER_TABS.length;
+                    } else if (event.key === 'Home') {
+                      nextIndex = 0;
+                    } else if (event.key === 'End') {
+                      nextIndex = APPLICATION_FILTER_TABS.length - 1;
+                    } else {
+                      return;
+                    }
+                    event.preventDefault();
+                    const nextTab = APPLICATION_FILTER_TABS[nextIndex];
+                    setPlayEntrance(false);
+                    setStatusFilter(nextTab.value);
+                    setPage(1);
+                    const nextBtn = document.getElementById(
+                      `${tablistId}-tab-${nextTab.value || 'all'}`,
+                    );
+                    nextBtn?.focus();
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
           {isReady && (
@@ -230,62 +361,33 @@ export const MyApplicationsPage: React.FC = () => {
             aria-label="Đang tải danh sách đơn ứng tuyển"
           >
             <span className="rj-sr-only">Đang tải danh sách đơn ứng tuyển...</span>
-            <div className="rec-metrics-strip" aria-hidden="true">
-              <div className="rj-cand-tile rj-stack-xs">
-                <span className="rj-skeleton rec-skeleton-kicker" />
-                <strong className="rj-cand-metric-val rec-metric-val">
-                  <span className="rj-skeleton rj-skeleton-inline" />
-                </strong>
-              </div>
-              <div className="rj-cand-tile rj-stack-xs">
-                <span className="rj-skeleton rec-skeleton-kicker" />
-                <strong className="rj-cand-metric-val rec-metric-val">
-                  <span className="rj-skeleton rj-skeleton-inline" />
-                </strong>
-              </div>
-              <div className="rj-cand-tile rj-stack-xs">
-                <span className="rj-skeleton rec-skeleton-kicker" />
-                <strong className="rj-cand-metric-val rec-metric-val">
-                  <span className="rj-skeleton rj-skeleton-inline" />
-                </strong>
-              </div>
-            </div>
-            <div className="rj-surface-card rj-stack-sm" aria-hidden="true">
-              <div className="rj-skeleton rj-skeleton-title" />
-              <div className="rj-skeleton rj-skeleton-text" />
-            </div>
-            <div className="rj-surface-card rj-stack-sm" aria-hidden="true">
-              <div className="rj-skeleton rj-skeleton-title" />
-              <div className="rj-skeleton rj-skeleton-text" />
+            <div aria-hidden="true">
+              <ListSkeleton variant="card" count={2} />
             </div>
           </div>
         )}
 
         {!isListLoading && error && (
-          <div className="rj-alert rj-alert-danger" role="alert">
-            <Icon name="alert-circle" size={20} />
-            <div className="rj-stack-xs">
-              <strong>Không thể tải danh sách ứng tuyển</strong>
-              <p>{error}</p>
-              <button
-                type="button"
-                className="rj-btn rj-btn-primary"
-                onClick={() => setRetryCount((count) => count + 1)}
-              >
-                <Icon name="refresh" size={16} />
-                <span>Thử lại</span>
-              </button>
-            </div>
-          </div>
+          <ErrorState
+            title="Không thể tải danh sách ứng tuyển"
+            message={error}
+            onRetry={() => setRetryCount((count) => count + 1)}
+          />
         )}
 
         {!isListLoading && !error && items.length === 0 && (
-          <div className="rj-empty-state">
-            <Icon name="file-check" size={24} />
-            {statusFilter ? (
-              <>
-                <h2 className="rj-role-card-title">Không có đơn ở trạng thái này</h2>
-                <p>Thử chọn trạng thái khác để xem các hồ sơ ứng tuyển của bạn.</p>
+          <EmptyState
+            icon="file-check"
+            title={
+              statusFilter ? 'Không có đơn ở trạng thái này' : 'Bạn chưa nộp đơn ứng tuyển nào'
+            }
+            description={
+              statusFilter
+                ? 'Thử chọn trạng thái khác để xem các hồ sơ ứng tuyển của bạn.'
+                : 'Khám phá các vị trí việc làm gợi ý phù hợp với hồ sơ năng lực của bạn để bắt đầu ứng tuyển.'
+            }
+            action={
+              statusFilter ? (
                 <button
                   type="button"
                   className="rj-btn rj-btn-secondary"
@@ -297,69 +399,127 @@ export const MyApplicationsPage: React.FC = () => {
                 >
                   Xem tất cả trạng thái
                 </button>
-              </>
-            ) : (
-              <>
-                <h2 className="rj-role-card-title">Bạn chưa nộp đơn ứng tuyển nào</h2>
-                <p>
-                  Khám phá các vị trí việc làm gợi ý phù hợp với hồ sơ năng lực của bạn để bắt đầu
-                  ứng tuyển.
-                </p>
+              ) : (
                 <Link to="/candidate/jobs" className="rj-btn rj-btn-primary">
                   <span>Xem việc làm gợi ý</span>
                   <Icon name="arrow-right" size={16} />
                 </Link>
-              </>
-            )}
-          </div>
+              )
+            }
+          />
         )}
 
         {!isListLoading && !error && items.length > 0 && (
           <>
             <div className="rj-stack-md">
-              {items.map((application, index) => (
-                <ApplicationCard
-                  key={application.id}
-                  application={application}
-                  index={index}
-                  animateEntrance={playEntrance}
-                />
-              ))}
+              {items.map((application, index) => {
+                const cardClasses = [
+                  'rj-surface-card',
+                  'rj-surface-card--interactive',
+                  'rj-stack-md',
+                  'rec-card',
+                  playEntrance ? 'rj-stagger-item is-staggered' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+                const stepperSteps = getCardStepperStates(application.status);
+
+                return (
+                  <article
+                    key={application.id}
+                    className={cardClasses}
+                    style={
+                      playEntrance
+                        ? ({ '--rec-index': String(index) } as React.CSSProperties)
+                        : undefined
+                    }
+                  >
+                    <div className="rj-row-between rec-card-header">
+                      <div className="rj-row-start rj-flex-1">
+                        <CompanyAvatar name={application.companyName} size="md" />
+                        <div className="rj-min-w-0 rj-flex-1">
+                          <h2 className="rec-card-title">{application.jobTitle}</h2>
+                          <p className="rec-card-company">
+                            <Icon name="building" size={16} />
+                            <span>{application.companyName}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <ApplicationStatusBadge status={application.status} />
+                    </div>
+
+                    <ol
+                      className="rec-card-stepper"
+                      aria-label={`Tiến độ xử lý: ${APPLICATION_STATUS_META[application.status].label}`}
+                    >
+                      {stepperSteps.map((step, stepIndex) => (
+                        <li
+                          key={`${application.id}-${step.key}-${stepIndex}`}
+                          className={`rec-card-stepper-step${step.toneClass ? ` ${step.toneClass}` : ''}`}
+                        >
+                          <div className="rec-card-stepper-bar" aria-hidden="true" />
+                          <div className="rj-row rec-card-stepper-meta">
+                            <span className="rec-card-stepper-node" aria-hidden="true">
+                              {step.toneClass === 'is-done' ? (
+                                <Icon name="check" size={10} />
+                              ) : step.toneClass === 'is-rejected' ? (
+                                <Icon name="x" size={10} />
+                              ) : (
+                                stepIndex + 1
+                              )}
+                            </span>
+                            <span className="rec-card-stepper-label">{step.label}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <div className="rj-row-between rec-card-footer">
+                      <div className="rj-row rec-card-meta">
+                        <span className="rec-meta-item">
+                          <Icon name="calendar" size={14} />
+                          <span>
+                            Ngày nộp:{' '}
+                            <span className="rj-tabular-nums">
+                              {formatApplicationDateTime(application.createdAt)}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="rec-meta-item">
+                          <Icon name="clock" size={14} />
+                          <span>
+                            Cập nhật:{' '}
+                            <span className="rj-tabular-nums">
+                              {formatApplicationDateTime(application.updatedAt)}
+                            </span>
+                          </span>
+                        </span>
+                      </div>
+
+                      <Link
+                        to={`/candidate/applications?id=${application.id}`}
+                        className="rj-btn rj-btn-secondary"
+                      >
+                        <span>Xem chi tiết</span>
+                        <Icon name="arrow-right" size={16} />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
 
-            {totalPages > 1 && (
-              <nav className="rec-pagination" aria-label="Phân trang đơn ứng tuyển">
-                <span className="rec-page-indicator rj-tabular-nums">
-                  Trang {page} / {totalPages}
-                </span>
-                <div className="rec-pagination-controls">
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-secondary"
-                    disabled={page <= 1}
-                    onClick={() => {
-                      setPlayEntrance(false);
-                      setPage((current) => Math.max(1, current - 1));
-                    }}
-                  >
-                    <Icon name="arrow-left" size={16} />
-                    <span>Trang trước</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-secondary"
-                    disabled={page >= totalPages}
-                    onClick={() => {
-                      setPlayEntrance(false);
-                      setPage((current) => Math.min(totalPages, current + 1));
-                    }}
-                  >
-                    <span>Trang sau</span>
-                    <Icon name="arrow-right" size={16} />
-                  </button>
-                </div>
-              </nav>
-            )}
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              ariaLabel="Phân trang đơn ứng tuyển"
+              onPageChange={(nextPage) => {
+                setPlayEntrance(false);
+                setPage(nextPage);
+              }}
+            />
           </>
         )}
       </section>

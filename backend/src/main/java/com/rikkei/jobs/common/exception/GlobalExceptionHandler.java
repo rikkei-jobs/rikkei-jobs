@@ -22,7 +22,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -70,7 +69,7 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException ex) {
         String detail =
                 ex.getBindingResult().getFieldErrors().stream()
-                        .map(FieldError::getDefaultMessage)
+                        .map(fieldError -> fieldError.getDefaultMessage())
                         .filter(msg -> msg != null && !msg.isBlank())
                         .collect(Collectors.joining("; "));
         if (detail.isBlank()) {
