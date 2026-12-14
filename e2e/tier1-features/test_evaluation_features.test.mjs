@@ -322,7 +322,7 @@ describe('Tier 1: DG-01 Evaluation Features (Templates, Happy Path, OpenAPI)', (
   it('TC-T1-DG01-04: Should expose all five DG-01 endpoints in OpenAPI /api-docs in dev profile', async () => {
     assert.ok(backendOnline, 'Backend service must be reachable');
 
-    const res = await http.get(`${BACKEND_BASE_URL}/api-docs`);
+    const res = await http.get(`${BACKEND_BASE_URL}/api-docs`, { timeoutMs: 8000 });
     assert.strictEqual(res.status, 200, `Expected 200 OK from /api-docs, got ${res.status}`);
     assert.ok(res.body && res.body.paths, 'OpenAPI response must contain paths object');
 
