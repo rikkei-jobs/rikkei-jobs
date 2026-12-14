@@ -8,10 +8,13 @@ import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
+import com.rikkei.jobs.candidate.dto.CandidateTargetEvaluationDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
 import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import com.rikkei.jobs.candidate.dto.SourceSyncCounts;
+import com.rikkei.jobs.candidate.dto.TargetKey;
+import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
@@ -30,6 +33,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -455,6 +459,38 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             return List.of();
         }
         return gapAnalysisService.missingSkills(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto getGapSnapshot(
+            Long candidateUserId) {
+        return gapAnalysisService.gapSnapshot(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int getReadinessForTarget(Long candidateUserId, String targetType, Long targetId) {
+        return gapAnalysisService.readinessForTarget(candidateUserId, targetType, targetId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CandidateTargetEvaluationDto> getTargetEvaluation(
+            Long candidateUserId, String targetType, Long targetId) {
+        if (gapAnalysisService == null) {
+            return Optional.empty();
+        }
+        return gapAnalysisService.targetEvaluation(candidateUserId, targetType, targetId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<TargetKey, TargetSummaryDto> getTargetSummaries(Collection<TargetKey> targets) {
+        if (gapAnalysisService == null) {
+            return Map.of();
+        }
+        return gapAnalysisService.targetSummaries(targets);
     }
 
     /**

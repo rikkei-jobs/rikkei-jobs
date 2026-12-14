@@ -642,4 +642,54 @@ describe('CourseSuggestionsSection', () => {
     expect(screen.getAllByText('Đã ghi danh')).toHaveLength(2);
     expect(refreshBtn).not.toBeDisabled();
   });
+
+  it('invokes onLearningMutated after enroll and refresh and reloads silently when syncKey increments', async () => {
+    const onLearningMutated = vi.fn();
+    mockFetchSequence([
+      okResponse(SUGGESTIONS),
+      okResponse([]),
+      createdResponse({}),
+      okResponse(SUGGESTIONS),
+      okResponse([]),
+      okResponse({ checked: 1, updated: 0, completed: 0, enrollments: [], skillDeltas: [] }),
+      okResponse(SUGGESTIONS),
+      okResponse([]),
+      okResponse({ skills: [] }),
+      okResponse([]),
+    ]);
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <CourseSuggestionsSection syncKey={0} onLearningMutated={onLearningMutated} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Docker căn bản')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Ghi danh/i })[0]);
+
+    await waitFor(() => {
+      expect(onLearningMutated).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Cập nhật tiến độ/i }));
+
+    await waitFor(() => {
+      expect(onLearningMutated).toHaveBeenCalledTimes(2);
+    });
+
+    rerender(
+      <MemoryRouter>
+        <CourseSuggestionsSection syncKey={1} onLearningMutated={onLearningMutated} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Không có kỹ năng nào còn thiếu so với mục tiêu hiện tại/),
+      ).toBeInTheDocument();
+    });
+  });
 });

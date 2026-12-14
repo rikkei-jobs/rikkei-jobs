@@ -103,6 +103,8 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       ['GET /me/enrollments', await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`)],
       ['POST /me/enrollments', await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, {})],
       ['POST /me/enrollments/refresh', await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments/refresh`, {})],
+      ['POST /me/learning-path', await http.post(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, {})],
+      ['GET /me/learning-path', await http.get(`${BACKEND_BASE_URL}/api/v1/me/learning-path`)],
       ['GET /target-positions', await http.get(`${BACKEND_BASE_URL}/api/v1/target-positions`)],
       ['GET /jobs/1', await http.get(`${BACKEND_BASE_URL}/api/v1/jobs/1`)],
       ['GET /evaluation-templates', await http.get(`${BACKEND_BASE_URL}/api/v1/evaluation-templates`)],
@@ -284,6 +286,8 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/enrollments`);
       assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { lmsCourseId: 'LMS-C-DOCKER-01', skillId: 9 }, { headers: h }), 403, 'FORBIDDEN', `${roleName} POST /me/enrollments`);
       assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments/refresh`, {}, { headers: h }), 403, 'FORBIDDEN', `${roleName} POST /me/enrollments/refresh`);
+      assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, { headers: h }), 403, 'FORBIDDEN', `${roleName} GET /me/learning-path`);
+      assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, {}, { headers: h }), 403, 'FORBIDDEN', `${roleName} POST /me/learning-path`);
     }
 
     // hr1 receives 403 MUST_CHANGE_PASSWORD on all /me endpoints
@@ -297,6 +301,8 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
     assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/enrollments');
     assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments`, { lmsCourseId: 'LMS-C-DOCKER-01', skillId: 9 }, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 POST /me/enrollments');
     assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/enrollments/refresh`, {}, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 POST /me/enrollments/refresh');
+    assertErrorStatusAndCode(await http.get(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 GET /me/learning-path');
+    assertErrorStatusAndCode(await http.post(`${BACKEND_BASE_URL}/api/v1/me/learning-path`, {}, { headers: hr1Headers }), 403, 'MUST_CHANGE_PASSWORD', 'hr1 POST /me/learning-path');
   });
 
   it('TC-T2-RBAC-05: Should enforce D6 Group C 5-role ownership matrix on GET /api/v1/profiles/{userId}/skills', async () => {
@@ -897,10 +903,10 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
     }
   });
 
-  it('TC-T2-RBAC-16: Should enforce 401/403 RBAC matrix and Nginx :3000 parity across all 4 DT-02 learning endpoints', async () => {
+  it('TC-T2-RBAC-16: Should enforce 401/403 RBAC matrix and Nginx :3000 parity across all 4 DT-02 and 2 DT-03 learning endpoints', async () => {
     assert.ok(backendOnline && frontendOnline && mockOnline, 'Backend, frontend proxy, and mock must be reachable');
 
-    const dt02Endpoints = [
+    const learningEndpoints = [
       { label: 'GET /me/course-suggestions', method: 'get', path: '/api/v1/me/course-suggestions' },
       { label: 'GET /me/enrollments', method: 'get', path: '/api/v1/me/enrollments' },
       {
@@ -909,7 +915,9 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
         path: '/api/v1/me/enrollments',
         body: { lmsCourseId: 'LMS-C-DOCKER-01', skillId: 9 }
       },
-      { label: 'POST /me/enrollments/refresh', method: 'post', path: '/api/v1/me/enrollments/refresh', body: {} }
+      { label: 'POST /me/enrollments/refresh', method: 'post', path: '/api/v1/me/enrollments/refresh', body: {} },
+      { label: 'GET /me/learning-path', method: 'get', path: '/api/v1/me/learning-path' },
+      { label: 'POST /me/learning-path', method: 'post', path: '/api/v1/me/learning-path', body: {} }
     ];
 
     const callEndpoint = (baseUrl, endpoint, headers = {}) => {
@@ -924,7 +932,7 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       [':8080', BACKEND_BASE_URL],
       [':3000', FRONTEND_BASE_URL]
     ]) {
-      for (const ep of dt02Endpoints) {
+      for (const ep of learningEndpoints) {
         const anonRes = await callEndpoint(baseUrl, ep);
         assertErrorStatusAndCode(anonRes, 401, 'UNAUTHORIZED', `${originLabel} ${ep.label} (anonymous)`);
 
@@ -949,7 +957,7 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
     }
 
     // CANDIDATE (cand1) succeeds on read endpoints with :8080 and :3000 parity without mutating DB
-    for (const path of ['/api/v1/me/course-suggestions', '/api/v1/me/enrollments']) {
+    for (const path of ['/api/v1/me/course-suggestions', '/api/v1/me/enrollments', '/api/v1/me/learning-path']) {
       const [directRes, proxyRes] = await Promise.all([
         http.get(`${BACKEND_BASE_URL}${path}`, { headers: authHeaders(cand1.token) }),
         http.get(`${FRONTEND_BASE_URL}${path}`, { headers: authHeaders(cand1.token) })

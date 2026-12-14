@@ -51,7 +51,7 @@ public class LearningMigrationIntegrationTest {
 
     @Test
     @DisplayName(
-            "Prod clean DB applies 22 migrations including V57 with 0 learning rows and no V58")
+            "Prod clean DB applies 23 migrations including V57/V59 with 0 learning rows and no V58/V60")
     void testProdCleanDbAppliesV57WithZeroRows() {
         try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
             db.start();
@@ -63,7 +63,7 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(22, flyway.migrate().migrationsExecuted);
+            assertEquals(23, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -73,7 +73,7 @@ public class LearningMigrationIntegrationTest {
             assertEquals(
                     List.of(
                             "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21", "23", "25",
-                            "27", "31", "33", "47", "49", "51", "53", "55", "57"),
+                            "27", "31", "33", "47", "49", "51", "53", "55", "57", "59"),
                     versions);
             assertEquals(
                     0,
@@ -90,7 +90,7 @@ public class LearningMigrationIntegrationTest {
 
     @Test
     @DisplayName(
-            "Dev clean DB applies 40 migrations, seeds 10 mappings + 10 LMS skill_mappings, keeps 9 users, and enforces boundaries/CHECKs")
+            "Dev clean DB applies 42 migrations, seeds 10 mappings + 10 LMS skill_mappings, keeps 9 users, and enforces boundaries/CHECKs")
     void testDevCleanDbAppliesV57AndV58AndEnforcesConstraints() {
         try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
             db.start();
@@ -102,7 +102,7 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(40, flyway.migrate().migrationsExecuted);
+            assertEquals(42, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -263,12 +263,12 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(1, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(2, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
 
             JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
             assertEquals(
-                    22,
+                    23,
                     prodJdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));
@@ -298,11 +298,11 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(2, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(4, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             assertEquals(
-                    40,
+                    42,
                     jdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));

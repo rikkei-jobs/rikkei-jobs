@@ -13,6 +13,7 @@ import com.rikkei.jobs.learning.dto.CourseSuggestionsResponse;
 import com.rikkei.jobs.learning.dto.EnrollCourseRequest;
 import com.rikkei.jobs.learning.dto.EnrollmentDto;
 import com.rikkei.jobs.learning.dto.EnrollmentRefreshResponse;
+import com.rikkei.jobs.learning.dto.LearningPathResponse;
 import com.rikkei.jobs.learning.dto.SkillCourseSuggestionDto;
 import com.rikkei.jobs.learning.dto.SuggestedCourseDto;
 import com.rikkei.jobs.learning.model.Enrollment;
@@ -39,7 +40,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * DT-02: supplementary course suggestions derived from the DT-01 skill gap, LMS enrollment
- * tracking, and course-completion evidence that feeds the verified skill score.
+ * tracking, and course-completion evidence that feeds the verified skill score. DT-03: the ordered
+ * supplementary learning path generated from the same gap plus the DT-02 suggestions.
  *
  * <p>No {@code @Transactional} boundary is placed on this service so external HTTP calls to LMS
  * always run outside database transactions (Rule 13); persistence runs in {@link
@@ -136,6 +138,22 @@ public class LearningService {
                             courses));
         }
         return new CourseSuggestionsResponse(skills);
+    }
+
+    /**
+     * DT-03: generates the supplementary roadmap from the saved DT-01 target and DT-02 courses. The
+     * optional live LMS catalog is fetched strictly outside any DB transaction, and the gap
+     * snapshot is read inside {@link LearningPersistenceService#saveGeneratedPath} under the
+     * per-candidate advisory lock to eliminate TOCTOU races.
+     */
+    public LearningPathResponse generateLearningPath(Long userId) {
+        Optional<Map<String, Set<String>>> liveCatalog = fetchLiveLmsCatalog();
+        return persistenceService.saveGeneratedPath(userId, liveCatalog, OffsetDateTime.now(clock));
+    }
+
+    /** DT-03: reads the ACTIVE path with steps, radar comparison, and archived history. */
+    public LearningPathResponse getLearningPath(Long userId) {
+        return persistenceService.getLearningPath(userId);
     }
 
     /** Returns the tracked enrollments of the candidate, newest first. */
@@ -271,7 +289,7 @@ public class LearningService {
         }
     }
 
-    private static boolean matchesLiveCatalog(
+    static boolean matchesLiveCatalog(
             SkillCourseMapping mapping,
             String skillCode,
             Optional<Map<String, Set<String>>> liveCatalog) {
@@ -360,7 +378,7 @@ public class LearningService {
         return lmsUserId.get();
     }
 
-    private static boolean isLevelApplicable(SkillCourseMapping mapping, String currentLevel) {
+    static boolean isLevelApplicable(SkillCourseMapping mapping, String currentLevel) {
         if (currentLevel == null) {
             return true;
         }

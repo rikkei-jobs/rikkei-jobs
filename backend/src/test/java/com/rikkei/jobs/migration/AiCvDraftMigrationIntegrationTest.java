@@ -63,7 +63,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(22, flyway.migrate().migrationsExecuted);
+            assertEquals(23, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM ai_drafts", Integer.class));
@@ -82,7 +82,7 @@ public class AiCvDraftMigrationIntegrationTest {
 
     @Test
     @DisplayName(
-            "Dev clean DB applies 40 migrations, seeds 2 ai_drafts rows, advances ai_drafts_id_seq >= 3, and enforces boundaries/CHECKs")
+            "Dev clean DB applies 42 migrations, seeds 2 ai_drafts rows, advances ai_drafts_id_seq >= 3, and enforces boundaries/CHECKs")
     void testDevCleanDbAppliesV55AndV56AndEnforcesConstraints() {
         try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
             db.start();
@@ -94,7 +94,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(40, flyway.migrate().migrationsExecuted);
+            assertEquals(42, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM ai_drafts", Integer.class));
@@ -192,7 +192,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(2, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(3, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
         }
 
@@ -214,7 +214,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(4, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(6, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             JdbcTemplate jdbc = new JdbcTemplate(devDataSource);

@@ -351,14 +351,16 @@ class RoutePolicyRegistryTest {
             assertTrue(!policy.devOnly());
         }
 
-        // Verify DT-02 routes are declared exclusively for CANDIDATE.
-        List<String> dt02Routes =
+        // Verify DT-02 & DT-03 routes are declared exclusively for CANDIDATE.
+        List<String> dt02AndDt03Routes =
                 List.of(
                         "GET /api/v1/me/course-suggestions",
                         "GET /api/v1/me/enrollments",
                         "POST /api/v1/me/enrollments",
-                        "POST /api/v1/me/enrollments/refresh");
-        for (String route : dt02Routes) {
+                        "POST /api/v1/me/enrollments/refresh",
+                        "POST /api/v1/me/learning-path",
+                        "GET /api/v1/me/learning-path");
+        for (String route : dt02AndDt03Routes) {
             String[] parts = route.split(" ");
             RoutePolicy policy =
                     registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();

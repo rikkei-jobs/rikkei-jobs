@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,10 +56,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(properties = {"app.sync.on-open-enabled=false", "app.sync.nightly-cron=-"})
 @Testcontainers
 @ActiveProfiles("dev")
-@DisplayName("Learning DT-02 controller integration tests (suggestions, enroll, refresh)")
+@DisplayName("Learning DT-02 & DT-03 controller integration tests")
 class LearningControllerIntegrationTest {
 
     private static final long CANDIDATE_USER_ID = 1L;
+    private static final long CANDIDATE_TWO_USER_ID = 2L;
+    private static final long CANDIDATE_THREE_USER_ID = 3L;
     private static final String DOCKER_COURSE = "LMS-C-DOCKER-01";
 
     @Container
@@ -98,19 +101,41 @@ class LearningControllerIntegrationTest {
         jdbcTemplate.update("DELETE FROM enrollments WHERE user_id = ?", CANDIDATE_USER_ID);
         jdbcTemplate.update(
                 "DELETE FROM external_records WHERE user_id = ? AND source = 'LMS'"
-                        + " AND source_code IN ('LMS-C-DOCKER-01', 'LMS-C-GIT-01')",
+                        + " AND source_code IN ('LMS-C-DOCKER-01', 'LMS-C-GIT-01', 'LMS-C-JAVA-02', 'LMS-C-SQL-01', 'LMS-C-SPRING-01', 'LMS-C-REACT-01')",
                 CANDIDATE_USER_ID);
+        jdbcTemplate.update(
+                "DELETE FROM learning_path_steps WHERE path_id IN (SELECT id FROM learning_paths WHERE user_id = ? AND id > 2)",
+                CANDIDATE_USER_ID);
+        jdbcTemplate.update(
+                "DELETE FROM learning_paths WHERE user_id = ? AND id > 2", CANDIDATE_USER_ID);
+        jdbcTemplate.update(
+                "UPDATE learning_paths SET status = 'ACTIVE' WHERE id = 2 AND user_id = ?",
+                CANDIDATE_USER_ID);
+        jdbcTemplate.update(
+                "UPDATE learning_path_steps SET status = 'PENDING', done_at = NULL WHERE path_id = 2",
+                new Object[] {});
         jdbcTemplate.update("DELETE FROM candidate_targets WHERE user_id = ?", CANDIDATE_USER_ID);
+        jdbcTemplate.update(
+                "DELETE FROM learning_path_steps WHERE path_id IN (SELECT id FROM learning_paths WHERE user_id = ?)",
+                CANDIDATE_THREE_USER_ID);
+        jdbcTemplate.update(
+                "DELETE FROM learning_paths WHERE user_id = ?", CANDIDATE_THREE_USER_ID);
+        jdbcTemplate.update(
+                "DELETE FROM candidate_targets WHERE user_id = ?", CANDIDATE_THREE_USER_ID);
         candidatePublicService.recomputeCandidateSkills(CANDIDATE_USER_ID);
     }
 
-    private RequestPostProcessor asCandidate() {
-        User user = userRepository.findById(CANDIDATE_USER_ID).orElseThrow();
+    private RequestPostProcessor asUser(long userId) {
+        User user = userRepository.findById(userId).orElseThrow();
         String token = jwtService.generateToken(user);
         return request -> {
             request.addHeader("Authorization", "Bearer " + token);
             return request;
         };
+    }
+
+    private RequestPostProcessor asCandidate() {
+        return asUser(CANDIDATE_USER_ID);
     }
 
     private BigDecimal verifiedScore(String skillCode) {
@@ -428,5 +453,223 @@ class LearningControllerIntegrationTest {
         BigDecimal docker = verifiedScore("DOCKER");
         assertNotNull(docker);
         assertEquals(0, new BigDecimal("92.00").compareTo(docker));
+    }
+
+    @Test
+    @DisplayName(
+            "DT-03 generated path orders mapped courses, returns radarSkills & history, and archives previous ACTIVE path")
+    void generatedPathReflectsGapAndEnrollments() throws Exception {
+        when(externalApiClient.getCourses(null))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"skills\":[\"DOCKER\",\"LINUX\"]}]");
+
+        mockMvc.perform(post("/api/v1/me/learning-path").with(asCandidate()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.targetType").value("POSITION"))
+                .andExpect(jsonPath("$.targetId").value(1))
+                .andExpect(jsonPath("$.targetCode").value("JAVA_BACKEND_FRESHER"))
+                .andExpect(jsonPath("$.targetName").value("Java Backend Fresher"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.readinessAtStart").value(71))
+                .andExpect(jsonPath("$.currentReadiness").value(71))
+                .andExpect(jsonPath("$.completionPercent").value(0))
+                .andExpect(jsonPath("$.steps[0].skillCode").value("DOCKER"))
+                .andExpect(jsonPath("$.steps[0].lmsCourseId").value(DOCKER_COURSE))
+                .andExpect(jsonPath("$.steps[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.radarSkills.length()").value(7))
+                .andExpect(jsonPath("$.history.length()").value(2))
+                .andExpect(jsonPath("$.history[0].status").value("ARCHIVED"));
+
+        Integer active =
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM learning_paths WHERE user_id = ? AND status = 'ACTIVE'",
+                        Integer.class,
+                        CANDIDATE_USER_ID);
+        assertEquals(1, active);
+
+        mockMvc.perform(get("/api/v1/me/learning-path").with(asCandidate()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[0].skillCode").value("DOCKER"))
+                .andExpect(jsonPath("$.radarSkills.length()").value(7))
+                .andExpect(jsonPath("$.history.length()").value(2));
+    }
+
+    @Test
+    @DisplayName(
+            "DT-03 enrollment & completion syncs step status PENDING -> DOING -> DONE with done_at and raises readiness")
+    void pathStepsTransitionThroughEnrollmentAndCompletion() throws Exception {
+        when(externalApiClient.enrollCourse(anyString(), eq(DOCKER_COURSE))).thenReturn("{}");
+        mockMvc.perform(
+                        post("/api/v1/me/enrollments")
+                                .with(asCandidate())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"lmsCourseId\":\"LMS-C-DOCKER-01\",\"skillId\":9}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/me/learning-path").with(asCandidate()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[0].status").value("DOING"))
+                .andExpect(jsonPath("$.completionPercent").value(0));
+
+        when(externalApiClient.getEnrollments(anyString()))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"progress\":100,\"score\":9.2,\"status\":\"COMPLETED\"}]");
+        mockMvc.perform(post("/api/v1/me/enrollments/refresh").with(asCandidate()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.completed").value(1));
+
+        mockMvc.perform(get("/api/v1/me/learning-path").with(asCandidate()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[0].status").value("DONE"))
+                .andExpect(jsonPath("$.steps[0].doneAt").isNotEmpty())
+                .andExpect(jsonPath("$.steps[0].gapAtStart").value(0))
+                .andExpect(jsonPath("$.completionPercent").value(100))
+                .andExpect(jsonPath("$.readinessAtStart").value(71))
+                .andExpect(jsonPath("$.currentReadiness").value(86));
+
+        // Seeded candidate2 also reads DONE from V60 without needing candidate_targets.
+        mockMvc.perform(get("/api/v1/me/learning-path").with(asUser(CANDIDATE_TWO_USER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetType").value("POSITION"))
+                .andExpect(jsonPath("$.targetId").value(1))
+                .andExpect(jsonPath("$.readinessAtStart").value(14))
+                .andExpect(jsonPath("$.completionPercent").value(100))
+                .andExpect(jsonPath("$.steps[0].status").value("DONE"))
+                .andExpect(jsonPath("$.radarSkills.length()").value(7));
+    }
+
+    @Test
+    @DisplayName(
+            "DT-03 GET /me/learning-path returns 200 with radarSkills and history even when candidate_targets is absent")
+    void getLearningPathSucceedsWithoutSavedCandidateTarget() throws Exception {
+        jdbcTemplate.update("DELETE FROM candidate_targets WHERE user_id = ?", CANDIDATE_USER_ID);
+
+        mockMvc.perform(get("/api/v1/me/learning-path").with(asCandidate()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetType").value("POSITION"))
+                .andExpect(jsonPath("$.targetId").value(1))
+                .andExpect(jsonPath("$.targetCode").value("JAVA_BACKEND_FRESHER"))
+                .andExpect(jsonPath("$.targetName").value("Java Backend Fresher"))
+                .andExpect(jsonPath("$.currentReadiness").value(71))
+                .andExpect(jsonPath("$.radarSkills.length()").value(7))
+                .andExpect(jsonPath("$.history.length()").value(1))
+                .andExpect(jsonPath("$.history[0].targetCode").value("FRONTEND_REACTJS_FRESHER"));
+    }
+
+    @Test
+    @DisplayName(
+            "DT-03 switching target via PUT /me/target auto-archives previous ACTIVE path and creates new ACTIVE path")
+    void changingTargetArchivesPreviousPathAndGeneratesNew() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/me/target")
+                                .with(asCandidate())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"positionId\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("FRONTEND_REACTJS_FRESHER"));
+
+        mockMvc.perform(get("/api/v1/me/learning-path").with(asCandidate()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetId").value(2))
+                .andExpect(jsonPath("$.targetCode").value("FRONTEND_REACTJS_FRESHER"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.radarSkills.length()").value(5))
+                .andExpect(jsonPath("$.history.length()").value(2))
+                .andExpect(jsonPath("$.history[0].targetId").value(1))
+                .andExpect(jsonPath("$.history[0].status").value("ARCHIVED"));
+    }
+
+    @Test
+    @DisplayName("DT-03 without active path GET returns 404, and POST without target returns 404")
+    void learningPathWithoutGenerationOrTargetAnswers404() throws Exception {
+        mockMvc.perform(get("/api/v1/me/learning-path").with(asUser(CANDIDATE_THREE_USER_ID)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        mockMvc.perform(post("/api/v1/me/learning-path").with(asUser(CANDIDATE_THREE_USER_ID)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("DT-03 concurrent POST /me/learning-path serializes cleanly keeping 1 ACTIVE path")
+    void concurrentGenerateLearningPathSerializesCleanly() throws Exception {
+        when(externalApiClient.getCourses(null))
+                .thenReturn(
+                        "[{\"courseId\":\"LMS-C-DOCKER-01\",\"skills\":[\"DOCKER\",\"LINUX\"]}]");
+
+        CountDownLatch startGate = new CountDownLatch(1);
+        List<Future<Integer>> statuses = new ArrayList<>();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 2; i++) {
+                statuses.add(
+                        executor.submit(
+                                () -> {
+                                    startGate.await();
+                                    return mockMvc.perform(
+                                                    post("/api/v1/me/learning-path")
+                                                            .with(asCandidate()))
+                                            .andReturn()
+                                            .getResponse()
+                                            .getStatus();
+                                }));
+            }
+            startGate.countDown();
+            for (Future<Integer> future : statuses) {
+                assertEquals(
+                        201,
+                        future.get(),
+                        "Concurrent POST /me/learning-path must serialize cleanly without 409");
+            }
+        }
+
+        Integer active =
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM learning_paths WHERE user_id = ? AND status = 'ACTIVE'",
+                        Integer.class,
+                        CANDIDATE_USER_ID);
+        assertEquals(1, active);
+    }
+
+    @Test
+    @DisplayName("DT-03 100% readiness target generates empty steps with 100% completion and radar")
+    void hundredPercentReadinessPathReturnsEmptyStepsAndFullCompletion() throws Exception {
+        // Satisfy all 7 skills of JAVA_BACKEND_FRESHER for candidate3
+        for (Object[] skillScore :
+                new Object[][] {
+                    {"JAVA", 85},
+                    {"SPRING_BOOT", 80},
+                    {"SQL", 75},
+                    {"REST_API", 75},
+                    {"DOCKER", 70},
+                    {"GIT", 65},
+                    {"CLEAN_CODE", 70}
+                }) {
+            jdbcTemplate.update(
+                    "INSERT INTO skill_scores (user_id, skill_id, verified_score, level, updated_at)"
+                            + " SELECT ?, id, ?, 'ADVANCED', NOW() FROM skills WHERE code = ?"
+                            + " ON CONFLICT (user_id, skill_id) DO UPDATE SET verified_score = EXCLUDED.verified_score",
+                    CANDIDATE_THREE_USER_ID,
+                    skillScore[1],
+                    skillScore[0]);
+        }
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO candidate_targets (user_id, position_id, chosen_at) VALUES (?, 1, NOW())"
+                            + " ON CONFLICT (user_id) DO UPDATE SET position_id = 1, job_id = NULL",
+                    CANDIDATE_THREE_USER_ID);
+
+            mockMvc.perform(post("/api/v1/me/learning-path").with(asUser(CANDIDATE_THREE_USER_ID)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.readinessAtStart").value(100))
+                    .andExpect(jsonPath("$.currentReadiness").value(100))
+                    .andExpect(jsonPath("$.completionPercent").value(100))
+                    .andExpect(jsonPath("$.steps").isEmpty())
+                    .andExpect(jsonPath("$.radarSkills.length()").value(7));
+        } finally {
+            jdbcTemplate.update(
+                    "DELETE FROM skill_scores WHERE user_id = ?", CANDIDATE_THREE_USER_ID);
+        }
     }
 }

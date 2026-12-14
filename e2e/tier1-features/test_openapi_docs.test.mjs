@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 92-path / 107-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 93-path / 109-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -74,6 +74,7 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/course-suggestions", ["get"]],
   ["/api/v1/me/enrollments", ["get", "post"]],
   ["/api/v1/me/enrollments/refresh", ["post"]],
+  ["/api/v1/me/learning-path", ["get", "post"]],
   ["/api/v1/profiles/me/internships", ["get"]],
   ["/api/v1/profiles/{userId}/internships", ["get"]],
   ["/api/v1/jobs/{id}/apply", ["post"]],
@@ -371,7 +372,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 92 paths / 107 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 93 paths / 109 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -482,13 +483,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      92,
-      `Expected 92 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      93,
+      `Expected 93 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      107,
-      `Expected 107 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      109,
+      `Expected 109 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1466,6 +1467,49 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[dt02SchemaName],
         `OpenAPI components.schemas must include ${dt02SchemaName}`,
+      );
+    }
+
+    // Spot-check DT-03 Supplementary Learning Path endpoints & schemas
+    const learningPathGet = paths["/api/v1/me/learning-path"]?.get;
+    assertErrorResponsesAnd403(
+      learningPathGet,
+      "GET /api/v1/me/learning-path",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    const learningPathGet200 =
+      learningPathGet.responses?.["200"]?.content?.["application/json"] ??
+      learningPathGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      learningPathGet200?.schema?.$ref,
+      "#/components/schemas/LearningPathResponse",
+    );
+
+    const learningPathPost = paths["/api/v1/me/learning-path"]?.post;
+    assertErrorResponsesAnd403(
+      learningPathPost,
+      "POST /api/v1/me/learning-path",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    const learningPathPost201 =
+      learningPathPost.responses?.["201"]?.content?.["application/json"] ??
+      learningPathPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      learningPathPost201?.schema?.$ref,
+      "#/components/schemas/LearningPathResponse",
+    );
+
+    for (const dt03SchemaName of [
+      "LearningPathResponse",
+      "LearningPathStepDto",
+      "LearningPathRadarSkillDto",
+      "LearningPathHistoryDto",
+    ]) {
+      assert.ok(
+        schemas[dt03SchemaName],
+        `OpenAPI components.schemas must include ${dt03SchemaName}`,
       );
     }
 
