@@ -37,6 +37,7 @@ import { EducationSection } from '../components/profile/EducationSection';
 import { ProfileInfoSection } from '../components/profile/ProfileInfoSection';
 import { ProfileVisibilitySection } from '../components/profile/ProfileVisibilitySection';
 import { SelfSkillsSection } from '../components/profile/SelfSkillsSection';
+import { CandidateWorkExperienceSection } from '../../recruitment';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -376,6 +377,8 @@ export const CandidateProfilePage: React.FC = () => {
             onUpload={handleUpload}
             onClearError={() => setCertificateError(null)}
           />
+
+          <CandidateWorkExperienceSection />
         </div>
       </div>
     </section>

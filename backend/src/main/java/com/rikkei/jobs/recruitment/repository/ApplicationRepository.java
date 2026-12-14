@@ -4,6 +4,7 @@ import com.rikkei.jobs.recruitment.model.Application;
 import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,7 +18,10 @@ import org.springframework.data.repository.query.Param;
 public interface ApplicationRepository
         extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
 
-    /** Acquires a pessimistic write lock on the parent application row for monotonic round_no. */
+    /**
+     * Acquires a pessimistic write lock on the parent application row for monotonic round_no and
+     * canonical AB-BA lock ordering across UT-02 and UT-07.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Application a WHERE a.id = :id")
     Optional<Application> findByIdForUpdate(@Param("id") Long id);
@@ -28,6 +32,11 @@ public interface ApplicationRepository
 
     /** Checks whether the candidate has ever applied to this job. */
     boolean existsByJobIdAndUserId(Long jobId, Long userId);
+
+    /**
+     * Retrieves all applications for a candidate ordered newest-first (used by UT-07 offer list).
+     */
+    List<Application> findByUserIdOrderByCreatedAtDescIdDesc(Long userId);
 
     /** Retrieves paginated applications belonging to a candidate. */
     Page<Application> findByUserId(Long userId, Pageable pageable);

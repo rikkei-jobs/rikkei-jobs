@@ -199,6 +199,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Hồ sơ', path: '/candidate/skills', disabled: false },
         { label: 'Việc làm', path: '/candidate/jobs', disabled: false },
         { label: 'Ứng tuyển', path: '/candidate/applications', disabled: false },
+        { label: 'Offer', path: '/candidate/offers', disabled: false },
         { label: 'CV của tôi', path: '/candidate/cvs', disabled: false },
         { label: 'Lộ trình', path: '/candidate/gap-analysis', disabled: false },
         { label: 'Khoá học', path: '/candidate/learning', disabled: false },
@@ -266,6 +267,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           'Hồ sơ',
           'Việc làm',
           'Ứng tuyển',
+          'Offer',
           'CV của tôi',
           'Lộ trình',
           'Khoá học',
@@ -492,6 +494,22 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         'page',
       );
       unmountApplicationDetailQuery();
+
+      const { unmount: unmountOffers } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+          <MemoryRouter initialEntries={['/candidate/offers']}>
+            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+              <div>Offer</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const offersLink = screen.getByRole('link', { name: 'Offer' });
+      expect(offersLink).toHaveAttribute('aria-current', 'page');
+      expect(offersLink).toHaveAttribute('href', '/candidate/offers');
+      expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
+      unmountOffers();
 
       const { unmount: unmountHrCompany } = render(
         <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>

@@ -775,6 +775,50 @@ public class RoutePolicyRegistry {
                             "STAFF monitors paginated recruitment applications across companies",
                             OwnershipGuard.ROLE_STAFF),
 
+                    // 9b. Offers & Employment Records (UT-07; literal /me/* BEFORE /{id})
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/offers",
+                            true,
+                            "Candidate lists personal job offers (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/employment-records",
+                            true,
+                            "Candidate reads employment records from accepted offers (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/offers/{id}",
+                            true,
+                            "Candidate reads own offer detail (404 on mismatch) (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/offers/{id}/accept",
+                            true,
+                            "Candidate accepts own valid offer (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/offers/{id}/decline",
+                            true,
+                            "Candidate declines own offer with mandatory reason (UT-07)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/applications/{id}/offer",
+                            true,
+                            "HR sends offer when INTERVIEW and last round PASS (UT-07)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/applications/{id}/offer/confirm-onboard",
+                            true,
+                            "HR confirms candidate onboarded after HIRED (UT-07)",
+                            OwnershipGuard.ROLE_HR),
+
                     // 10. NT-05 Staff External Data Sync & Manual Overrides
                     RoutePolicy.roles(
                             HttpMethod.POST,

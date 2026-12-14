@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 97-path / 114-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 104-path / 121-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -91,6 +91,13 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/applications/{id}/transition", ["post"]],
   ["/api/v1/applications/{id}/rounds", ["post"]],
   ["/api/v1/applications/{id}/rounds/{roundId}", ["put"]],
+  ["/api/v1/applications/{id}/offer", ["post"]],
+  ["/api/v1/applications/{id}/offer/confirm-onboard", ["post"]],
+  ["/api/v1/me/offers", ["get"]],
+  ["/api/v1/me/offers/{id}", ["get"]],
+  ["/api/v1/me/offers/{id}/accept", ["post"]],
+  ["/api/v1/me/offers/{id}/decline", ["post"]],
+  ["/api/v1/me/employment-records", ["get"]],
   ["/api/v1/staff/applications", ["get"]],
   ["/api/v1/mentor/evaluation-tasks", ["get"]],
   ["/api/v1/mentor/evaluation-tasks/candidate-summary", ["get"]],
@@ -376,7 +383,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 97 paths / 114 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 104 paths / 121 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -487,13 +494,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      97,
-      `Expected 97 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      104,
+      `Expected 104 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      114,
-      `Expected 114 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      121,
+      `Expected 121 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1614,6 +1621,121 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
         `OpenAPI components.schemas must include ${dg03SchemaName}`,
       );
     }
+
+    // Spot-check UT-07 Offer & Onboarding endpoints & schemas
+    const offerPost = paths["/api/v1/applications/{id}/offer"]?.post;
+    assertErrorResponsesAnd403(
+      offerPost,
+      "POST /api/v1/applications/{id}/offer",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const offerPost201 =
+      offerPost.responses?.["201"]?.content?.["application/json"] ??
+      offerPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      offerPost201?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const confirmOnboardPost =
+      paths["/api/v1/applications/{id}/offer/confirm-onboard"]?.post;
+    assertErrorResponsesAnd403(
+      confirmOnboardPost,
+      "POST /api/v1/applications/{id}/offer/confirm-onboard",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const confirmOnboard200 =
+      confirmOnboardPost.responses?.["200"]?.content?.["application/json"] ??
+      confirmOnboardPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      confirmOnboard200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const myOffersGet = paths["/api/v1/me/offers"]?.get;
+    assertErrorResponsesAnd403(myOffersGet, "GET /api/v1/me/offers", "CANDIDATE", [
+      "401",
+      "403",
+    ]);
+    assert.ok(
+      myOffersGet.responses?.["200"],
+      "GET /api/v1/me/offers must document 200",
+    );
+
+    const myOfferDetailGet = paths["/api/v1/me/offers/{id}"]?.get;
+    assertErrorResponsesAnd403(
+      myOfferDetailGet,
+      "GET /api/v1/me/offers/{id}",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    const myOfferDetail200 =
+      myOfferDetailGet.responses?.["200"]?.content?.["application/json"] ??
+      myOfferDetailGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      myOfferDetail200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const acceptOfferPost = paths["/api/v1/me/offers/{id}/accept"]?.post;
+    assertErrorResponsesAnd403(
+      acceptOfferPost,
+      "POST /api/v1/me/offers/{id}/accept",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409"],
+    );
+    const acceptOffer200 =
+      acceptOfferPost.responses?.["200"]?.content?.["application/json"] ??
+      acceptOfferPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      acceptOffer200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const declineOfferPost = paths["/api/v1/me/offers/{id}/decline"]?.post;
+    assertErrorResponsesAnd403(
+      declineOfferPost,
+      "POST /api/v1/me/offers/{id}/decline",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409"],
+    );
+    const declineOffer200 =
+      declineOfferPost.responses?.["200"]?.content?.["application/json"] ??
+      declineOfferPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      declineOffer200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const employmentRecordsGet = paths["/api/v1/me/employment-records"]?.get;
+    assertErrorResponsesAnd403(
+      employmentRecordsGet,
+      "GET /api/v1/me/employment-records",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    assert.ok(
+      employmentRecordsGet.responses?.["200"],
+      "GET /api/v1/me/employment-records must document 200",
+    );
+
+    for (const ut07SchemaName of [
+      "OfferResponse",
+      "EmploymentRecordResponse",
+      "CreateOfferRequest",
+      "DeclineOfferRequest",
+    ]) {
+      assert.ok(
+        schemas[ut07SchemaName],
+        `OpenAPI components.schemas must include ${ut07SchemaName}`,
+      );
+    }
+    assert.ok(
+      schemas.ApplicationProcessDetailResponse?.properties?.offer,
+      "OpenAPI ApplicationProcessDetailResponse schema must expose offer",
+    );
 
     // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
     const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([

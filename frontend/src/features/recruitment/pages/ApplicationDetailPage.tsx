@@ -35,7 +35,9 @@ import {
   handleDialogTabTrap,
   restoreDialogFocus,
 } from '../../../shared/utils/dialogFocusUtils';
+import { HrOfferSection } from '../components/HrOfferSection';
 import { InterviewRoundsSection } from '../components/InterviewRoundsSection';
+import { SendOfferModal } from '../components/SendOfferModal';
 import { StatusTransitionModal } from '../components/StatusTransitionModal';
 import { UpdateRoundModal } from '../components/UpdateRoundModal';
 import type { ApplicationProcessDetailResponse, InterviewRoundResponse } from '../types';
@@ -275,6 +277,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
   const [transitionOpen, setTransitionOpen] = useState<boolean>(false);
   const [addRoundOpen, setAddRoundOpen] = useState<boolean>(false);
   const [editingRoundId, setEditingRoundId] = useState<number | null>(null);
+  const [sendOfferOpen, setSendOfferOpen] = useState<boolean>(false);
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -295,6 +298,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
     transitionOpen: false,
     addRoundOpen: false,
     editingRoundId: null as number | null,
+    sendOfferOpen: false,
   });
 
   const editingRound =
@@ -303,8 +307,8 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
       : null;
 
   useEffect(() => {
-    openModalStateRef.current = { transitionOpen, addRoundOpen, editingRoundId };
-  }, [transitionOpen, addRoundOpen, editingRoundId]);
+    openModalStateRef.current = { transitionOpen, addRoundOpen, editingRoundId, sendOfferOpen };
+  }, [transitionOpen, addRoundOpen, editingRoundId, sendOfferOpen]);
 
   // Keep passive useEffect (not useLayoutEffect) so this runs after child modal useEffect cleanup focus restoration.
   useEffect(() => {
@@ -325,7 +329,8 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
       !pendingFocusCheckRef.current ||
       transitionOpen ||
       addRoundOpen ||
-      editingRound !== null
+      editingRound !== null ||
+      sendOfferOpen
     ) {
       return;
     }
@@ -343,7 +348,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
         mainHeadingRef.current?.focus();
       }
     }
-  }, [closeRefreshSeq, transitionOpen, addRoundOpen, editingRound]);
+  }, [closeRefreshSeq, transitionOpen, addRoundOpen, editingRound, sendOfferOpen]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -360,10 +365,12 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
     setTransitionOpen(false);
     setAddRoundOpen(false);
     setEditingRoundId(null);
+    setSendOfferOpen(false);
     openModalStateRef.current = {
       transitionOpen: false,
       addRoundOpen: false,
       editingRoundId: null,
+      sendOfferOpen: false,
     };
   }, []);
 
@@ -409,6 +416,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
         transitionOpen: wasTransitionOpen,
         addRoundOpen: wasAddRoundOpen,
         editingRoundId: prevEditingRoundId,
+        sendOfferOpen: wasSendOfferOpen,
       } = openModalStateRef.current;
 
       if (wasTransitionOpen && fresh.allowedTransitions.length === 0) {
@@ -435,6 +443,12 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
           openModalStateRef.current.editingRoundId = null;
           return true;
         }
+      }
+      if (wasSendOfferOpen && (fresh.offer != null || !fresh.canSendOffer)) {
+        handleUnavailableAfterRefresh(
+          'Hồ sơ đã được cập nhật ở phiên khác và không còn đủ điều kiện gửi Offer mới.',
+        );
+        return true;
       }
       return false;
     },
@@ -866,6 +880,33 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
               }}
             />
 
+            <HrOfferSection
+              detail={detail}
+              canManage={canManage}
+              onOpenSendOffer={() => {
+                setActionSuccess(null);
+                setActionNotice(null);
+                openModalStateRef.current.sendOfferOpen = true;
+                setSendOfferOpen(true);
+              }}
+              onOfferUpdated={(updatedOffer) => {
+                setDetail((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        offer: updatedOffer,
+                        updatedAt: updatedOffer.updatedAt,
+                      }
+                    : prev,
+                );
+                setActionNotice(null);
+                setActionSuccess('Đã xác nhận ứng viên bắt đầu làm việc thành công.');
+                setReloadCount((count) => count + 1);
+              }}
+              onRefreshDetail={refreshDetailInPlace}
+              showInlineSuccessFeedback={false}
+            />
+
             <article className="rj-docked-panel" aria-labelledby="rec-cover-letter-heading">
               <div className="rj-docked-panel-head">
                 <h2 id="rec-cover-letter-heading" className="rj-docked-panel-title">
@@ -1212,6 +1253,41 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
                 setEditingRoundId(null);
                 setActionNotice(null);
                 setActionSuccess('Đã cập nhật kết quả vòng phỏng vấn thành công.');
+                setReloadCount((count) => count + 1);
+              }}
+              onRefreshDetail={refreshDetailInPlace}
+              onUnavailableAfterRefresh={handleUnavailableAfterRefresh}
+              onNavigateBack={handleNavigateBack}
+            />
+
+            <SendOfferModal
+              isOpen={sendOfferOpen}
+              applicationId={detail.id}
+              defaultPosition={detail.jobTitle}
+              onClose={(options) => {
+                openModalStateRef.current.sendOfferOpen = false;
+                setSendOfferOpen(false);
+                if (options?.shouldRefresh) {
+                  handleCloseAfterConflict();
+                }
+              }}
+              onSuccess={(createdOffer) => {
+                setDetail((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        status: 'OFFER',
+                        canSendOffer: false,
+                        allowedTransitions: [],
+                        offer: createdOffer,
+                        updatedAt: createdOffer.updatedAt,
+                      }
+                    : prev,
+                );
+                openModalStateRef.current.sendOfferOpen = false;
+                setSendOfferOpen(false);
+                setActionNotice(null);
+                setActionSuccess('Đã gửi Offer cho ứng viên thành công.');
                 setReloadCount((count) => count + 1);
               }}
               onRefreshDetail={refreshDetailInPlace}

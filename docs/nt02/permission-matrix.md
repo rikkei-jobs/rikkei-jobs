@@ -24,6 +24,7 @@ Rikkei Jobs enforces **deny-by-default** authorization across all HTTP endpoints
      - `/api/v1/public/jobs/facets` (`PUBLIC`) appears strictly before `/api/v1/public/jobs/{jobId}` (`PUBLIC`).
      - `/api/v1/profiles/me/skills` and `/api/v1/profiles/me/skills/recompute` (`CANDIDATE` only) appear before `/api/v1/profiles/{userId}/skills` (`CANDIDATE`, `HR`).
      - `/api/v1/companies/me` (`GET`, `PUT`) and `/api/v1/companies/me/logo` (`HR` only) appear before `/api/v1/companies/{id}` (`HR`, `STAFF`).
+     - `/api/v1/me/offers` and `/api/v1/me/employment-records` (`CANDIDATE` only) appear strictly before `/api/v1/me/offers/{id}` (`CANDIDATE` only).
    - `RoutePolicyRegistryTest` asserts this ordering invariant directly.
 3. **Method Scoping & HTTP `405 METHOD_NOT_ALLOWED` Preservation**:
    - Single-policy paths where unsupported HTTP methods must reach `DispatcherServlet` and produce unified `405 METHOD_NOT_ALLOWED` (instead of `403`/`401` on the wrong method for authorized roles) set `methodScoped = false` (`/api/v1/auth/forgot-password`, `/api/v1/health`, `/api/v1/public/jobs`, `/api/v1/public/jobs/facets`, `/api/v1/public/jobs/{jobId}`, `/api/v1/companies/me/logo`, `/api/v1/companies/{id}`).
@@ -57,7 +58,7 @@ To prevent horizontal Insecure Direct Object Reference (IDOR) probing, Team Lead
   - `GET /api/v1/jobs/{jobId}` and `GET /api/v1/target-positions` are `authenticated-any` solely because they expose `APPROVED`, non-expired public JDs (`deadline > now(clock)`) and reference target positions.
   - **Any future endpoint exposing draft JDs (`DRAFT`) or company-scoped JD management/listing MUST enforce `OwnershipGuard` (such as `OwnershipGuard.requireCompanyAccess`) so `HR` can never read or mutate another company's draft JDs.**
 
-### 1.3 Complete Permission Matrix (35 NT-02 Baseline + 7 UT-02 Endpoints)
+### 1.3 Complete Permission Matrix (35 NT-02 Baseline + 7 UT-02 + 3 Public Jobs + 7 UT-07 Endpoints)
 
 Legend:
 
@@ -113,6 +114,13 @@ Legend:
 | 43 | `GET /api/v1/public/jobs` | `PublicJobController` | `PUBLIC` (`methodScoped=false`) | `200` / `400` / `429` | `200` | `200` | `200` | `200` | `200` | Read-only public search (`APPROVED`, `deadline > now(clock)`, excludes `LOCKED` companies, accent-insensitive Vietnamese `q`, `size <= 50`, `POST` -> `405`, `PublicRateLimiter`) | `PublicJobControllerIntegrationTest`, `PublicRateLimitIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
 | 44 | `GET /api/v1/public/jobs/facets` | `PublicJobController` | `PUBLIC` (`methodScoped=false`) | `200` / `429` | `200` | `200` | `200` | `200` | `200` | Declared strictly BEFORE `/{jobId}`; aggregates open non-`LOCKED` jobs by location & skill (`DELETE` -> `405`, `PublicRateLimiter`) | `RoutePolicyRegistryTest`, `PublicJobControllerIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
 | 45 | `GET /api/v1/public/jobs/{jobId}` | `PublicJobController` | `PUBLIC` (`methodScoped=false`) | `200` / `400` / `404` / `429` | `200` / `404` | `200` / `404` | `200` / `404` | `200` / `404` | `200` / `404` | Identical `404 NOT_FOUND` for draft/expired/`LOCKED`/missing/`<= 0`; hides `company` & `companyLogoUrl` on name mismatch; `PUT` -> `405` | `PublicJobControllerIntegrationTest`, `OpenApiCoverageIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
+| 46 | `GET /api/v1/me/offers` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (own) | `403` | `403` | `403` | `403` | Strictly `principal.getId()`; ordered `createdAt DESC, id DESC`; read-time `OfferMapper` `EXPIRED` status | `OfferFlowIntegrationTest`, `OpenApiCoverageIntegrationTest`, `RbacEndpointPolicyCoverageIntegrationTest` |
+| 47 | `GET /api/v1/me/employment-records` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (own) | `403` | `403` | `403` | `403` | Strictly `principal.getId()`; ordered `startDate DESC, createdAt DESC`; batch job summary hydration | `OfferFlowIntegrationTest`, `OpenApiCoverageIntegrationTest` |
+| 48 | `GET /api/v1/me/offers/{id}` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (own) / `404` (other, missing) | `403` | `403` | `403` | `403` | `OwnershipGuard.requireSelf`: byte-identical `404 NOT_FOUND` for other candidate or nonexistent ID | `OfferFlowIntegrationTest`, `OfferServiceTest` |
+| 49 | `POST /api/v1/me/offers/{id}/accept` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (`HIRED`) / `404` / `409` (`OFFER_EXPIRED`, `OFFER_ALREADY_RESPONDED`, `INVALID_APPLICATION_STATUS`) | `403` | `403` | `403` | `403` | `OwnershipGuard.requireSelf`; canonical `Application -> Offer` lock order; creates `employment_records`; other applications untouched | `OfferFlowIntegrationTest`, `OfferServiceTest` |
+| 50 | `POST /api/v1/me/offers/{id}/decline` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (`DECLINED`) / `400` / `404` / `409` (`OFFER_EXPIRED`, `OFFER_ALREADY_RESPONDED`) | `403` | `403` | `403` | `403` | `OwnershipGuard.requireSelf`; mandatory non-blank `reason` (`<= 1000`); transitions application to `REJECTED` | `OfferFlowIntegrationTest`, `OfferServiceTest` |
+| 51 | `POST /api/v1/applications/{id}/offer` | `OfferController` | `ROLES(HR)` + `@PreAuthorize("hasRole('HR')")` | `401` | `403` | `201` (own, `INTERVIEW` + last `PASS`) / `400` / `404` / `409` (`OFFER_NOT_ELIGIBLE`, `OFFER_ALREADY_EXISTS`) | `403` | `403` | `403` | `OwnershipGuard.requireCompanyAccess`; `RecruitmentProcessService#isOfferAllowed`; `AFTER_COMMIT` async offer mail | `OfferFlowIntegrationTest`, `OfferServiceTest`, `OfferNotificationListenerTest` |
+| 52 | `POST /api/v1/applications/{id}/offer/confirm-onboard` | `OfferController` | `ROLES(HR)` + `@PreAuthorize("hasRole('HR')")` | `401` | `403` | `200` (own, `ACCEPTED` + `HIRED`) / `404` / `409` (`OFFER_NOT_FOUND`, `ONBOARD_NOT_ELIGIBLE`) | `403` | `403` | `403` | `OwnershipGuard.requireCompanyAccess`; idempotent `confirmedAt` update on `employment_records` | `OfferFlowIntegrationTest`, `OfferServiceTest` |
 
 **Infrastructure, OpenAPI & Fallback Routes (in `RoutePolicyRegistry`)**:
 
@@ -138,6 +146,19 @@ Legend:
    - Pre-NT02 (`DN-01`), `/api/v1/companies/{id}` had no route handler, so `PUT /api/v1/companies/{id}` returned `404 NOT_FOUND`.
    - With `GET /api/v1/companies/{id}` mapped in NT-02 (`D6`) and `RoutePolicy.methodScoped = false`, `PUT /api/v1/companies/{id}` returns uniform `405 METHOD_NOT_ALLOWED` for `HR` and `STAFF` across own company, cross-company, and nonexistent IDs (with DB unchanged), `403 FORBIDDEN` for `CANDIDATE`/`MENTOR`/`ADMIN`, and `401 UNAUTHORIZED` for anonymous callers.
 
+### 1.5 Frontend Protected Route Policies (`32` Protected Routes in `PROTECTED_ROUTE_POLICIES`)
+
+`frontend/src/features/identity/config/routePolicies.ts` defines **`32` protected routes** enforced by `RequireAuth`, `RequireMustChangePassword`, and `RequireRole` (`roleUtils.test.ts`), including UT-07's **`/candidate/offers`** (`candidateOffers`, `CANDIDATE` only, `"Offer"` entry in `ROLE_MENU_CONFIG.CANDIDATE`):
+
+| Role Scope | Count | Protected Paths (`PROTECTED_ROUTE_POLICIES`) |
+|---|---:|---|
+| `CANDIDATE` | `14` | `/candidate`, `/candidate/skills`, `/candidate/profile`, `/candidate/portfolio`, `/candidate/jobs`, `/candidate/jobs/:jobId`, `/candidate/gap-analysis`, `/candidate/learning`, `/candidate/evaluations`, `/candidate/internships`, `/candidate/applications`, **`/candidate/offers`** (`UT-07`), `/candidate/cvs`, `/candidate/applications/:id` |
+| `HR` | `5` | `/hr`, `/hr/company`, `/hr/recruitment`, `/hr/jobs/:jobId/applications`, `/hr/applications/:id` |
+| `MENTOR` | `4` | `/mentor`, `/mentor/evaluations`, `/mentor/evaluations/new`, `/mentor/evaluations/:id` |
+| `STAFF` | `5` | `/staff`, `/staff/applications`, `/staff/applications/:id`, `/staff/data-sync`, `/staff/profile-reviews` |
+| `ADMIN` | `3` | `/admin`, `/admin/ai-config`, `/admin/ai-logs` |
+| All 5 Roles | `1` | `/403` (`forbidden`) |
+
 ---
 
 ## Part 2: Vietnamese Section / Bản dịch Tiếng Việt
@@ -158,6 +179,7 @@ Rikkei Jobs áp dụng nguyên tắc **từ chối mặc định (deny-by-defaul
      - `/api/v1/public/jobs/facets` (`PUBLIC`) đứng trước `/api/v1/public/jobs/{jobId}` (`PUBLIC`).
      - `/api/v1/profiles/me/skills` và `/api/v1/profiles/me/skills/recompute` (chỉ `CANDIDATE`) đứng trước `/api/v1/profiles/{userId}/skills` (`CANDIDATE`, `HR`).
      - `/api/v1/companies/me` (`GET`, `PUT`) và `/api/v1/companies/me/logo` (chỉ `HR`) đứng trước `/api/v1/companies/{id}` (`HR`, `STAFF`).
+     - `/api/v1/me/offers` và `/api/v1/me/employment-records` (chỉ `CANDIDATE`) đứng trước `/api/v1/me/offers/{id}` (chỉ `CANDIDATE`).
    - `RoutePolicyRegistryTest` kiểm chứng trực tiếp bất biến thứ tự này.
 3. **Phạm vi HTTP Method & Bảo toàn mã lỗi `405 METHOD_NOT_ALLOWED`**:
    - Với các đường dẫn đơn chính sách cần để phương thức HTTP không hỗ trợ đi tới `DispatcherServlet` và trả về `405 METHOD_NOT_ALLOWED` chuẩn hóa, `methodScoped` được đặt là `false` (`/api/v1/auth/forgot-password`, `/api/v1/health`, `/api/v1/public/jobs`, `/api/v1/public/jobs/facets`, `/api/v1/public/jobs/{jobId}`, `/api/v1/companies/me/logo`, `/api/v1/companies/{id}`).
@@ -191,7 +213,7 @@ Rikkei Jobs áp dụng nguyên tắc **từ chối mặc định (deny-by-defaul
   - `GET /api/v1/jobs/{jobId}` và `GET /api/v1/target-positions` được mở `authenticated-any` chỉ vì cung cấp JD đã duyệt (`APPROVED`) còn hạn (`deadline > now(clock)`) và danh mục vị trí chuẩn.
   - **Mọi endpoint phát triển sau này cho phép xem JD nháp (`DRAFT`) hoặc JD theo từng công ty bắt buộc phải dùng `OwnershipGuard` (như `OwnershipGuard.requireCompanyAccess`) để `HR` không thể đọc hoặc sửa JD nháp của doanh nghiệp khác.**
 
-### 2.3 Ma trận phân quyền đầy đủ (35 Endpoint nền NT-02 + 7 Endpoint UT-02)
+### 2.3 Ma trận phân quyền đầy đủ (35 Endpoint nền NT-02 + 7 Endpoint UT-02 + 3 Public Jobs + 7 Endpoint UT-07)
 
 Chú thích:
 
@@ -247,6 +269,13 @@ Chú thích:
 | 43 | `GET /api/v1/public/jobs` | `PublicJobController` | `PUBLIC` (`methodScoped=false`) | `200` / `400` / `429` | `200` | `200` | `200` | `200` | `200` | Tìm kiếm công khai chỉ đọc (`APPROVED`, `deadline > now(clock)`, ẩn công ty `LOCKED`, tìm `q` không dấu tiếng Việt, `size <= 50`, `POST` -> `405`, `PublicRateLimiter`) | `PublicJobControllerIntegrationTest`, `PublicRateLimitIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
 | 44 | `GET /api/v1/public/jobs/facets` | `PublicJobController` | `PUBLIC` (`methodScoped=false`) | `200` / `429` | `200` | `200` | `200` | `200` | `200` | Khai báo nghiêm ngặt TRƯỚC `/{jobId}`; tổng hợp JD mở không `LOCKED` theo địa điểm & kỹ năng (`DELETE` -> `405`, `PublicRateLimiter`) | `RoutePolicyRegistryTest`, `PublicJobControllerIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
 | 45 | `GET /api/v1/public/jobs/{jobId}` | `PublicJobController` | `PUBLIC` (`methodScoped=false`) | `200` / `400` / `404` / `429` | `200` / `404` | `200` / `404` | `200` / `404` | `200` / `404` | `200` / `404` | Trả `404 NOT_FOUND` giống hệt từng byte cho nháp/hết hạn/`LOCKED`/thiếu/`<= 0`; ẩn `company` & `companyLogoUrl` khi lệch tên; `PUT` -> `405` | `PublicJobControllerIntegrationTest`, `OpenApiCoverageIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
+| 46 | `GET /api/v1/me/offers` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (của mình) | `403` | `403` | `403` | `403` | Chỉ lấy theo `principal.getId()`; sắp xếp `createdAt DESC, id DESC`; suy xuất `EXPIRED` khi đọc qua `OfferMapper` | `OfferFlowIntegrationTest`, `OpenApiCoverageIntegrationTest`, `RbacEndpointPolicyCoverageIntegrationTest` |
+| 47 | `GET /api/v1/me/employment-records` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (của mình) | `403` | `403` | `403` | `403` | Chỉ lấy theo `principal.getId()`; sắp xếp `startDate DESC, createdAt DESC`; nạp lô thông tin công việc | `OfferFlowIntegrationTest`, `OpenApiCoverageIntegrationTest` |
+| 48 | `GET /api/v1/me/offers/{id}` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (của mình) / `404` (người khác, thiếu) | `403` | `403` | `403` | `403` | `OwnershipGuard.requireSelf`: trả `404 NOT_FOUND` giống hệt từng byte cho Offer người khác hoặc không tồn tại | `OfferFlowIntegrationTest`, `OfferServiceTest` |
+| 49 | `POST /api/v1/me/offers/{id}/accept` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (`HIRED`) / `404` / `409` (`OFFER_EXPIRED`, `OFFER_ALREADY_RESPONDED`, `INVALID_APPLICATION_STATUS`) | `403` | `403` | `403` | `403` | `OwnershipGuard.requireSelf`; khóa chuẩn `Application -> Offer`; tạo `employment_records`; giữ nguyên các đơn khác | `OfferFlowIntegrationTest`, `OfferServiceTest` |
+| 50 | `POST /api/v1/me/offers/{id}/decline` | `CandidateOfferController` | `ROLES(CANDIDATE)` + `@PreAuthorize("hasRole('CANDIDATE')")` | `401` | `200` (`DECLINED`) / `400` / `404` / `409` (`OFFER_EXPIRED`, `OFFER_ALREADY_RESPONDED`) | `403` | `403` | `403` | `403` | `OwnershipGuard.requireSelf`; bắt buộc `reason` không rỗng (`<= 1000`); chuyển đơn sang `REJECTED` | `OfferFlowIntegrationTest`, `OfferServiceTest` |
+| 51 | `POST /api/v1/applications/{id}/offer` | `OfferController` | `ROLES(HR)` + `@PreAuthorize("hasRole('HR')")` | `401` | `403` | `201` (công ty mình, `INTERVIEW` + vòng cuối `PASS`) / `400` / `404` / `409` (`OFFER_NOT_ELIGIBLE`, `OFFER_ALREADY_EXISTS`) | `403` | `403` | `403` | `OwnershipGuard.requireCompanyAccess`; `RecruitmentProcessService#isOfferAllowed`; email bất đồng bộ `AFTER_COMMIT` | `OfferFlowIntegrationTest`, `OfferServiceTest`, `OfferNotificationListenerTest` |
+| 52 | `POST /api/v1/applications/{id}/offer/confirm-onboard` | `OfferController` | `ROLES(HR)` + `@PreAuthorize("hasRole('HR')")` | `401` | `403` | `200` (công ty mình, `ACCEPTED` + `HIRED`) / `404` / `409` (`OFFER_NOT_FOUND`, `ONBOARD_NOT_ELIGIBLE`) | `403` | `403` | `403` | `OwnershipGuard.requireCompanyAccess`; cập nhật `confirmedAt` idempotent trên `employment_records` | `OfferFlowIntegrationTest`, `OfferServiceTest` |
 
 **Các đường dẫn hạ tầng, OpenAPI & Đường dẫn chưa khai báo (trong `RoutePolicyRegistry`)**:
 
@@ -271,3 +300,16 @@ Chú thích:
 3. **Thay đổi hợp đồng `PUT /api/v1/companies/{id}` (`404` -> `405 METHOD_NOT_ALLOWED`)**:
    - Trước NT-02 (`DN-01`), `/api/v1/companies/{id}` chưa có route nên `PUT /api/v1/companies/{id}` trả `404 NOT_FOUND`.
    - Sau khi NT-02 (`D6`) ánh xạ `GET /api/v1/companies/{id}` với `RoutePolicy.methodScoped = false`, `PUT /api/v1/companies/{id}` trả về `405 METHOD_NOT_ALLOWED` đồng nhất cho `HR` và `STAFF` trên cả ID công ty mình, công ty khác, và ID không tồn tại (CSDL không đổi), `403 FORBIDDEN` cho `CANDIDATE`/`MENTOR`/`ADMIN`, và `401 UNAUTHORIZED` cho người gọi ẩn danh.
+
+### 2.5 Các tuyến giao diện được bảo vệ (`32` route trong `PROTECTED_ROUTE_POLICIES`)
+
+`frontend/src/features/identity/config/routePolicies.ts` định nghĩa **`32` tuyến được bảo vệ** qua `RequireAuth`, `RequireMustChangePassword` và `RequireRole` (`roleUtils.test.ts`), bổ sung tuyến **`/candidate/offers`** (`candidateOffers`, chỉ `CANDIDATE`, hiển thị mục `"Offer"` trong `ROLE_MENU_CONFIG.CANDIDATE`) cho `UT-07`:
+
+| Phạm vi vai trò | Số lượng | Đường dẫn được bảo vệ (`PROTECTED_ROUTE_POLICIES`) |
+|---|---:|---|
+| `CANDIDATE` | `14` | `/candidate`, `/candidate/skills`, `/candidate/profile`, `/candidate/portfolio`, `/candidate/jobs`, `/candidate/jobs/:jobId`, `/candidate/gap-analysis`, `/candidate/learning`, `/candidate/evaluations`, `/candidate/internships`, `/candidate/applications`, **`/candidate/offers`** (`UT-07`), `/candidate/cvs`, `/candidate/applications/:id` |
+| `HR` | `5` | `/hr`, `/hr/company`, `/hr/recruitment`, `/hr/jobs/:jobId/applications`, `/hr/applications/:id` |
+| `MENTOR` | `4` | `/mentor`, `/mentor/evaluations`, `/mentor/evaluations/new`, `/mentor/evaluations/:id` |
+| `STAFF` | `5` | `/staff`, `/staff/applications`, `/staff/applications/:id`, `/staff/data-sync`, `/staff/profile-reviews` |
+| `ADMIN` | `3` | `/admin`, `/admin/ai-config`, `/admin/ai-logs` |
+| Cả 5 vai trò | `1` | `/403` (`forbidden`) |

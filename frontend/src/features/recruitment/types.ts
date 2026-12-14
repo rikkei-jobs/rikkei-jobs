@@ -1,11 +1,7 @@
 export type ApplicationStatus =
-  | 'SUBMITTED'
-  | 'SCREENING'
-  | 'INTERVIEW'
-  | 'OFFER'
-  | 'HIRED'
-  | 'REJECTED'
-  | 'WITHDRAWN';
+  'SUBMITTED' | 'SCREENING' | 'INTERVIEW' | 'OFFER' | 'HIRED' | 'REJECTED' | 'WITHDRAWN';
+
+export type OfferStatus = 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
 
 export interface ApplicationSummaryResponse {
   readonly id: number;
@@ -107,6 +103,56 @@ export interface InterviewRoundResponse {
   readonly updatedAt: string;
 }
 
+export interface OfferResponse {
+  readonly id: number;
+  readonly applicationId: number;
+  readonly jobId: number;
+  readonly jobTitle: string;
+  readonly companyId: number | null;
+  readonly companyName: string;
+  readonly candidateUserId: number;
+  readonly candidateName: string;
+  readonly candidateEmail: string;
+  readonly position: string;
+  readonly salary: string;
+  readonly startDate: string;
+  readonly workLocation: string;
+  readonly note: string | null;
+  readonly responseDeadline: string;
+  readonly status: OfferStatus;
+  readonly respondedAt: string | null;
+  readonly declineReason: string | null;
+  readonly confirmedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CreateOfferRequest {
+  readonly position: string;
+  readonly salary: string;
+  readonly startDate: string;
+  readonly workLocation: string;
+  readonly note?: string | null;
+  readonly responseDeadline: string;
+}
+
+export interface DeclineOfferRequest {
+  readonly reason: string;
+}
+
+export interface EmploymentRecordResponse {
+  readonly id: number;
+  readonly userId: number;
+  readonly companyId: number;
+  readonly companyName: string;
+  readonly jobId: number;
+  readonly applicationId: number | null;
+  readonly position: string;
+  readonly startDate: string;
+  readonly confirmedAt: string | null;
+  readonly createdAt: string;
+}
+
 export interface CreateInterviewRoundRequest {
   readonly name: string;
   readonly interviewerEmail: string;
@@ -144,6 +190,7 @@ export interface ApplicationProcessDetailResponse {
   readonly allowedTransitions: readonly ApplicationStatus[];
   readonly rounds: readonly InterviewRoundResponse[];
   readonly histories: readonly ApplicationStatusHistoryResponse[];
+  readonly offer?: OfferResponse | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

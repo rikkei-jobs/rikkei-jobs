@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 31 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 32 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(31);
+      expect(policies).toHaveLength(32);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -119,6 +119,7 @@ describe('roleUtils', () => {
         ['/candidate/evaluations', ['CANDIDATE']],
         ['/candidate/internships', ['CANDIDATE']],
         ['/candidate/applications', ['CANDIDATE']],
+        ['/candidate/offers', ['CANDIDATE']],
         ['/candidate/cvs', ['CANDIDATE']],
         ['/candidate/applications/:id', ['CANDIDATE']],
         ['/hr', ['HR']],
@@ -146,6 +147,7 @@ describe('roleUtils', () => {
       expect(getAllowedRolesForPathname('/candidate/internships')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/learning')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications')).toEqual(['CANDIDATE']);
+      expect(getAllowedRolesForPathname('/candidate/offers')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications/42')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications/42/extra')).toBeNull();
       expect(getAllowedRolesForPathname('/candidate/jobs/42')).toEqual(['CANDIDATE']);
@@ -174,6 +176,8 @@ describe('roleUtils', () => {
       expect(isPathAllowedForRole('/candidate/learning', 'MENTOR')).toBe(false);
       expect(isPathAllowedForRole('/candidate/learning', 'ADMIN')).toBe(false);
       expect(isPathAllowedForRole('/candidate/applications', 'CANDIDATE')).toBe(true);
+      expect(isPathAllowedForRole('/candidate/offers', 'CANDIDATE')).toBe(true);
+      expect(isPathAllowedForRole('/candidate/offers', 'HR')).toBe(false);
       expect(isPathAllowedForRole('/candidate/applications/42', 'CANDIDATE')).toBe(true);
       expect(isPathAllowedForRole('/candidate/applications', 'HR')).toBe(false);
       expect(isPathAllowedForRole('/candidate/applications/42', 'STAFF')).toBe(false);

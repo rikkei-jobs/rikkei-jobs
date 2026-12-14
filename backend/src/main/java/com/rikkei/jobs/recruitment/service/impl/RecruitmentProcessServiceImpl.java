@@ -16,6 +16,7 @@ import com.rikkei.jobs.recruitment.dto.ApplicationStatusHistoryResponse;
 import com.rikkei.jobs.recruitment.dto.CreateInterviewRoundRequest;
 import com.rikkei.jobs.recruitment.dto.CvSnapshotDownload;
 import com.rikkei.jobs.recruitment.dto.InterviewRoundResponse;
+import com.rikkei.jobs.recruitment.dto.OfferResponse;
 import com.rikkei.jobs.recruitment.dto.StaffApplicationSummaryResponse;
 import com.rikkei.jobs.recruitment.dto.TransitionApplicationRequest;
 import com.rikkei.jobs.recruitment.dto.UpdateInterviewRoundRequest;
@@ -32,9 +33,12 @@ import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusHistory;
 import com.rikkei.jobs.recruitment.model.InterviewResult;
 import com.rikkei.jobs.recruitment.model.InterviewRound;
+import com.rikkei.jobs.recruitment.model.Offer;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
+import com.rikkei.jobs.recruitment.repository.EmploymentRecordRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
+import com.rikkei.jobs.recruitment.repository.OfferRepository;
 import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
@@ -46,6 +50,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
@@ -85,6 +90,8 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
     private final MatchScoreCalculator matchScoreCalculator;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final OfferRepository offerRepository;
+    private final EmploymentRecordRepository employmentRecordRepository;
 
     public RecruitmentProcessServiceImpl(
             ApplicationRepository applicationRepository,
@@ -97,6 +104,35 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
             MatchScoreCalculator matchScoreCalculator,
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
+        this(
+                applicationRepository,
+                interviewRoundRepository,
+                historyRepository,
+                jobVerificationClient,
+                identityPublicService,
+                candidatePublicService,
+                cvSnapshotService,
+                matchScoreCalculator,
+                eventPublisher,
+                clock,
+                null,
+                null);
+    }
+
+    @Autowired
+    public RecruitmentProcessServiceImpl(
+            ApplicationRepository applicationRepository,
+            InterviewRoundRepository interviewRoundRepository,
+            ApplicationStatusHistoryRepository historyRepository,
+            JobVerificationClient jobVerificationClient,
+            IdentityPublicService identityPublicService,
+            CandidatePublicService candidatePublicService,
+            CvSnapshotService cvSnapshotService,
+            MatchScoreCalculator matchScoreCalculator,
+            ApplicationEventPublisher eventPublisher,
+            Clock clock,
+            OfferRepository offerRepository,
+            EmploymentRecordRepository employmentRecordRepository) {
         this.applicationRepository = applicationRepository;
         this.interviewRoundRepository = interviewRoundRepository;
         this.historyRepository = historyRepository;
@@ -107,6 +143,8 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
         this.matchScoreCalculator = matchScoreCalculator;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.offerRepository = offerRepository;
+        this.employmentRecordRepository = employmentRecordRepository;
     }
 
     @Override
@@ -443,7 +481,31 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                         .map(this::toHistoryResponse)
                         .toList();
 
-        boolean canSendOffer = evaluateCanSendOffer(app.getStatus(), roundEntities);
+        Offer offerEntity =
+                offerRepository != null
+                        ? offerRepository.findByApplicationId(app.getId()).orElse(null)
+                        : null;
+        OfferResponse offerResponse = null;
+        if (offerEntity != null) {
+            OffsetDateTime confirmedAt =
+                    employmentRecordRepository != null
+                            ? employmentRecordRepository
+                                    .findByApplicationId(app.getId())
+                                    .map(rec -> rec.getConfirmedAt())
+                                    .orElse(null)
+                            : null;
+            offerResponse =
+                    OfferMapper.toOfferResponse(
+                            offerEntity,
+                            app,
+                            job,
+                            candidate,
+                            confirmedAt,
+                            OffsetDateTime.now(clock));
+        }
+
+        boolean canSendOffer =
+                evaluateCanSendOffer(app.getStatus(), roundEntities) && offerEntity == null;
         Set<ApplicationStatus> allowedTransitions = app.getStatus().allowedUt02Transitions();
         int matchScore = matchScoreCalculator.calculateMatchScore(app.getJobId(), app.getUserId());
 
@@ -466,6 +528,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                 allowedTransitions,
                 rounds,
                 histories,
+                offerResponse,
                 app.getCreatedAt(),
                 app.getUpdatedAt());
     }

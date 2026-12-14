@@ -75,6 +75,9 @@ const CandidateInternshipsPage = lazyRoute(
 const MyApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/MyApplicationsPage'),
 );
+const CandidateOffersPage = lazyRoute(
+  () => import('./features/recruitment/pages/CandidateOffersPage'),
+);
 const MyCvsPage = lazyRoute(async () => {
   const m = await import('./features/candidate/pages/MyCvsPage');
   return { default: m.MyCvsPage };
@@ -187,6 +190,11 @@ registerPrefixRoutePreloader(
   '/candidate/applications/',
   MyApplicationsPage.preload,
   MyApplicationsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateOffers.path,
+  CandidateOffersPage.preload,
+  CandidateOffersPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateCvs.path,
@@ -493,6 +501,14 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplications.allowedRoles}
                 >
                   <MyApplicationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateOffers.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateOffers.allowedRoles}>
+                  <CandidateOffersPage />
                 </RequireRole>
               }
             />
