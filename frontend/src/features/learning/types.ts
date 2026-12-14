@@ -82,6 +82,33 @@ export interface LearningPathStep {
   doneAt: string | null;
 }
 
+/** Skill comparison point for the 2-layer radar chart (Hiện tại vs Yêu cầu). */
+export interface LearningPathRadarSkill {
+  skillId: number;
+  skillCode: string;
+  skillName: string;
+  required: number;
+  current: number;
+  gap: number;
+  mandatory: boolean;
+}
+
+/** Archived learning path summary displayed in path history. */
+export interface LearningPathHistoryItem {
+  id: number;
+  targetType: 'POSITION' | 'JOB';
+  targetId: number;
+  targetCode: string | null;
+  targetName: string;
+  status: 'ARCHIVED';
+  readinessAtStart: number;
+  completionPercent: number;
+  stepCount: number;
+  completedSteps: number;
+  createdAt: string;
+  archivedAt: string;
+}
+
 /** The ACTIVE supplementary learning path with readiness comparison (DT-03). */
 export interface LearningPath {
   id: number;
@@ -94,5 +121,7 @@ export interface LearningPath {
   currentReadiness: number;
   completionPercent: number;
   steps: LearningPathStep[];
+  radarSkills: LearningPathRadarSkill[];
+  history: LearningPathHistoryItem[];
   createdAt: string;
 }

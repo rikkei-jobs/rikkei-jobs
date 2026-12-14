@@ -28,6 +28,10 @@ import type {
 export interface CourseSuggestionsSectionProps {
   /** Heading level for the section title; defaults to 2 for embedded use. */
   readonly headingLevel?: 1 | 2;
+  /** Incremented by sibling sections when enrollment/path changes so suggestions reload silently. */
+  readonly syncKey?: number;
+  /** Invoked after enroll or refresh succeeds so sibling sections can synchronize. */
+  readonly onLearningMutated?: () => void;
 }
 
 interface LearningNotice {
@@ -127,6 +131,8 @@ const buildEnrollmentIndex = (enrollments: readonly Enrollment[]): Map<string, E
 
 export const CourseSuggestionsSection: React.FC<CourseSuggestionsSectionProps> = ({
   headingLevel = 2,
+  syncKey,
+  onLearningMutated,
 }) => {
   const inRouter = useInRouterContext();
   const [skills, setSkills] = useState<SkillCourseSuggestion[]>([]);
@@ -143,6 +149,7 @@ export const CourseSuggestionsSection: React.FC<CourseSuggestionsSectionProps> =
   const refreshInFlightRef = useRef(false);
   const noticeRef = useRef<HTMLDivElement | null>(null);
   const noticeSeqRef = useRef(0);
+  const prevSyncKeyRef = useRef<number | undefined>(syncKey);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -200,6 +207,38 @@ export const CourseSuggestionsSection: React.FC<CourseSuggestionsSectionProps> =
     };
   }, [load, retryCount]);
 
+  useEffect(() => {
+    if (syncKey === undefined || syncKey === prevSyncKeyRef.current) {
+      return undefined;
+    }
+    prevSyncKeyRef.current = syncKey;
+
+    const controller = new AbortController();
+    let active = true;
+
+    const syncSilently = async () => {
+      try {
+        const nextData = await load(controller.signal);
+        if (active && isMountedRef.current) {
+          setSkills(nextData.skills);
+          setEnrollments(nextData.enrollments);
+          setError(null);
+        }
+      } catch (err: unknown) {
+        const message = describeLearningError(err);
+        if (active && isMountedRef.current && message) {
+          setError(message);
+        }
+      }
+    };
+    void syncSilently();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [load, syncKey]);
+
   const handleEnroll = async (skill: SkillCourseSuggestion, course: SuggestedCourse) => {
     if (enrollInFlightRef.current.has(course.lmsCourseId) || refreshInFlightRef.current) {
       return;
@@ -225,6 +264,7 @@ export const CourseSuggestionsSection: React.FC<CourseSuggestionsSectionProps> =
         text: `Đã ghi danh khoá "${course.courseName}". Tiến độ sẽ được cập nhật từ LMS.`,
         seq: ++noticeSeqRef.current,
       });
+      onLearningMutated?.();
     } catch (err: unknown) {
       if (isMountedRef.current) {
         setNotice({
@@ -274,6 +314,7 @@ export const CourseSuggestionsSection: React.FC<CourseSuggestionsSectionProps> =
         text: `Đã đồng bộ tiến độ ${result.checked} khoá học từ LMS.${completedNote}${deltaNote}`,
         seq: ++noticeSeqRef.current,
       });
+      onLearningMutated?.();
     } catch (err: unknown) {
       if (isMountedRef.current) {
         setNotice({

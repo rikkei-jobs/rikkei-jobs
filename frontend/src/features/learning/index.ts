@@ -29,6 +29,8 @@ export type {
   EnrollmentStatus,
   GapPriorityName,
   LearningPath,
+  LearningPathHistoryItem,
+  LearningPathRadarSkill,
   LearningPathStep,
   LearningPathStepStatus,
   SkillCourseSuggestion,
