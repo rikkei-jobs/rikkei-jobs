@@ -51,6 +51,7 @@ const testTiers = [
       'test_internships.test.mjs',
       'test_applications.test.mjs',
       'test_recruitment_process.test.mjs',
+      'test_offer_onboarding.test.mjs',
       'test_data_sync.test.mjs',
       'test_learning_enrollment.test.mjs',
       'test_learning_path.test.mjs'
