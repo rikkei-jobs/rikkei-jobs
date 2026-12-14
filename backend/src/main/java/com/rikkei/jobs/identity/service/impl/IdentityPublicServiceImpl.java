@@ -8,6 +8,7 @@ import com.rikkei.jobs.identity.dto.CandidateSyncTargetDto;
 import com.rikkei.jobs.identity.dto.CreateHrUserCommand;
 import com.rikkei.jobs.identity.dto.CreatedHrUserResult;
 import com.rikkei.jobs.identity.dto.HrRecipientDto;
+import com.rikkei.jobs.identity.dto.MentorLinkSessionDto;
 import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.model.Role;
@@ -15,6 +16,7 @@ import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.model.UserStatus;
 import com.rikkei.jobs.identity.repository.RoleRepository;
 import com.rikkei.jobs.identity.repository.UserRepository;
+import com.rikkei.jobs.identity.security.JwtService;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import com.rikkei.jobs.identity.service.MailService;
 import jakarta.mail.internet.AddressException;
@@ -67,6 +69,7 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
     private final MailService mailService;
     private final TransactionTemplate requiresNewTxTemplate;
     private final Clock clock;
+    private final JwtService jwtService;
 
     public IdentityPublicServiceImpl(
             UserRepository userRepository,
@@ -74,7 +77,8 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
             PasswordEncoder passwordEncoder,
             MailService mailService,
             PlatformTransactionManager transactionManager,
-            Clock clock) {
+            Clock clock,
+            JwtService jwtService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
@@ -83,6 +87,7 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
         template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.requiresNewTxTemplate = template;
         this.clock = clock;
+        this.jwtService = jwtService;
     }
 
     @Override
@@ -460,5 +465,97 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
                 UPPER_CHARS.length + LOWER_CHARS.length,
                 DIGIT_CHARS.length);
         return combined;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Long> findCandidateIdByLmsUserId(String lmsUserId) {
+
+        if (lmsUserId == null || lmsUserId.isBlank()) {
+            return Optional.empty();
+        }
+
+        return userRepository
+                .findByLmsUserId(lmsUserId.trim())
+                .filter(
+                        user ->
+                                user.getRole() != null
+                                        && Role.CANDIDATE.equalsIgnoreCase(
+                                                user.getRole().getName()))
+                .map(User::getId);
+    }
+
+    @Override
+    @Transactional
+    public MentorLinkSessionDto createOrFindMentorSession(String email) {
+
+        if (email == null || email.isBlank() || !isValidAsciiEmail(email.trim())) {
+            throw new ValidationException("Email mentor không hợp lệ");
+        }
+
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+
+        User mentor = userRepository.findByEmailIgnoreCaseWithRole(normalizedEmail).orElse(null);
+
+        if (mentor == null) {
+
+            Role mentorRole =
+                    roleRepository
+                            .findByName(Role.MENTOR)
+                            .orElseThrow(
+                                    () ->
+                                            new IllegalStateException(
+                                                    "Vai trò MENTOR chưa được cấu hình"));
+
+            byte[] randomPassword = new byte[32];
+            SECURE_RANDOM.nextBytes(randomPassword);
+
+            String generatedPassword =
+                    java.util.Base64.getUrlEncoder()
+                            .withoutPadding()
+                            .encodeToString(randomPassword);
+
+            String localPart = normalizedEmail.substring(0, normalizedEmail.indexOf('@'));
+
+            String fullName = localPart.replace('.', ' ').replace('_', ' ').replace('-', ' ');
+
+            mentor =
+                    new User(
+                            normalizedEmail,
+                            passwordEncoder.encode(generatedPassword),
+                            fullName.length() > 100 ? fullName.substring(0, 100) : fullName,
+                            null,
+                            mentorRole,
+                            null);
+
+            mentor.setStatus(UserStatus.ACTIVE);
+            mentor.setMustChangePassword(false);
+            mentor.setFailedLoginCount(0);
+            mentor.setCreatedAt(OffsetDateTime.now(clock));
+            mentor.setUpdatedAt(OffsetDateTime.now(clock));
+
+            mentor = userRepository.saveAndFlush(mentor);
+
+        } else if (mentor.getRole() == null
+                || !Role.MENTOR.equalsIgnoreCase(mentor.getRole().getName())) {
+
+            throw new ValidationException(
+                    "Email này đã được sử dụng bởi tài khoản không có vai trò MENTOR");
+        }
+
+        if (mentor.getStatus() != UserStatus.ACTIVE || mentor.isAccountLocked(clock)) {
+
+            throw new ValidationException("Tài khoản mentor đang bị khóa hoặc không hoạt động");
+        }
+
+        return new MentorLinkSessionDto(
+                jwtService.generateToken(mentor),
+                mentor.getId(),
+                mentor.getEmail(),
+                mentor.getFullName(),
+                mentor.getRole().getName(),
+                mentor.getCompanyId(),
+                mentor.getStatus().name(),
+                mentor.isMustChangePassword());
     }
 }

@@ -119,6 +119,9 @@ const AiLogsPage = lazyRoute(async () => {
   const m = await import('./features/ai');
   return { default: m.AiLogsPage };
 });
+const MentorEvaluationLinkPage = lazyRoute(
+  () => import('./features/assessment/pages/MentorEvaluationLinkPage'),
+);
 
 registerRoutePreloader('/sso-callback', SsoCallbackPage.preload, SsoCallbackPage.isLoaded);
 registerRoutePreloader('/change-password', ChangePasswordPage.preload, ChangePasswordPage.isLoaded);
@@ -902,6 +905,8 @@ export const AppRoutes: React.FC = () => {
 
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/login" replace />} />
+
+          <Route path="/evaluate/:token" element={<MentorEvaluationLinkPage />} />
         </Routes>
       </Suspense>
     </UnsavedChangesProvider>

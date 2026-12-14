@@ -595,7 +595,21 @@ public class RoutePolicyRegistry {
                             "/api/v1/companies/me/interns",
                             true,
                             "HR retrieves interns and progress belonging to own company",
-                            OwnershipGuard.ROLE_HR));
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.POST,
+                            "/api/v1/integrations/pm/evaluation-links",
+                            false,
+                            true,
+                            false,
+                            "LMS-PM evaluation link creation; controller validates X-Service-Key"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/evaluate/{token}",
+                            false,
+                            true,
+                            false,
+                            "Public one-time entry point for mentor evaluation link"));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

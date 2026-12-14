@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test-runner.js"
+    "test": "node test-runner.js",
+    "send-evaluation-links": "node send-evaluation-links.js"
   },
   "dependencies": {
     "express": "5.3.0"
