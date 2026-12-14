@@ -13,10 +13,22 @@ export interface RoleMenuItem {
 export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]>> = {
   CANDIDATE: [
     {
+      id: 'candidate-profile',
+      label: 'Hồ sơ của tôi',
+      path: '/candidate/profile',
+      icon: 'user',
+    },
+    {
+      id: 'candidate-portfolio',
+      label: 'Portfolio',
+      path: '/candidate/portfolio',
+      icon: 'briefcase',
+    },
+    {
       id: 'candidate-skills',
       label: 'Hồ sơ',
       path: '/candidate/skills',
-      icon: 'user',
+      icon: 'shield-check',
     },
     {
       id: 'candidate-jobs',
@@ -31,10 +43,22 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'file-check',
     },
     {
+      id: 'candidate-cvs',
+      label: 'CV của tôi',
+      path: '/candidate/cvs',
+      icon: 'file-text',
+    },
+    {
       id: 'candidate-gap',
       label: 'Lộ trình',
       path: '/candidate/gap-analysis',
       icon: 'sparkles',
+    },
+    {
+      id: 'candidate-learning',
+      label: 'Khoá học',
+      path: '/candidate/learning',
+      icon: 'graduation-cap',
     },
     {
       id: 'candidate-internships',
@@ -102,9 +126,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'staff-profiles',
       label: 'Duyệt hồ sơ',
+      path: '/staff/profile-reviews',
       icon: 'user-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'staff-jds',

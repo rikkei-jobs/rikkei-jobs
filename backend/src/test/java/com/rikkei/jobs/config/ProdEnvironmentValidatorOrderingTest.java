@@ -62,16 +62,11 @@ public class ProdEnvironmentValidatorOrderingTest {
             // Deterministic verification: Zero TCP connections must be accepted
             // because validation halts the application during ApplicationPreparedEvent before
             // DataSource/Flyway beans are created.
-            SocketChannel accepted = serverChannel.accept();
-            try {
+            try (SocketChannel accepted = serverChannel.accept()) {
                 assertNull(
                         accepted,
                         "Database connection must NOT be attempted or accepted before validation"
                                 + " fails");
-            } finally {
-                if (accepted != null) {
-                    accepted.close();
-                }
             }
         }
     }
@@ -114,15 +109,10 @@ public class ProdEnvironmentValidatorOrderingTest {
                     ex.getMessage().contains("JWT_SECRET"),
                     "Error must specifically flag missing JWT_SECRET");
 
-            SocketChannel accepted = serverChannel.accept();
-            try {
+            try (SocketChannel accepted = serverChannel.accept()) {
                 assertNull(
                         accepted,
                         "Zero database connections must be accepted before validation halts the application");
-            } finally {
-                if (accepted != null) {
-                    accepted.close();
-                }
             }
         }
     }

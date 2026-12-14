@@ -198,7 +198,7 @@ public class StaffDataSyncService {
                 manualOverrideRepository.findByRecordIdInOrderByCreatedAtDescIdDesc(
                         List.of(updatedRecord.getId()));
         Set<Long> staffIds =
-                history.stream().map(ManualOverride::getStaffId).collect(Collectors.toSet());
+                history.stream().map(override -> override.getStaffId()).collect(Collectors.toSet());
         Map<Long, UserSummaryDto> staffUsers = identityPublicService.getUsersByIds(staffIds);
         return toExternalRecordResponse(updatedRecord, history, staffUsers);
     }
@@ -209,7 +209,7 @@ public class StaffDataSyncService {
         Page<SyncRun> runPage = syncRunRepository.findFiltered(status, userId, pageable);
         Set<Long> candidateIds =
                 runPage.getContent().stream()
-                        .map(SyncRun::getUserId)
+                        .map(run -> run.getUserId())
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
         Map<Long, UserSummaryDto> users = identityPublicService.getUsersByIds(candidateIds);
@@ -244,12 +244,13 @@ public class StaffDataSyncService {
                     recordPage.getTotalPages());
         }
 
-        List<Long> recordIds = records.stream().map(ExternalRecord::getId).toList();
+        List<Long> recordIds = records.stream().map(record -> record.getId()).toList();
         List<ManualOverride> overrides =
                 manualOverrideRepository.findByRecordIdInOrderByCreatedAtDescIdDesc(recordIds);
 
         Map<Long, List<ManualOverride>> overridesByRecordId =
-                overrides.stream().collect(Collectors.groupingBy(ManualOverride::getRecordId));
+                overrides.stream()
+                        .collect(Collectors.groupingBy(override -> override.getRecordId()));
         Set<Long> staffIds = new HashSet<>();
         for (ManualOverride o : overrides) {
             staffIds.add(o.getStaffId());

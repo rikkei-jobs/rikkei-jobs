@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/mentor")
+@RequestMapping("/api/v1/mentor/evaluation-tasks")
 @Tag(name = "Assessment", description = "Các API quản lý và đánh giá năng lực ứng viên từ Mentor")
 public class MentorEvaluationController {
     private final MentorEvaluationService mentorEvaluationService;
@@ -58,7 +58,7 @@ public class MentorEvaluationController {
                     "Không có quyền MENTOR hoặc chưa đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @PreAuthorize("hasRole('MENTOR')")
-    @GetMapping("/evaluation-tasks")
+    @GetMapping
     public ResponseEntity<MentorEvaluationTasksResponse> getEvaluationTasks(
             @AuthenticationPrincipal UserPrincipal user,
             @Parameter(description = "Context đánh giá") @RequestParam EvaluationContext context,
@@ -102,7 +102,7 @@ public class MentorEvaluationController {
                     "Nhiệm vụ đánh giá không tồn tại hoặc không thuộc quyền quản lý: NOT_FOUND",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @PreAuthorize("hasRole('MENTOR')")
-    @GetMapping("/evaluation-tasks/candidate-summary")
+    @GetMapping("/candidate-summary")
     public ResponseEntity<MentorCandidateSummaryResponse> getCandidateSummary(
             @AuthenticationPrincipal UserPrincipal user,
             @Parameter(description = "Context đánh giá") @RequestParam EvaluationContext context,

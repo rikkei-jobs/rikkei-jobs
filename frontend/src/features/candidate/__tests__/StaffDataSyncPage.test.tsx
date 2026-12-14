@@ -7,6 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/auth';
 import { resetMotionRegistry } from '../../../shared/utils/motion';
 import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
+import {
+  isInDesktopScaleQuery,
+  parseCssLeafRules,
+  readFrontendSrcFile,
+  selectorParts,
+} from '../../../shared/styles/__tests__/cssRuleParser';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
 import { staffDataSyncApi } from '../api/staffDataSyncApi';
@@ -242,16 +248,16 @@ describe('StaffDataSyncPage', () => {
       .mockResolvedValueOnce(pageOf([CANDIDATE_1, CANDIDATE_2]));
     const runsSpy = vi
       .spyOn(staffDataSyncApi, 'listSyncRuns')
-      .mockResolvedValueOnce(
-        pageOf([RUN_SUCCESS_NIGHTLY, RUN_FAILED_ON_OPEN, RUN_SUCCESS_MANUAL]),
-      );
+      .mockResolvedValueOnce(pageOf([RUN_SUCCESS_NIGHTLY, RUN_FAILED_ON_OPEN, RUN_SUCCESS_MANUAL]));
 
     const { container } = renderPage();
 
     expect(container.querySelector('.rj-dashboard')).toHaveAttribute('data-density', 'dense');
     const main = container.querySelector('main') as HTMLElement;
     expect(within(main).getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(within(main).getByRole('heading', { level: 1, name: 'Đồng bộ dữ liệu' })).toBeInTheDocument();
+    expect(
+      within(main).getByRole('heading', { level: 1, name: 'Đồng bộ dữ liệu' }),
+    ).toBeInTheDocument();
 
     expect(await within(main).findByText('Tự động (01:00)')).toBeInTheDocument();
     expect(within(main).getByText('Khi mở hồ sơ')).toBeInTheDocument();
@@ -288,7 +294,9 @@ describe('StaffDataSyncPage', () => {
       .mockResolvedValueOnce(pageOf([RUN_FAILED_ON_OPEN], 2, 25, 2))
       .mockResolvedValueOnce(pageOf([RUN_SUCCESS_NIGHTLY]))
       .mockResolvedValueOnce(pageOf([], 1, 0, 0))
-      .mockRejectedValueOnce(new ApiError(500, 'Không thể kết nối máy chủ truy vấn', 'INTERNAL_ERROR'))
+      .mockRejectedValueOnce(
+        new ApiError(500, 'Không thể kết nối máy chủ truy vấn', 'INTERNAL_ERROR'),
+      )
       .mockResolvedValueOnce(pageOf([RUN_SUCCESS_MANUAL], 1, 1, 1));
 
     const { container } = renderPage();
@@ -448,7 +456,9 @@ describe('StaffDataSyncPage', () => {
 
     // Previously loaded records remain intact!
     expect(within(main).getAllByText('Lập trình Java').length).toBeGreaterThanOrEqual(1);
-    expect(within(main).getAllByText('Hệ thống quản lý tuyển dụng').length).toBeGreaterThanOrEqual(1);
+    expect(within(main).getAllByText('Hệ thống quản lý tuyển dụng').length).toBeGreaterThanOrEqual(
+      1,
+    );
 
     // Runs table refreshed to show the FAILED row
     await waitFor(() => {
@@ -518,7 +528,9 @@ describe('StaffDataSyncPage', () => {
     const valueInput = within(dialog).getByLabelText(/Giá trị mới/i);
     fireEvent.change(valueInput, { target: { value: '12.5' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu sửa tay' }));
-    expect(await within(dialog).findByText('R-Point phải là số nguyên không âm.')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('R-Point phải là số nguyên không âm.'),
+    ).toBeInTheDocument();
     expect(await within(dialog).findByText('Vui lòng nhập lý do sửa tay.')).toBeInTheDocument();
     expect(overrideSpy).not.toHaveBeenCalled();
 
@@ -673,7 +685,9 @@ describe('StaffDataSyncPage', () => {
     expect(
       within(main).getByText(/Đã đồng bộ dữ liệu cho ứng viên Nguyễn Văn An/),
     ).toBeInTheDocument();
-    expect(within(main).getByText('Ứng viên chưa có bản ghi dữ liệu ngoài nào.')).toBeInTheDocument();
+    expect(
+      within(main).getByText('Ứng viên chưa có bản ghi dữ liệu ngoài nào.'),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(runsSpy.mock.calls.length).toBeGreaterThan(runsCallsBeforeResolve);
     });
@@ -788,8 +802,12 @@ describe('StaffDataSyncPage', () => {
     expect(candidateList).toBeInTheDocument();
     expect(candidateList).toHaveAttribute('aria-busy', 'true');
     expect(within(main).getByText('Nguyễn Văn An')).toBeInTheDocument();
-    expect(within(main).getByRole('navigation', { name: 'Phân trang ứng viên' })).toBeInTheDocument();
-    expect(main.querySelector('[aria-label="Đang tải danh sách ứng viên"]')).not.toBeInTheDocument();
+    expect(
+      within(main).getByRole('navigation', { name: 'Phân trang ứng viên' }),
+    ).toBeInTheDocument();
+    expect(
+      main.querySelector('[aria-label="Đang tải danh sách ứng viên"]'),
+    ).not.toBeInTheDocument();
 
     // Reject page 2 via next call: first resolve page 2 as an error by triggering a search/reload? No, reject deferred? Let's click Trang trước -> error on 2nd?
     // Actually rejectPage2 wasn't used; let's reject via a fresh mock or reject this deferred:
@@ -806,7 +824,9 @@ describe('StaffDataSyncPage', () => {
     const alert = await within(main).findByRole('alert');
     expect(alert).toHaveTextContent('Lỗi tìm kiếm trang 2');
     expect(within(main).getByText('Trần Thị Bình')).toBeInTheDocument();
-    expect(within(main).getByRole('navigation', { name: 'Phân trang ứng viên' })).toBeInTheDocument();
+    expect(
+      within(main).getByRole('navigation', { name: 'Phân trang ứng viên' }),
+    ).toBeInTheDocument();
 
     fireEvent.click(within(alert).getByRole('button', { name: /Thử lại/i }));
     await waitFor(() => {
@@ -848,7 +868,9 @@ describe('StaffDataSyncPage', () => {
     expect(tableScroll).toBeInTheDocument();
     expect(tableScroll).toHaveAttribute('aria-busy', 'true');
     expect(within(main).getByText('Tự động (01:00)')).toBeInTheDocument();
-    expect(within(main).getByRole('navigation', { name: 'Phân trang lịch sử đồng bộ' })).toBeInTheDocument();
+    expect(
+      within(main).getByRole('navigation', { name: 'Phân trang lịch sử đồng bộ' }),
+    ).toBeInTheDocument();
     expect(main.querySelector('[aria-label="Đang tải lịch sử đồng bộ"]')).not.toBeInTheDocument();
 
     await act(async () => {
@@ -1060,23 +1082,36 @@ describe('StaffDataSyncPage', () => {
     vi.spyOn(staffDataSyncApi, 'listSyncRuns').mockResolvedValue(pageOf([]));
 
     const errorCases: Array<{ err: unknown; expectedText: string }> = [
-      { err: new ApiError(400, 'Dữ liệu lỗi 400', 'VALIDATION_ERROR'), expectedText: 'Dữ liệu lỗi 400' },
-      { err: new ApiError(404, 'Không tìm thấy bản ghi 404', 'NOT_FOUND'), expectedText: 'Không tìm thấy bản ghi 404' },
-      { err: new ApiError(409, 'Xung đột dữ liệu 409', 'CONFLICT'), expectedText: 'Xung đột dữ liệu 409' },
-      { err: new ApiError(503, 'Dịch vụ ngoài gián đoạn 503', 'EXTERNAL_UNAVAILABLE'), expectedText: 'Dịch vụ ngoài gián đoạn 503' },
-      { err: new ApiError(504, 'Hết thời gian chờ 504', 'GATEWAY_TIMEOUT'), expectedText: 'Hết thời gian chờ 504' },
+      {
+        err: new ApiError(400, 'Dữ liệu lỗi 400', 'VALIDATION_ERROR'),
+        expectedText: 'Dữ liệu lỗi 400',
+      },
+      {
+        err: new ApiError(404, 'Không tìm thấy bản ghi 404', 'NOT_FOUND'),
+        expectedText: 'Không tìm thấy bản ghi 404',
+      },
+      {
+        err: new ApiError(409, 'Xung đột dữ liệu 409', 'CONFLICT'),
+        expectedText: 'Xung đột dữ liệu 409',
+      },
+      {
+        err: new ApiError(503, 'Dịch vụ ngoài gián đoạn 503', 'EXTERNAL_UNAVAILABLE'),
+        expectedText: 'Dịch vụ ngoài gián đoạn 503',
+      },
+      {
+        err: new ApiError(504, 'Hết thời gian chờ 504', 'GATEWAY_TIMEOUT'),
+        expectedText: 'Hết thời gian chờ 504',
+      },
       { err: new TypeError('Failed to fetch'), expectedText: 'Failed to fetch' },
     ];
 
     let rejectCurrent!: (err: unknown) => void;
-    const overrideSpy = vi
-      .spyOn(staffDataSyncApi, 'applyManualOverride')
-      .mockImplementation(
-        () =>
-          new Promise((_, reject) => {
-            rejectCurrent = reject;
-          }),
-      );
+    const overrideSpy = vi.spyOn(staffDataSyncApi, 'applyManualOverride').mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectCurrent = reject;
+        }),
+    );
 
     const { container } = renderPage();
     const main = container.querySelector('main') as HTMLElement;
@@ -1098,8 +1133,12 @@ describe('StaffDataSyncPage', () => {
       target: { value: 'Lý do\u0007hợp lệ' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu sửa tay' }));
-    expect(within(dialog).getByText('Tên môn học không được chứa ký tự điều khiển.')).toBeInTheDocument();
-    expect(within(dialog).getByText('Lý do sửa tay không được chứa ký tự điều khiển.')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Tên môn học không được chứa ký tự điều khiển.'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Lý do sửa tay không được chứa ký tự điều khiển.'),
+    ).toBeInTheDocument();
     expect(overrideSpy).not.toHaveBeenCalled();
 
     // Valid values for server error focus tests
@@ -1204,7 +1243,9 @@ describe('StaffDataSyncPage', () => {
 
     const { container } = renderPage();
     const main = container.querySelector('main') as HTMLElement;
-    fireEvent.click(await within(main).findByRole('button', { name: /UngVienTenDaiKhongKhoangTrang/ }));
+    fireEvent.click(
+      await within(main).findByRole('button', { name: /UngVienTenDaiKhongKhoangTrang/ }),
+    );
 
     expect(await within(main).findByText(new RegExp(longReason))).toBeInTheDocument();
     fireEvent.click(within(main).getByRole('button', { name: /Sửa tay/i }));
@@ -1217,6 +1258,7 @@ describe('StaffDataSyncPage', () => {
     const cssFiles = [
       path.join(srcRoot, 'shared/styles/design-tokens.css'),
       path.join(srcRoot, 'shared/styles/tokens.css'),
+      path.join(srcRoot, 'shared/styles/components.css'),
       path.join(srcRoot, 'features/identity/styles/identity.css'),
       path.join(srcRoot, 'index.css'),
       path.join(srcRoot, 'App.css'),
@@ -1264,7 +1306,9 @@ describe('StaffDataSyncPage', () => {
       path.resolve(__dirname, '../styles/staffDataSync.css'),
       'utf8',
     );
-    expect(staffCss).toMatch(/\.ds-section-title\s*\{[^}]*font-family\s*:\s*var\(--rj-font-display\)/s);
+    expect(staffCss).toMatch(
+      /\.ds-section-title\s*\{[^}]*font-family\s*:\s*var\(--rj-font-display\)/s,
+    );
     expect(staffCss).toMatch(/\.ds-section-title\s*\{[^}]*margin\s*:\s*0\s*;/s);
 
     // Runtime DOM audit across rendered states + open ManualOverrideDialog
@@ -1295,11 +1339,10 @@ describe('StaffDataSyncPage', () => {
     const longError =
       'Lỗi đồng bộ dữ liệu ngoài từ máy chủ LMS: quá thời gian chờ phản hồi 5000ms khi truy vấn kết quả học tập của ứng viên với mã nguồn JAVA01 và các bài kiểm tra liên quan trong kỳ học hiện tại. Vui lòng kiểm tra trạng thái dịch vụ mock và thử lại sau.';
 
-    const css = fs.readFileSync(
-      path.resolve(__dirname, '../styles/staffDataSync.css'),
-      'utf8',
+    const css = fs.readFileSync(path.resolve(__dirname, '../styles/staffDataSync.css'), 'utf8');
+    expect(css).toMatch(
+      /\.ds-dense-table\s+td\.ds-run-error-detail-cell[^}]*white-space\s*:\s*normal/s,
     );
-    expect(css).toMatch(/\.ds-dense-table\s+td\.ds-run-error-detail-cell[^}]*white-space\s*:\s*normal/s);
     expect(css).toMatch(/\.ds-run-error-detail-box[^}]*overflow-wrap\s*:\s*anywhere/s);
 
     vi.spyOn(staffDataSyncApi, 'searchCandidates').mockResolvedValue(pageOf([CANDIDATE_1]));
@@ -1829,7 +1872,9 @@ describe('StaffDataSyncPage', () => {
     );
     expect(css).toMatch(/\.ds-filter-actions\s*\{[^}]*flex\s*:\s*0\s+0\s+auto/s);
     expect(css).toMatch(/\.ds-filter-actions\s+\.rj-btn\s*\{[^}]*white-space\s*:\s*nowrap/s);
-    expect(css).not.toMatch(/@media[^{]*\{[\s\S]*?\.ds-runs-filters\s*\{[^}]*grid-template-columns/);
+    expect(css).not.toMatch(
+      /@media[^{]*\{[\s\S]*?\.ds-runs-filters\s*\{[^}]*grid-template-columns/,
+    );
 
     vi.spyOn(staffDataSyncApi, 'searchCandidates').mockResolvedValue(pageOf([CANDIDATE_1]));
     vi.spyOn(staffDataSyncApi, 'listSyncRuns').mockResolvedValue(pageOf([RUN_SUCCESS_NIGHTLY]));
@@ -1839,7 +1884,9 @@ describe('StaffDataSyncPage', () => {
     await within(main).findByText('Tự động (01:00)');
 
     expect(main.querySelector('.ds-runs-header > .ds-runs-heading-group')).toBeInTheDocument();
-    expect(main.querySelectorAll('.ds-runs-header > .ds-runs-filters > .ds-runs-filter-field')).toHaveLength(2);
+    expect(
+      main.querySelectorAll('.ds-runs-header > .ds-runs-filters > .ds-runs-filter-field'),
+    ).toHaveLength(2);
   });
 
   it('G4: makes expanded run error detail box sticky and container-bound inside .ds-table-scroll for narrow viewports', () => {
@@ -1940,12 +1987,42 @@ describe('StaffDataSyncPage', () => {
     let resolveCandKeptSuccess!: (val: PageResponse<CandidateSyncSummaryDto>) => void;
 
     vi.spyOn(staffDataSyncApi, 'searchCandidates')
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectCandFull1 = reject; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectCandFull2 = reject; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveCandSuccess = resolve; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectCandKept1 = reject; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectCandKept2 = reject; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveCandKeptSuccess = resolve; }));
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectCandFull1 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectCandFull2 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveCandSuccess = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectCandKept1 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectCandKept2 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveCandKeptSuccess = resolve;
+          }),
+      );
 
     let rejectRecFull1!: (err: unknown) => void;
     let rejectRecFull2!: (err: unknown) => void;
@@ -1955,12 +2032,42 @@ describe('StaffDataSyncPage', () => {
     let resolveRecKeptSuccess!: (val: PageResponse<ExternalRecordResponse>) => void;
 
     vi.spyOn(staffDataSyncApi, 'listExternalRecords')
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRecFull1 = reject; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRecFull2 = reject; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveRecSuccess = resolve; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRecKept1 = reject; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRecKept2 = reject; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveRecKeptSuccess = resolve; }));
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRecFull1 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRecFull2 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRecSuccess = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRecKept1 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRecKept2 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRecKeptSuccess = resolve;
+          }),
+      );
 
     let rejectRunsFull1!: (err: unknown) => void;
     let rejectRunsFull2!: (err: unknown) => void;
@@ -1970,18 +2077,50 @@ describe('StaffDataSyncPage', () => {
     let resolveRunsKeptSuccess!: (val: PageResponse<SyncRunResponse>) => void;
 
     vi.spyOn(staffDataSyncApi, 'listSyncRuns')
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRunsFull1 = reject; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRunsFull2 = reject; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveRunsSuccess = resolve; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRunsKept1 = reject; }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectRunsKept2 = reject; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveRunsKeptSuccess = resolve; }));
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRunsFull1 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRunsFull2 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRunsSuccess = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRunsKept1 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectRunsKept2 = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRunsKeptSuccess = resolve;
+          }),
+      );
 
     const { container } = renderPage();
     const main = container.querySelector('main') as HTMLElement;
-    const candidatesCard = main.querySelector('.ds-workspace-grid > .ds-panel:nth-child(1)') as HTMLElement;
-    const recordsCard = main.querySelector('.ds-workspace-grid > .ds-panel:nth-child(2)') as HTMLElement;
-    const runsCard = main.querySelector('section[aria-labelledby="ds-runs-section-heading"]') as HTMLElement;
+    const candidatesCard = main.querySelector('.ds-candidates-panel') as HTMLElement;
+    const recordsCard = main.querySelector('.ds-records-panel') as HTMLElement;
+    const runsCard = main.querySelector(
+      'section[aria-labelledby="ds-runs-section-heading"]',
+    ) as HTMLElement;
 
     // Initial loads all fail -> full-error blocks in Candidates & Runs
     await act(async () => {
@@ -2162,8 +2301,10 @@ describe('StaffDataSyncPage', () => {
 
     const { container } = renderPage();
     const main = container.querySelector('main') as HTMLElement;
-    const candidatesCard = main.querySelector('.ds-workspace-grid > .ds-panel:nth-child(1)') as HTMLElement;
-    const runsCard = main.querySelector('section[aria-labelledby="ds-runs-section-heading"]') as HTMLElement;
+    const candidatesCard = main.querySelector('.ds-candidates-panel') as HTMLElement;
+    const runsCard = main.querySelector(
+      'section[aria-labelledby="ds-runs-section-heading"]',
+    ) as HTMLElement;
 
     await within(candidatesCard).findByText('Nguyễn Văn An');
     await within(runsCard).findByText('Tổng cộng 27 lần chạy');
@@ -2183,9 +2324,7 @@ describe('StaffDataSyncPage', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(runsCard).getByText(
-        'Trang 1 / 2 (bộ lọc trước: Tất cả trạng thái • Tất cả ứng viên)',
-      ),
+      within(runsCard).getByText('Trang 1 / 2 (bộ lọc trước: Tất cả trạng thái • Tất cả ứng viên)'),
     ).toBeInTheDocument();
 
     await act(async () => {
@@ -2197,9 +2336,7 @@ describe('StaffDataSyncPage', () => {
     expect(runsErrorAlert).toHaveTextContent('Tất cả trạng thái • Tất cả ứng viên');
     expect(within(runsCard).queryByText(/^Tổng cộng 27 lần chạy$/)).not.toBeInTheDocument();
     expect(
-      within(runsCard).getByText(
-        'Trang 1 / 2 (bộ lọc trước: Tất cả trạng thái • Tất cả ứng viên)',
-      ),
+      within(runsCard).getByText('Trang 1 / 2 (bộ lọc trước: Tất cả trạng thái • Tất cả ứng viên)'),
     ).toBeInTheDocument();
 
     // Candidates: search "binh" while request is pending, then rejects
@@ -2272,14 +2409,20 @@ describe('StaffDataSyncPage', () => {
       target: { value: 'Lý do\u0000NUL' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu sửa tay' }));
-    expect(within(dialog).getByText('Tên môn học không được chứa ký tự điều khiển.')).toBeInTheDocument();
-    expect(within(dialog).getByText('Lý do sửa tay không được chứa ký tự điều khiển.')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Tên môn học không được chứa ký tự điều khiển.'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Lý do sửa tay không được chứa ký tự điều khiển.'),
+    ).toBeInTheDocument();
 
     // BEL (\u0007) in reason must still be rejected
     fireEvent.change(within(dialog).getByLabelText(/Lý do sửa tay/i), {
       target: { value: 'Lý do\u0007lẻ' },
     });
-    expect(within(dialog).getByText('Lý do sửa tay không được chứa ký tự điều khiển.')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Lý do sửa tay không được chứa ký tự điều khiển.'),
+    ).toBeInTheDocument();
 
     // attendanceRate 1e-100000 must still be blocked on client
     fireEvent.click(within(dialog).getByRole('combobox', { name: /Trường cần sửa/i }));
@@ -2294,9 +2437,7 @@ describe('StaffDataSyncPage', () => {
       within(dialog).queryByText('Lý do sửa tay không được chứa ký tự điều khiển.'),
     ).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu sửa tay' }));
-    expect(
-      within(dialog).getByText('Tỷ lệ chuyên cần phải là số hợp lệ.'),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Tỷ lệ chuyên cần phải là số hợp lệ.')).toBeInTheDocument();
     expect(overrideSpy).not.toHaveBeenCalled();
 
     // Valid value + multiline reason submits cleanly and renders inside .ds-history-reason
@@ -2408,9 +2549,11 @@ describe('StaffDataSyncPage', () => {
 
     const { container } = renderPage();
     const main = container.querySelector('main') as HTMLElement;
-    const candidatesCard = main.querySelector('.ds-workspace-grid > .ds-panel:nth-child(1)') as HTMLElement;
-    const recordsCard = main.querySelector('.ds-workspace-grid > .ds-panel:nth-child(2)') as HTMLElement;
-    const runsCard = main.querySelector('section[aria-labelledby="ds-runs-section-heading"]') as HTMLElement;
+    const candidatesCard = main.querySelector('.ds-candidates-panel') as HTMLElement;
+    const recordsCard = main.querySelector('.ds-records-panel') as HTMLElement;
+    const runsCard = main.querySelector(
+      'section[aria-labelledby="ds-runs-section-heading"]',
+    ) as HTMLElement;
 
     // Before initial runs load resolves (and after initial runs load fails), must NOT falsely claim "Tổng cộng 0 lần chạy"
     expect(within(runsCard).queryByText(/Tổng cộng 0 lần chạy/)).not.toBeInTheDocument();
@@ -2445,14 +2588,19 @@ describe('StaffDataSyncPage', () => {
     await act(async () => {
       resolveCandPage2Retry(pageOf([CANDIDATE_2], 2, 25, 2));
     });
-    expect(searchSpy).toHaveBeenLastCalledWith({ q: '', page: 2, size: 20 }, expect.any(AbortSignal));
+    expect(searchSpy).toHaveBeenLastCalledWith(
+      { q: '', page: 2, size: 20 },
+      expect.any(AbortSignal),
+    );
     expect(within(candNav).getByText('Trang 2 / 2')).toBeInTheDocument();
 
     // 2. Records pager: select candidate -> page 2 in flight -> fails -> no "đang tải", retry loads page 2
     fireEvent.click(within(candidatesCard).getByRole('button', { name: /Trần Thị Bình/i }));
     expect(await within(recordsCard).findByText('Trang 1 / 2')).toBeInTheDocument();
 
-    const recNav = within(recordsCard).getByRole('navigation', { name: 'Phân trang bản ghi ngoài' });
+    const recNav = within(recordsCard).getByRole('navigation', {
+      name: 'Phân trang bản ghi ngoài',
+    });
     fireEvent.click(within(recNav).getByRole('button', { name: /Trang sau/i }));
     expect(within(recNav).getByText('Trang 1 / 2 (đang tải trang 2)')).toBeInTheDocument();
 
@@ -2477,7 +2625,9 @@ describe('StaffDataSyncPage', () => {
     expect(within(recNav).getByText('Trang 2 / 2')).toBeInTheDocument();
 
     // 3. Runs pager: page 2 in flight -> fails -> no "đang tải", total shows page 1, retry loads page 2
-    const runsNav = within(runsCard).getByRole('navigation', { name: 'Phân trang lịch sử đồng bộ' });
+    const runsNav = within(runsCard).getByRole('navigation', {
+      name: 'Phân trang lịch sử đồng bộ',
+    });
     fireEvent.click(within(runsNav).getByRole('button', { name: /Trang sau/i }));
     expect(within(runsNav).getByText('Trang 1 / 2 (đang tải trang 2)')).toBeInTheDocument();
 
@@ -2558,9 +2708,11 @@ describe('StaffDataSyncPage', () => {
 
     const { container } = renderPage();
     const main = container.querySelector('main') as HTMLElement;
-    const candidatesCard = main.querySelector('.ds-workspace-grid > .ds-panel:nth-child(1)') as HTMLElement;
-    const recordsCard = main.querySelector('.ds-workspace-grid > .ds-panel:nth-child(2)') as HTMLElement;
-    const runsCard = main.querySelector('section[aria-labelledby="ds-runs-section-heading"]') as HTMLElement;
+    const candidatesCard = main.querySelector('.ds-candidates-panel') as HTMLElement;
+    const recordsCard = main.querySelector('.ds-records-panel') as HTMLElement;
+    const runsCard = main.querySelector(
+      'section[aria-labelledby="ds-runs-section-heading"]',
+    ) as HTMLElement;
 
     await within(candidatesCard).findByText('Nguyễn Văn An');
     await within(runsCard).findByText('Tự động (01:00)');
@@ -2698,5 +2850,246 @@ describe('StaffDataSyncPage', () => {
     expect(recordsCard.querySelector('.rj-empty-state')).toHaveTextContent(
       'Ở lần tải trước, ứng viên chưa có bản ghi dữ liệu ngoài nào.',
     );
+  });
+
+  it('F1 & F4 regression: adds desktop headroom to .ds-cell-ellipsis and tightens 2-line .ds-dense-table counts rows to <= 44px', () => {
+    const rules = parseCssLeafRules(
+      readFrontendSrcFile('features/candidate/styles/staffDataSync.css'),
+    );
+    const ellipsisHeadroom = rules.find(
+      (rule) =>
+        isInDesktopScaleQuery(rule) && selectorParts(rule.selector).includes('.ds-cell-ellipsis'),
+    );
+    expect(ellipsisHeadroom).toBeDefined();
+    expect(ellipsisHeadroom?.declarations).toMatch(/padding-top\s*:\s*3px/);
+    expect(ellipsisHeadroom?.declarations).toMatch(/margin-top\s*:\s*-3px/);
+
+    const denseCells = rules.find(
+      (rule) =>
+        isInDesktopScaleQuery(rule) &&
+        selectorParts(rule.selector).includes("html[data-vt-density='dense'] .ds-dense-table td"),
+    );
+    expect(denseCells).toBeDefined();
+    expect(denseCells?.declarations).toMatch(/line-height\s*:\s*1\.25/);
+
+    const twoLineCounts = rules.find(
+      (rule) =>
+        isInDesktopScaleQuery(rule) &&
+        selectorParts(rule.selector).includes(
+          "html[data-vt-density='dense'] .ds-dense-table td:has(.ds-counts-detail)",
+        ),
+    );
+    expect(twoLineCounts).toBeDefined();
+    expect(twoLineCounts?.declarations).toMatch(/padding-block\s*:\s*0\.285714rem/);
+    expect(twoLineCounts?.declarations).toMatch(/line-height\s*:\s*1\.25/);
+
+    // Defect #3: .ds-two-col allocates wider track to .ds-runs-panel and desktop .ds-dense-table wraps counts & truncates long cells
+    const twoColRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 &&
+        selectorParts(rule.selector).includes('.ds-two-col') &&
+        /grid-template-columns\s*:/.test(rule.declarations),
+    );
+    expect(twoColRule?.declarations).toMatch(
+      /minmax\(\s*0\s*,\s*1fr\s*\)\s+minmax\(\s*0\s*,\s*1\.15fr\s*\)/,
+    );
+
+    const countsDetailRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 && selectorParts(rule.selector).includes('.ds-counts-detail'),
+    );
+    expect(countsDetailRule?.declarations).toMatch(/white-space\s*:\s*normal/);
+    expect(ellipsisHeadroom?.declarations).toMatch(/max-width\s*:\s*5\.5rem/);
+    expect(denseCells?.declarations).toMatch(/0\.428571rem/);
+  });
+
+  it('renders Sync KPI Strip with real totals, concise search placeholder, and keyboard-accessible view tabs', async () => {
+    vi.spyOn(staffDataSyncApi, 'searchCandidates').mockResolvedValueOnce(
+      pageOf([CANDIDATE_1, CANDIDATE_2], 1, 42, 3),
+    );
+    vi.spyOn(staffDataSyncApi, 'listSyncRuns').mockResolvedValueOnce(
+      pageOf([RUN_SUCCESS_NIGHTLY, RUN_FAILED_ON_OPEN], 1, 17, 1),
+    );
+
+    const { container } = renderPage();
+    const main = container.querySelector('main') as HTMLElement;
+
+    const searchInput = within(main).getByLabelText('Tìm kiếm ứng viên');
+    expect(searchInput).toHaveAttribute('placeholder', 'Tên, email hoặc mã LMS...');
+
+    const kpiStrip = await within(main).findByLabelText('Tổng quan đồng bộ dữ liệu');
+    await waitFor(() => {
+      expect(within(kpiStrip).getByText('42')).toBeInTheDocument();
+      expect(within(kpiStrip).getByText('17')).toBeInTheDocument();
+      expect(within(kpiStrip).getByText('Thành công')).toBeInTheDocument();
+    });
+
+    const tablist = within(main).getByRole('tablist', { name: 'Chế độ hiển thị bảng dữ liệu' });
+    const allTab = within(tablist).getByRole('tab', { name: 'Tất cả' });
+    const recordsTab = within(tablist).getByRole('tab', { name: 'Bản ghi ngoài' });
+    const runsTab = within(tablist).getByRole('tab', { name: 'Lịch sử lượt chạy' });
+
+    expect(allTab).toHaveAttribute('aria-selected', 'true');
+    expect(main.querySelector('.ds-records-panel')).toBeInTheDocument();
+    expect(main.querySelector('.ds-runs-panel')).toBeInTheDocument();
+
+    allTab.focus();
+    fireEvent.keyDown(allTab, { key: 'ArrowRight' });
+    expect(recordsTab).toHaveAttribute('aria-selected', 'true');
+    expect(recordsTab).toHaveFocus();
+    expect(main.querySelector('.ds-records-panel')).toBeInTheDocument();
+    expect(main.querySelector('.ds-runs-panel')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(recordsTab, { key: 'ArrowRight' });
+    expect(runsTab).toHaveAttribute('aria-selected', 'true');
+    expect(runsTab).toHaveFocus();
+    expect(main.querySelector('.ds-records-panel')).not.toBeInTheDocument();
+    expect(main.querySelector('.ds-runs-panel')).toBeInTheDocument();
+
+    fireEvent.keyDown(runsTab, { key: 'Home' });
+    expect(allTab).toHaveAttribute('aria-selected', 'true');
+    expect(main.querySelector('.ds-records-panel')).toBeInTheDocument();
+    expect(main.querySelector('.ds-runs-panel')).toBeInTheDocument();
+  });
+
+  it('F1 regression: restores complete token-driven card-button styling, hover, selected, and reduced-motion rules for .ds-candidate-item in staffDataSync.css', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../styles/staffDataSync.css'), 'utf8');
+    const rules = parseCssLeafRules(css);
+
+    const baseRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 && selectorParts(rule.selector).includes('.ds-candidate-item'),
+    );
+    expect(baseRule).toBeDefined();
+    expect(baseRule?.declarations).toMatch(/appearance\s*:\s*none/);
+    expect(baseRule?.declarations).toMatch(/padding\s*:\s*var\(--rj-primitive-space-3\)/);
+    expect(baseRule?.declarations).toMatch(/background\s*:\s*var\(--rj-color-surface-card\)/);
+    expect(baseRule?.declarations).toMatch(
+      /border\s*:\s*1px\s+solid\s+var\(--rj-color-border-interactive\)/,
+    );
+    expect(baseRule?.declarations).toMatch(/border-radius\s*:\s*var\(--rj-radius-md\)/);
+    expect(baseRule?.declarations).toMatch(/transition\s*:\s*var\(--rj-transition-hover\)/);
+
+    const hoverRule = rules.find(
+      (rule) =>
+        rule.atContext.some(
+          (ctx) => /hover\s*:\s*hover/.test(ctx) && /pointer\s*:\s*fine/.test(ctx),
+        ) && selectorParts(rule.selector).includes('.ds-candidate-item:hover:not(.is-selected)'),
+    );
+    expect(hoverRule).toBeDefined();
+    expect(hoverRule?.declarations).toMatch(/border-color\s*:\s*var\(--rj-color-border-hover\)/);
+    expect(hoverRule?.declarations).toMatch(/background\s*:\s*var\(--rj-color-surface-subtle\)/);
+
+    const selectedRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 &&
+        selectorParts(rule.selector).includes('.ds-candidate-item.is-selected'),
+    );
+    expect(selectedRule).toBeDefined();
+    expect(selectedRule?.declarations).toMatch(
+      /background\s*:\s*linear-gradient\(\s*var\(--rj-color-brand-surface\)\s*,\s*var\(--rj-color-brand-surface\)\s*\)\s*,\s*var\(--rj-color-surface-card\)/,
+    );
+    expect(selectedRule?.declarations).toMatch(
+      /border-color\s*:\s*var\(--rj-color-brand-primary\)/,
+    );
+
+    const reducedMotionRule = rules.find(
+      (rule) =>
+        rule.atContext.some((ctx) => /prefers-reduced-motion\s*:\s*reduce/.test(ctx)) &&
+        selectorParts(rule.selector).includes('.ds-candidate-item'),
+    );
+    expect(reducedMotionRule).toBeDefined();
+    expect(reducedMotionRule?.declarations).toMatch(/transition-duration\s*:\s*0\.001ms/);
+  });
+
+  it('Wave 2B Option A: renders Command Header (no dead buttons), 3-KPI Hairline Ribbon, Docked Tabs, Horizontal Candidate Strip, Parallel Two-Col Workspace, and collapsible record detail', async () => {
+    vi.spyOn(staffDataSyncApi, 'searchCandidates').mockResolvedValueOnce(
+      pageOf([CANDIDATE_1, CANDIDATE_2], 1, 14, 1),
+    );
+    vi.spyOn(staffDataSyncApi, 'listExternalRecords').mockResolvedValueOnce(
+      pageOf([LMS_RECORD, EXAM_RECORD]),
+    );
+    vi.spyOn(staffDataSyncApi, 'listSyncRuns').mockResolvedValueOnce(
+      pageOf([RUN_SUCCESS_NIGHTLY, RUN_FAILED_ON_OPEN], 1, 9, 1),
+    );
+
+    const { container } = renderPage();
+    const main = container.querySelector('main') as HTMLElement;
+
+    const cmdHeader = main.querySelector('header.rj-cmd-header') as HTMLElement;
+    expect(cmdHeader).toBeInTheDocument();
+    expect(
+      within(cmdHeader).getByRole('heading', { level: 1, name: 'Đồng bộ dữ liệu' }),
+    ).toBeInTheDocument();
+    expect(within(cmdHeader).queryAllByRole('button')).toHaveLength(0);
+
+    const kpiRibbon = main.querySelector('section.rj-kpi-ribbon') as HTMLElement;
+    expect(kpiRibbon).toBeInTheDocument();
+    expect(kpiRibbon.querySelectorAll('.rj-kpi-cell')).toHaveLength(3);
+    await waitFor(() => {
+      expect(within(kpiRibbon).getByText('14')).toBeInTheDocument();
+      expect(within(kpiRibbon).getByText('9')).toBeInTheDocument();
+      expect(within(kpiRibbon).getByText('Lượt chạy gần nhất')).toBeInTheDocument();
+      expect(within(kpiRibbon).getByText('Thành công')).toBeInTheDocument();
+    });
+
+    const dockedTabs = main.querySelector('.rj-docked-tabs[role="tablist"]') as HTMLElement;
+    expect(dockedTabs).toBeInTheDocument();
+    expect(within(dockedTabs).getByRole('tab', { name: 'Tất cả' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    const candidateStrip = main.querySelector(
+      '.ds-candidate-strip ul.ds-candidate-list.ds-candidate-strip-list',
+    ) as HTMLElement;
+    expect(candidateStrip).toBeInTheDocument();
+
+    const twoCol = main.querySelector('.ds-two-col') as HTMLElement;
+    expect(twoCol).toBeInTheDocument();
+    expect(twoCol.querySelector('.ds-records-panel')).toBeInTheDocument();
+    expect(twoCol.querySelector('.ds-runs-panel')).toBeInTheDocument();
+
+    fireEvent.click(within(candidateStrip).getByRole('button', { name: /Nguyễn Văn An/i }));
+    await within(main).findAllByText('JAVA01');
+
+    const toggleBtn = within(main).getByRole('button', {
+      name: /Thu gọn thông số bản ghi JAVA01/i,
+    });
+    const detailRegionId = toggleBtn.getAttribute('aria-controls');
+    expect(detailRegionId).toBeTruthy();
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById(detailRegionId!)).toBeInTheDocument();
+
+    fireEvent.click(toggleBtn);
+    expect(
+      within(main).getByRole('button', { name: /Xem thông số bản ghi JAVA01/i }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById(detailRegionId!)).not.toBeInTheDocument();
+
+    fireEvent.click(within(dockedTabs).getByRole('tab', { name: 'Bản ghi ngoài' }));
+    expect(main.querySelector('.ds-two-col.is-single')).toBeInTheDocument();
+
+    const cssRules = parseCssLeafRules(
+      readFrontendSrcFile('features/candidate/styles/staffDataSync.css'),
+    );
+    const twoColCollapseRule = cssRules.find(
+      (rule) =>
+        rule.atContext.some((ctx) => /max-width\s*:\s*1120px/.test(ctx)) &&
+        selectorParts(rule.selector).includes('.ds-two-col'),
+    );
+    expect(twoColCollapseRule).toBeDefined();
+    expect(twoColCollapseRule?.declarations).toMatch(
+      /grid-template-columns\s*:\s*minmax\(\s*0\s*,\s*1fr\s*\)/,
+    );
+
+    const mobileTouchRule = cssRules.find(
+      (rule) =>
+        rule.atContext.some(
+          (ctx) => /max-width\s*:\s*1023px/.test(ctx) && /pointer\s*:\s*coarse/.test(ctx),
+        ) && selectorParts(rule.selector).includes('.ds-record-toggle-btn'),
+    );
+    expect(mobileTouchRule).toBeDefined();
+    expect(mobileTouchRule?.declarations).toMatch(/min-height\s*:\s*2\.75rem/);
   });
 });

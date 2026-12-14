@@ -321,7 +321,7 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
 
   const dialogTree = (
     <div
-      className="rec-dialog-backdrop"
+      className="rj-dialog-backdrop rec-dialog-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isBusy) {
           handleRequestClose();
@@ -330,18 +330,18 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
     >
       <div
         ref={dialogRef}
-        className="rec-dialog"
+        className="rj-dialog rec-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >
-        <div className="rec-dialog-header">
-          <div>
-            <h2 id={titleId} className="rec-dialog-title">
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
               Thêm vòng phỏng vấn mới
             </h2>
-            <p id={descId} className="rec-dialog-subtitle">
+            <p id={descId} className="rj-dialog-subtitle">
               Thiết lập tên vòng, người phụ trách phỏng vấn và thời gian dự kiến. Số thứ tự vòng
               được hệ thống tự động tăng theo trình tự.
             </p>
@@ -349,7 +349,7 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
 
           <button
             type="button"
-            className="rj-btn rj-btn-ghost rec-dialog-close"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
             onClick={handleRequestClose}
             disabled={isBusy}
             aria-label="Đóng hộp thoại thêm vòng phỏng vấn"
@@ -358,18 +358,21 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
           </button>
         </div>
 
-        <form className="rj-stack-md" onSubmit={handleSubmit} noValidate>
+        <form className="rj-dialog-body" onSubmit={handleSubmit} noValidate>
           {(submitError || refreshError) && (
             <div className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
               <Icon name="alert-circle" size={18} />
-              <div className="rec-alert-content">
-                <span>{refreshError || submitError}</span>
+              <div className="rj-stack-2 rj-min-w-0">
+                <span>
+                  <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+                  <span>{refreshError || submitError}</span>
+                </span>
                 {(hasConflict || Boolean(refreshError)) && (
-                  <div className="rec-alert-actions">
+                  <div className="rj-row rec-alert-actions">
                     <button
                       ref={reloadBtnRef}
                       type="button"
-                      className="rj-btn rj-btn-secondary rec-reload-btn"
+                      className="rj-btn rj-btn-secondary"
                       onClick={() => void handleRefreshLatest()}
                       disabled={isBusy}
                     >
@@ -383,7 +386,7 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
                     {refreshError && onNavigateBack && (
                       <button
                         type="button"
-                        className="rj-btn rj-btn-ghost rec-reload-btn"
+                        className="rj-btn rj-btn-ghost"
                         onClick={onNavigateBack}
                         disabled={isBusy}
                       >
@@ -404,7 +407,7 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
           )}
 
           <div className="rj-stack-xs">
-            <div className="rec-field-header">
+            <div className="rj-row-between">
               <label htmlFor={nameId} className="rj-label">
                 Tên vòng phỏng vấn *
               </label>
@@ -439,7 +442,7 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
             {nameError && (
               <p id={nameErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{nameError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{nameError}</span>
               </p>
             )}
           </div>
@@ -468,7 +471,7 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
             {emailError && (
               <p id={emailErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{emailError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{emailError}</span>
               </p>
             )}
           </div>
@@ -497,12 +500,12 @@ const AddInterviewRoundModalContent: React.FC<AddInterviewRoundModalContentProps
             {scheduledError && (
               <p id={scheduledErrorId} className="rj-field-error" aria-live="polite">
                 <Icon name="alert-circle" size={14} />
-                <span>{scheduledError}</span>
+                <span className="rj-error-state-prefix">Lỗi:</span> <span>{scheduledError}</span>
               </p>
             )}
           </div>
 
-          <div className="rec-dialog-actions">
+          <div className="rj-dialog-actions">
             <button
               type="button"
               className="rj-btn rj-btn-secondary"

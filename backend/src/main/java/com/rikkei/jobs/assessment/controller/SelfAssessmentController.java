@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,7 +40,8 @@ public class SelfAssessmentController {
     @Operation(
             summary = "Lấy mẫu phiếu tự đánh giá",
             description =
-                    "Lấy danh sách tiêu chí và kỹ năng dùng cho phiếu tự đánh giá của ứng viên",
+                    "Lấy danh sách tiêu chí và kỹ năng dùng cho phiếu tự đánh giá của ứng viên"
+                            + " cùng trạng thái chu kỳ 7 ngày.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponse(
             responseCode = "200",
@@ -54,23 +56,30 @@ public class SelfAssessmentController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "403",
-            description = "Không có quyền truy cập: FORBIDDEN",
+            description =
+                    "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                            + " MUST_CHANGE_PASSWORD",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "409",
+            description =
+                    "Chưa cấu hình mẫu tự đánh giá phù hợp: SELF_ASSESSMENT_TEMPLATE_NOT_CONFIGURED",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/self-assessment/template")
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<SelfAssessmentTemplateResponse> getTemplate(
             @AuthenticationPrincipal UserPrincipal principal) {
-
         return ResponseEntity.ok(selfAssessmentService.getTemplate(principal.getId()));
     }
 
     @Operation(
             summary = "Gửi phiếu tự đánh giá",
             description =
-                    "Ứng viên gửi điểm tự đánh giá cho các kỹ năng trong template. Mỗi ứng viên chỉ được gửi một lần trong mỗi 7 ngày.",
+                    "Ứng viên gửi điểm tự đánh giá cho các kỹ năng trong mẫu. Mỗi ứng viên chỉ"
+                            + " được gửi một lần trong mỗi 7 ngày.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponse(
-            responseCode = "200",
+            responseCode = "201",
             description = "Gửi phiếu tự đánh giá thành công",
             content =
                     @Content(
@@ -80,7 +89,7 @@ public class SelfAssessmentController {
                                                     SelfAssessmentSubmissionResponse.class)))
     @ApiResponse(
             responseCode = "400",
-            description = "Dữ liệu không hợp lệ hoặc chưa đủ 7 ngày kể từ lần đánh giá trước",
+            description = "Dữ liệu không hợp lệ hoặc mẫu không còn hiệu lực: VALIDATION_ERROR",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "401",
@@ -88,21 +97,30 @@ public class SelfAssessmentController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "403",
-            description = "Không có quyền truy cập: FORBIDDEN",
+            description =
+                    "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                            + " MUST_CHANGE_PASSWORD",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "409",
+            description =
+                    "Chưa đủ 7 ngày từ lần đánh giá trước (SELF_ASSESSMENT_TOO_SOON) hoặc chưa cấu"
+                            + " hình mẫu (SELF_ASSESSMENT_TEMPLATE_NOT_CONFIGURED)",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/self-assessments")
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<SelfAssessmentSubmissionResponse> submitAssessment(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody SelfAssessmentRequest request) {
-
-        return ResponseEntity.ok(
-                selfAssessmentService.submitAssessment(principal.getId(), request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(selfAssessmentService.submitAssessment(principal.getId(), request));
     }
 
     @Operation(
             summary = "So sánh điểm tự đánh giá và điểm xác minh",
-            description = "So sánh điểm tự đánh giá với điểm đã được xác minh của từng kỹ năng",
+            description =
+                    "So sánh điểm tự đánh giá với điểm đã được xác minh của từng kỹ năng theo thứ"
+                            + " tự bảng chữ cái tiếng Việt",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponse(
             responseCode = "200",
@@ -122,13 +140,14 @@ public class SelfAssessmentController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "403",
-            description = "Không có quyền truy cập: FORBIDDEN",
+            description =
+                    "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                            + " MUST_CHANGE_PASSWORD",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/skill-comparison")
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<List<SkillComparisonResponse>> getSkillComparison(
             @AuthenticationPrincipal UserPrincipal principal) {
-
         return ResponseEntity.ok(selfAssessmentService.getSkillComparison(principal.getId()));
     }
 }

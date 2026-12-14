@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -71,6 +72,13 @@ class JobQueryServiceTest {
                                         closedPastDeadline)));
 
         PageResponse<HrJobSummaryDto> result = service.findJobsByCompanyId(2L, 1, 20);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        org.mockito.Mockito.verify(jobRepository).findByCompanyId(eq(2L), pageableCaptor.capture());
+        assertEquals(
+                List.of("createdAt:DESC", "id:DESC"),
+                pageableCaptor.getValue().getSort().stream()
+                        .map(order -> order.getProperty() + ":" + order.getDirection())
+                        .toList());
         assertEquals(4, result.items().size());
 
         HrJobSummaryDto yesterdayDto = result.items().get(0);

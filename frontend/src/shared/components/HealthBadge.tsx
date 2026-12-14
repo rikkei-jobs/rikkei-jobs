@@ -17,19 +17,19 @@ export const HealthBadge: React.FC<HealthBadgeProps> = ({
   const getBadgeClass = (s: BackendHealthStatus) => {
     switch (s) {
       case 'UP':
-        return 'status-badge status-up';
+        return 'rj-badge rj-badge-success';
       case 'DOWN':
-        return 'status-badge status-down';
+        return 'rj-badge rj-badge-error';
       case 'CONNECTING...':
       default:
-        return 'status-badge status-connecting';
+        return 'rj-badge rj-badge-warning';
     }
   };
 
   return (
-    <div className="health-card" data-testid="health-card">
-      <div className="health-header">
-        <span className="health-label">Trạng thái kết nối hệ thống:</span>
+    <div className="rj-surface-card rj-stack-sm" data-testid="health-card">
+      <div className="rj-row-between">
+        <span className="rj-role-card-title">Trạng thái kết nối hệ thống:</span>
         <span
           className={getBadgeClass(status)}
           data-testid="backend-status-badge"
@@ -38,13 +38,13 @@ export const HealthBadge: React.FC<HealthBadgeProps> = ({
           {status}
         </span>
       </div>
-      {details && <p className="health-details">{details}</p>}
+      {details && <p className="rj-role-card-desc">{details}</p>}
       {onRefresh && (
         <button
           type="button"
           onClick={onRefresh}
           disabled={isLoading}
-          className="refresh-btn"
+          className="rj-btn rj-btn-primary rj-btn-sm"
           aria-label="Kiểm tra lại trạng thái hệ thống"
         >
           {isLoading ? 'Đang kiểm tra...' : 'Kiểm tra lại'}

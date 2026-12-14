@@ -363,6 +363,21 @@ public class ExternalApiClient {
     }
 
     /**
+     * Fetches LMS student identity fields via GET /lms/students/{lmsUserId}. Used by HS-02 to
+     * bootstrap a candidate profile with read-only program, class and course data.
+     */
+    public String getStudentProfile(String lmsUserId) {
+        if (lmsUserId == null || lmsUserId.isBlank()) {
+            throw new ValidationException("LMS User ID không được để trống");
+        }
+
+        String encodedLmsUserId =
+                URLEncoder.encode(lmsUserId.trim(), StandardCharsets.UTF_8).replace("+", "%20");
+
+        return executeRequest("GET", "/lms/students/" + encodedLmsUserId, null, null);
+    }
+
+    /**
      * Fetches student LMS course results via GET /lms/students/{lmsUserId}/results using the
      * 5-second timeout and 2 network retries policy.
      */
@@ -396,6 +411,37 @@ public class ExternalApiClient {
     public String getStudentInternshipsFastFail(String lmsUserId) {
         String path = "/pm/students/" + encodeLmsUserId(lmsUserId) + "/internships";
         return executeRequest(fastFailHttpClient, "GET", path, null, null, fastFailTimeout, 0);
+    }
+
+    /**
+     * Enrolls a student in an LMS course via POST /lms/enrollments. A duplicated enrollment is
+     * reported by the mock as HTTP 409 and surfaces as {@link ConflictException} so callers can map
+     * it to the platform {@code ALREADY_ENROLLED} contract.
+     */
+    public String enrollCourse(String lmsUserId, String courseId) {
+        if (lmsUserId == null || lmsUserId.isBlank()) {
+            throw new ValidationException("LMS User ID không được để trống");
+        }
+        if (courseId == null || courseId.isBlank()) {
+            throw new ValidationException("Mã khoá học không được để trống");
+        }
+        try {
+            String jsonPayload =
+                    objectMapper.writeValueAsString(
+                            Map.of("lmsUserId", lmsUserId.trim(), "courseId", courseId.trim()));
+            return executeRequest("POST", "/lms/enrollments", jsonPayload, null);
+        } catch (JsonProcessingException e) {
+            log.warn(
+                    "Failed to serialize LMS enrollment payload: {}",
+                    sanitizeControlChars(e.getMessage()));
+            throw new ValidationException("Định dạng yêu cầu ghi danh không hợp lệ");
+        }
+    }
+
+    /** Fetches all runtime enrollments of a student via GET /lms/enrollments/{lmsUserId}. */
+    public String getEnrollments(String lmsUserId) {
+        String path = "/lms/enrollments/" + encodeLmsUserId(lmsUserId);
+        return executeRequest("GET", path, null, null);
     }
 
     private static String encodeLmsUserId(String lmsUserId) {

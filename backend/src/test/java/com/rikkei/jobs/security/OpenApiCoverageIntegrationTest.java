@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear in /api/api-docs and /api-docs with bearerAuth and server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (93 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -96,11 +96,31 @@ class OpenApiCoverageIntegrationTest {
                             .andReturn()
                             .getResponse()
                             .getContentAsString();
+            String publicJobsApiDocsJson =
+                    mockMvc.perform(get("/api/api-docs/public-jobs"))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            String coreYaml =
+                    mockMvc.perform(get("/api/api-docs.yaml"))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            String publicJobsYaml =
+                    mockMvc.perform(get("/api/api-docs.yaml/public-jobs"))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
 
             JsonNode primarySpec = objectMapper.readTree(apiDocsJson);
             JsonNode legacySpec = objectMapper.readTree(legacyApiDocsJson);
+            JsonNode publicSpec = objectMapper.readTree(publicJobsApiDocsJson);
 
             assertEquals("/", primarySpec.path("servers").get(0).path("url").asText());
+            assertEquals("/", publicSpec.path("servers").get(0).path("url").asText());
             assertEquals(
                     "http",
                     primarySpec
@@ -121,12 +141,33 @@ class OpenApiCoverageIntegrationTest {
             assertEquals(primarySpec.path("paths"), legacySpec.path("paths"));
 
             JsonNode paths = primarySpec.path("paths");
-            // TestErrorController must remain hidden
+            JsonNode publicPaths = publicSpec.path("paths");
+
+            assertTrue(coreYaml.contains("openapi:"));
+            assertFalse(
+                    coreYaml.contains("/api/v1/public/jobs"),
+                    "Default /api/api-docs.yaml must exclude public-jobs group paths");
+            assertTrue(publicJobsYaml.contains("openapi:"));
+            assertTrue(
+                    publicJobsYaml.contains("/api/v1/public/jobs"),
+                    "/api/api-docs.yaml/public-jobs must include public job paths");
+
+            // TestErrorController must remain hidden from both groups
             for (var it = paths.fieldNames(); it.hasNext(); ) {
                 String p = it.next();
                 assertFalse(
                         p.startsWith("/api/v1/test"),
                         "TestErrorController path must be @Hidden from OpenAPI: " + p);
+                assertFalse(
+                        p.startsWith("/api/v1/public/"),
+                        "Public Job Search paths belong in /api/api-docs/public-jobs, not default /api/api-docs: "
+                                + p);
+            }
+            for (var it = publicPaths.fieldNames(); it.hasNext(); ) {
+                String p = it.next();
+                assertTrue(
+                        p.startsWith("/api/v1/public/"),
+                        "public-jobs group must contain only /api/v1/public/** paths: " + p);
             }
 
             List<String> missingInOpenApi = new ArrayList<>();
@@ -145,9 +186,18 @@ class OpenApiCoverageIntegrationTest {
                 Set<String> patterns = entry.getKey().getPatternValues();
                 Set<RequestMethod> methods = entry.getKey().getMethodsCondition().getMethods();
                 for (String pattern : patterns) {
+                    boolean isPublicJobRoute = pattern.startsWith("/api/v1/public/");
+                    JsonNode targetPaths = isPublicJobRoute ? publicPaths : paths;
+                    JsonNode excludedPaths = isPublicJobRoute ? paths : publicPaths;
                     for (RequestMethod requestMethod : methods) {
                         String methodKey = requestMethod.name().toLowerCase(Locale.ROOT);
-                        JsonNode op = paths.path(pattern).path(methodKey);
+                        assertTrue(
+                                excludedPaths.path(pattern).path(methodKey).isMissingNode(),
+                                "Endpoint appeared in wrong OpenAPI group: "
+                                        + requestMethod
+                                        + " "
+                                        + pattern);
+                        JsonNode op = targetPaths.path(pattern).path(methodKey);
                         if (op.isMissingNode()) {
                             missingInOpenApi.add(requestMethod.name() + " " + pattern);
                             continue;
@@ -374,6 +424,259 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(
                     updateRoundRequired.contains("result"),
                     "UpdateInterviewRoundRequest OpenAPI schema must require result");
+
+            // Spot-check Round A2 Public Jobs endpoints & schemas inside public-jobs group
+            JsonNode publicJobsGet = publicPaths.path("/api/v1/public/jobs").path("get");
+            assertTrue(publicJobsGet.path("security").isMissingNode());
+            assertTrue(publicJobsGet.path("responses").has("200"));
+            assertTrue(publicJobsGet.path("responses").has("400"));
+            assertTrue(publicJobsGet.path("responses").has("429"));
+
+            JsonNode publicFacetsGet = publicPaths.path("/api/v1/public/jobs/facets").path("get");
+            assertTrue(publicFacetsGet.path("security").isMissingNode());
+            assertTrue(publicFacetsGet.path("responses").has("200"));
+            assertTrue(publicFacetsGet.path("responses").has("429"));
+
+            JsonNode publicDetailGet = publicPaths.path("/api/v1/public/jobs/{jobId}").path("get");
+            assertTrue(publicDetailGet.path("security").isMissingNode());
+            assertTrue(publicDetailGet.path("responses").has("200"));
+            assertTrue(publicDetailGet.path("responses").has("400"));
+            assertTrue(publicDetailGet.path("responses").has("404"));
+            assertTrue(publicDetailGet.path("responses").has("429"));
+
+            JsonNode publicProfileGet =
+                    publicPaths.path("/api/v1/public/profiles/{publicToken}").path("get");
+            assertTrue(publicProfileGet.path("security").isMissingNode());
+            assertTrue(publicProfileGet.path("responses").has("200"));
+            assertTrue(publicProfileGet.path("responses").has("404"));
+            assertTrue(publicProfileGet.path("responses").has("429"));
+
+            JsonNode publicSchemas = publicSpec.path("components").path("schemas");
+            assertTrue(publicSchemas.has("PublicJobSummaryDto"));
+            assertTrue(publicSchemas.has("PublicJobDetailDto"));
+            assertTrue(publicSchemas.has("PublicJobFacetsDto"));
+            assertTrue(publicSchemas.has("PublicCompanySummaryDto"));
+            assertTrue(publicSchemas.has("PublicProfileResponse"));
+
+            assertFalse(schemas.has("PublicJobSummaryDto"));
+            assertFalse(schemas.has("PublicJobDetailDto"));
+            assertFalse(schemas.has("PublicJobFacetsDto"));
+            assertFalse(schemas.has("PublicCompanySummaryDto"));
+            assertFalse(schemas.has("PublicProfileResponse"));
+
+            // Spot-check DG-02 Self-Assessment endpoints
+            JsonNode selfTemplateGet =
+                    paths.path("/api/v1/me/self-assessment/template").path("get");
+            assertErrorResponsesAnd403(selfTemplateGet, "CANDIDATE", "401", "403", "409");
+            assertTrue(selfTemplateGet.path("responses").has("200"));
+
+            JsonNode selfSubmitPost = paths.path("/api/v1/me/self-assessments").path("post");
+            assertErrorResponsesAnd403(selfSubmitPost, "CANDIDATE", "400", "401", "403", "409");
+            assertTrue(selfSubmitPost.path("responses").has("201"));
+
+            JsonNode skillComparisonGet = paths.path("/api/v1/me/skill-comparison").path("get");
+            assertErrorResponsesAnd403(skillComparisonGet, "CANDIDATE", "401", "403");
+            assertTrue(skillComparisonGet.path("responses").has("200"));
+
+            // Spot-check HS-05 Profile Visibility & Staff Review endpoints & schemas
+            JsonNode visibilityGet = paths.path("/api/v1/profiles/me/visibility").path("get");
+            assertErrorResponsesAnd403(visibilityGet, "CANDIDATE", "401", "403");
+            assertTrue(visibilityGet.path("responses").has("200"));
+
+            JsonNode publishPost = paths.path("/api/v1/profiles/me/publish").path("post");
+            assertErrorResponsesAnd403(publishPost, "CANDIDATE", "400", "401", "403", "409");
+            assertTrue(publishPost.path("responses").has("200"));
+
+            JsonNode profileWithdrawPost = paths.path("/api/v1/profiles/me/withdraw").path("post");
+            assertErrorResponsesAnd403(profileWithdrawPost, "CANDIDATE", "401", "403", "409");
+            assertTrue(profileWithdrawPost.path("responses").has("200"));
+
+            JsonNode reviewHistoryGet =
+                    paths.path("/api/v1/profiles/me/review-history").path("get");
+            assertErrorResponsesAnd403(reviewHistoryGet, "CANDIDATE", "400", "401", "403");
+            assertTrue(reviewHistoryGet.path("responses").has("200"));
+
+            JsonNode staffReviewsGet = paths.path("/api/v1/staff/profile-reviews").path("get");
+            assertErrorResponsesAnd403(staffReviewsGet, "STAFF", "400", "401", "403");
+            assertTrue(staffReviewsGet.path("responses").has("200"));
+
+            JsonNode staffApprovePost =
+                    paths.path("/api/v1/staff/profiles/{userId}/approve").path("post");
+            assertErrorResponsesAnd403(
+                    staffApprovePost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(staffApprovePost.path("responses").has("200"));
+
+            JsonNode staffRejectPost =
+                    paths.path("/api/v1/staff/profiles/{userId}/reject").path("post");
+            assertErrorResponsesAnd403(staffRejectPost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(staffRejectPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("ProfileVisibilityResponse"));
+            assertTrue(schemas.has("ProfileReviewResponse"));
+            assertTrue(schemas.has("PendingProfileReviewResponse"));
+            assertTrue(schemas.has("PublishProfileRequest"));
+            assertTrue(schemas.has("RejectProfileRequest"));
+
+            // Spot-check HS-06 Staff Profile Review endpoints & schemas (UT-03 contact masking)
+            List<String> reviewParams = new ArrayList<>();
+            staffReviewsGet
+                    .path("parameters")
+                    .forEach(node -> reviewParams.add(node.path("name").asText()));
+            assertTrue(reviewParams.contains("q"));
+            assertTrue(reviewParams.contains("classCode"));
+            assertTrue(reviewParams.contains("courseName"));
+
+            JsonNode staffPreviewGet =
+                    paths.path("/api/v1/staff/profiles/{userId}/preview").path("get");
+            assertErrorResponsesAnd403(staffPreviewGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(staffPreviewGet.path("responses").has("200"));
+
+            JsonNode staffSelfDeclaredPut =
+                    paths.path("/api/v1/staff/profiles/{userId}/self-declared").path("put");
+            assertErrorResponsesAnd403(
+                    staffSelfDeclaredPut, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(staffSelfDeclaredPut.path("responses").has("200"));
+
+            assertTrue(schemas.has("StaffProfilePreviewResponse"));
+            assertTrue(schemas.has("StaffSelfDeclaredEditRequest"));
+            assertTrue(schemas.has("ProfileEditResponse"));
+            JsonNode previewProps = schemas.path("StaffProfilePreviewResponse").path("properties");
+            assertFalse(previewProps.has("email"));
+            assertFalse(previewProps.has("phone"));
+            assertFalse(previewProps.has("address"));
+            JsonNode queueProps = schemas.path("PendingProfileReviewResponse").path("properties");
+            assertFalse(queueProps.has("email"));
+            assertFalse(queueProps.has("phone"));
+            assertFalse(queueProps.has("address"));
+
+            // Spot-check HS-04 Candidate CV Builder endpoints & schemas
+            JsonNode cvsGet = paths.path("/api/v1/cvs").path("get");
+            assertErrorResponsesAnd403(cvsGet, "CANDIDATE", "401", "403");
+            assertTrue(cvsGet.path("responses").has("200"));
+
+            JsonNode cvsPost = paths.path("/api/v1/cvs").path("post");
+            assertErrorResponsesAnd403(cvsPost, "CANDIDATE", "400", "401", "403", "409");
+            assertTrue(cvsPost.path("responses").has("201"));
+
+            JsonNode cvGet = paths.path("/api/v1/cvs/{id}").path("get");
+            assertErrorResponsesAnd403(cvGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvGet.path("responses").has("200"));
+
+            JsonNode cvPut = paths.path("/api/v1/cvs/{id}").path("put");
+            assertErrorResponsesAnd403(cvPut, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(cvPut.path("responses").has("200"));
+
+            JsonNode cvDelete = paths.path("/api/v1/cvs/{id}").path("delete");
+            assertErrorResponsesAnd403(cvDelete, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvDelete.path("responses").has("204"));
+
+            JsonNode cvSectionsPut = paths.path("/api/v1/cvs/{id}/sections").path("put");
+            assertErrorResponsesAnd403(cvSectionsPut, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(cvSectionsPut.path("responses").has("200"));
+
+            JsonNode cvCatalogGet = paths.path("/api/v1/cvs/{id}/catalog").path("get");
+            assertErrorResponsesAnd403(cvCatalogGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvCatalogGet.path("responses").has("200"));
+
+            JsonNode cvPreviewGet = paths.path("/api/v1/cvs/{id}/preview").path("get");
+            assertErrorResponsesAnd403(cvPreviewGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(cvPreviewGet.path("responses").has("200"));
+
+            JsonNode cvPdfGet = paths.path("/api/v1/cvs/{id}/pdf").path("get");
+            assertErrorResponsesAnd403(cvPdfGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(
+                    cvPdfGet.path("responses").path("200").path("content").has("application/pdf"));
+
+            assertTrue(schemas.has("CvResponse"));
+            assertTrue(schemas.has("CvContentResponse"));
+            assertTrue(schemas.has("CreateCvRequest"));
+            assertTrue(schemas.has("UpdateCvRequest"));
+            assertTrue(schemas.has("UpdateCvSectionsRequest"));
+
+            // Spot-check AI-02 AI CV Drafts endpoints & schemas
+            JsonNode aiWritePost = paths.path("/api/v1/cvs/{id}/ai-write").path("post");
+            assertErrorResponsesAnd403(
+                    aiWritePost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
+            assertTrue(aiWritePost.path("responses").has("201"));
+
+            JsonNode aiDraftsGet = paths.path("/api/v1/cvs/{id}/ai-drafts").path("get");
+            assertErrorResponsesAnd403(aiDraftsGet, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(aiDraftsGet.path("responses").has("200"));
+            assertEquals(
+                    "#/components/schemas/PageResponseAiDraftResponse",
+                    responseSchema(aiDraftsGet.path("responses").path("200"))
+                            .path("$ref")
+                            .asText());
+
+            JsonNode aiAcceptPost = paths.path("/api/v1/ai-drafts/{id}/accept").path("post");
+            assertErrorResponsesAnd403(aiAcceptPost, "CANDIDATE", "401", "403", "404", "409");
+            assertTrue(aiAcceptPost.path("responses").has("200"));
+
+            JsonNode aiDiscardPost = paths.path("/api/v1/ai-drafts/{id}/discard").path("post");
+            assertErrorResponsesAnd403(aiDiscardPost, "CANDIDATE", "401", "403", "404", "409");
+            assertTrue(aiDiscardPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("AiDraftResponse"));
+            assertTrue(schemas.has("AiDraftWarning"));
+            assertTrue(schemas.has("CreateAiDraftRequest"));
+            assertTrue(schemas.has("PageResponseAiDraftResponse"));
+
+            JsonNode suggestionsGet = paths.path("/api/v1/me/course-suggestions").path("get");
+            assertErrorResponsesAnd403(suggestionsGet, "CANDIDATE", "401", "403");
+            assertTrue(suggestionsGet.path("responses").has("200"));
+
+            JsonNode enrollmentsGet = paths.path("/api/v1/me/enrollments").path("get");
+            assertErrorResponsesAnd403(enrollmentsGet, "CANDIDATE", "401", "403");
+            assertTrue(enrollmentsGet.path("responses").has("200"));
+
+            JsonNode enrollmentsPost = paths.path("/api/v1/me/enrollments").path("post");
+            assertErrorResponsesAnd403(
+                    enrollmentsPost, "CANDIDATE", "400", "401", "403", "409", "503");
+            assertTrue(enrollmentsPost.path("responses").has("201"));
+
+            JsonNode refreshPost = paths.path("/api/v1/me/enrollments/refresh").path("post");
+            assertErrorResponsesAnd403(refreshPost, "CANDIDATE", "401", "403", "503");
+            assertTrue(refreshPost.path("responses").has("200"));
+
+            JsonNode learningPathGet = paths.path("/api/v1/me/learning-path").path("get");
+            assertErrorResponsesAnd403(learningPathGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(learningPathGet.path("responses").has("200"));
+
+            JsonNode learningPathPost = paths.path("/api/v1/me/learning-path").path("post");
+            assertErrorResponsesAnd403(learningPathPost, "CANDIDATE", "401", "403", "404");
+            assertTrue(learningPathPost.path("responses").has("201"));
+
+            assertTrue(schemas.has("CourseSuggestionsResponse"));
+            assertTrue(schemas.has("EnrollCourseRequest"));
+            assertTrue(schemas.has("EnrollmentDto"));
+            assertTrue(schemas.has("EnrollmentRefreshResponse"));
+            assertTrue(schemas.has("LearningPathResponse"));
+            assertTrue(schemas.has("LearningPathStepDto"));
+            assertTrue(schemas.has("LearningPathRadarSkillDto"));
+            assertTrue(schemas.has("LearningPathHistoryDto"));
+
+            int pathCount = paths.size();
+            int operationCount = 0;
+            for (var pathEntry : paths.properties()) {
+                operationCount += pathEntry.getValue().size();
+            }
+            // 52 paths / 56 operations before
+            // HS-02/HS-03/DG-02/HS-05/HS-04/HS-06/AI-02/DT-02/DT-03;
+            // HS-02/HS-03 add 15 paths (profile 6, files 2, portfolio 7) and 22 operations
+            // (11 + 2 + 9); DG-02 adds 3 paths and 3 operations; HS-05 adds 7 paths and 7
+            // operations; HS-04 adds 6 paths and 9 operations; HS-06 adds 2 paths and 2 operations;
+            // AI-02 adds 4 paths and 4 operations; DT-02 adds 3 paths and 4 operations; DT-03 adds
+            // 1 path (/api/v1/me/learning-path) and 2 operations (GET, POST).
+            assertEquals(93, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(109, operationCount, "Default /api/api-docs operation count mismatch");
+
+            int publicPathCount = publicPaths.size();
+            int publicOperationCount = 0;
+            for (var pathEntry : publicPaths.properties()) {
+                publicOperationCount += pathEntry.getValue().size();
+            }
+            assertEquals(4, publicPathCount, "public-jobs OpenAPI path count mismatch");
+            assertEquals(4, publicOperationCount, "public-jobs OpenAPI operation count mismatch");
         }
 
         private void assertErrorResponsesAnd403(
@@ -422,7 +725,10 @@ class OpenApiCoverageIntegrationTest {
 
             mockMvc.perform(get("/api/api-docs/swagger-config"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.url").value("/api/api-docs"));
+                    .andExpect(jsonPath("$.url").value("/api/api-docs"))
+                    .andExpect(jsonPath("$.urls[?(@.url == '/api/api-docs')]").exists())
+                    .andExpect(
+                            jsonPath("$.urls[?(@.url == '/api/api-docs/public-jobs')]").exists());
 
             mockMvc.perform(get("/swagger-ui.html"))
                     .andExpect(status().isFound())
@@ -430,7 +736,10 @@ class OpenApiCoverageIntegrationTest {
 
             mockMvc.perform(get("/api-docs/swagger-config"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.url").value("/api/api-docs"));
+                    .andExpect(jsonPath("$.url").value("/api/api-docs"))
+                    .andExpect(jsonPath("$.urls[?(@.url == '/api/api-docs')]").exists())
+                    .andExpect(
+                            jsonPath("$.urls[?(@.url == '/api/api-docs/public-jobs')]").exists());
         }
     }
 
@@ -485,6 +794,8 @@ class OpenApiCoverageIntegrationTest {
                     new String[] {
                         "/api/docs",
                         "/api/api-docs",
+                        "/api/api-docs/public-jobs",
+                        "/api/api-docs.yaml/public-jobs",
                         "/api/api-docs/swagger-config",
                         "/api/swagger-ui/index.html",
                         "/api-docs",

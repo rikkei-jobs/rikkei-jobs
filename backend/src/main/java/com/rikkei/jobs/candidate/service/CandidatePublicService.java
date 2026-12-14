@@ -1,12 +1,22 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
+import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
+import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
+import com.rikkei.jobs.candidate.dto.CandidateTargetEvaluationDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
+import com.rikkei.jobs.candidate.dto.TargetKey;
+import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -28,6 +38,10 @@ public interface CandidatePublicService {
 
     void recomputeCandidateSkills(Long candidateUserId);
 
+    /**
+     * Shared recruiter-visibility rule (HS-05) for DN-03, DN-06 and UT-03: the candidate opted into
+     * being public AND a reviewer approved the profile.
+     */
     boolean isProfilePublic(Long candidateUserId);
 
     /** Verified skill scores (HS-01 skill_scores) keyed by skill code, 0-100 scale. */
@@ -47,4 +61,67 @@ public interface CandidatePublicService {
      * Full skill summary (verified score, self score, level) for mentor evaluation context (K14).
      */
     List<CandidateSkillSummaryDto> getCandidateSkillSummaries(Long candidateUserId);
+
+    /**
+     * Returns the display name of the candidate's currently selected target position (DT-01), or
+     * empty when no target position is selected.
+     */
+    Optional<String> getTargetPositionName(Long candidateUserId);
+
+    /**
+     * Returns verified and self-assessed scores for all skills where the candidate has at least one
+     * of the two scores.
+     */
+    List<CandidateSelfVerifiedScoreDto> getSelfAndVerifiedScores(Long candidateUserId);
+
+    /**
+     * Persists DG-02 self-assessment skill evidences (source=SELF) under the candidate skill lock
+     * and recomputes skill_scores via {@code SkillRecomputeService}.
+     */
+    void recordSelfAssessmentScores(Long candidateUserId, List<SelfSkillScoreCommand> scores);
+
+    /**
+     * DT-02: deficits of the candidate saved target (position or JD), each with the current
+     * proficiency band. Empty when the candidate has no target or no deficit.
+     */
+    List<CandidateMissingSkillDto> getMissingSkills(Long candidateUserId);
+
+    /**
+     * DT-03: snapshot of the saved DT-01 target — effective target, current readiness, missing
+     * skills (mandatory first) and every required skill id — so the learning module can generate a
+     * roadmap and compare readiness against the same target later.
+     */
+    CandidateGapSnapshotDto getGapSnapshot(Long candidateUserId);
+
+    /**
+     * DT-03: current readiness against one specific target (POSITION id or JOB id). Used to compare
+     * a stored path against itself even after the candidate saved target changed.
+     */
+    int getReadinessForTarget(Long candidateUserId, String targetType, Long targetId);
+
+    /**
+     * DT-03: evaluates one candidate directly against a specific target ({@code POSITION} or {@code
+     * JOB}) without requiring {@code candidate_targets} to exist. Returns empty if the target no
+     * longer exists or is closed.
+     */
+    Optional<CandidateTargetEvaluationDto> getTargetEvaluation(
+            Long candidateUserId, String targetType, Long targetId);
+
+    /**
+     * DT-03: batch-resolves display code/name for archived learning path targets without N+1
+     * queries. Deleted or closed targets fall back to {@code targetType + " #" + targetId}.
+     */
+    Map<TargetKey, TargetSummaryDto> getTargetSummaries(Collection<TargetKey> targets);
+
+    /**
+     * DT-02: records an LMS course completion as verified LMS evidence scaled from a 0-10 raw score
+     * to the 0-100 platform scale, then recomputes candidate skill scores. Used when the daily or
+     * on-demand enrollment refresh observes a completed LMS course.
+     */
+    void recordLmsCourseCompletion(
+            Long candidateUserId,
+            String lmsCourseId,
+            String courseName,
+            BigDecimal rawScore,
+            OffsetDateTime recordedAt);
 }

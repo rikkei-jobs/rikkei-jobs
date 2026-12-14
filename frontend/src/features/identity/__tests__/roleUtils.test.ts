@@ -9,6 +9,7 @@ import {
   getRoleHomePath,
   isExcludedPostLoginPath,
   resolvePostLoginPath,
+  resolveRedirectInput,
 } from '../utils/roleUtils';
 
 describe('roleUtils', () => {
@@ -54,19 +55,71 @@ describe('roleUtils', () => {
     });
   });
 
+  describe('resolveRedirectInput', () => {
+    it('prefers state.from over query ?redirect= parameter', () => {
+      expect(
+        resolveRedirectInput(
+          { from: { pathname: '/candidate/jobs/42', search: '?tab=skills' } },
+          `?redirect=${encodeURIComponent('/hr/company')}`,
+        ),
+      ).toBe('/candidate/jobs/42?tab=skills');
+      expect(
+        resolveRedirectInput(
+          { from: '/candidate/skills' },
+          `?redirect=${encodeURIComponent('/hr')}`,
+        ),
+      ).toBe('/candidate/skills');
+    });
+
+    it('falls back to ?redirect= query parameter when location state has no valid from', () => {
+      expect(
+        resolveRedirectInput(null, `?redirect=${encodeURIComponent('/candidate/jobs/42')}`),
+      ).toBe('/candidate/jobs/42');
+      expect(
+        resolveRedirectInput({}, `?tab=lms&redirect=${encodeURIComponent('/hr/company')}`),
+      ).toBe('/hr/company');
+      expect(
+        resolveRedirectInput({ from: '' }, `?redirect=${encodeURIComponent('/candidate/jobs/7')}`),
+      ).toBe('/candidate/jobs/7');
+      expect(resolveRedirectInput(undefined, '?redirect=//evil.com')).toBe('//evil.com');
+    });
+
+    it('returns undefined when neither state.from nor non-empty ?redirect= exists', () => {
+      expect(resolveRedirectInput(null, '')).toBeUndefined();
+      expect(resolveRedirectInput(undefined, '?tab=enterprise')).toBeUndefined();
+      expect(resolveRedirectInput({}, '?redirect=')).toBeUndefined();
+    });
+
+    it('works safely with resolvePostLoginPath for return-to-job and hostile redirect inputs', () => {
+      const candidateJobRedirect = resolveRedirectInput(
+        null,
+        `?redirect=${encodeURIComponent('/candidate/jobs/42')}`,
+      );
+      expect(resolvePostLoginPath(candidateJobRedirect, 'CANDIDATE')).toBe('/candidate/jobs/42');
+      expect(resolvePostLoginPath(candidateJobRedirect, 'HR')).toBe('/hr');
+
+      const hostileRedirect = resolveRedirectInput(null, '?redirect=https%3A%2F%2Fevil.com');
+      expect(resolvePostLoginPath(hostileRedirect, 'CANDIDATE')).toBe('/candidate');
+    });
+  });
+
   describe('routePolicies (SSOT)', () => {
-    it('covers all 26 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 31 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(26);
+      expect(policies).toHaveLength(31);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
+        ['/candidate/profile', ['CANDIDATE']],
+        ['/candidate/portfolio', ['CANDIDATE']],
         ['/candidate/jobs', ['CANDIDATE']],
         ['/candidate/jobs/:jobId', ['CANDIDATE']],
         ['/candidate/gap-analysis', ['CANDIDATE']],
+        ['/candidate/learning', ['CANDIDATE']],
         ['/candidate/evaluations', ['CANDIDATE']],
         ['/candidate/internships', ['CANDIDATE']],
         ['/candidate/applications', ['CANDIDATE']],
+        ['/candidate/cvs', ['CANDIDATE']],
         ['/candidate/applications/:id', ['CANDIDATE']],
         ['/hr', ['HR']],
         ['/hr/company', ['HR']],
@@ -81,6 +134,7 @@ describe('roleUtils', () => {
         ['/staff/applications', ['STAFF']],
         ['/staff/applications/:id', ['STAFF']],
         ['/staff/data-sync', ['STAFF']],
+        ['/staff/profile-reviews', ['STAFF']],
         ['/admin', ['ADMIN']],
         ['/admin/ai-config', ['ADMIN']],
         ['/admin/ai-logs', ['ADMIN']],
@@ -90,6 +144,7 @@ describe('roleUtils', () => {
 
     it('matches static and dynamic :jobId / :id routes and rejects nested extra or unknown routes', () => {
       expect(getAllowedRolesForPathname('/candidate/internships')).toEqual(['CANDIDATE']);
+      expect(getAllowedRolesForPathname('/candidate/learning')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications/42')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications/42/extra')).toBeNull();
@@ -113,6 +168,11 @@ describe('roleUtils', () => {
     it('enforces exact role matching in isPathAllowedForRole and fails closed on missing/unknown roles', () => {
       expect(isPathAllowedForRole('/candidate/internships', 'CANDIDATE')).toBe(true);
       expect(isPathAllowedForRole('/candidate/internships', 'HR')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'CANDIDATE')).toBe(true);
+      expect(isPathAllowedForRole('/candidate/learning', 'HR')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'STAFF')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'MENTOR')).toBe(false);
+      expect(isPathAllowedForRole('/candidate/learning', 'ADMIN')).toBe(false);
       expect(isPathAllowedForRole('/candidate/applications', 'CANDIDATE')).toBe(true);
       expect(isPathAllowedForRole('/candidate/applications/42', 'CANDIDATE')).toBe(true);
       expect(isPathAllowedForRole('/candidate/applications', 'HR')).toBe(false);
@@ -129,6 +189,9 @@ describe('roleUtils', () => {
       expect(isPathAllowedForRole('/mentor/evaluations/42', 'CANDIDATE')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications', 'STAFF')).toBe(true);
       expect(isPathAllowedForRole('/staff/applications/10', 'STAFF')).toBe(true);
+      expect(isPathAllowedForRole('/staff/profile-reviews', 'STAFF')).toBe(true);
+      expect(isPathAllowedForRole('/staff/profile-reviews', 'HR')).toBe(false);
+      expect(isPathAllowedForRole('/staff/profile-reviews', 'CANDIDATE')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications', 'HR')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications/10', 'CANDIDATE')).toBe(false);
       expect(isPathAllowedForRole('/hr/company', 'hr')).toBe(false);
@@ -181,6 +244,7 @@ describe('roleUtils', () => {
       expect(resolvePostLoginPath('/candidate/gap-analysis', 'CANDIDATE')).toBe(
         '/candidate/gap-analysis',
       );
+      expect(resolvePostLoginPath('/candidate/learning', 'CANDIDATE')).toBe('/candidate/learning');
       expect(resolvePostLoginPath('/candidate/evaluations', 'CANDIDATE')).toBe(
         '/candidate/evaluations',
       );

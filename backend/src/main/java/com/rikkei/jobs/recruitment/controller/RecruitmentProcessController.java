@@ -37,7 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
  * (Option 2A), strict status transitions, and interview round management.
  */
 @RestController
-@RequestMapping("/api/v1/applications")
+@RequestMapping("/api/v1/applications/{id}")
 @Validated
 @SecurityRequirement(name = "bearerAuth")
 @Tag(
@@ -52,7 +52,7 @@ public class RecruitmentProcessController {
         this.recruitmentProcessService = recruitmentProcessService;
     }
 
-    @GetMapping("/{id}")
+    @GetMapping
     @PreAuthorize("hasAnyRole('HR', 'STAFF')")
     @Operation(
             summary =
@@ -93,7 +93,7 @@ public class RecruitmentProcessController {
         return recruitmentProcessService.getApplicationDetail(id, principal);
     }
 
-    @GetMapping("/{id}/cv-snapshot")
+    @GetMapping("/cv-snapshot")
     @PreAuthorize("hasAnyRole('HR', 'STAFF')")
     @Operation(
             summary = "Tải bản PDF CV snapshot của đơn ứng tuyển (Option 2A)",
@@ -130,7 +130,7 @@ public class RecruitmentProcessController {
         return CvSnapshotDownloadSupport.toPdfResponse(snapshot);
     }
 
-    @PostMapping("/{id}/transition")
+    @PostMapping("/transition")
     @PreAuthorize("hasRole('HR')")
     @Operation(
             summary = "Chuyển trạng thái đơn ứng tuyển theo ma trận UT-02",
@@ -177,7 +177,7 @@ public class RecruitmentProcessController {
         return recruitmentProcessService.transitionStatus(id, principal, request);
     }
 
-    @PostMapping("/{id}/rounds")
+    @PostMapping("/rounds")
     @PreAuthorize("hasRole('HR')")
     @Operation(
             summary = "Thêm vòng phỏng vấn mới cho đơn ứng tuyển (UT-02)",
@@ -221,7 +221,7 @@ public class RecruitmentProcessController {
                 .body(recruitmentProcessService.addInterviewRound(id, principal, request));
     }
 
-    @PutMapping("/{id}/rounds/{roundId}")
+    @PutMapping("/rounds/{roundId}")
     @PreAuthorize("hasRole('HR')")
     @Operation(
             summary = "Cập nhật kết quả, điểm số và nhận xét cho vòng phỏng vấn (UT-02)",

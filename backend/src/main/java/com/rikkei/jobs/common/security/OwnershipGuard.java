@@ -77,8 +77,8 @@ public final class OwnershipGuard {
 
     /**
      * Checks {@code bypassRoles} before {@code selfRoles} so a bypass role (e.g. HR) never skips
-     * domain visibility checks (e.g. {@code is_public = true}) even if {@code targetUserId} happens
-     * to equal {@code callerId}.
+     * domain visibility checks (e.g. {@code is_public = true AND visibility = PUBLIC}) even if
+     * {@code targetUserId} happens to equal {@code callerId}.
      *
      * @return {@code true} if caller is accessing their own resource as an allowed {@code
      *     selfRole}; {@code false} if caller is accessing via {@code bypassRoles} (caller service

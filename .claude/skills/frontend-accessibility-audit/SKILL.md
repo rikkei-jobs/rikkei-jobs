@@ -11,8 +11,9 @@ This skill establishes the engineering and verification methodology for ensuring
 
 Key auditing pillars:
 
-- Mathematical color contrast validation ($L_1 + 0.05) / (L_2 + 0.05)$ for text and interface components in both light (`#EEF2F8` canvas) and dark (`#0B1019` canvas) themes.
-- Touch target sizing meeting the 44x44 pixel minimum requirement for touch interfaces (WCAG 2.2 SC 2.5.8).
+- Mathematical color contrast validation $(L_1 + 0.05) / (L_2 + 0.05)$ for text and interface components in both light (`#F0F2F5` canvas) and dark (`#0A111E` canvas) themes via `node scripts/compute-contrast.mjs`, including non-color error cues (`<Icon name="alert-circle" />`, `3px` border, `"Lỗi:"` prefix) separating Vermilion errors from Brand Red and Burgundy destructive controls.
+- Target sizing meeting WCAG 2.2 SC 2.5.8: at least **24 x 24 CSS pixels** on desktop fine-pointer (`@media (min-width: 1024px) and (pointer: fine)` with `87.5%` percentage root scaling so user browser font settings remain respected), while preserving **44 x 44 CSS pixels** minimum for mobile (`< 1024px`, including `768px` collapsed `ConsoleSidebar` links via `--rj-density-nav-item-min-h: 2.75rem`) and touch (`pointer: coarse`) interfaces.
+- Minimum rendered text floor of **12px** across all viewports (`max(rem, 12px)` tokens, `.rec-card-stepper-node >= 12px`, plus desktop `UsageChart` `.ai-usage-chart-wrap` / `.ai-usage-chart text` `>= 12px` base and `14px` desktop with zero `< 12px` `@container` downscaling), `line-height >= 1.5` for body copy (`line-height: 1.25` permitted ONLY on dense table cells under `@media (min-width: 1024px) and (pointer: fine)`), and mandatory F1 clipping headroom (`padding-top: 3px; margin-top: -3px;`, plus `padding-bottom: 2px; margin-bottom: -2px;` on 1-line ellipsis / `0` on 2-line clamp) on `overflow: hidden`/`clip` text boxes for zero Vietnamese diacritic clipping.
 - Comprehensive keyboard operability with logical focus order and prominent focus indicators (`outline: 2px solid var(--rj-color-focus-ring); outline-offset: 2px;`).
 - Robust focus trapping and focus restoration for modal dialogs and slide-over drawers.
 - Semantic HTML5 document landmarks, proper heading hierarchy, and programmatic form labels.
@@ -49,12 +50,13 @@ Key auditing pillars:
   - Body text (< 18pt regular or < 14pt bold): minimum **4.5:1** against the background.
   - Large text (>= 18pt regular or >= 14pt bold): minimum **3.0:1**.
   - User Interface Components (form field borders, toggles, status indicator icons): minimum **3.0:1**.
-- Verify contrast independently for both light mode (`#EEF2F8` canvas) and dark mode (`#0B1019` canvas).
+- Verify contrast independently for both light mode (`#F0F2F5` canvas) and dark mode (`#0A111E` canvas) using `node scripts/compute-contrast.mjs`.
 
-### Step 3: Verify Touch Target Dimensions (WCAG 2.2 SC 2.5.8)
+### Step 3: Verify Target Dimensions & Minimum Text Floor (WCAG 2.2 SC 2.5.8 & 1.4.4)
 
-- Ensure all interactive tap targets (buttons, links, checkboxes, radio inputs, icon buttons) occupy at least **44 x 44 CSS pixels**.
-- Where visual design requires a smaller icon (e.g., 20px), expand the hit target using transparent padding or an absolute pseudo-element (`::before`) extending to 44x44px.
+- **Mobile & Touch (`< 1024px` or `pointer: coarse`, `100%` root)**: Ensure all interactive tap targets (buttons, links, checkboxes, radio inputs, icon buttons, and `<= 1023px` console sidebar nav items at `2.75rem`) preserve at least **44 x 44 CSS pixels**. Where visual design requires a smaller icon (e.g., 20px), expand the hit target using transparent padding or an absolute pseudo-element (`::before`) extending to 44x44px.
+- **Desktop Fine-Pointer (`@media (min-width: 1024px) and (pointer: fine)`, `87.5%` percentage root)**: Ensure all interactive targets measure at least **24 x 24 CSS pixels** (WCAG 2.2 SC 2.5.8; e.g., `~38.5px` Airy controls, `34px` Dense controls, and `28px` `.rec-table-action-btn` compact table-action exception).
+- **Text Floor & User Font Scaling**: Enforce `max(rem, 12px)` floor tokens (`.rec-card-stepper-node >= 12px`, `UsageChart` SVG labels `12px` base / `14px` desktop with zero `< 12px` `@container` downscaling) so no rendered text falls below **12px** at any width, keep `font-size: 87.5%` as a percentage on `:root` (never fixed `px`) so browser default font preferences still scale proportionally, and verify `200%` browser zoom at `1536px` without content loss.
 
 ### Step 4: Validate Keyboard Navigation & Focus Indicators
 
@@ -92,13 +94,14 @@ Key auditing pillars:
 - **Law 1: Total Ban on Unstyled `outline: none`.** Stripping native browser focus outlines (`outline: none` or `outline: 0`) without providing an explicit, high-contrast `:focus-visible` replacement is strictly forbidden.
 - **Law 2: Native Semantic Interactive Elements.** Divs and spans must never be repurposed as buttons or links without full ARIA keyboard parity (`role="button"`, `tabIndex={0}`, and key event listeners for Enter and Space). Native `<button>` and `<a>` elements are mandatory by default.
 - **Law 3: Modal Focus Isolation and Restoration.** Every modal dialog and drawer must trap keyboard focus while active and restore focus to the initial triggering element upon dismissal.
-- **Law 4: Mobile Touch Target Minimum.** All interactive touch targets must measure at least 44x44px on mobile devices.
+- **Law 4: Target Minimums & Text Floor.** Interactive targets must measure at least 44x44px on mobile/touch (`< 1024px` or `pointer: coarse`) and at least 24x24px on desktop fine-pointer (`>= 1024px`, `87.5%` percentage root); rendered text must never drop below 12px (`max(rem, 12px)`).
 
 ## 5. Red Flags
 
 - Using `outline: none` in CSS without defining `:focus-visible` styles.
 - Form inputs lacking associated `<label>` elements, relying solely on placeholder strings.
-- Interactive elements with tap target dimensions smaller than 44x44px on mobile devices.
+- Interactive elements with tap target dimensions smaller than 44x44px on mobile/touch devices (`< 1024px` or `pointer: coarse`), or smaller than 24x24px on desktop fine-pointer.
+- Rendered HTML/SVG text falling below 12px on desktop (`87.5%` root) or replacing percentage root scaling with a fixed `px` root font-size.
 - Color contrast ratios falling below 4.5:1 for body copy or 3.0:1 for input borders.
 - Modal dialogs where pressing Tab allows focus to navigate into covered background elements.
 
@@ -108,7 +111,7 @@ Key auditing pillars:
 |---|---|
 | "Removing the focus outline makes the interface look cleaner." | Disabling focus outlines blinds keyboard-only users, leaving them unable to tell which button or link currently holds focus. Style an intentional 2px focus ring instead. |
 | "Placeholders look cleaner than labels and save vertical space." | Placeholders disappear the moment a user begins typing, eliminating context and triggering input errors. Screen readers do not reliably parse placeholders as field names. |
-| "A 44px touch target is too bulky for our compact desktop table design." | 44px touch targets can be achieved using transparent padding or pseudo-elements (`::before`) without altering the visible typography or icon dimensions. |
+| "A 44px touch target is too bulky for our compact desktop table design." | Desktop fine-pointer uses Dense `34px` controls (`28px` `.rec-table-action-btn` exception, `>= 24x24px` WCAG 2.2 SC 2.5.8), while `< 1024px` and `pointer: coarse` keep `>= 44x44px` touch targets via media-query scoping and transparent padding/pseudo-elements. |
 
 ## 7. Verification Checklist
 
@@ -117,9 +120,10 @@ Key auditing pillars:
 - [ ] `:focus-visible` focus rings are clearly visible on all interactive elements.
 - [ ] Modals correctly trap keyboard focus and restore focus to the trigger upon closing.
 - [ ] Form controls are bound to `<label>` elements and utilize `aria-describedby` for error states.
-- [ ] Touch targets measure at least 44x44px on mobile devices.
+- [ ] Targets measure at least `44x44px` on mobile/touch (`< 1024px` or `pointer: coarse`) and at least `24x24px` on desktop fine-pointer (`>= 1024px`).
+- [ ] No rendered text falls below `12px` (`max(rem, 12px)`, `.rec-card-stepper-node >= 12px`, and desktop `UsageChart` SVG labels `12-16px`), percentage root scaling (`87.5%`) preserves browser default font scaling, `200%` zoom at `1536px` loses no content, body `line-height >= 1.5` (dense table cells `1.25` desktop-only), and clipping text boxes (`overflow: hidden`/`clip`) include F1 headroom (`padding-top: 3px; margin-top: -3px`).
 - [ ] WAI-ARIA `role="switch"` controls maintain a static `aria-label`, toggle `aria-checked`, and respond to `Space` and `Enter` without storing credentials or extra visible text.
-- [ ] Hover/focus tooltips (WCAG 1.4.13) appear within `<= 200ms`, remain hoverable, and dismiss cleanly on `Escape` without moving focus.
+- [ ] Hover/focus tooltips (WCAG 1.4.13, including `TruncatedCellText` table tooltips via `document.body` portal) appear within `<= 200ms`, remain hoverable/focusable, and dismiss cleanly on `Escape` without moving focus.
 - [ ] Any non-exempt ambient animation `>= 6s` provides a visible Pause/Play toggle (`aria-pressed`, WCAG 2.2.2) and pauses automatically when `document.hidden` (on `/login` hero, Owner-approved WCAG 2.2.2 exception uses 1-shot `<= 5s` ambient arcs, interaction pause/hold/resume, 3-round auto-stop, and dynamic `aria-live="off"`/`"polite"`).
 - [ ] Route transitions and async data hydration maintain exact `CLS === 0` (`PerformanceObserver` `layout-shift`).
 - [ ] Full compliance with [a11y-checklist.md](references/a11y-checklist.md) verified.
@@ -128,7 +132,8 @@ Key auditing pillars:
 
 - Verification checklist: [references/a11y-checklist.md](references/a11y-checklist.md).
 - Test setup: `frontend/src/setupTests.ts` (configures `@testing-library/jest-dom/vitest`).
-- Layout & interactive primitives: `frontend/src/features/identity/components/SharedAppLayout.tsx`, `CompetencyRadarVisual.tsx`, `frontend/src/shared/components/ThemeSwitch.tsx`, `Select.tsx`, `Header.tsx`.
+- Layout & interactive primitives: `frontend/src/features/identity/components/SharedAppLayout.tsx` (`TopNav`, `MobileBottomNav`, `MobileDrawer`, `ConsoleSidebar`), `CompetencyRadarVisual.tsx`, `frontend/src/shared/components/ThemeSwitch.tsx`, `Select.tsx`, `Header.tsx`, `ErrorState.tsx`, `Pagination.tsx`.
+- Focus Not Obscured (WCAG 2.4.11): Ensure sticky `TopNav` (`scroll-padding-top`) and `< 1024px` `MobileBottomNav` (`scroll-padding-bottom >= 4.5rem`) never obscure focused interactive elements.
 - Verification commands:
 
 ```bash

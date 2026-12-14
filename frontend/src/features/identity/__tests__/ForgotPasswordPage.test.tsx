@@ -43,4 +43,41 @@ describe('ForgotPasswordPage', () => {
       expect(screen.getByText(/hiệu lực 30 phút/i)).toBeInTheDocument();
     });
   });
+
+  it('renders 3-step recovery guide, uses noValidate, and prefixes inline errors with "Lỗi:"', async () => {
+    vi.mocked(authApi.forgotPassword).mockRejectedValueOnce(new Error('Không thể kết nối máy chủ'));
+
+    const { container } = render(
+      <AuthProvider>
+        <MemoryRouter>
+          <ForgotPasswordPage />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(screen.getByText('Quy trình khôi phục 3 bước')).toBeInTheDocument();
+    expect(screen.getByText('Nhập email công ty đã đăng ký')).toBeInTheDocument();
+    expect(screen.getByText('Nhận liên kết khôi phục trong 30 phút')).toBeInTheDocument();
+    expect(screen.getByText('Đặt mật khẩu mới an toàn')).toBeInTheDocument();
+
+    const form = container.querySelector('form.rj-form');
+    expect(form).toHaveAttribute('novalidate');
+
+    fireEvent.change(screen.getByLabelText(/Email doanh nghiệp/i), {
+      target: { value: 'invalid-email' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi liên kết đặt lại/i }));
+
+    const validationAlert = await screen.findByRole('alert');
+    expect(validationAlert).toHaveTextContent(/^Lỗi:/);
+    expect(authApi.forgotPassword).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Email doanh nghiệp/i), {
+      target: { value: 'hr1@rikkei.vn' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi liên kết đặt lại/i }));
+
+    const apiAlert = await screen.findByRole('alert');
+    expect(apiAlert).toHaveTextContent('Lỗi: Không thể kết nối máy chủ');
+  });
 });

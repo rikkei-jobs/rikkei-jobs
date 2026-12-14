@@ -18,6 +18,16 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/skills',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateProfile: {
+    id: 'candidateProfile',
+    path: '/candidate/profile',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidatePortfolio: {
+    id: 'candidatePortfolio',
+    path: '/candidate/portfolio',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateJobs: {
     id: 'candidateJobs',
     path: '/candidate/jobs',
@@ -33,6 +43,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/gap-analysis',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateLearning: {
+    id: 'candidateLearning',
+    path: '/candidate/learning',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateEvaluations: {
     id: 'candidateEvaluations',
     path: '/candidate/evaluations',
@@ -46,6 +61,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   candidateApplications: {
     id: 'candidateApplications',
     path: '/candidate/applications',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidateCvs: {
+    id: 'candidateCvs',
+    path: '/candidate/cvs',
     allowedRoles: ['CANDIDATE'],
   },
   candidateApplicationDetail: {
@@ -116,6 +136,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   staffDataSync: {
     id: 'staffDataSync',
     path: '/staff/data-sync',
+    allowedRoles: ['STAFF'],
+  },
+  staffProfileReviews: {
+    id: 'staffProfileReviews',
+    path: '/staff/profile-reviews',
     allowedRoles: ['STAFF'],
   },
   adminHome: {
