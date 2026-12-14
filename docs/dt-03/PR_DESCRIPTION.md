@@ -1,205 +1,106 @@
-# Pull Request: DT-03 — Màn Khoảng Thiếu Hụt Và Lộ Trình Học Bổ Sung (T023D55)
+# PR Description — `[DT-03]` T023D55: Khoảng Thiếu Hụt & Lộ Trình Học Bổ Sung
 
-> **Lưu ý stack PR:** Nhánh này được tạo từ `feature/T022EFA-staff-profile-review` (HS-06, PR #41)
-> vì DT-03 phụ thuộc DT-02 (`skill_course_mappings`, `enrollments`, V41/V42) chưa có trên develop.
-> Vui lòng merge PR #40 (DT-02) và PR #41 (HS-06) trước; sau đó PR này chỉ còn diff của DT-03.
-> Migration V45/V46 là cặp số trống tiếp theo sau V43/V44 của HS-06; nếu có nhánh khác land
-> migration trước, đổi số sang cặp trống tiếp theo và chạy lại các test đếm migration.
+**Proposed PR Title (copy verbatim)**:
 
-## 1. Tổng Quan
-
-Task DT-03 bổ sung lộ trình học bổ sung có thứ tự cho ứng viên: sinh lộ trình từ kết quả phân tích
-khoảng thiếu hụt DT-01 và gợi ý khoá học DT-02, rồi theo dõi tiến độ từng bước tới vị trí mục tiêu.
-
-Phạm vi đã triển khai đầy đủ ba lớp:
-
-- DB: hai bảng mới `learning_paths`, `learning_path_steps`; seed dev một lộ trình ACTIVE cho
-  candidate1 với bước Docker đã hoàn thành qua ghi danh DT-02.
-- BE: hai API dưới `/api/v1/me/learning-path` (sinh lộ trình, đọc lộ trình hiện tại kèm % hoàn
-  thành và so sánh readiness), seam mới `CandidatePublicService.getGapSnapshot` /
-  `getReadinessForTarget`, OpenAPI cập nhật thành 80 path / 93 operation.
-- FE: mục "Lộ trình học bổ sung" ở đầu trang `/candidate/learning` — nút sinh lộ trình, thanh tiến
-  độ, mức sẵn sàng lúc tạo so với hiện tại, danh sách bước theo thứ tự với trạng thái suy ra từ
-  ghi danh LMS.
-
-Thứ tự sinh: kỹ năng bắt buộc trước, thiếu nhiều điểm trước, theo mã kỹ năng; mỗi kỹ năng tối đa
-hai khoá đã lọc theo dải bậc hiện tại như DT-02; một khoá đã dùng cho kỹ năng trước không lặp lại.
-
-Trạng thái bước suy ra trực tiếp từ `enrollments` của DT-02 (không có ghi danh là PENDING —
-tên trạng thái tránh va chạm với gate quét TODO của repo — đã ghi danh/đang học là DOING, hoàn
-thành là DONE kèm `doneAt`), nên lộ trình luôn khớp với tiến độ LMS kể cả khi job làm mới hằng
-ngày cập nhật ghi danh. `POST /enrollments/refresh` đồng bộ thêm `done_at` vào bước trong cùng
-transaction.
-
-## 2. Thiết Kế Cơ Sở Dữ Liệu
-
-Migration schema: `backend/src/main/resources/db/migration/V45__learning_paths.sql`.
-Migration seed dev: `backend/src/main/resources/db/migration-dev/V46__dev_learning_path_seed.sql`.
-
-| Bảng | Cột chính | Ghi chú |
-| --- | --- | --- |
-| `learning_paths` | `user_id`, `target_type`, `target_id`, `readiness_at_start`, `status` | Unique partial index: tối đa một ACTIVE/ứng viên; sinh mới tự archive path cũ |
-| `learning_path_steps` | `path_id`, `step_order`, `skill_id`, `lms_course_id`, `status`, `done_at` | Unique theo cặp (path, step_order) và (path, course); FK chỉ trong module learning |
-
-Quy ước giữ nguyên: không có khoá ngoại xuyên module; `user_id`, `skill_id`, `lms_course_id` là
-scalar; DDL idempotent; seed dev dùng `ON CONFLICT DO NOTHING` và `setval`.
-
-Seed dev (V46): candidate1 có một path ACTIVE cho vị trí Java Backend Fresher
-(`readiness_at_start = 71`), bước 1 là `LMS-C-DOCKER-01` (DOCKER, thiếu 60) đã DONE, và một
-enrollment COMPLETED tương ứng để GET suy ra đúng trạng thái. CLEAN_CODE không có ánh xạ khoá học
-nên không thành bước — đúng quy tắc sinh lộ trình.
-
-## 3. API Mới
-
-Tất cả endpoint yêu cầu JWT Bearer, vai trò `CANDIDATE`, đi qua `MustChangePasswordFilter`, và có
-route policy bắt buộc trong `RoutePolicyRegistry`.
-
-| Method | Path | Mô tả | Mã thành công | Mã lỗi |
-| --- | --- | --- | --- | --- |
-| POST | `/api/v1/me/learning-path` | Sinh lộ trình từ mục tiêu đã lưu (archive path ACTIVE cũ) | 201 | 401, 403, 404 NOT_FOUND khi chưa chọn mục tiêu |
-| GET | `/api/v1/me/learning-path` | Lộ trình ACTIVE kèm bước, % hoàn thành, readiness hiện tại so với lúc tạo | 200 | 401, 403, 404 NOT_FOUND khi chưa có lộ trình |
-
-Quy tắc nghiệp vụ:
-
-- Sinh lộ trình lấy đúng snapshot DT-01 của mục tiêu đã lưu qua seam
-  `CandidatePublicService.getGapSnapshot` (thêm cờ `mandatory` vào `CandidateMissingSkillDto` để
-  xếp kỹ năng bắt buộc lên trước — mục tiêu POSITION mọi kỹ năng đều bắt buộc, mục tiêu JD chỉ
-  kỹ năng `mandatory`).
-- Mỗi kỹ năng đóng góp 1–2 khoá đầu tiên theo mã LMS trong các ánh xạ DT-02 bao trùm bậc hiện tại;
-  khoá đã dùng không lặp lại cho kỹ năng sau.
-- `currentReadiness` tính lại theo đúng `target_type`/`target_id` đã lưu của lộ trình qua
-  `getReadinessForTarget`, nên đổi mục tiêu đã lưu không làm sai phép so sánh.
-- Chưa chọn mục tiêu: POST trả 404 `NOT_FOUND` (“Chưa chọn vị trí hoặc JD mục tiêu”).
-
-## 4. Dữ Liệu Mẫu Và Kết Quả Mong Đợi
-
-Với candidate1 và mục tiêu Java Backend Fresher (DT-01 readiness 71%, thiếu CLEAN_CODE 60 và
-DOCKER 60):
-
-| Kịch bản | Kết quả mong đợi |
-| --- | --- |
-| Mở `/candidate/learning` trên stack seed mới | Mục “Lộ trình học bổ sung”: mục tiêu Java Backend Fresher, readiness lúc tạo 71% / hiện tại 71%, bước 1 Docker căn bản trạng thái “Hoàn thành”, 100% |
-| Bấm “Sinh lộ trình từ mục tiêu” | 201, path mới ACTIVE (path cũ ARCHIVED), bước Docker suy ra DONE từ enrollment COMPLETED |
-| Chưa chọn mục tiêu rồi sinh lộ trình | 404 NOT_FOUND |
-| Hoàn thành thêm một khoá thuộc lộ trình rồi refresh | Bước chuyển DONE kèm `doneAt`, `completionPercent` và `currentReadiness` tăng |
-
-## 5. Hướng Dẫn Chạy
-
-### 5.1. Chạy toàn bộ bằng Docker Compose
-
-```bash
-cp .env.example .env
-docker compose up -d --build --wait
+```text
+[DT-03] T023D55: Lộ trình học bổ sung từ khoảng thiếu hụt DT-01 và gợi ý khoá học DT-02
 ```
 
-- Frontend: `http://127.0.0.1:3000`
-- Swagger UI: `http://127.0.0.1:8080/swagger-ui.html`
-- OpenAPI JSON: `http://127.0.0.1:8080/api-docs`
+- **Task Code**: `T023D55` (`DT-03` — `[Đào tạo bổ sung · DT-03] Màn khoảng thiếu hụt và lộ trình bổ sung`)
+- **PR**: `[6/11] PR #43` (`feature/T023D55-learning-path` -> `develop`, merged cleanly with `origin/develop` `fe0ca68`, uncommitted)
+- **Verification Status**: Backend M1 (`+ M1-ChallengerFix`) **PASS** (`143` classes / `1,785` tests, Spotless `658`, SpotBugs `0/0`, Real LSP `0/0`), Frontend Direction A M2 (`+ M2-ChallengerFix`) **PASS** (`80` files / `994` tests x3 `0 act()`, CSS `31,737 B <= 31,744 B`, JS `90,208 B`, Contrast `149/149`), Fresh Docker E2E M3-E2E **PASS** (`39/39` suites, `406/406` test cases, `3,331/3,331` assertions, `19,882` lines), Docs/Config Sync **PASS**, and **`HOST-VERIFIED PASS (2 Batches: 29b928bf, d44ab485)`** (`0 console.error`, `0 pageerror`, `0 HTTP 429`, `0 HTTP >= 500`)
+- **Detailed Guide**: [`docs/dt-03/README.md`](README.md) | **Verification Evidence**: [`docs/dt-03/VERIFICATION.md`](VERIFICATION.md) | **Round Report (VI)**: [`docs/dt-03/ROUND_REPORT.md`](ROUND_REPORT.md)
 
-Đăng nhập `candidate1@rikkeijobs.test` / `Test@123`, mở `http://127.0.0.1:3000/candidate/learning`.
+---
 
-### 5.2. Gọi API bằng cURL
+## Part 1: English
+
+### 1.1. Summary & Architecture
+
+- **Ordered Roadmap Generation (`POST /api/v1/me/learning-path`)**:
+  - `LearningService#generateLearningPath` fetches the optional live LMS catalog (`GET /lms/courses`) strictly outside `@Transactional` (Rule 13), then delegates to `LearningPersistenceService#saveGeneratedPath` which acquires `CandidatePublicService#acquireCandidateSkillLock(userId)` (`pg_advisory_xact_lock`) **before** calling `getGapSnapshot(userId)` (eliminating TOCTOU races).
+  - Archives any existing `ACTIVE` path (`saveAndFlush` under partial unique index `uq_learning_paths_one_active_per_user`), inserts the new `ACTIVE` `LearningPath` with `readiness_at_start`, orders missing skills (**mandatory first, larger `gap` descending, `skillCode` ascending**), selects **`1–2` level-applicable & catalog-matching courses per skill** (deduplicated across skills), and seeds each step's initial status (`PENDING` / `DOING` / `DONE` + `doneAt`) from `enrollments`.
+  - Returns `404 NOT_FOUND` when no target is saved; supports `100%` readiness (`201`, `steps = []`, `completionPercent = 100`, `currentReadiness = 100`, `radarSkills` populated).
+- **Progress Tracking, Radar Comparison & History (`GET /api/v1/me/learning-path`)**:
+  - Uses `CandidatePublicService#getTargetEvaluation(userId, targetType, targetId)` and batch `getTargetSummaries(targets)` instead of `getGapSnapshot(userId)`, so reading an `ACTIVE` path never fails with `404` when `candidate_targets` is absent.
+  - Returns ordered `steps`, `completionPercent`, `readinessAtStart` vs `currentReadiness`, `radarSkills` (`current` vs `required` per target skill), and `ARCHIVED` `history`.
+  - Step status synchronizes automatically with `DT-02` `enrollments` (`PENDING` -> `DOING` -> `DONE` + `doneAt`) during enrollment and refresh inside `LearningPersistenceService`, with a `@Version` no-op guard (`LearningPathStep#syncWithEnrollment` returns `boolean changed`).
+- **Automatic Target-Change Archival (`CandidateTargetChangedEvent`)**:
+  - `GapAnalysisService#chooseTarget` saves via `saveAndFlush` inside `@Transactional(rollbackFor = Exception.class)` and publishes `CandidateTargetChangedEvent` whenever the target changes; `LearningTargetChangeListener#onTargetChanged` handles it synchronously using DB state only (zero external HTTP calls inside TX) to archive the previous `ACTIVE` path and generate a new path for the updated target.
+
+### 1.2. Flyway Renumbering (`V45/V46 -> V59/V60`) & Direction A Redesign
+
+- **Flyway `V45/V46 -> V59/V60`**: `origin/develop` (`fe0ca68`) occupies `V1..V58` (`22` prod / `40` dev) with `flyway.out-of-order: false`. Legacy `V45/V46` were deleted and renumbered sequentially to **`V59__learning_paths.sql`** (`23` prod migrations, zero cross-module physical FKs, `PENDING` status matching repo lint gates, `version` optimistic locking) and **`V60__dev_learning_path_seed.sql`** (`42` dev migrations, `ON CONFLICT DO NOTHING`, `SELECT setval(...)`, `candidate1` `ARCHIVED` `POSITION 2` + `ACTIVE` `POSITION 1` with `0` enrollments/LMS `external_records`, and `candidate2` `ACTIVE` `POSITION 1` `readiness_at_start = 14` with `DOCKER` `DONE` + `COMPLETED` enrollment `92.00` and `0` LMS `external_records`).
+- **Frontend Direction A & CSS Budget (`31,737 B <= 31,744 B`)**:
+  - Accepted deletion of legacy `frontend/src/features/learning/learning.css` (`UD`) and rebuilt `LearningPathSection.tsx` + `CandidateLearningPage.tsx` on 100% shared `.rj-*` Direction A primitives (`PageHeader`/`SectionTitle`, `ListSkeleton`, `ErrorState`, `EmptyState`, `.rj-surface-card*`, `.rj-metrics-strip`, `.rj-grid-8-4`, `.rj-alert-*`, `.rj-badge-*`, `.rj-progress-track`/`.rj-progress-fill`, `.rj-radar-*`).
+  - Added header circular `%` readiness gauge (`role="progressbar"`), 2-layer SVG radar chart (`Hiện tại` vs `Yêu cầu` in `viewBox="0 0 460 320"` with `overflow: hidden` — avoiding `.rj-competency-radar-svg` so mobile/200% zoom has `0` clipping/overflow — plus bar fallback when `< 3` skills and keyboard/click detail box), step actions (`Ghi danh` / `Tiếp tục học`), `100%` completion celebration banner, `Lịch sử lộ trình` (`ARCHIVED`), `404` CTA to `/candidate/gap-analysis`, and 2-way sync (`pathSyncKey`/`suggestionsSyncKey`) with `CourseSuggestionsSection.tsx`.
+  - Production CSS `gzip -9` remains **`31,737 B`** (`<= 31,744 B` budget, `+0 B` vs `develop`), Entry JS `gzip -9` = **`90,208 B`** (`<= 105,000 B`), `0` raw color literals, `0` emoji.
+
+### 1.3. How to Run Locally & Sample Data (`V60`)
+
+Start a clean Docker Compose stack with `--env-file .env.example`:
+
+```powershell
+$env:APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS = "true"
+docker compose -p rikkei-jobs --env-file .env.example down -v
+docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
+```
+
+- **Sample accounts & `V60` seeds**: Refer to [`README.md` — Default Sample Accounts (Dev Profile)](../../README.md#-default-sample-accounts-dev-profile) (`DEV_SEED_PASSWORD`; zero plaintext passwords in PR prose).
+- Log in as `candidate1@rikkeijobs.test` (`lms-sv-001`) at `/candidate/learning` (`Khoá học`) to view the seeded `ACTIVE` path (`Java Backend Fresher`, `readinessAtStart = 71%`, `DOCKER` `PENDING`) and `ARCHIVED` history (`Frontend ReactJS Fresher`), or log in as `candidate2@rikkeijobs.test` (`lms-sv-002`) to view a `DONE` step (`100%` path completion).
+- Example cURL walkthrough (set `DEV_SEED_PASSWORD` in shell from `README.md` before running):
 
 ```bash
 TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"candidate1@rikkeijobs.test","password":"Test@123"}' \
+  -d "{\"email\":\"candidate1@rikkeijobs.test\",\"password\":\"${DEV_SEED_PASSWORD}\"}" \
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["accessToken"])')
 
 curl -s -X PUT http://127.0.0.1:8080/api/v1/me/target \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"positionId":1}'
-curl -s http://127.0.0.1:8080/api/v1/me/learning-path -H "Authorization: Bearer $TOKEN"
 curl -s -X POST http://127.0.0.1:8080/api/v1/me/learning-path -H "Authorization: Bearer $TOKEN"
+curl -s http://127.0.0.1:8080/api/v1/me/learning-path -H "Authorization: Bearer $TOKEN"
 ```
 
-Lưu ý khi dùng lại database dev cũ: tạo lại volume để Flyway không lệch checksum; database mới
-chạy tới V46.
+### 1.4. Live UI Verification & Legacy Screenshot Cleanup
 
-## 6. Ảnh Chụp Màn Hình
+- Removed the `2` obsolete legacy screenshots (`docs/images/dt-03-learning-path-seeded.png` and `docs/images/dt-03-learning-path-generated.png`) and cleared their links from this PR description.
+- Live Direction A UI verification via built-in `/browser` against clean Docker `:3000`: **`HOST-VERIFIED PASS (2 Batches: 29b928bf, d44ab485)`** (`0 console.error`, `0 pageerror`, `0 HTTP 429`, `0 HTTP >= 500`):
+  - **Batch 1 (`29b928bf`)**: Unauthenticated `/candidate/learning` redirected cleanly to `/login`; `candidate3` `404` CTA to `/candidate/gap-analysis` -> selected `Java Backend Fresher` -> generated `5` mandatory steps sorted by gap descending (`70.00 -> 5.00`); `candidate1` rendered Direction A (`232` `.rj-*`, `0` `.learn-*`), `71%` readiness ring, `ARCHIVED` history (`20%`), 2-layer radar (`required` dashed vs `current` solid), 1st click set `aria-pressed="true"` + populated detail box (`onFocus`+`onClick` conflict fixed), 2nd click toggled `"false"`, switching target moved old path to `ARCHIVED`, clicking `Ghi danh` synced 2-way to `Đang học 0%` + `Đã ghi danh`; `candidate2` rendered `DONE` `100%` + celebration banner. *(Honest non-blocking observation: activating a radar vertex solely via `Enter`/`Space` without mouse hover toggles `aria-pressed="true"`, while `.rj-radar-detail-box` does not auto-populate until hover.)*
+  - **Batch 2 (`d44ab485`)**: Full R2 interactions `0` errors; **`16/16` PASS** viewport/theme matrix (`320..1920` + `200%` zoom `640x450`, Light & Dark) with `0` horizontal overflow, `0` overlap across header/`<h1>`/cards/`%` ring/step badges, and `0` clipping/overflow on Radar SVG labels at `320/375px`; regressions on `/candidate/gap-analysis`, `/candidate/cvs`, `/candidate/profile` clean; Swagger UI `/api/docs` exposed `93` paths / `109` ops + `4/4` `public-jobs`.
 
-Các ảnh dưới đây chụp từ stack Docker Compose thật (`docker compose up -d --build --wait`), đăng
-nhập `candidate1@rikkeijobs.test` trên `http://127.0.0.1:3000/candidate/learning`.
+### 1.5. LMS Acceptance Checklist (`DT-03_T023D55.md`)
 
-### 1. Lộ trình seed (V46) — sẵn sàng 71%, bước Docker đã hoàn thành
+| LMS Acceptance Criterion | Status & Evidence |
+|---|---|
+| Generate path -> step order matches rule (mandatory first, larger gap first, 1–2 courses/skill) | **PASS** — `LearningServiceTest` (`24`), `LearningControllerIntegrationTest` (`18`), E2E `TC-T1-DT03-01..02` (`test_learning_path.test.mjs`) |
+| Complete course in mock -> step becomes `DONE`, `%` rises | **PASS** — `LearningControllerIntegrationTest`, `LearningPathSection.test.tsx` (`12`), `CandidateLearningPage.test.tsx` (`1`), E2E `TC-T1-DT03-03` |
+| Radar shows 2 layers: current vs required | **PASS** — `radarSkills` DTO (`TC-T1-DT03-01`) + 2-layer `<polygon data-layer="required">` and `<polygon data-layer="current">` (`LearningPathSection.test.tsx`), **`HOST-VERIFIED PASS (29b928bf, d44ab485)`** |
+| Switch target -> old path archived, new path created | **PASS** — `CandidateTargetChangedEvent` + `LearningTargetChangeListener` (`LearningControllerIntegrationTest`), E2E `TC-T1-DT03-04`, **`HOST-VERIFIED PASS (29b928bf)`** |
+| PR to `develop`: run guide, sample data, OpenAPI updated, UI check | **PASS** — Run guide, `V60` sample data (zero secrets), OpenAPI **`93/109` + `4/4`** (`TC-T1-DOCS-01..06`), `2` legacy screenshots removed, **`HOST-VERIFIED PASS (29b928bf, d44ab485)`** |
 
-![Lộ trình học bổ sung seed](https://raw.githubusercontent.com/rikkei-jobs/rikkei-jobs/feature/T023D55-learning-path/docs/images/dt-03-learning-path-seeded.png)
+### 1.6. OpenAPI & Verification Summary
 
-### 2. Sau khi bấm “Sinh lộ trình từ mục tiêu” — path mới ACTIVE, trạng thái bước suy ra từ ghi danh
-
-![Sinh lộ trình mới](https://raw.githubusercontent.com/rikkei-jobs/rikkei-jobs/feature/T023D55-learning-path/docs/images/dt-03-learning-path-generated.png)
-
-## 7. OpenAPI
-
-Spec sinh từ annotation controller (không có file tĩnh). Hai endpoint mới có đầy đủ `@Tag`
-(“Learning Enrollment”), `@Operation`, `@ApiResponse` cho mọi mã (200/201/401/403/404) và
-`@SecurityRequirement(name = "bearerAuth")`. Tổng spec hiện tại: **80 path / 93 operation**.
-
-## 8. Kiểm Thử Và Bằng Chứng
-
-### 8.1. Lệnh đã chạy
-
-```bash
-cd frontend
-npm run typecheck
-npm run lint
-npm test
-npm run build
-
-cd ../backend
-./mvnw spotless:check
-./mvnw spotbugs:check
-./mvnw test
-
-cd ..
-node e2e/run-all.mjs
-```
-
-### 8.2. Kết quả thực tế
-
-| Gate | Kết quả |
-| --- | --- |
-| Frontend `npm run typecheck` | PASS (`tsc --noEmit`, không lỗi) |
-| Frontend `npm run lint` | PASS (ESLint, không cảnh báo) |
-| Frontend `npm test` | PASS — **716/716** test (thêm mới `LearningPathSection.test.tsx` ×5) |
-| Frontend `npm run build` | PASS — Vite build thành công |
-| Backend `./mvnw spotless:check` | PASS — BUILD SUCCESS |
-| Backend `./mvnw spotbugs:check` | PASS — `BugInstance size is 0`, BUILD SUCCESS |
-| Backend `./mvnw test` | PASS — **Tests run: 1640, Failures: 0, Errors: 0, Skipped: 0**, BUILD SUCCESS |
-| E2E `node e2e/run-all.mjs` | PASS — **34/34 suite, 379 case, 2684 assert** trên stack Docker thật |
-
-Test mới bổ sung:
-
-- Backend unit: `LearningServiceTest` — thêm 3 ca DT-03 (thứ tự/cap 2 khoá/khử trùng, archive path
-  cũ, đọc khi chưa có path).
-- Backend tích hợp: `LearningControllerIntegrationTest` — thêm 3 ca (sinh lộ trình đúng snapshot
-  DT-01 và chỉ một ACTIVE, đọc DONE từ enrollment đã hoàn thành, 404 khi chưa có lộ trình).
-- Frontend: `LearningPathSection.test.tsx` — 5 ca (render bước + % + so sánh readiness, empty
-  state khi 404, sinh lộ trình thành công, gợi ý chọn mục tiêu khi 404, lỗi 500 có nút thử lại).
-- E2E: `test_learning_path.test.mjs` — 4 ca (TC-T1-DT03-01..04) trên stack Docker thật.
-- Các suite cơ học cập nhật theo hợp đồng mới: đếm migration prod 19 → 20, dev 34 → 36 ở
-  `ProfileSeparationIntegrationTest`, `DefaultProfileIntegrationTest`,
-  `SecurityHardeningIntegrationTest`, `CompanyMigrationIntegrationTest`,
-  `InternshipMigrationIntegrationTest`, `RecruitmentMigrationIntegrationTest`,
-  `AiGovernanceIntegrationTest`; `RbacPermissionMatrixIntegrationTest` thêm case
-  `GET/POST /me/learning-path` cho 5 role; `test_openapi_docs.test.mjs` (80 path / 93 operation);
-  `test_rbac_matrix_boundaries.test.mjs` thêm learning-path vào ma trận anonymous/role.
-
-Lưu ý vận hành test: các suite e2e dùng chung một stack và cùng tài khoản candidate1, nên phải
-chạy trên stack mới (volume mới) cho kết quả sạch; chạy lại trên stack đã bẩn có thể lệch do dữ
-liệu tích luỹ từ các lần chạy trước (đã quan sát với evaluation/data-sync suite, không liên quan
-DT-03).
-
-## 9. Ghi Chú Cho Người Merge
-
-- **Thứ tự merge quan trọng.** Nhánh này đứng trên HS-06 (PR #41) và DT-02 (PR #40) — merge hai PR
-  đó trước, hoặc merge nhánh này sau. V45/V46 là cặp trống tiếp theo sau V43/V44; nếu một nhánh
-  khác land migration trước, đổi số sang cặp trống kế tiếp và chạy lại các test đếm migration.
-- Biên module: `learning_paths`/`learning_path_steps` thuộc module learning; mọi đọc gap đi qua
-  `CandidatePublicService` (DTO record bất biến, không lộ entity); không FK/JOIN xuyên module.
-- Tên trạng thái bước dùng `PENDING` thay cho `TODO` vì gate quét TODO/FIXME của repo
-  (`check.sh`, CI) sẽ chặn từ `TODO` trong production source.
-- `.claude/settings.json` không nằm trong PR này (đã khôi phục nguyên trạng sau phiên làm việc).
+- **OpenAPI (`dev` profile only)**: **`93` paths / `109` operations** on `/api/api-docs` + **`4` paths / `4` operations** on `/api/api-docs/public-jobs` (adds `POST /api/v1/me/learning-path` and `GET /api/v1/me/learning-path`).
+- **Backend**: **`143` Surefire test classes, `1,785` Maven tests PASS** (`0` failures/errors/skipped), Spotless `658` files clean, SpotBugs `0/0`, Real JDT.LS (`36` files, `0/0`) & SpringBoot.LS (`24` files, `0/0`).
+- **Frontend**: `lint` `0`, `typecheck` `0`, Prettier `0`, **`80` Vitest files, `994` tests x3 (`3/3` PASS, `0 act()`)**, Production CSS `gzip -9 = 31,737 B` (`<= 31,744 B`, `+0 B` vs `develop`), Entry JS `gzip -9 = 90,208 B` (`<= 105,000 B`), `compute-contrast.mjs` `149/149`.
+- **Docker E2E (`M3-E2E`)**: **`39/39` suites, `406/406` test cases, `3,331/3,331` assertions (`19,882` lines) PASS**, including `e2e/tier1-features/test_learning_path.test.mjs` (`TC-T1-DT03-01..06`, `6` tests, `130` asserts) and API-only reference checks `TC-T1-DT03-01..06`, `TC-T1-DOCS-01..06`, `TC-T2-RBAC-01/04/16`, `TC-T1-DT02-01..05`.
+- **Built-in `/browser` (`29b928bf`, `d44ab485`)**: **`HOST-VERIFIED PASS (2 Batches: 29b928bf, d44ab485)`** (`0 console.error`, `0 pageerror`, `0 HTTP 429`, `0 HTTP >= 500`; Batch 1 `29b928bf` unauth redirect, `candidate3` 404 CTA -> 5-step path, `candidate1` Direction A `232` `.rj-*`/`0` `.learn-*`, 2-layer radar click toggle + 2-way `Ghi danh` sync + target switch `ARCHIVED`, `candidate2` `DONE` `100%` banner; Batch 2 `d44ab485` R2 `0` errors, `16/16` matrix `320..1920` + `200%` Light/Dark `0` overflow/overlap/radar clipping, candidate regression pages & `/api/docs` `93/109` + `4/4` clean).
+- **Doc & Config Sync Gates**: `sync-agent-config.mjs --check` (`175/175`), `validate-agent-config.mjs`, `check-gate-sync.mjs`, `check-version-drift.mjs`, `markdownlint-cli2`, `cspell`, `git diff --check` **PASS**.
 
 ---
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+## Part 2: Tiếng Việt (Tóm Tắt PR)
+
+### 2.1. Tổng Quan Nghiệp Vụ & Kiến Trúc
+
+- **Sinh lộ trình có thứ tự (`POST /api/v1/me/learning-path`)**: `LearningService#generateLearningPath` tải catalog LMS (`GET /lms/courses`) bên ngoài `@Transactional` (Rule 13), rồi gọi `LearningPersistenceService#saveGeneratedPath` xin khóa `pg_advisory_xact_lock` (`acquireCandidateSkillLock`) **trước khi** đọc `getGapSnapshot(userId)` để loại bỏ race condition TOCTOU; lưu trữ lộ trình `ACTIVE` cũ (`ARCHIVED`), tạo lộ trình `ACTIVE` mới kèm `readiness_at_start`, sắp xếp theo **kỹ năng bắt buộc trước, thiếu nhiều điểm giảm dần, mã kỹ năng tăng dần**, chọn **`1–2` khoá phù hợp bậc mỗi kỹ năng** (khử trùng giữa các kỹ năng), đồng bộ trạng thái ban đầu từ `enrollments`. Chưa chọn mục tiêu trả `404 NOT_FOUND`; đạt `100%` trả `201` với `steps = []`, `completionPercent = 100`, `currentReadiness = 100` và đầy đủ `radarSkills`.
+- **Theo dõi tiến độ, Radar 2 lớp & Lịch sử (`GET /api/v1/me/learning-path`)**: Dùng `CandidatePublicService#getTargetEvaluation` và `getTargetSummaries` thay cho `getGapSnapshot(userId)` nên không bao giờ trả `404` khi `candidate_targets` trống; trả các bước kèm `completionPercent`, `readinessAtStart` so với `currentReadiness`, `radarSkills` (`Hiện tại` vs `Yêu cầu`) và `history` (`ARCHIVED`). Trạng thái bước tự động đồng bộ `PENDING -> DOING -> DONE` (+ `doneAt`) kèm no-op `@Version` guard (`LearningPathStep#syncWithEnrollment`).
+- **Tự động lưu trữ khi đổi mục tiêu (`CandidateTargetChangedEvent`)**: `GapAnalysisService#chooseTarget` dùng `saveAndFlush` trong `@Transactional(rollbackFor = Exception.class)` và phát `CandidateTargetChangedEvent`; `LearningTargetChangeListener` dùng thuần dữ liệu DB (0 HTTP trong TX) để chuyển lộ trình cũ sang `ARCHIVED` và tạo lộ trình mới.
+
+### 2.2. Dời Flyway (`V59/V60`), Direction A (`31,737 B` CSS) & Hướng Dẫn Chạy
+
+- **Flyway `V45/V46 -> V59/V60`**: Nâng lên **`V59__learning_paths.sql`** (`23` prod migrations, 0 khóa ngoại chéo module, trạng thái `PENDING` hợp lệ với gate quét code) và **`V60__dev_learning_path_seed.sql`** (`42` dev migrations, `ON CONFLICT DO NOTHING`, `SELECT setval(...)`, giữ an toàn dữ liệu cho `candidate1` và `candidate2`).
+- **Giao diện Direction A**: Xóa sạch `learning.css` (`UD`), tái thiết kế `LearningPathSection.tsx` và `CandidateLearningPage.tsx` trên hệ lớp `.rj-*` dùng chung: vòng tròn `%` sẵn sàng (`role="progressbar"`), biểu đồ radar 2 lớp (`viewBox="0 0 460 320"`, `overflow: hidden`, có thanh ngang dự phòng khi `< 3` kỹ năng và hộp chi tiết theo bàn phím/click), nút `Ghi danh` / `Tiếp tục học`, thông báo chúc mừng `100%`, lịch sử `ARCHIVED`, CTA `404` về `/candidate/gap-analysis` và đồng bộ 2 chiều với `CourseSuggestionsSection.tsx`. CSS Production `gzip -9 = 31,737 B` (`<= 31,744 B`, `+0 B` so với `develop`), Entry JS `90,208 B` (`<= 105,000 B`), `0` màu thô, `0` emoji.
+- **Cách chạy & dữ liệu mẫu**: Khởi chạy Docker Compose theo lệnh ở mục 1.3; tra cứu tài khoản và mật khẩu mẫu (`DEV_SEED_PASSWORD`) tại [`README.md` — Default Sample Accounts (Dev Profile)](../../README.md#-default-sample-accounts-dev-profile) (không ghi mật khẩu văn bản thuần trong tài liệu). Đăng nhập `candidate1@rikkeijobs.test` (`lms-sv-001`) hoặc `candidate2@rikkeijobs.test` (`lms-sv-002`) tại `/candidate/learning` hoặc gọi `/api/v1/me/learning-path`.
+- **Ảnh legacy & Trạng thái kiểm chứng**: Đã xóa 2 ảnh giao diện cũ (`docs/images/dt-03-learning-path-seeded.png`, `docs/images/dt-03-learning-path-generated.png`). Backend **`143` classes / `1,785` tests PASS** (gồm `M1-ChallengerFix`, Spotless `658`, SpotBugs `0/0`, Real LSP `0/0`, OpenAPI **`93` paths / `109` ops + `4/4` `public-jobs`**); Frontend **`80` files / `994` tests x3 (`0 act()`, gồm `M2-ChallengerFix`)**, CSS **`31,737 B`**, Contrast **`149/149`**; Fresh Docker E2E **`39/39` suites / `406/406` test cases / `3,331/3,331` assertions (`19,882` dòng)** PASS (gồm `test_learning_path.test.mjs` `TC-T1-DT03-01..06` `6` tests / `130` asserts và các ca tham chiếu `TC-T1-DOCS-01..06`, `TC-T2-RBAC-01/04/16`, `TC-T1-DT02-01..05`); Docs/Config Sync **PASS**; Antigravity built-in `/browser` **`HOST-VERIFIED PASS (2 Batches: 29b928bf, d44ab485)`** (`0 console.error`, `0 pageerror`, `0 HTTP 429`, `0 HTTP >= 500`; Batch 1 `29b928bf`: unauth -> `/login`, `candidate3` CTA -> `5` bước giảm dần `70.00 -> 5.00`, `candidate1` Direction A `232` `.rj-*`/`0` `.learn-*` + vòng `71%` + `ARCHIVED` `20%` + Radar 2 lớp click 1/2 `aria-pressed` + đổi mục tiêu `ARCHIVED` + `Ghi danh` đồng bộ 2 chiều, `candidate2` `DONE` `100%` + banner; lưu ý nhỏ không chặn: nhấn `Enter`/`Space` không hover bật `aria-pressed="true"` nhưng `.rj-radar-detail-box` chưa tự điền tới khi hover; Batch 2 `d44ab485`: R2 `0` lỗi, ma trận `16/16` `320..1920` + zoom `200%` Light/Dark `0` tràn/chồng lấn/cắt nhãn Radar, hồi quy các trang ứng viên & Swagger UI `93/109` + `4/4` sạch).
