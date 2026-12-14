@@ -1,5 +1,13 @@
-import React, { useState } from 'react';
-import type { CandidateBadge } from '../api/skillProfile';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon, type IconName } from '../../../shared/components/Icon';
+import { useScrollLock } from '../../../shared/hooks/useScrollLock';
+import {
+  getFocusableElements,
+  handleDialogTabTrap,
+  restoreDialogFocus,
+} from '../../../shared/utils/dialogFocusUtils';
+import type { BadgeRule, CandidateBadge } from '../api/skillProfile';
 import { formatDate } from '../skillLabels';
 
 interface BadgeStripProps {
@@ -7,62 +15,218 @@ interface BadgeStripProps {
   readonly headingLevel?: 2 | 3;
 }
 
-const describeRule = (rule: CandidateBadge['rule']): string[] => {
-  if (!rule) return ['Chưa có thông tin điều kiện đạt.'];
+const CURATED_BADGE_ICONS: Readonly<Record<string, IconName>> = {
+  award: 'award',
+  'badge-check': 'badge-check',
+  'shield-check': 'shield-check',
+};
 
-  const type = rule.type;
-  if (type === 'SKILL_SCORE') {
-    const skillCode = typeof rule.skillCode === 'string' ? rule.skillCode : 'kỹ năng';
+const resolveBadgeIcon = (icon: string | null | undefined): IconName => {
+  if (!icon) {
+    return 'award';
+  }
+  return CURATED_BADGE_ICONS[icon.trim()] ?? 'award';
+};
+
+const describeRule = (rule: BadgeRule | null): string[] => {
+  if (!rule || !rule.type) {
+    return ['Chưa có thông tin điều kiện đạt.'];
+  }
+
+  if (rule.type === 'SKILL_SCORE') {
+    const skillCode = rule.skillCode?.trim() ? rule.skillCode.trim() : 'kỹ năng mục tiêu';
     const minScore = typeof rule.minScore === 'number' ? rule.minScore : null;
     const minSources = typeof rule.minSources === 'number' ? rule.minSources : null;
     return [
       `Kỹ năng: ${skillCode}`,
       ...(minScore === null ? [] : [`Điểm xác thực tối thiểu: ${minScore}/100`]),
-      ...(minSources === null ? [] : [`Số nguồn bằng chứng tối thiểu: ${minSources}`]),
+      ...(minSources === null ? [] : [`Số nguồn bằng chứng tối thiểu: ${minSources} nguồn`]),
     ];
   }
 
-  if (type === 'INTERNSHIP_FINAL_SCORE') {
-    const prefix = typeof rule.sourceCodePrefix === 'string' ? rule.sourceCodePrefix : 'đợt thực tập';
-    const minScore = typeof rule.minScore === 'number' ? rule.minScore : null;
+  if (rule.type === 'INTERNSHIP_FINAL_SCORE') {
+    const minScore = typeof rule.minScore === 'number' ? rule.minScore : 7;
+    const prefix = rule.sourceCodePrefix?.trim() ?? '';
     return [
-      `Có kết quả thực tập thuộc mã: ${prefix}`,
-      ...(minScore === null ? [] : [`Điểm cuối kỳ tối thiểu: ${minScore}/10`]),
+      `Có đợt thực tập đạt final_score >= ${minScore}/10`,
+      ...(prefix ? [`Mã đợt thực tập bắt đầu bằng: ${prefix}`] : []),
     ];
   }
 
-  return [`Loại điều kiện: ${String(type ?? 'Chưa xác định')}`];
+  return [`Loại điều kiện: ${rule.type}`];
 };
 
-export const BadgeStrip: React.FC<BadgeStripProps> = ({ badges, headingLevel = 3 }) => {
+interface BadgeRuleDialogProps {
+  readonly badge: CandidateBadge;
+  readonly triggerElement: HTMLElement | null;
+  readonly onClose: () => void;
+}
+
+const BadgeRuleDialog: React.FC<BadgeRuleDialogProps> = ({ badge, triggerElement, onClose }) => {
+  const titleId = useId();
+  const descId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(triggerElement);
+  const onCloseRef = useRef(onClose);
+
+  useScrollLock(true);
+
+  useEffect(() => {
+    triggerRef.current = triggerElement;
+    onCloseRef.current = onClose;
+  }, [triggerElement, onClose]);
+
+  const handleClose = useCallback(() => {
+    onCloseRef.current();
+  }, []);
+
+  useLayoutEffect(() => {
+    const focusable = getFocusableElements(dialogRef.current);
+    if (focusable.length > 0) {
+      focusable[0].focus();
+    } else {
+      dialogRef.current?.focus();
+    }
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        handleClose();
+        return;
+      }
+      handleDialogTabTrap(event, dialogRef.current);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      restoreDialogFocus(triggerRef.current);
+    };
+  }, [handleClose]);
+
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  const active = badge.active ?? badge.revokedAt === null;
+
+  const dialogTree = (
+    <div
+      className="rj-dialog-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          handleClose();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="rj-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+        tabIndex={-1}
+      >
+        <header className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <p id={descId} className="rj-page-header-kicker">
+              Điều kiện huy hiệu
+            </p>
+            <h2 id={titleId} className="rj-dialog-title">
+              {badge.name}
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
+            onClick={handleClose}
+            aria-label="Đóng điều kiện huy hiệu"
+          >
+            <Icon name="x" size={18} />
+          </button>
+        </header>
+
+        <div className="rj-dialog-body">
+          <div className="rj-row">
+            <span className={`rj-badge ${active ? 'rj-badge-success' : 'rj-badge-neutral'}`}>
+              <Icon name={resolveBadgeIcon(badge.icon)} size={14} />
+              <span>{active ? 'Đang đạt' : 'Đã thu hồi'}</span>
+            </span>
+          </div>
+
+          <ul className="rj-list-reset rj-stack-xs">
+            {describeRule(badge.rule).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+
+          <div className="rj-surface-card--inset rj-stack-xs">
+            <p className="rj-role-card-desc rj-tabular-nums">
+              Ngày cấp: {formatDate(badge.grantedAt)}
+            </p>
+            {badge.revokedAt && (
+              <p className="rj-role-card-desc rj-tabular-nums">
+                Ngày thu hồi: {formatDate(badge.revokedAt)}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <footer className="rj-dialog-actions">
+          <button type="button" className="rj-btn rj-btn-secondary" onClick={handleClose}>
+            Đóng
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+
+  return createPortal(dialogTree, document.body);
+};
+
+export const BadgeStrip: React.FC<BadgeStripProps> = ({ badges, headingLevel = 2 }) => {
   const [selectedBadge, setSelectedBadge] = useState<CandidateBadge | null>(null);
+  const [triggerElement, setTriggerElement] = useState<HTMLElement | null>(null);
   const HeadingTag = headingLevel === 2 ? 'h2' : 'h3';
+  const safeBadges = Array.isArray(badges) ? badges : [];
 
   return (
-    <section className="sp-card sp-badges" aria-labelledby="sp-badges-title">
-      <HeadingTag id="sp-badges-title" className="sp-card-title">
+    <section className="rj-surface-card rj-stack-sm" aria-labelledby="sp-badges-title">
+      <HeadingTag id="sp-badges-title" className="rj-role-card-title">
         Huy hiệu năng lực
       </HeadingTag>
 
-      {badges.length === 0 ? (
-        <p className="sp-note">Chưa có huy hiệu. Huy hiệu sẽ được cấp khi bạn đạt đủ điều kiện.</p>
+      {safeBadges.length === 0 ? (
+        <p className="rj-role-card-desc">
+          Chưa có huy hiệu. Huy hiệu sẽ được cấp khi bạn đạt đủ điều kiện.
+        </p>
       ) : (
-        <ul className="sp-badge-list">
-          {badges.map((badge) => {
+        <ul className="rj-list-reset rj-row">
+          {safeBadges.map((badge) => {
             const active = badge.active ?? badge.revokedAt === null;
             return (
               <li key={`${badge.id}-${badge.grantedAt}`}>
                 <button
                   type="button"
-                  className={active ? 'sp-badge' : 'sp-badge sp-badge-revoked'}
-                  onClick={() => setSelectedBadge(badge)}
+                  className={
+                    active ? 'rj-btn rj-btn-secondary rj-btn-sm' : 'rj-btn rj-btn-quiet rj-btn-sm'
+                  }
+                  style={{ flexWrap: 'wrap', maxWidth: '100%', textAlign: 'left' }}
+                  onClick={(event) => {
+                    setTriggerElement(event.currentTarget);
+                    setSelectedBadge(badge);
+                  }}
                   aria-label={`Xem điều kiện huy hiệu ${badge.name}${active ? '' : ', đã thu hồi'}`}
                 >
-                  <span className="sp-badge-icon" aria-hidden="true">
-                    {badge.icon || '★'}
-                  </span>
-                  <span className="sp-badge-name">{badge.name}</span>
-                  {!active && <span className="sp-badge-state">Đã thu hồi</span>}
+                  <Icon name={resolveBadgeIcon(badge.icon)} size={16} />
+                  <span>{badge.name}</span>
+                  {!active && <span className="rj-badge rj-badge-neutral">Đã thu hồi</span>}
                 </button>
               </li>
             );
@@ -71,44 +235,12 @@ export const BadgeStrip: React.FC<BadgeStripProps> = ({ badges, headingLevel = 3
       )}
 
       {selectedBadge && (
-        <div className="sp-badge-dialog-backdrop">
-          <section
-            className="sp-badge-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sp-badge-dialog-title"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setSelectedBadge(null);
-            }}
-          >
-            <button
-              type="button"
-              className="sp-badge-close"
-              onClick={() => setSelectedBadge(null)}
-              aria-label="Đóng điều kiện huy hiệu"
-            >
-              ×
-            </button>
-            <p className="sp-note">Điều kiện huy hiệu</p>
-            <h3 id="sp-badge-dialog-title" className="sp-badge-dialog-title">
-              {selectedBadge.name}
-            </h3>
-            <ul className="sp-badge-rule-list">
-              {describeRule(selectedBadge.rule).map((line) => <li key={line}>{line}</li>)}
-            </ul>
-            <p className="sp-note">
-              Ngày cấp: {formatDate(selectedBadge.grantedAt)}
-            </p>
-            {selectedBadge.revokedAt && (
-              <p className="sp-note">
-                Ngày thu hồi: {formatDate(selectedBadge.revokedAt)}
-              </p>
-            )}
-            <button type="button" className="sp-btn sp-btn-quiet" onClick={() => setSelectedBadge(null)}>
-              Đóng
-            </button>
-          </section>
-        </div>
+        <BadgeRuleDialog
+          key={`${selectedBadge.id}-${selectedBadge.grantedAt}`}
+          badge={selectedBadge}
+          triggerElement={triggerElement}
+          onClose={() => setSelectedBadge(null)}
+        />
       )}
     </section>
   );
