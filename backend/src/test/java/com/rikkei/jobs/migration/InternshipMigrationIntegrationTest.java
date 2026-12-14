@@ -82,7 +82,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(25), appliedCount);
+                assertEquals(Integer.valueOf(26), appliedCount);
 
                 Boolean hasV14 =
                         jdbc.queryForObject(
@@ -125,7 +125,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(46), appliedCount);
+                assertEquals(Integer.valueOf(48), appliedCount);
 
                 Boolean hasV15 =
                         jdbc.queryForObject(

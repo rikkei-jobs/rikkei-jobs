@@ -500,6 +500,35 @@ class RbacPermissionMatrixIntegrationTest {
                                 null,
                                 200,
                                 null),
+                        // UT-06 CANDIDATE allowed / HR blocked
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/me/interviews",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/companies/me/interviews",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.POST,
+                                "/api/v1/rounds/2/slots",
+                                "{\"slots\":[]}",
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.POST,
+                                "/api/v1/rounds/2/reschedule",
+                                "{\"slots\":[]}",
+                                403,
+                                "FORBIDDEN"),
                         // UT-01 HR read-only allowed
                         new RoleAccessCase(
                                 "hr2@rikkeijobs.test",
@@ -544,6 +573,27 @@ class RbacPermissionMatrixIntegrationTest {
                                 null,
                                 200,
                                 null),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/companies/me/interviews",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/me/interviews",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.POST,
+                                "/api/v1/me/interviews/2/pick",
+                                "{\"slotId\":1}",
+                                403,
+                                "FORBIDDEN"),
                         // HR blocked from staff applications
                         new RoleAccessCase(
                                 "hr2@rikkeijobs.test",
@@ -1629,6 +1679,11 @@ class RbacPermissionMatrixIntegrationTest {
                 Arguments.of(HttpMethod.POST, "/api/v1/applications/2/rounds"),
                 Arguments.of(HttpMethod.PUT, "/api/v1/applications/3/rounds/1"),
                 Arguments.of(HttpMethod.GET, "/api/v1/staff/applications"),
+                Arguments.of(HttpMethod.GET, "/api/v1/companies/me/interviews"),
+                Arguments.of(HttpMethod.GET, "/api/v1/me/interviews"),
+                Arguments.of(HttpMethod.POST, "/api/v1/me/interviews/2/pick"),
+                Arguments.of(HttpMethod.POST, "/api/v1/rounds/2/slots"),
+                Arguments.of(HttpMethod.POST, "/api/v1/rounds/2/reschedule"),
                 Arguments.of(HttpMethod.GET, "/api/v1/unknown-deny-all-route"));
     }
 

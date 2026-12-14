@@ -37,6 +37,7 @@ import {
 } from '../../../shared/utils/dialogFocusUtils';
 import { HrOfferSection } from '../components/HrOfferSection';
 import { InterviewRoundsSection } from '../components/InterviewRoundsSection';
+import { ProposeSlotsModal } from '../components/ProposeSlotsModal';
 import { SendOfferModal } from '../components/SendOfferModal';
 import { StatusTransitionModal } from '../components/StatusTransitionModal';
 import { UpdateRoundModal } from '../components/UpdateRoundModal';
@@ -277,6 +278,10 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
   const [transitionOpen, setTransitionOpen] = useState<boolean>(false);
   const [addRoundOpen, setAddRoundOpen] = useState<boolean>(false);
   const [editingRoundId, setEditingRoundId] = useState<number | null>(null);
+  const [slotModalState, setSlotModalState] = useState<{
+    readonly roundId: number;
+    readonly mode: 'propose' | 'reschedule';
+  } | null>(null);
   const [sendOfferOpen, setSendOfferOpen] = useState<boolean>(false);
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -294,10 +299,17 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
   const portfolioSeqRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
   const pendingFocusCheckRef = useRef<boolean>(false);
-  const openModalStateRef = useRef({
+  const openModalStateRef = useRef<{
+    transitionOpen: boolean;
+    addRoundOpen: boolean;
+    editingRoundId: number | null;
+    slotModalState: { readonly roundId: number; readonly mode: 'propose' | 'reschedule' } | null;
+    sendOfferOpen: boolean;
+  }>({
     transitionOpen: false,
     addRoundOpen: false,
-    editingRoundId: null as number | null,
+    editingRoundId: null,
+    slotModalState: null,
     sendOfferOpen: false,
   });
 
@@ -306,9 +318,24 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
       ? (detail.rounds.find((round) => round.id === editingRoundId) ?? null)
       : null;
 
+  const slotModalRound =
+    detail &&
+    (detail.status === 'SCREENING' || detail.status === 'INTERVIEW') &&
+    slotModalState !== null
+      ? (detail.rounds.find(
+          (round) => round.id === slotModalState.roundId && round.result === 'PENDING',
+        ) ?? null)
+      : null;
+
   useEffect(() => {
-    openModalStateRef.current = { transitionOpen, addRoundOpen, editingRoundId, sendOfferOpen };
-  }, [transitionOpen, addRoundOpen, editingRoundId, sendOfferOpen]);
+    openModalStateRef.current = {
+      transitionOpen,
+      addRoundOpen,
+      editingRoundId,
+      slotModalState,
+      sendOfferOpen,
+    };
+  }, [transitionOpen, addRoundOpen, editingRoundId, slotModalState, sendOfferOpen]);
 
   // Keep passive useEffect (not useLayoutEffect) so this runs after child modal useEffect cleanup focus restoration.
   useEffect(() => {
@@ -330,6 +357,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
       transitionOpen ||
       addRoundOpen ||
       editingRound !== null ||
+      slotModalRound !== null ||
       sendOfferOpen
     ) {
       return;
@@ -348,7 +376,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
         mainHeadingRef.current?.focus();
       }
     }
-  }, [closeRefreshSeq, transitionOpen, addRoundOpen, editingRound, sendOfferOpen]);
+  }, [closeRefreshSeq, transitionOpen, addRoundOpen, editingRound, slotModalRound, sendOfferOpen]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -365,11 +393,13 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
     setTransitionOpen(false);
     setAddRoundOpen(false);
     setEditingRoundId(null);
+    setSlotModalState(null);
     setSendOfferOpen(false);
     openModalStateRef.current = {
       transitionOpen: false,
       addRoundOpen: false,
       editingRoundId: null,
+      slotModalState: null,
       sendOfferOpen: false,
     };
   }, []);
@@ -416,6 +446,7 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
         transitionOpen: wasTransitionOpen,
         addRoundOpen: wasAddRoundOpen,
         editingRoundId: prevEditingRoundId,
+        slotModalState: prevSlotModalState,
         sendOfferOpen: wasSendOfferOpen,
       } = openModalStateRef.current;
 
@@ -441,6 +472,21 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
         if (!fresh.rounds.some((round) => round.id === prevEditingRoundId)) {
           setEditingRoundId(null);
           openModalStateRef.current.editingRoundId = null;
+          return true;
+        }
+      }
+      if (prevSlotModalState !== null) {
+        const freshRound = fresh.rounds.find((round) => round.id === prevSlotModalState.roundId);
+        const canScheduleStatus = fresh.status === 'SCREENING' || fresh.status === 'INTERVIEW';
+        const isUnavailable =
+          !canScheduleStatus ||
+          !freshRound ||
+          freshRound.result !== 'PENDING' ||
+          (prevSlotModalState.mode === 'propose' && freshRound.activeSchedule != null);
+        if (isUnavailable) {
+          handleUnavailableAfterRefresh(
+            'Hồ sơ hoặc vòng phỏng vấn đã thay đổi và không còn khả dụng cho thao tác xếp lịch này.',
+          );
           return true;
         }
       }
@@ -866,6 +912,8 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
               canManage={canManage}
               canSendOffer={detail.canSendOffer}
               applicationStatus={detail.status}
+              candidateName={detail.candidateName}
+              candidateEmail={detail.candidateEmail}
               onAddRound={() => {
                 setActionSuccess(null);
                 setActionNotice(null);
@@ -877,6 +925,20 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
                 setActionNotice(null);
                 openModalStateRef.current.editingRoundId = round.id;
                 setEditingRoundId(round.id);
+              }}
+              onProposeSlots={(round) => {
+                const nextState = { roundId: round.id, mode: 'propose' as const };
+                setActionSuccess(null);
+                setActionNotice(null);
+                openModalStateRef.current.slotModalState = nextState;
+                setSlotModalState(nextState);
+              }}
+              onRescheduleRound={(round) => {
+                const nextState = { roundId: round.id, mode: 'reschedule' as const };
+                setActionSuccess(null);
+                setActionNotice(null);
+                openModalStateRef.current.slotModalState = nextState;
+                setSlotModalState(nextState);
               }}
             />
 
@@ -1253,6 +1315,53 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
                 setEditingRoundId(null);
                 setActionNotice(null);
                 setActionSuccess('Đã cập nhật kết quả vòng phỏng vấn thành công.');
+                setReloadCount((count) => count + 1);
+              }}
+              onRefreshDetail={refreshDetailInPlace}
+              onUnavailableAfterRefresh={handleUnavailableAfterRefresh}
+              onNavigateBack={handleNavigateBack}
+            />
+
+            <ProposeSlotsModal
+              isOpen={slotModalRound !== null}
+              round={slotModalRound}
+              mode={slotModalState?.mode ?? 'propose'}
+              onClose={(options) => {
+                openModalStateRef.current.slotModalState = null;
+                setSlotModalState(null);
+                if (options?.shouldRefresh) {
+                  handleCloseAfterConflict();
+                }
+              }}
+              onSuccess={(savedSlots, mode) => {
+                const targetRoundId = slotModalState?.roundId;
+                setDetail((prev) => {
+                  if (!prev || targetRoundId == null) {
+                    return prev;
+                  }
+                  return {
+                    ...prev,
+                    rounds: prev.rounds.map((item) =>
+                      item.id === targetRoundId
+                        ? {
+                            ...item,
+                            slots: savedSlots,
+                            activeSchedule:
+                              mode === 'reschedule' ? null : (item.activeSchedule ?? null),
+                            scheduledAt: mode === 'reschedule' ? null : item.scheduledAt,
+                          }
+                        : item,
+                    ),
+                  };
+                });
+                openModalStateRef.current.slotModalState = null;
+                setSlotModalState(null);
+                setActionNotice(null);
+                setActionSuccess(
+                  mode === 'reschedule'
+                    ? 'Đã hủy lịch cũ và gửi đề xuất khung giờ phỏng vấn mới.'
+                    : 'Đã gửi đề xuất khung giờ phỏng vấn cho ứng viên.',
+                );
                 setReloadCount((count) => count + 1);
               }}
               onRefreshDetail={refreshDetailInPlace}

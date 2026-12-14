@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 104-path / 121-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 109-path / 126-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -33,6 +33,7 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/companies/{id}/hr-accounts", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
   ["/api/v1/companies/me/logo", ["post"]],
+  ["/api/v1/companies/me/interviews", ["get"]],
   ["/api/v1/companies/{id}", ["get"]],
   ["/api/v1/jobs/{jobId}", ["get"]],
   ["/api/v1/evaluations", ["post"]],
@@ -98,6 +99,10 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/offers/{id}/accept", ["post"]],
   ["/api/v1/me/offers/{id}/decline", ["post"]],
   ["/api/v1/me/employment-records", ["get"]],
+  ["/api/v1/me/interviews", ["get"]],
+  ["/api/v1/me/interviews/{roundId}/pick", ["post"]],
+  ["/api/v1/rounds/{roundId}/slots", ["post"]],
+  ["/api/v1/rounds/{roundId}/reschedule", ["post"]],
   ["/api/v1/staff/applications", ["get"]],
   ["/api/v1/mentor/evaluation-tasks", ["get"]],
   ["/api/v1/mentor/evaluation-tasks/candidate-summary", ["get"]],
@@ -383,7 +388,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 104 paths / 121 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 109 paths / 126 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -494,13 +499,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      104,
-      `Expected 104 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      109,
+      `Expected 109 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      121,
-      `Expected 121 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      126,
+      `Expected 126 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1736,6 +1741,107 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       schemas.ApplicationProcessDetailResponse?.properties?.offer,
       "OpenAPI ApplicationProcessDetailResponse schema must expose offer",
     );
+
+    // Spot-check UT-06 Interview Scheduling endpoints & schemas
+    const proposeSlotsPost = paths["/api/v1/rounds/{roundId}/slots"]?.post;
+    assertErrorResponsesAnd403(
+      proposeSlotsPost,
+      "POST /api/v1/rounds/{roundId}/slots",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const proposeSlots201 =
+      proposeSlotsPost.responses?.["201"]?.content?.["application/json"] ??
+      proposeSlotsPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(proposeSlots201?.schema?.type, "array");
+    assert.strictEqual(
+      proposeSlots201?.schema?.items?.$ref,
+      "#/components/schemas/InterviewSlotResponse",
+    );
+
+    const rescheduleRoundPost =
+      paths["/api/v1/rounds/{roundId}/reschedule"]?.post;
+    assertErrorResponsesAnd403(
+      rescheduleRoundPost,
+      "POST /api/v1/rounds/{roundId}/reschedule",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const rescheduleRound201 =
+      rescheduleRoundPost.responses?.["201"]?.content?.["application/json"] ??
+      rescheduleRoundPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(rescheduleRound201?.schema?.type, "array");
+    assert.strictEqual(
+      rescheduleRound201?.schema?.items?.$ref,
+      "#/components/schemas/InterviewSlotResponse",
+    );
+
+    const hrCalendarGet = paths["/api/v1/companies/me/interviews"]?.get;
+    assertErrorResponsesAnd403(
+      hrCalendarGet,
+      "GET /api/v1/companies/me/interviews",
+      "HR",
+      ["400", "401", "403"],
+    );
+    const hrCalendar200 =
+      hrCalendarGet.responses?.["200"]?.content?.["application/json"] ??
+      hrCalendarGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(hrCalendar200?.schema?.type, "array");
+    assert.strictEqual(
+      hrCalendar200?.schema?.items?.$ref,
+      "#/components/schemas/HrInterviewCalendarItemResponse",
+    );
+
+    const myInterviewsGet = paths["/api/v1/me/interviews"]?.get;
+    assertErrorResponsesAnd403(
+      myInterviewsGet,
+      "GET /api/v1/me/interviews",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const myInterviews200 =
+      myInterviewsGet.responses?.["200"]?.content?.["application/json"] ??
+      myInterviewsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(myInterviews200?.schema?.type, "array");
+    assert.strictEqual(
+      myInterviews200?.schema?.items?.$ref,
+      "#/components/schemas/CandidateInterviewInvitationResponse",
+    );
+
+    const pickSlotPost = paths["/api/v1/me/interviews/{roundId}/pick"]?.post;
+    assertErrorResponsesAnd403(
+      pickSlotPost,
+      "POST /api/v1/me/interviews/{roundId}/pick",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409", "503"],
+    );
+    const pickSlot200 =
+      pickSlotPost.responses?.["200"]?.content?.["application/json"] ??
+      pickSlotPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      pickSlot200?.schema?.$ref,
+      "#/components/schemas/InterviewScheduleResponse",
+    );
+
+    for (const ut06SchemaName of [
+      "InterviewSlotResponse",
+      "InterviewScheduleResponse",
+      "CandidateInterviewInvitationResponse",
+      "HrInterviewCalendarItemResponse",
+      "ProposeInterviewSlotsRequest",
+      "PickInterviewSlotRequest",
+    ]) {
+      assert.ok(
+        schemas[ut06SchemaName],
+        `OpenAPI components.schemas must include ${ut06SchemaName}`,
+      );
+    }
+    for (const roundField of ["slots", "activeSchedule", "schedules"]) {
+      assert.ok(
+        schemas.InterviewRoundResponse?.properties?.[roundField],
+        `OpenAPI InterviewRoundResponse schema must expose ${roundField}`,
+      );
+    }
 
     // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
     const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([

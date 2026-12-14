@@ -3,6 +3,31 @@ export type ApplicationStatus =
 
 export type OfferStatus = 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
 
+export type InterviewSlotStatus = 'OPEN' | 'PICKED' | 'CANCELLED';
+
+export type InterviewScheduleStatus = 'SCHEDULED' | 'DONE' | 'CANCELLED';
+
+export interface InterviewSlotResponse {
+  readonly id: number;
+  readonly roundId: number;
+  readonly startAt: string;
+  readonly endAt: string;
+  readonly status: InterviewSlotStatus;
+}
+
+export interface InterviewScheduleResponse {
+  readonly id: number;
+  readonly roundId: number;
+  readonly slotId: number;
+  readonly meetUrl: string;
+  readonly startAt: string;
+  readonly endAt: string;
+  readonly reminded24hAt: string | null;
+  readonly reminded1hAt: string | null;
+  readonly status: InterviewScheduleStatus;
+  readonly createdAt: string;
+}
+
 export interface ApplicationSummaryResponse {
   readonly id: number;
   readonly jobId: number;
@@ -98,9 +123,49 @@ export interface InterviewRoundResponse {
   readonly result: InterviewResult;
   readonly score: number | null;
   readonly note: string | null;
+  readonly slots?: readonly InterviewSlotResponse[];
+  readonly activeSchedule?: InterviewScheduleResponse | null;
+  readonly schedules?: readonly InterviewScheduleResponse[];
   readonly version: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface CandidateInterviewInvitationResponse {
+  readonly roundId: number;
+  readonly applicationId: number;
+  readonly roundNo: number;
+  readonly roundName: string;
+  readonly roundNote: string | null;
+  readonly interviewerEmail: string;
+  readonly jobId: number;
+  readonly jobTitle: string;
+  readonly companyId: number | null;
+  readonly companyName: string;
+  readonly applicationStatus: ApplicationStatus;
+  readonly slots: readonly InterviewSlotResponse[];
+  readonly activeSchedule: InterviewScheduleResponse | null;
+  readonly scheduleHistory: readonly InterviewScheduleResponse[];
+}
+
+export interface HrInterviewCalendarItemResponse {
+  readonly scheduleId: number;
+  readonly roundId: number;
+  readonly applicationId: number;
+  readonly roundNo: number;
+  readonly roundName: string;
+  readonly interviewerEmail: string;
+  readonly candidateUserId: number;
+  readonly candidateName: string;
+  readonly candidateEmail: string;
+  readonly jobId: number;
+  readonly jobTitle: string;
+  readonly startAt: string;
+  readonly endAt: string;
+  readonly meetUrl: string;
+  readonly status: InterviewScheduleStatus;
+  readonly reminded24hAt: string | null;
+  readonly reminded1hAt: string | null;
 }
 
 export interface OfferResponse {
@@ -250,4 +315,17 @@ export interface ListStaffApplicationsParams {
   readonly status?: ApplicationStatus | '';
   readonly page?: number;
   readonly size?: number;
+}
+
+export interface InterviewSlotInputPayload {
+  readonly startAt: string;
+  readonly endAt: string;
+}
+
+export interface ProposeInterviewSlotsPayload {
+  readonly slots: readonly InterviewSlotInputPayload[];
+}
+
+export interface PickInterviewSlotPayload {
+  readonly slotId: number;
 }

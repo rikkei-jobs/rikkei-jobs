@@ -33,11 +33,16 @@ import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusHistory;
 import com.rikkei.jobs.recruitment.model.InterviewResult;
 import com.rikkei.jobs.recruitment.model.InterviewRound;
+import com.rikkei.jobs.recruitment.model.InterviewSchedule;
+import com.rikkei.jobs.recruitment.model.InterviewScheduleStatus;
+import com.rikkei.jobs.recruitment.model.InterviewSlot;
 import com.rikkei.jobs.recruitment.model.Offer;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
 import com.rikkei.jobs.recruitment.repository.EmploymentRecordRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
+import com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository;
+import com.rikkei.jobs.recruitment.repository.InterviewSlotRepository;
 import com.rikkei.jobs.recruitment.repository.OfferRepository;
 import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import jakarta.persistence.criteria.Predicate;
@@ -49,8 +54,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
@@ -62,9 +67,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Implementation of {@link RecruitmentProcessService} enforcing Rule 14 module boundaries, {@link
- * OwnershipGuard} 404 anti-IDOR protection, pessimistic locking for monotonic round numbers,
- * optimistic locking for concurrent updates, O(1) batch hydration, and post-commit candidate mail
- * events.
+ * OwnershipGuard} 404 anti-IDOR protection, canonical AB-BA pessimistic locking, optimistic locking
+ * for concurrent updates, O(1) batch hydration of interview slots/schedules, and post-commit
+ * candidate mail events.
  */
 @Service
 @Transactional(readOnly = true)
@@ -82,6 +87,8 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
 
     private final ApplicationRepository applicationRepository;
     private final InterviewRoundRepository interviewRoundRepository;
+    private final InterviewSlotRepository interviewSlotRepository;
+    private final InterviewScheduleRepository interviewScheduleRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final JobVerificationClient jobVerificationClient;
     private final IdentityPublicService identityPublicService;
@@ -96,33 +103,8 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
     public RecruitmentProcessServiceImpl(
             ApplicationRepository applicationRepository,
             InterviewRoundRepository interviewRoundRepository,
-            ApplicationStatusHistoryRepository historyRepository,
-            JobVerificationClient jobVerificationClient,
-            IdentityPublicService identityPublicService,
-            CandidatePublicService candidatePublicService,
-            CvSnapshotService cvSnapshotService,
-            MatchScoreCalculator matchScoreCalculator,
-            ApplicationEventPublisher eventPublisher,
-            Clock clock) {
-        this(
-                applicationRepository,
-                interviewRoundRepository,
-                historyRepository,
-                jobVerificationClient,
-                identityPublicService,
-                candidatePublicService,
-                cvSnapshotService,
-                matchScoreCalculator,
-                eventPublisher,
-                clock,
-                null,
-                null);
-    }
-
-    @Autowired
-    public RecruitmentProcessServiceImpl(
-            ApplicationRepository applicationRepository,
-            InterviewRoundRepository interviewRoundRepository,
+            InterviewSlotRepository interviewSlotRepository,
+            InterviewScheduleRepository interviewScheduleRepository,
             ApplicationStatusHistoryRepository historyRepository,
             JobVerificationClient jobVerificationClient,
             IdentityPublicService identityPublicService,
@@ -135,6 +117,8 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
             EmploymentRecordRepository employmentRecordRepository) {
         this.applicationRepository = applicationRepository;
         this.interviewRoundRepository = interviewRoundRepository;
+        this.interviewSlotRepository = interviewSlotRepository;
+        this.interviewScheduleRepository = interviewScheduleRepository;
         this.historyRepository = historyRepository;
         this.jobVerificationClient = jobVerificationClient;
         this.identityPublicService = identityPublicService;
@@ -242,7 +226,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                         now);
 
         InterviewRound saved = interviewRoundRepository.saveAndFlush(round);
-        return toRoundResponse(saved);
+        return InterviewScheduleMapper.toRoundResponse(saved, List.of(), List.of(), Map.of());
     }
 
     @Override
@@ -252,6 +236,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
             Long roundId,
             UserPrincipal principal,
             UpdateInterviewRoundRequest request) {
+        // Canonical AB-BA lock order: Application -> InterviewRound -> InterviewSlot -> Schedule.
         Application app = findApplicationForUpdateOrThrow(applicationId);
         JobSummaryDto job = jobVerificationClient.getJobSummary(app.getJobId());
         requireHrCompanyAccess(principal, job.companyId());
@@ -266,7 +251,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
 
         InterviewRound round =
                 interviewRoundRepository
-                        .findByIdAndApplicationId(roundId, applicationId)
+                        .findByIdAndApplicationIdForUpdate(roundId, applicationId)
                         .orElseThrow(
                                 () -> new InterviewRoundNotFoundException(roundId, applicationId));
 
@@ -276,13 +261,26 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                     "Dữ liệu vòng phỏng vấn đã được cập nhật bởi một phiên thao tác khác, vui lòng tải lại trang");
         }
 
+        OffsetDateTime now = OffsetDateTime.now(clock);
         round.setResult(request.result());
         round.setScore(request.score());
         round.setNote(request.note() != null ? request.note().trim() : null);
-        round.setUpdatedAt(OffsetDateTime.now(clock));
+        round.setUpdatedAt(now);
 
         InterviewRound saved = interviewRoundRepository.saveAndFlush(round);
-        return toRoundResponse(saved);
+        if (request.result() != InterviewResult.PENDING) {
+            interviewSlotRepository.findLockedByRoundId(saved.getId());
+            interviewScheduleRepository
+                    .findByRoundIdAndStatusForUpdate(
+                            saved.getId(), InterviewScheduleStatus.SCHEDULED)
+                    .ifPresent(
+                            schedule -> {
+                                schedule.setStatus(InterviewScheduleStatus.DONE);
+                                schedule.setUpdatedAt(now);
+                                interviewScheduleRepository.saveAndFlush(schedule);
+                            });
+        }
+        return toEnrichedRoundResponses(List.of(saved)).getFirst();
     }
 
     @Override
@@ -414,6 +412,36 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
         return lastRound != null && lastRound.getResult() == InterviewResult.PASS;
     }
 
+    private List<InterviewRoundResponse> toEnrichedRoundResponses(
+            List<InterviewRound> roundEntities) {
+        if (roundEntities.isEmpty()) {
+            return List.of();
+        }
+        List<Long> roundIds = roundEntities.stream().map(InterviewRound::getId).toList();
+        List<InterviewSlot> allSlots =
+                interviewSlotRepository.findByRoundIdInOrderByStartAtAsc(roundIds);
+        Map<Long, List<InterviewSlot>> slotsByRound =
+                allSlots.stream().collect(Collectors.groupingBy(InterviewSlot::getRoundId));
+        Map<Long, InterviewSlot> slotsById =
+                allSlots.stream()
+                        .collect(Collectors.toMap(InterviewSlot::getId, Function.identity()));
+        Map<Long, List<InterviewSchedule>> schedulesByRound =
+                interviewScheduleRepository
+                        .findByRoundIdInOrderByCreatedAtDescIdDesc(roundIds)
+                        .stream()
+                        .collect(Collectors.groupingBy(InterviewSchedule::getRoundId));
+
+        return roundEntities.stream()
+                .map(
+                        r ->
+                                InterviewScheduleMapper.toRoundResponse(
+                                        r,
+                                        slotsByRound.getOrDefault(r.getId(), List.of()),
+                                        schedulesByRound.getOrDefault(r.getId(), List.of()),
+                                        slotsById))
+                .toList();
+    }
+
     private Application findApplicationOrThrow(Long applicationId) {
         if (applicationId == null || applicationId <= 0) {
             throw new ResourceNotFoundException(APPLICATION_NOT_FOUND_MESSAGE);
@@ -473,8 +501,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
 
         List<InterviewRound> roundEntities =
                 interviewRoundRepository.findByApplicationIdOrderByRoundNoAsc(app.getId());
-        List<InterviewRoundResponse> rounds =
-                roundEntities.stream().map(this::toRoundResponse).toList();
+        List<InterviewRoundResponse> rounds = toEnrichedRoundResponses(roundEntities);
 
         List<ApplicationStatusHistoryResponse> histories =
                 historyRepository.findByApplicationIdOrderByCreatedAtAscIdAsc(app.getId()).stream()
@@ -531,22 +558,6 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
                 offerResponse,
                 app.getCreatedAt(),
                 app.getUpdatedAt());
-    }
-
-    private InterviewRoundResponse toRoundResponse(InterviewRound round) {
-        return new InterviewRoundResponse(
-                round.getId(),
-                round.getApplicationId(),
-                round.getRoundNo(),
-                round.getName(),
-                round.getInterviewerEmail(),
-                round.getScheduledAt(),
-                round.getResult(),
-                round.getScore(),
-                round.getNote(),
-                round.getVersion(),
-                round.getCreatedAt(),
-                round.getUpdatedAt());
     }
 
     private ApplicationStatusHistoryResponse toHistoryResponse(ApplicationStatusHistory h) {

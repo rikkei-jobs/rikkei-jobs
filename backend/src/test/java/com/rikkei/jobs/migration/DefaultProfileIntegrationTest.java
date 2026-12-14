@@ -52,19 +52,18 @@ public class DefaultProfileIntegrationTest {
     }
 
     @Test
-    @DisplayName(
-            "Default profile must apply only V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55, V57, V59, V61 and V63 schema migrations, not dev seeds")
+    @DisplayName("Default profile must apply only V1..V65 odd schema migrations, not dev seeds")
     void testDefaultProfileAppliesOnlyV1Schema() {
         Integer migrationCount =
                 jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                         Integer.class);
         assertEquals(
-                25,
+                26,
                 migrationCount,
                 "Default profile must only apply schema migrations V1, V3, V5, V7, V9, V11, V13,"
                         + " V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55,"
-                        + " V57, V59, V61 and V63, count must be 25");
+                        + " V57, V59, V61, V63 and V65, count must be 26");
 
         Boolean hasV2 =
                 jdbcTemplate.queryForObject(
@@ -377,6 +376,22 @@ public class DefaultProfileIntegrationTest {
         assertFalse(
                 Boolean.TRUE.equals(hasV64),
                 "V64 dev seed migration must NOT be applied in default profile");
+
+        Boolean hasV65 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '65')",
+                        Boolean.class);
+        assertTrue(
+                Boolean.TRUE.equals(hasV65),
+                "V65 schema migration must be applied in default profile");
+
+        Boolean hasV66 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '66')",
+                        Boolean.class);
+        assertFalse(
+                Boolean.TRUE.equals(hasV66),
+                "V66 dev seed migration must NOT be applied in default profile");
     }
 
     @Test

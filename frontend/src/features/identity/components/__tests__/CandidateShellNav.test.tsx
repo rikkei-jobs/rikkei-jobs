@@ -212,6 +212,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         'Hồ sơ',
         'Việc làm',
         'Ứng tuyển',
+        'Lịch phỏng vấn',
         'Offer',
         'CV của tôi',
         'Lộ trình',
@@ -437,7 +438,11 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
   });
 
   it.each([
-    { role: 'HR', homePath: '/hr', expected: ['Công ty', 'JD', 'Tuyển dụng', 'Thực tập sinh'] },
+    {
+      role: 'HR',
+      homePath: '/hr',
+      expected: ['Công ty', 'JD', 'Tuyển dụng', 'Lịch phỏng vấn', 'Thực tập sinh'],
+    },
     {
       role: 'STAFF',
       homePath: '/staff',
@@ -621,6 +626,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
     it.each([
       { path: '/candidate/profile', id: 'candidate-profile', label: 'Hồ sơ của tôi' },
       { path: '/candidate/portfolio', id: 'candidate-portfolio', label: 'Portfolio' },
+      { path: '/candidate/interviews', id: 'candidate-interviews', label: 'Lịch phỏng vấn' },
       { path: '/candidate/offers', id: 'candidate-offers', label: 'Offer' },
     ])(
       'marks $label active on TopNav desktop and inside TopNav overflow menu for $path',
@@ -658,6 +664,12 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
             label: 'Portfolio',
             path: '/candidate/portfolio',
             icon: 'briefcase',
+          },
+          {
+            id: 'candidate-interviews',
+            label: 'Lịch phỏng vấn',
+            path: '/candidate/interviews',
+            icon: 'calendar',
           },
           {
             id: 'candidate-offers',
@@ -708,6 +720,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
   it.each([
     { path: '/candidate/profile', label: 'Hồ sơ của tôi' },
     { path: '/candidate/portfolio', label: 'Portfolio' },
+    { path: '/candidate/interviews', label: 'Lịch phỏng vấn' },
     { path: '/candidate/offers', label: 'Offer' },
   ])(
     'marks MobileBottomNav "Thêm" active when drawer is closed and highlights $label inside MobileDrawer for $path',

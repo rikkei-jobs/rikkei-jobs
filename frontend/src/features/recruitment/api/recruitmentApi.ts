@@ -9,14 +9,20 @@ import type {
   ApplyJobRequest,
   CandidateCvItem,
   CandidateCvListResult,
+  CandidateInterviewInvitationResponse,
   CreateInterviewRoundRequest,
   CreateOfferRequest,
   DeclineOfferRequest,
   EmploymentRecordResponse,
   HrApplicationSummaryResponse,
+  HrInterviewCalendarItemResponse,
   HrJobSummaryResponse,
   InterviewResult,
   InterviewRoundResponse,
+  InterviewScheduleResponse,
+  InterviewScheduleStatus,
+  InterviewSlotResponse,
+  InterviewSlotStatus,
   ListHrJobApplicationsParams,
   ListHrJobsParams,
   ListMyApplicationsParams,
@@ -24,6 +30,8 @@ import type {
   OfferResponse,
   OfferStatus,
   PageResponse,
+  PickInterviewSlotPayload,
+  ProposeInterviewSlotsPayload,
   StaffApplicationSummaryResponse,
   TransitionApplicationRequest,
   UpdateInterviewRoundRequest,
@@ -31,7 +39,16 @@ import type {
 } from '../types';
 
 export type RecruitmentErrorContext =
-  'apply' | 'list' | 'detail' | 'withdraw' | 'download' | 'transition' | 'round' | 'jobs' | 'offer';
+  | 'apply'
+  | 'list'
+  | 'detail'
+  | 'withdraw'
+  | 'download'
+  | 'transition'
+  | 'round'
+  | 'jobs'
+  | 'offer'
+  | 'interview';
 
 export interface StatusMeta {
   readonly status: ApplicationStatus;
@@ -187,6 +204,76 @@ export function getInterviewResultMeta(result: InterviewResult): InterviewResult
   return INTERVIEW_RESULT_META[result] ?? INTERVIEW_RESULT_META.PENDING;
 }
 
+export interface InterviewSlotStatusMeta {
+  readonly status: InterviewSlotStatus;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly toneClass: string;
+}
+
+export const INTERVIEW_SLOT_STATUS_META: Readonly<
+  Record<InterviewSlotStatus, InterviewSlotStatusMeta>
+> = {
+  OPEN: {
+    status: 'OPEN',
+    label: 'Đang mở',
+    icon: 'clock',
+    toneClass: 'rj-badge-info',
+  },
+  PICKED: {
+    status: 'PICKED',
+    label: 'Đã chọn',
+    icon: 'check-circle',
+    toneClass: 'rj-badge-success',
+  },
+  CANCELLED: {
+    status: 'CANCELLED',
+    label: 'Đã hủy',
+    icon: 'x',
+    toneClass: 'rj-badge-neutral',
+  },
+};
+
+export function getInterviewSlotStatusMeta(status: InterviewSlotStatus): InterviewSlotStatusMeta {
+  return INTERVIEW_SLOT_STATUS_META[status] ?? INTERVIEW_SLOT_STATUS_META.OPEN;
+}
+
+export interface InterviewScheduleStatusMeta {
+  readonly status: InterviewScheduleStatus;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly toneClass: string;
+}
+
+export const INTERVIEW_SCHEDULE_STATUS_META: Readonly<
+  Record<InterviewScheduleStatus, InterviewScheduleStatusMeta>
+> = {
+  SCHEDULED: {
+    status: 'SCHEDULED',
+    label: 'Đã lên lịch',
+    icon: 'calendar',
+    toneClass: 'rj-badge-success',
+  },
+  DONE: {
+    status: 'DONE',
+    label: 'Đã hoàn thành',
+    icon: 'badge-check',
+    toneClass: 'rj-badge-brand',
+  },
+  CANCELLED: {
+    status: 'CANCELLED',
+    label: 'Đã hủy',
+    icon: 'x',
+    toneClass: 'rj-badge-error',
+  },
+};
+
+export function getInterviewScheduleStatusMeta(
+  status: InterviewScheduleStatus,
+): InterviewScheduleStatusMeta {
+  return INTERVIEW_SCHEDULE_STATUS_META[status] ?? INTERVIEW_SCHEDULE_STATUS_META.SCHEDULED;
+}
+
 export function isWithdrawableStatus(status: ApplicationStatus): boolean {
   return status === 'SUBMITTED' || status === 'SCREENING' || status === 'INTERVIEW';
 }
@@ -299,9 +386,42 @@ export function mapRecruitmentError(
       return 'Trạng thái hồ sơ hiện tại không cho phép thực hiện thao tác Offer này. Vui lòng tải lại dữ liệu mới nhất.';
     }
 
+    if (code === 'SLOT_NOT_AVAILABLE') {
+      return 'Khung giờ phỏng vấn này đã được chọn hoặc không còn khả dụng. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
+    }
+
+    if (code === 'SLOT_EXPIRED') {
+      return 'Khung giờ phỏng vấn này đã quá thời gian bắt đầu. Vui lòng tải lại dữ liệu mới nhất để chọn khung giờ khác.';
+    }
+
+    if (code === 'SLOT_NOT_FOUND') {
+      return 'Không tìm thấy khung giờ phỏng vấn yêu cầu.';
+    }
+
+    if (code === 'SCHEDULE_ALREADY_EXISTS') {
+      return 'Vòng phỏng vấn này đã có lịch hẹn được chốt trước đó. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
+    }
+
+    if (code === 'ROUND_ALREADY_EVALUATED') {
+      return 'Vòng phỏng vấn này đã có kết quả đánh giá nên không thể đề xuất hoặc đổi lịch.';
+    }
+
+    if (code === 'ROUND_NOT_FOUND') {
+      return 'Không tìm thấy vòng phỏng vấn yêu cầu.';
+    }
+
+    if (code === 'APPLICATION_TERMINAL') {
+      return 'Hồ sơ ứng tuyển đã ở trạng thái kết thúc, không thể thao tác lịch phỏng vấn.';
+    }
+
     // Check optimistic-locking CONFLICT before context-specific 409 fallbacks
     if (code === 'CONFLICT') {
-      if (context === 'round' || context === 'transition' || context === 'offer') {
+      if (
+        context === 'round' ||
+        context === 'transition' ||
+        context === 'offer' ||
+        context === 'interview'
+      ) {
         return 'Dữ liệu hồ sơ vừa được cập nhật ở phiên khác. Vui lòng tải lại dữ liệu mới nhất trước khi tiếp tục.';
       }
       return 'Trạng thái hồ sơ vừa được cập nhật. Vui lòng tải lại trang và thử lại.';
@@ -336,10 +456,14 @@ export function mapRecruitmentError(
     }
 
     if (err.status === 409) {
-      if (context === 'transition' || context === 'offer') {
+      if (context === 'transition' || context === 'offer' || context === 'interview') {
         return 'Dữ liệu hồ sơ vừa được cập nhật ở phiên khác. Vui lòng tải lại dữ liệu mới nhất trước khi tiếp tục.';
       }
       return 'Trạng thái hồ sơ vừa được cập nhật. Vui lòng tải lại trang và thử lại.';
+    }
+
+    if (code === 'EXTERNAL_UNAVAILABLE' || (err.status === 503 && context === 'interview')) {
+      return 'Hệ thống tạo phòng họp trực tuyến hiện chưa sẵn sàng. Vui lòng thử lại sau.';
     }
 
     if (code === 'CV_SERVICE_UNAVAILABLE' || err.status === 503) {
@@ -365,6 +489,9 @@ export function mapRecruitmentError(
       }
       if (context === 'offer') {
         return 'Không tìm thấy Offer hoặc hồ sơ ứng tuyển yêu cầu.';
+      }
+      if (context === 'interview') {
+        return 'Không tìm thấy vòng phỏng vấn hoặc khung giờ yêu cầu.';
       }
       return 'Không tìm thấy hồ sơ ứng tuyển yêu cầu.';
     }
@@ -699,6 +826,79 @@ export async function getMyEmploymentRecords(
   });
 }
 
+export async function proposeInterviewSlots(
+  roundId: number,
+  payload: ProposeInterviewSlotsPayload,
+  signal?: AbortSignal,
+): Promise<readonly InterviewSlotResponse[]> {
+  return httpClient.request<readonly InterviewSlotResponse[]>(`/api/v1/rounds/${roundId}/slots`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function rescheduleInterviewRound(
+  roundId: number,
+  payload: ProposeInterviewSlotsPayload,
+  signal?: AbortSignal,
+): Promise<readonly InterviewSlotResponse[]> {
+  return httpClient.request<readonly InterviewSlotResponse[]>(
+    `/api/v1/rounds/${roundId}/reschedule`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal,
+    },
+  );
+}
+
+export async function getHrCompanyInterviews(
+  fromIso?: string,
+  toIso?: string,
+  signal?: AbortSignal,
+): Promise<readonly HrInterviewCalendarItemResponse[]> {
+  const qs = new URLSearchParams();
+  if (fromIso) {
+    qs.set('from', fromIso);
+  }
+  if (toIso) {
+    qs.set('to', toIso);
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return httpClient.request<readonly HrInterviewCalendarItemResponse[]>(
+    `/api/v1/companies/me/interviews${suffix}`,
+    {
+      method: 'GET',
+      signal,
+    },
+  );
+}
+
+export async function getMyInterviews(
+  signal?: AbortSignal,
+): Promise<readonly CandidateInterviewInvitationResponse[]> {
+  return httpClient.request<readonly CandidateInterviewInvitationResponse[]>(
+    '/api/v1/me/interviews',
+    {
+      method: 'GET',
+      signal,
+    },
+  );
+}
+
+export async function pickInterviewSlot(
+  roundId: number,
+  payload: PickInterviewSlotPayload,
+  signal?: AbortSignal,
+): Promise<InterviewScheduleResponse> {
+  return httpClient.request<InterviewScheduleResponse>(`/api/v1/me/interviews/${roundId}/pick`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
 export async function listStaffApplications(
   params: ListStaffApplicationsParams = {},
   signal?: AbortSignal,
@@ -747,6 +947,11 @@ export const recruitmentApi = {
   transitionApplicationStatus,
   addInterviewRound,
   updateInterviewRound,
+  proposeInterviewSlots,
+  rescheduleInterviewRound,
+  getHrCompanyInterviews,
+  getMyInterviews,
+  pickInterviewSlot,
   sendOffer,
   confirmOfferOnboard,
   getMyOffers,

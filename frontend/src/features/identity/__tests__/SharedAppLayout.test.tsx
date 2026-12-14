@@ -199,6 +199,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Hồ sơ', path: '/candidate/skills', disabled: false },
         { label: 'Việc làm', path: '/candidate/jobs', disabled: false },
         { label: 'Ứng tuyển', path: '/candidate/applications', disabled: false },
+        { label: 'Lịch phỏng vấn', path: '/candidate/interviews', disabled: false },
         { label: 'Offer', path: '/candidate/offers', disabled: false },
         { label: 'CV của tôi', path: '/candidate/cvs', disabled: false },
         { label: 'Lộ trình', path: '/candidate/gap-analysis', disabled: false },
@@ -217,6 +218,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Công ty', path: '/hr/company', disabled: false },
         { label: 'JD', path: undefined, disabled: true },
         { label: 'Tuyển dụng', path: '/hr/recruitment', disabled: false },
+        { label: 'Lịch phỏng vấn', path: '/hr/interviews', disabled: false },
         { label: 'Thực tập sinh', path: undefined, disabled: true },
       ]);
 
@@ -267,6 +269,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           'Hồ sơ',
           'Việc làm',
           'Ứng tuyển',
+          'Lịch phỏng vấn',
           'Offer',
           'CV của tôi',
           'Lộ trình',
@@ -282,7 +285,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         density: 'dense',
         badgeClass: 'rj-role-hr',
         icon: 'building' as const,
-        expectedItems: ['Công ty', 'JD', 'Tuyển dụng', 'Thực tập sinh'],
+        expectedItems: ['Công ty', 'JD', 'Tuyển dụng', 'Lịch phỏng vấn', 'Thực tập sinh'],
         forbiddenItems: [
           'Hồ sơ',
           'Việc làm',
@@ -511,6 +514,22 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
       unmountOffers();
 
+      const { unmount: unmountCandInterviews } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+          <MemoryRouter initialEntries={['/candidate/interviews']}>
+            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+              <div>Lịch phỏng vấn</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const candInterviewsLink = screen.getByRole('link', { name: 'Lịch phỏng vấn' });
+      expect(candInterviewsLink).toHaveAttribute('aria-current', 'page');
+      expect(candInterviewsLink).toHaveAttribute('href', '/candidate/interviews');
+      expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
+      unmountCandInterviews();
+
       const { unmount: unmountHrCompany } = render(
         <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
           <MemoryRouter initialEntries={['/hr/company']}>
@@ -524,6 +543,22 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       expect(screen.getByRole('link', { name: 'Công ty' })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
       unmountHrCompany();
+
+      const { unmount: unmountHrInterviews } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr/interviews']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
+              <div>Lịch phỏng vấn HR</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const hrInterviewsLink = screen.getByRole('link', { name: 'Lịch phỏng vấn' });
+      expect(hrInterviewsLink).toHaveAttribute('aria-current', 'page');
+      expect(hrInterviewsLink).toHaveAttribute('href', '/hr/interviews');
+      expect(screen.getByRole('link', { name: 'Tuyển dụng' })).not.toHaveAttribute('aria-current');
+      unmountHrInterviews();
 
       for (const hrRecPath of [
         '/hr/recruitment',
@@ -1119,7 +1154,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       // Focus trap: Shift+Tab from first element wraps to last link; Tab from last wraps to first
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-      const lastNavLink = screen.getByRole('link', { name: 'Tuyển dụng' });
+      const lastNavLink = screen.getByRole('link', { name: 'Lịch phỏng vấn' });
       expect(lastNavLink).toHaveFocus();
 
       fireEvent.keyDown(document, { key: 'Tab' });

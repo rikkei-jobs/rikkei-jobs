@@ -117,6 +117,12 @@ describe('Role Home Pages', () => {
       'href',
       '/candidate/evaluations',
     );
+    const candInterviewsLink = screen
+      .getAllByRole('link', { name: /Lịch phỏng vấn/i })
+      .find((el) => el.classList.contains('rj-btn-secondary'));
+    expect(candInterviewsLink).toBeDefined();
+    expect(candInterviewsLink).toHaveAttribute('href', '/candidate/interviews');
+    expect(candInterviewsLink).toHaveClass('rj-btn-secondary');
   });
 
   it('renders CandidateHomePage with real verified skills, job recommendations, gap analysis, and mentor evaluation', async () => {
@@ -451,6 +457,9 @@ describe('Role Home Pages', () => {
     const recruitmentCta = screen.getByRole('link', { name: /Mở tuyển dụng/i });
     expect(recruitmentCta).toHaveAttribute('href', '/hr/recruitment');
     expect(recruitmentCta).toHaveClass('rj-btn-secondary');
+    const hrInterviewsLink = within(cmdHeader).getByRole('link', { name: /Lịch phỏng vấn/i });
+    expect(hrInterviewsLink).toHaveAttribute('href', '/hr/interviews');
+    expect(hrInterviewsLink).toHaveClass('rj-btn-secondary');
   });
 
   it('shows both company logo prompt and live recruitment entry when company logo is missing', async () => {

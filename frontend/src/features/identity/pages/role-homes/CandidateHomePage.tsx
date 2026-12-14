@@ -492,16 +492,28 @@ export const CandidateHomePage: React.FC = () => {
                 <h2 className="rj-role-card-title">{nextAction.title}</h2>
                 <p className="rj-role-card-desc">{nextAction.detail}</p>
               </div>
-              <Link
-                to={nextAction.ctaTo}
-                className="rj-btn rj-btn-primary"
-                onMouseEnter={() => handleRoutePreload(nextAction.ctaTo)}
-                onFocus={() => handleRoutePreload(nextAction.ctaTo)}
-                onClick={(e) => handleRouteLink(e, nextAction.ctaTo)}
-              >
-                <Icon name={nextAction.icon} size={18} />
-                <span>{nextAction.ctaLabel}</span>
-              </Link>
+              <div className="rj-row">
+                <Link
+                  to={nextAction.ctaTo}
+                  className="rj-btn rj-btn-primary"
+                  onMouseEnter={() => handleRoutePreload(nextAction.ctaTo)}
+                  onFocus={() => handleRoutePreload(nextAction.ctaTo)}
+                  onClick={(e) => handleRouteLink(e, nextAction.ctaTo)}
+                >
+                  <Icon name={nextAction.icon} size={18} />
+                  <span>{nextAction.ctaLabel}</span>
+                </Link>
+                <Link
+                  to="/candidate/interviews"
+                  className="rj-btn rj-btn-secondary"
+                  onMouseEnter={() => handleRoutePreload('/candidate/interviews')}
+                  onFocus={() => handleRoutePreload('/candidate/interviews')}
+                  onClick={(e) => handleRouteLink(e, '/candidate/interviews')}
+                >
+                  <Icon name="calendar" size={18} />
+                  <span>Lịch phỏng vấn</span>
+                </Link>
+              </div>
             </div>
 
             <div ref={heroStatsRef} className="rj-metrics-strip rj-metrics-strip--4">

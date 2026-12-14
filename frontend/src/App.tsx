@@ -75,6 +75,9 @@ const CandidateInternshipsPage = lazyRoute(
 const MyApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/MyApplicationsPage'),
 );
+const CandidateInterviewsPage = lazyRoute(
+  () => import('./features/recruitment/pages/CandidateInterviewsPage'),
+);
 const CandidateOffersPage = lazyRoute(
   () => import('./features/recruitment/pages/CandidateOffersPage'),
 );
@@ -92,6 +95,9 @@ const CompanyProfilePage = lazyRoute(async () => {
   return { default: m.CompanyProfilePage };
 });
 const HrRecruitmentPage = lazyRoute(() => import('./features/recruitment/pages/HrRecruitmentPage'));
+const HrInterviewCalendarPage = lazyRoute(
+  () => import('./features/recruitment/pages/HrInterviewCalendarPage'),
+);
 const StaffApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/StaffApplicationsPage'),
 );
@@ -197,6 +203,11 @@ registerRoutePreloader(
   CandidateOffersPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateInterviews.path,
+  CandidateInterviewsPage.preload,
+  CandidateInterviewsPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateCvs.path,
   MyCvsPage.preload,
   MyCvsPage.isLoaded,
@@ -215,6 +226,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrRecruitment.path,
   HrRecruitmentPage.preload,
   HrRecruitmentPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrInterviews.path,
+  HrInterviewCalendarPage.preload,
+  HrInterviewCalendarPage.isLoaded,
 );
 registerPrefixRoutePreloader('/hr/jobs/', HrRecruitmentPage.preload, HrRecruitmentPage.isLoaded);
 registerPrefixRoutePreloader(
@@ -505,6 +521,16 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInterviews.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInterviews.allowedRoles}
+                >
+                  <CandidateInterviewsPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.candidateOffers.path}
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateOffers.allowedRoles}>
@@ -561,6 +587,14 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrRecruitment.allowedRoles}>
                   <HrRecruitmentPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrInterviews.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrInterviews.allowedRoles}>
+                  <HrInterviewCalendarPage />
                 </RequireRole>
               }
             />

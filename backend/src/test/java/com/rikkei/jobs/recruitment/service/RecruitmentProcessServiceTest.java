@@ -38,12 +38,16 @@ import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusHistory;
 import com.rikkei.jobs.recruitment.model.InterviewResult;
 import com.rikkei.jobs.recruitment.model.InterviewRound;
+import com.rikkei.jobs.recruitment.model.InterviewSchedule;
+import com.rikkei.jobs.recruitment.model.InterviewScheduleStatus;
 import com.rikkei.jobs.recruitment.model.Offer;
 import com.rikkei.jobs.recruitment.model.OfferStatus;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
 import com.rikkei.jobs.recruitment.repository.EmploymentRecordRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
+import com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository;
+import com.rikkei.jobs.recruitment.repository.InterviewSlotRepository;
 import com.rikkei.jobs.recruitment.repository.OfferRepository;
 import com.rikkei.jobs.recruitment.service.impl.RecruitmentProcessServiceImpl;
 import java.math.BigDecimal;
@@ -73,6 +77,8 @@ class RecruitmentProcessServiceTest {
 
     @Mock private ApplicationRepository applicationRepository;
     @Mock private InterviewRoundRepository interviewRoundRepository;
+    @Mock private InterviewSlotRepository interviewSlotRepository;
+    @Mock private InterviewScheduleRepository interviewScheduleRepository;
     @Mock private ApplicationStatusHistoryRepository historyRepository;
     @Mock private JobVerificationClient jobVerificationClient;
     @Mock private IdentityPublicService identityPublicService;
@@ -97,6 +103,8 @@ class RecruitmentProcessServiceTest {
                 new RecruitmentProcessServiceImpl(
                         applicationRepository,
                         interviewRoundRepository,
+                        interviewSlotRepository,
+                        interviewScheduleRepository,
                         historyRepository,
                         jobVerificationClient,
                         identityPublicService,
@@ -104,7 +112,9 @@ class RecruitmentProcessServiceTest {
                         cvSnapshotService,
                         matchScoreCalculator,
                         eventPublisher,
-                        clock);
+                        clock,
+                        null,
+                        null);
 
         hrCompany1 = new UserPrincipal(4L, "hr1@rikkeijobs.test", "HR", 1L, false);
         hrCompany2 = new UserPrincipal(5L, "hr2@rikkeijobs.test", "HR", 2L, false);
@@ -434,7 +444,7 @@ class RecruitmentProcessServiceTest {
         app.setStatus(ApplicationStatus.INTERVIEW);
         when(applicationRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(app));
         when(jobVerificationClient.getJobSummary(1L)).thenReturn(jobCo1);
-        when(interviewRoundRepository.findByIdAndApplicationId(99L, 3L))
+        when(interviewRoundRepository.findByIdAndApplicationIdForUpdate(99L, 3L))
                 .thenReturn(Optional.empty());
 
         assertThrows(
@@ -449,7 +459,7 @@ class RecruitmentProcessServiceTest {
 
         InterviewRound existing = round(1, InterviewResult.PENDING);
         existing.setVersion(2L);
-        when(interviewRoundRepository.findByIdAndApplicationId(1L, 3L))
+        when(interviewRoundRepository.findByIdAndApplicationIdForUpdate(1L, 3L))
                 .thenReturn(Optional.of(existing));
 
         assertThrows(
@@ -527,6 +537,8 @@ class RecruitmentProcessServiceTest {
                 new RecruitmentProcessServiceImpl(
                         applicationRepository,
                         interviewRoundRepository,
+                        interviewSlotRepository,
+                        interviewScheduleRepository,
                         historyRepository,
                         jobVerificationClient,
                         identityPublicService,
@@ -571,6 +583,47 @@ class RecruitmentProcessServiceTest {
         assertFalse(detail.canSendOffer());
         assertEquals(OfferStatus.EXPIRED, detail.offer().status());
         assertEquals(55L, detail.offer().id());
+    }
+
+    @Test
+    @DisplayName(
+            "updateInterviewRound marks active SCHEDULED schedule as DONE when round becomes non-PENDING")
+    void shouldMarkActiveScheduleDoneWhenRoundEvaluated() {
+        app.setStatus(ApplicationStatus.INTERVIEW);
+        InterviewRound existing = round(1, InterviewResult.PENDING);
+        ReflectionTestUtils.setField(existing, "id", 10L);
+        existing.setVersion(0L);
+        InterviewSchedule activeSchedule =
+                new InterviewSchedule(10L, 101L, "https://meet.rikkei.edu.vn/room-10");
+        activeSchedule.setId(77L);
+
+        when(applicationRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(app));
+        when(jobVerificationClient.getJobSummary(1L)).thenReturn(jobCo1);
+        when(interviewRoundRepository.findByIdAndApplicationIdForUpdate(10L, 3L))
+                .thenReturn(Optional.of(existing));
+        when(interviewRoundRepository.saveAndFlush(any(InterviewRound.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(interviewScheduleRepository.findByRoundIdAndStatusForUpdate(
+                        10L, InterviewScheduleStatus.SCHEDULED))
+                .thenReturn(Optional.of(activeSchedule));
+        when(interviewScheduleRepository.saveAndFlush(any(InterviewSchedule.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(interviewSlotRepository.findByRoundIdInOrderByStartAtAsc(List.of(10L)))
+                .thenReturn(List.of());
+        when(interviewScheduleRepository.findByRoundIdInOrderByCreatedAtDescIdDesc(List.of(10L)))
+                .thenReturn(List.of(activeSchedule));
+
+        InterviewRoundResponse updated =
+                service.updateInterviewRound(
+                        3L,
+                        10L,
+                        hrCompany1,
+                        new UpdateInterviewRoundRequest(
+                                InterviewResult.PASS, new BigDecimal("88.00"), "Pass", 0L));
+
+        assertEquals(InterviewResult.PASS, updated.result());
+        assertEquals(InterviewScheduleStatus.DONE, activeSchedule.getStatus());
+        verify(interviewScheduleRepository).saveAndFlush(activeSchedule);
     }
 
     private InterviewRound round(int roundNo, InterviewResult result) {

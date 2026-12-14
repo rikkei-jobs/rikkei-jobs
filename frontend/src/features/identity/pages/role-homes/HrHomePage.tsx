@@ -268,6 +268,21 @@ export const HrHomePage: React.FC = () => {
               <Icon name="user-check" size={18} />
               <span>Mở tuyển dụng</span>
             </Link>
+
+            <Link
+              to="/hr/interviews"
+              className="rj-btn rj-btn-secondary"
+              onMouseEnter={() => {
+                void preloadRouteForPath('/hr/interviews');
+              }}
+              onFocus={() => {
+                void preloadRouteForPath('/hr/interviews');
+              }}
+              onClick={(e) => handleRouteLink(e, '/hr/interviews')}
+            >
+              <Icon name="calendar" size={18} />
+              <span>Lịch phỏng vấn</span>
+            </Link>
           </div>
         </header>
 
