@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (104 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (109 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -729,16 +729,46 @@ class OpenApiCoverageIntegrationTest {
                             .has("offer"),
                     "ApplicationProcessDetailResponse schema must expose offer");
 
+            // Spot-check UT-06 Interview Scheduling endpoints and schemas
+            JsonNode proposeSlotsPost = paths.path("/api/v1/rounds/{roundId}/slots").path("post");
+            assertErrorResponsesAnd403(proposeSlotsPost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(proposeSlotsPost.path("responses").has("201"));
+
+            JsonNode reschedulePost =
+                    paths.path("/api/v1/rounds/{roundId}/reschedule").path("post");
+            assertErrorResponsesAnd403(reschedulePost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(reschedulePost.path("responses").has("201"));
+
+            JsonNode hrCalendarGet = paths.path("/api/v1/companies/me/interviews").path("get");
+            assertErrorResponsesAnd403(hrCalendarGet, "HR", "400", "401", "403");
+            assertTrue(hrCalendarGet.path("responses").has("200"));
+
+            JsonNode myInterviewsGet = paths.path("/api/v1/me/interviews").path("get");
+            assertErrorResponsesAnd403(myInterviewsGet, "CANDIDATE", "401", "403");
+            assertTrue(myInterviewsGet.path("responses").has("200"));
+
+            JsonNode pickSlotPost = paths.path("/api/v1/me/interviews/{roundId}/pick").path("post");
+            assertErrorResponsesAnd403(
+                    pickSlotPost, "CANDIDATE", "400", "401", "403", "404", "409", "503");
+            assertTrue(pickSlotPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("InterviewSlotResponse"));
+            assertTrue(schemas.has("InterviewScheduleResponse"));
+            assertTrue(schemas.has("CandidateInterviewInvitationResponse"));
+            assertTrue(schemas.has("HrInterviewCalendarItemResponse"));
+            assertTrue(schemas.has("ProposeInterviewSlotsRequest"));
+            assertTrue(schemas.has("PickInterviewSlotRequest"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 97 paths / 114 operations before UT-07; UT-07 adds 7 paths (/applications/{id}/offer,
-            // /applications/{id}/offer/confirm-onboard, /me/offers, /me/offers/{id},
-            // /me/offers/{id}/accept, /me/offers/{id}/decline, /me/employment-records) and 7 ops.
-            assertEquals(104, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(121, operationCount, "Default /api/api-docs operation count mismatch");
+            // 104 paths / 121 operations before UT-06; UT-06 adds 5 paths (/rounds/{roundId}/slots,
+            // /rounds/{roundId}/reschedule, /companies/me/interviews, /me/interviews,
+            // /me/interviews/{roundId}/pick) and 5 operations.
+            assertEquals(109, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(126, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

@@ -47,6 +47,18 @@
       "type": "java.lang.String",
       "description": "IANA time zone ID used to evaluate the offer expiration cron expression.",
       "defaultValue": "UTC"
+    },
+    {
+      "name": "app.recruitment.interview-reminder-cron",
+      "type": "java.lang.String",
+      "description": "Cron expression for the scheduled job that dispatches 24h and 1h interview reminders.",
+      "defaultValue": "0 */15 * * * *"
+    },
+    {
+      "name": "app.recruitment.interview-reminder-zone",
+      "type": "java.lang.String",
+      "description": "IANA time zone ID used to evaluate the interview reminder cron expression.",
+      "defaultValue": "UTC"
     }
   ]
 }

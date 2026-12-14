@@ -63,7 +63,7 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(25, flyway.migrate().migrationsExecuted);
+            assertEquals(26, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -73,7 +73,8 @@ public class CompositeCompetencyMigrationIntegrationTest {
             assertEquals(
                     List.of(
                             "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21", "23", "25",
-                            "27", "31", "33", "47", "49", "51", "53", "55", "57", "59", "61", "63"),
+                            "27", "31", "33", "47", "49", "51", "53", "55", "57", "59", "61", "63",
+                            "65"),
                     versions);
             assertEquals(
                     4, jdbc.queryForObject("SELECT count(*) FROM score_weights", Integer.class));
@@ -124,7 +125,7 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(46, flyway.migrate().migrationsExecuted);
+            assertEquals(48, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -298,12 +299,12 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(2, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(3, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
 
             JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
             assertEquals(
-                    25,
+                    26,
                     prodJdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));
@@ -333,11 +334,11 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(4, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(6, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             assertEquals(
-                    46,
+                    48,
                     jdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));

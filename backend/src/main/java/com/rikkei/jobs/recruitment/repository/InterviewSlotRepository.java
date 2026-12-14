@@ -9,9 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
-@Repository
+/** Spring Data JPA repository for {@link InterviewSlot} entities (UT-06). */
 public interface InterviewSlotRepository extends JpaRepository<InterviewSlot, Long> {
 
     List<InterviewSlot> findByRoundIdOrderByStartAtAsc(Long roundId);

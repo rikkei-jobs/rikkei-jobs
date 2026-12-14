@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Validated
 @RequestMapping("/api/v1")
+@SecurityRequirement(name = "bearerAuth")
 @Tag(
         name = "Recruitment - Interview Scheduling",
         description =
@@ -53,14 +54,14 @@ public class InterviewScheduleController {
     @Operation(
             summary = "HR đề xuất 1-5 khung giờ phỏng vấn cho vòng phỏng vấn",
             description =
-                    "Mỗi khung giờ phải nằm trong tương lai và kéo dài tối thiểu 30 phút (vi phạm trả về 400).",
+                    "Mỗi khung giờ phải nằm trong tương lai, không chồng chéo và kéo dài tối thiểu 30 phút (vi phạm trả về 400).",
             security = @SecurityRequirement(name = "bearerAuth"),
             responses = {
                 @ApiResponse(responseCode = "201", description = "Đề xuất khung giờ thành công"),
                 @ApiResponse(
                         responseCode = "400",
                         description =
-                                "Khung giờ không hợp lệ (< 30 phút hoặc quá khứ): VALIDATION_ERROR",
+                                "Khung giờ không hợp lệ (< 30 phút, chồng chéo hoặc quá khứ): VALIDATION_ERROR",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "401",
@@ -68,7 +69,8 @@ public class InterviewScheduleController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền HR: FORBIDDEN",
+                        description =
+                                "Không có quyền HR hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
@@ -76,7 +78,8 @@ public class InterviewScheduleController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "409",
-                        description = "Vòng phỏng vấn đã có lịch hoặc đơn đã kết thúc",
+                        description =
+                                "Vòng phỏng vấn đã có lịch, đã đánh giá hoặc đơn không hợp lệ: SCHEDULE_ALREADY_EXISTS, ROUND_ALREADY_EVALUATED, APPLICATION_TERMINAL",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/rounds/{roundId}/slots")
@@ -106,11 +109,17 @@ public class InterviewScheduleController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền HR: FORBIDDEN",
+                        description =
+                                "Không có quyền HR hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
                         description = "Không tìm thấy vòng phỏng vấn thuộc công ty: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description =
+                                "Vòng phỏng vấn đã có kết quả đánh giá hoặc đơn không hợp lệ: ROUND_ALREADY_EVALUATED, APPLICATION_TERMINAL",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/rounds/{roundId}/reschedule")
@@ -131,12 +140,18 @@ public class InterviewScheduleController {
                         responseCode = "200",
                         description = "Danh sách buổi phỏng vấn của công ty"),
                 @ApiResponse(
+                        responseCode = "400",
+                        description =
+                                "Tham số thời gian from/to không hợp lệ hoặc sai định dạng ISO: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền HR: FORBIDDEN",
+                        description =
+                                "Không có quyền HR hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @GetMapping("/companies/me/interviews")
@@ -162,7 +177,8 @@ public class InterviewScheduleController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
+                        description =
+                                "Không có quyền CANDIDATE hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @GetMapping("/me/interviews")
@@ -188,12 +204,17 @@ public class InterviewScheduleController {
                                                         implementation =
                                                                 InterviewScheduleResponse.class))),
                 @ApiResponse(
+                        responseCode = "400",
+                        description = "ID khung giờ không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
+                        description =
+                                "Không có quyền CANDIDATE hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
@@ -203,6 +224,11 @@ public class InterviewScheduleController {
                         responseCode = "409",
                         description =
                                 "Khung giờ đã bị hủy hoặc đã có người chọn: SLOT_NOT_AVAILABLE",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "503",
+                        description =
+                                "Hệ thống Rikkei Meet tạm thời không khả dụng: EXTERNAL_UNAVAILABLE",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/me/interviews/{roundId}/pick")

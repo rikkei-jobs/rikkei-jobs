@@ -9,8 +9,11 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /** Confirmed interview meeting schedule with Rikkei Meet URL and reminder audit timestamps. */
 @Entity
@@ -18,7 +21,11 @@ import java.time.OffsetDateTime;
 public class InterviewSchedule {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "interview_schedules_seq")
+    @SequenceGenerator(
+            name = "interview_schedules_seq",
+            sequenceName = "interview_schedules_id_seq",
+            allocationSize = 1)
     private Long id;
 
     @Column(name = "round_id", nullable = false)
@@ -40,6 +47,10 @@ public class InterviewSchedule {
     @Column(name = "status", nullable = false, length = 20)
     private InterviewScheduleStatus status = InterviewScheduleStatus.SCHEDULED;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -49,20 +60,31 @@ public class InterviewSchedule {
     public InterviewSchedule() {}
 
     public InterviewSchedule(Long roundId, Long slotId, String meetUrl) {
+        this(roundId, slotId, meetUrl, null, null);
+    }
+
+    public InterviewSchedule(
+            Long roundId,
+            Long slotId,
+            String meetUrl,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt) {
         this.roundId = roundId;
         this.slotId = slotId;
         this.meetUrl = meetUrl;
         this.status = InterviewScheduleStatus.SCHEDULED;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
     @PrePersist
     public void prePersist() {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         if (createdAt == null) {
             createdAt = now;
         }
         if (updatedAt == null) {
-            updatedAt = now;
+            updatedAt = createdAt;
         }
         if (status == null) {
             status = InterviewScheduleStatus.SCHEDULED;
@@ -71,7 +93,9 @@ public class InterviewSchedule {
 
     @PreUpdate
     public void preUpdate() {
-        updatedAt = OffsetDateTime.now();
+        if (updatedAt == null) {
+            updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        }
     }
 
     public Long getId() {
@@ -128,6 +152,14 @@ public class InterviewSchedule {
 
     public void setStatus(InterviewScheduleStatus status) {
         this.status = status;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public OffsetDateTime getCreatedAt() {

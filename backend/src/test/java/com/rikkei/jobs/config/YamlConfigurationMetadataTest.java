@@ -156,7 +156,7 @@ class YamlConfigurationMetadataTest {
 
     @Test
     @DisplayName(
-            "additional-spring-configuration-metadata.json declares all 8 custom @Value properties cleanly")
+            "additional-spring-configuration-metadata.json declares all 10 custom @Value properties cleanly")
     void additionalConfigurationMetadataDeclaresAllEightValueProperties() throws IOException {
         ClassPathResource metadataResource =
                 new ClassPathResource("META-INF/additional-spring-configuration-metadata.json");
@@ -176,7 +176,7 @@ class YamlConfigurationMetadataTest {
             byName.put(prop.get("name").asText(), prop);
         }
 
-        assertEquals(8, byName.size());
+        assertEquals(10, byName.size());
         assertMetadataEntry(byName, "jwt.secret", "java.lang.String", "");
         assertMetadataEntry(
                 byName, "app.frontend-url", "java.lang.String", "http://localhost:3000");
@@ -192,6 +192,13 @@ class YamlConfigurationMetadataTest {
                 byName, "app.recruitment.offer-expiration-cron", "java.lang.String", "0 0 * * * *");
         assertMetadataEntry(
                 byName, "app.recruitment.offer-expiration-zone", "java.lang.String", "UTC");
+        assertMetadataEntry(
+                byName,
+                "app.recruitment.interview-reminder-cron",
+                "java.lang.String",
+                "0 */15 * * * *");
+        assertMetadataEntry(
+                byName, "app.recruitment.interview-reminder-zone", "java.lang.String", "UTC");
     }
 
     @Test
