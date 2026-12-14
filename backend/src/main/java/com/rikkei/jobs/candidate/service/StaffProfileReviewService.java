@@ -25,11 +25,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,6 +56,7 @@ public class StaffProfileReviewService {
     private final CertificateService certificateService;
     private final SkillRecomputeService skillRecomputeService;
     private final CandidateSkillLockService candidateSkillLockService;
+    private final SkillProfileService skillProfileService;
     private final Clock clock;
 
     public StaffProfileReviewService(
@@ -71,6 +70,7 @@ public class StaffProfileReviewService {
             CertificateService certificateService,
             SkillRecomputeService skillRecomputeService,
             CandidateSkillLockService candidateSkillLockService,
+            SkillProfileService skillProfileService,
             Clock clock) {
         this.profileRepository = profileRepository;
         this.reviewRepository = reviewRepository;
@@ -82,6 +82,7 @@ public class StaffProfileReviewService {
         this.certificateService = certificateService;
         this.skillRecomputeService = skillRecomputeService;
         this.candidateSkillLockService = candidateSkillLockService;
+        this.skillProfileService = skillProfileService;
         this.clock = clock;
     }
 
@@ -89,28 +90,7 @@ public class StaffProfileReviewService {
     @Transactional(readOnly = true)
     public StaffProfilePreviewResponse preview(Long userId) {
         CandidateProfile profile = requireProfile(userId);
-        List<SkillScore> scores = skillScoreRepository.findByUserId(userId);
-        Map<Integer, List<SkillEvidence>> evidencesBySkill =
-                skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId).stream()
-                        .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
-        Map<Integer, SkillDto> skills =
-                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
-        List<SkillProfileItemDto> items =
-                scores.stream()
-                        .filter(score -> skills.containsKey(score.getSkillId()))
-                        .map(
-                                score ->
-                                        SkillProfileService.toItem(
-                                                score,
-                                                skills.get(score.getSkillId()),
-                                                evidencesBySkill))
-                        .sorted(
-                                Comparator.comparing((SkillProfileItemDto i) -> i.skill().group())
-                                        .thenComparing(
-                                                SkillProfileItemDto::verifiedScore,
-                                                Comparator.nullsLast(Comparator.reverseOrder()))
-                                        .thenComparing(i -> i.skill().code()))
-                        .toList();
+        List<SkillProfileItemDto> items = skillProfileService.loadSkillItemsForUser(userId);
         long rejectedTimes =
                 reviewRepository
                         .countByUserIdsAndAction(List.of(userId), ProfileReviewAction.REJECT)

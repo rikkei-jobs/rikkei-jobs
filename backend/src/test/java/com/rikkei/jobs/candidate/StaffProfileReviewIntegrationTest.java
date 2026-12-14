@@ -7,12 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
 import java.math.BigDecimal;
@@ -76,6 +79,7 @@ class StaffProfileReviewIntegrationTest {
         @Autowired private JdbcTemplate jdbc;
         @Autowired private UserRepository users;
         @Autowired private JwtService jwt;
+        @Autowired private ObjectMapper objectMapper;
         private MockMvc mvc;
 
         @BeforeEach
@@ -204,6 +208,68 @@ class StaffProfileReviewIntegrationTest {
                     body.contains("candidate1@rikkeijobs.test"), "preview leaked email: " + body);
             assertFalse(body.contains("0901234567"), "preview leaked phone: " + body);
             assertTrue(body.contains("classCode"), "preview missing classCode: " + body);
+        }
+
+        @Test
+        void previewSkillsMatchHrSkillsIncludingSourceContributionsAndManuallyAdjusted()
+                throws Exception {
+            String hrSkillsBody =
+                    mvc.perform(get("/api/v1/profiles/2/skills").with(bearer("hr2")))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            String previewBody2 =
+                    mvc.perform(get("/api/v1/staff/profiles/2/preview").with(bearer("staff1")))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            JsonNode hrSkills = objectMapper.readTree(hrSkillsBody);
+            JsonNode previewSkills2 = objectMapper.readTree(previewBody2).path("skills");
+            assertEquals(hrSkills, previewSkills2, "Staff preview skills must match HR view");
+            boolean hasPopulatedContributions = false;
+            for (JsonNode item : previewSkills2) {
+                if (!item.path("sourceContributions").isEmpty()) {
+                    hasPopulatedContributions = true;
+                    break;
+                }
+            }
+            assertTrue(
+                    hasPopulatedContributions,
+                    "Preview skills must include populated sourceContributions");
+
+            // Also verify manuallyAdjusted parity after an admin score override
+            mvc.perform(
+                            put("/api/v1/admin/users/1/skills/1/score")
+                                    .with(bearer("admin1"))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"score\":88.00,\"reason\":\"HS06 parity check\"}"))
+                    .andExpect(status().isNoContent());
+            try {
+                String candidateSkillsBody =
+                        mvc.perform(get("/api/v1/profiles/1/skills").with(bearer("candidate1")))
+                                .andExpect(status().isOk())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+                String previewBody1 =
+                        mvc.perform(get("/api/v1/staff/profiles/1/preview").with(bearer("staff1")))
+                                .andExpect(status().isOk())
+                                .andExpect(
+                                        jsonPath(
+                                                        "$.skills[?(@.skill.code == 'JAVA')].manuallyAdjusted")
+                                                .value(true))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+                assertEquals(
+                        objectMapper.readTree(candidateSkillsBody),
+                        objectMapper.readTree(previewBody1).path("skills"));
+            } finally {
+                mvc.perform(delete("/api/v1/admin/users/1/skills/1/score").with(bearer("admin1")))
+                        .andExpect(status().isNoContent());
+            }
         }
 
         @Test
@@ -450,7 +516,7 @@ class StaffProfileReviewIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod clean DB applies 22 migrations including V53 and V55 with 0 profile_edits rows")
+                "Prod clean DB applies 24 migrations including V53 and V55 with 0 profile_edits rows")
         void testProdCleanDbAppliesV53WithZeroRows() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -462,7 +528,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(23, flyway.migrate().migrationsExecuted);
+                assertEquals(24, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
@@ -478,7 +544,7 @@ class StaffProfileReviewIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev clean DB applies 42 migrations, preserves V50 visibility and 9 users, and seeds 1 edit")
+                "Dev clean DB applies 44 migrations, preserves V50 visibility and 9 users, and seeds 1 edit")
         void testDevCleanDbAppliesV53AndV54PreservingV50Visibility() {
             try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
                 db.start();
@@ -490,7 +556,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(42, flyway.migrate().migrationsExecuted);
+                assertEquals(44, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -579,7 +645,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(4, prodUpgrade.migrate().migrationsExecuted);
+                assertEquals(5, prodUpgrade.migrate().migrationsExecuted);
                 prodUpgrade.validate();
             }
 
@@ -601,7 +667,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(8, devUpgrade.migrate().migrationsExecuted);
+                assertEquals(10, devUpgrade.migrate().migrationsExecuted);
                 devUpgrade.validate();
 
                 JdbcTemplate jdbc = new JdbcTemplate(devDataSource);

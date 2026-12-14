@@ -170,6 +170,33 @@ public class SkillProfileController {
         return skillProfileService.getSkills(user.getId(), user.getRoleName(), user.getId());
     }
 
+    @Operation(
+            summary = "Chỉ số năng lực chung của chính mình",
+            description =
+                    "Tính trung bình các kỹ năng thuộc mục tiêu nghề nghiệp hiện tại (DT-01). Trả"
+                            + " về (null, null) nếu chưa chọn mục tiêu.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Chỉ số năng lực chung",
+                        content =
+                                @Content(
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                OverallCompetencyDto.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/me/competency")
     @PreAuthorize("hasRole('CANDIDATE')")
     public OverallCompetencyDto myOverallCompetency(@AuthenticationPrincipal UserPrincipal user) {
@@ -177,6 +204,42 @@ public class SkillProfileController {
                 user.getId(), user.getRoleName(), user.getId());
     }
 
+    @Operation(
+            summary = "Chỉ số năng lực chung của một ứng viên",
+            description =
+                    "Ứng viên (CANDIDATE) chỉ xem được hồ sơ của chính mình; nhà tuyển dụng (HR)"
+                            + " xem được hồ sơ đã công khai (is_public = true và visibility ="
+                            + " PUBLIC). Trường hợp khác trả về 404 NOT_FOUND.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Chỉ số năng lực chung",
+                        content =
+                                @Content(
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                OverallCompetencyDto.class))),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "Tham số userId không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE/HR hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "Hồ sơ không tồn tại hoặc chưa công khai: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/{userId}/competency")
     @PreAuthorize("hasAnyRole('HR', 'CANDIDATE')")
     public OverallCompetencyDto overallCompetencyOf(

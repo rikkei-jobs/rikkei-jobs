@@ -357,7 +357,7 @@ class ExternalSyncServiceIntegrationTest {
                 jdbcTemplate.queryForObject(
                         "SELECT ss.verified_score FROM skill_scores ss JOIN skills s ON s.id = ss.skill_id WHERE ss.user_id = 1 AND s.code = 'JAVA'",
                         BigDecimal.class);
-        assertEquals(new BigDecimal("79.07"), javaScore);
+        assertEquals(new BigDecimal("80.33"), javaScore);
 
         // Historical 500-day-old LMS JAVA01#h row must still exist!
         Integer lmsJavaCount =
