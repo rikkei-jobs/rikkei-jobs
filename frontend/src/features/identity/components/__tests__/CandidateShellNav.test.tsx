@@ -212,6 +212,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         'Hồ sơ',
         'Việc làm',
         'Ứng tuyển',
+        'Offer',
         'CV của tôi',
         'Lộ trình',
         'Khoá học',
@@ -620,6 +621,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
     it.each([
       { path: '/candidate/profile', id: 'candidate-profile', label: 'Hồ sơ của tôi' },
       { path: '/candidate/portfolio', id: 'candidate-portfolio', label: 'Portfolio' },
+      { path: '/candidate/offers', id: 'candidate-offers', label: 'Offer' },
     ])(
       'marks $label active on TopNav desktop and inside TopNav overflow menu for $path',
       ({ path, id, label }) => {
@@ -656,6 +658,12 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
             label: 'Portfolio',
             path: '/candidate/portfolio',
             icon: 'briefcase',
+          },
+          {
+            id: 'candidate-offers',
+            label: 'Offer',
+            path: '/candidate/offers',
+            icon: 'mail',
           },
         ];
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
@@ -700,6 +708,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
   it.each([
     { path: '/candidate/profile', label: 'Hồ sơ của tôi' },
     { path: '/candidate/portfolio', label: 'Portfolio' },
+    { path: '/candidate/offers', label: 'Offer' },
   ])(
     'marks MobileBottomNav "Thêm" active when drawer is closed and highlights $label inside MobileDrawer for $path',
     ({ path, label }) => {

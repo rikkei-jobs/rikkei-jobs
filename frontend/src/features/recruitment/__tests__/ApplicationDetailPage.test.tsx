@@ -3140,4 +3140,130 @@ describe('ApplicationDetailPage', () => {
       expect(transitionSuccessStatus).toHaveFocus();
     });
   });
+
+  it('UT-07: SendOfferModal submits offer, supports 409 recovery, auto-closes when offer already exists, and confirms onboard for ACCEPTED+HIRED', async () => {
+    const eligibleDetail = makeDetail({
+      status: 'INTERVIEW',
+      canSendOffer: true,
+      allowedTransitions: ['REJECTED'],
+      offer: null,
+    });
+    const createdOffer = {
+      id: 21,
+      applicationId: 10,
+      jobId: 2,
+      jobTitle: 'Backend Java Developer',
+      companyId: 1,
+      companyName: 'Rikkei Digital',
+      candidateUserId: 7,
+      candidateName: 'Nguyễn Văn An',
+      candidateEmail: 'an@rikkeijobs.test',
+      position: 'Backend Java Developer',
+      salary: '25.000.000 VND / tháng',
+      startDate: '2026-12-20',
+      workLocation: 'Tầng 8, Sông Đà, Hà Nội',
+      note: 'Chào mừng bạn gia nhập.',
+      responseDeadline: '2027-01-15T10:00:00Z',
+      status: 'SENT' as const,
+      respondedAt: null,
+      declineReason: null,
+      confirmedAt: null,
+      createdAt: '2026-12-03T10:00:00Z',
+      updatedAt: '2026-12-03T10:00:00Z',
+    };
+    const hiredDetail = makeDetail({
+      status: 'HIRED',
+      canSendOffer: false,
+      allowedTransitions: [],
+      offer: {
+        ...createdOffer,
+        status: 'ACCEPTED',
+        respondedAt: '2026-12-04T09:00:00Z',
+      },
+    });
+    const onboardedOffer = {
+      ...hiredDetail.offer!,
+      confirmedAt: '2026-12-20T09:00:00Z',
+      updatedAt: '2026-12-20T09:00:00Z',
+    };
+
+    const getSpy = vi
+      .spyOn(recruitmentApi, 'getApplicationProcessDetail')
+      .mockResolvedValueOnce(eligibleDetail)
+      .mockResolvedValueOnce(eligibleDetail)
+      .mockResolvedValueOnce({
+        ...eligibleDetail,
+        status: 'OFFER',
+        canSendOffer: false,
+        offer: createdOffer,
+      })
+      .mockResolvedValueOnce(hiredDetail)
+      .mockResolvedValueOnce({ ...hiredDetail, offer: onboardedOffer });
+
+    const sendSpy = vi
+      .spyOn(recruitmentApi, 'sendOffer')
+      .mockRejectedValueOnce(new ApiError(409, 'Conflict', 'CONFLICT'))
+      .mockResolvedValueOnce(createdOffer);
+
+    const confirmSpy = vi
+      .spyOn(recruitmentApi, 'confirmOfferOnboard')
+      .mockResolvedValueOnce(onboardedOffer);
+
+    const { unmount } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(
+      await screen.findByText('Chưa có Offer nào được gửi cho hồ sơ này.'),
+    ).toBeInTheDocument();
+    const sendBtn = screen.getByRole('button', { name: /Gửi Offer cho ứng viên/i });
+    sendBtn.focus();
+    fireEvent.click(sendBtn);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Gửi Offer tuyển dụng' });
+    const dialogScope = within(dialog);
+    fireEvent.change(dialogScope.getByLabelText(/Mức lương đề nghị/i), {
+      target: { value: '25.000.000 VND / tháng' },
+    });
+    fireEvent.change(dialogScope.getByLabelText(/Địa điểm làm việc/i), {
+      target: { value: 'Tầng 8, Sông Đà, Hà Nội' },
+    });
+    fireEvent.click(dialogScope.getByRole('button', { name: /Xác nhận gửi Offer/i }));
+
+    const reloadBtn = await dialogScope.findByRole('button', { name: 'Tải lại dữ liệu mới nhất' });
+    fireEvent.click(reloadBtn);
+    await waitFor(() => expect(getSpy).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(dialogScope.getByRole('button', { name: /Xác nhận gửi Offer/i }));
+    await waitFor(() => {
+      expect(sendSpy).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText('Đã gửi Offer cho ứng viên thành công.')).toBeInTheDocument();
+    expect(screen.getByText('Đang chờ phản hồi')).toBeInTheDocument();
+    unmount();
+
+    // Now verify ACCEPTED + HIRED -> confirm onboard
+    render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const onboardBtn = await screen.findByRole('button', { name: /Xác nhận đã đi làm/i });
+    fireEvent.click(onboardBtn);
+    await waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalledWith(10, expect.any(AbortSignal));
+      expect(screen.getByText(/Đã xác nhận ứng viên đi làm vào lúc/i)).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('Đã xác nhận ứng viên bắt đầu làm việc thành công.')).toHaveLength(
+      1,
+    );
+  });
 });

@@ -70,10 +70,13 @@ const jsonResponse = (body: unknown): Response =>
 
 type FetchCall = readonly [input: RequestInfo | URL, init?: RequestInit];
 
-const mockFetch = () => {
+const mockFetch = (employmentRecords: readonly unknown[] = []) => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     void init;
     const url = new URL(String(input), 'http://localhost').pathname;
+    if (url.endsWith('/api/v1/me/employment-records')) {
+      return Promise.resolve(jsonResponse(employmentRecords));
+    }
     if (url.endsWith('/api/v1/profiles/me/educations')) {
       return Promise.resolve(jsonResponse(EDUCATIONS));
     }
@@ -2025,5 +2028,35 @@ describe('CandidateProfilePage (HS-02)', () => {
       });
       unmount();
     }
+  });
+
+  it('renders CandidateWorkExperienceSection from GET /api/v1/me/employment-records with formatted dates and link to /candidate/offers', async () => {
+    mockFetch([
+      {
+        id: 1,
+        userId: 1,
+        companyId: 4,
+        companyName: 'CMC Global',
+        jobId: 4,
+        applicationId: 5,
+        position: 'Frontend Developer (ReactJS)',
+        startDate: '2026-12-20',
+        confirmedAt: '2026-12-21T08:30:00Z',
+        createdAt: '2026-12-10T09:00:00Z',
+      },
+    ]);
+
+    render(<CandidateProfilePage />);
+
+    expect(
+      await screen.findByText('Kinh nghiệm: Frontend Developer (ReactJS) tại CMC Global'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Ngày bắt đầu làm việc: 20/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác nhận đi làm ngày 21/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác nhận đi làm')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quản lý Offer' })).toHaveAttribute(
+      'href',
+      '/candidate/offers',
+    );
   });
 });

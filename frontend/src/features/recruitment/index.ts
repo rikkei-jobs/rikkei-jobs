@@ -4,7 +4,9 @@ export { ApplyDialog, type ApplyDialogProps } from './components/ApplyDialog';
 export { WithdrawDialog, type WithdrawDialogProps } from './components/WithdrawDialog';
 export {
   ApplicationStatusBadge,
+  OfferStatusBadge,
   type ApplicationStatusBadgeProps,
+  type OfferStatusBadgeProps,
 } from './components/ApplicationStatusBadge';
 export {
   ApplicationTimeline,
@@ -23,8 +25,14 @@ export {
   StatusTransitionModal,
   type StatusTransitionModalProps,
 } from './components/StatusTransitionModal';
+export { HrOfferSection, type HrOfferSectionProps } from './components/HrOfferSection';
+export { SendOfferModal, type SendOfferModalProps } from './components/SendOfferModal';
+export { DeclineOfferModal, type DeclineOfferModalProps } from './components/DeclineOfferModal';
+export { OfferCountdown, type OfferCountdownProps } from './components/OfferCountdown';
+export { CandidateWorkExperienceSection } from './components/CandidateWorkExperienceSection';
 export { TruncatedCellText, type TruncatedCellTextProps } from './components/TruncatedCellText';
 export { MyApplicationsPage } from './pages/MyApplicationsPage';
+export { CandidateOffersPage } from './pages/CandidateOffersPage';
 export { HrRecruitmentPage } from './pages/HrRecruitmentPage';
 export { StaffApplicationsPage } from './pages/StaffApplicationsPage';
 export {
@@ -36,13 +44,22 @@ export {
   APPLICATION_STATUS_ORDER,
   INTERVIEW_RESULT_META,
   INTERVIEW_RESULT_ORDER,
+  OFFER_STATUS_META,
+  acceptMyOffer,
+  confirmOfferOnboard,
+  declineMyOffer,
   formatApplicationDate,
   formatApplicationDateTime,
   getInterviewResultMeta,
+  getMyEmploymentRecords,
+  getMyOfferDetail,
+  getMyOffers,
+  getOfferStatusMeta,
   getStatusMeta,
   isRecruitmentConflictError,
   mapRecruitmentError,
   recruitmentApi,
+  sendOffer,
 } from './api/recruitmentApi';
 export type {
   ApplicationDetailResponse,
@@ -54,6 +71,9 @@ export type {
   CandidateCvItem,
   CandidateCvListResult,
   CreateInterviewRoundRequest,
+  CreateOfferRequest,
+  DeclineOfferRequest,
+  EmploymentRecordResponse,
   HrApplicationSummaryResponse,
   HrJobSummaryResponse,
   InterviewResult,
@@ -63,6 +83,8 @@ export type {
   ListHrJobsParams,
   ListMyApplicationsParams,
   ListStaffApplicationsParams,
+  OfferResponse,
+  OfferStatus,
   PageResponse,
   StaffApplicationSummaryResponse,
   TransitionApplicationRequest,
@@ -90,11 +112,3 @@ export const recruitmentModuleConfig = {
   roleTarget: formatRoleList(['CANDIDATE', 'HR', 'STAFF']),
   badge: 'Module 6',
 };
-
-export { ApplicationDetailPage } from './pages/ApplicationDetailPage';
-export { CandidateApplicationsPage } from './pages/CandidateApplicationsPage';
-export { CandidateOffersPage } from './pages/CandidateOffersPage';
-export { HrApplicationsPage } from './pages/HrApplicationsPage';
-export { StaffApplicationsPage } from './pages/StaffApplicationsPage';
-export { CandidateWorkExperienceSection } from './components/CandidateWorkExperienceSection';
-export * from './types';

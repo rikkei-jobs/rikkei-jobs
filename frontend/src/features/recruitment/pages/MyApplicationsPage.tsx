@@ -259,10 +259,16 @@ export const MyApplicationsPage: React.FC = () => {
           title="Ứng tuyển của tôi"
           subtitle="Theo dõi hồ sơ đã nộp, tiến độ tuyển dụng từng bước và lịch sử cập nhật từ doanh nghiệp."
           actions={
-            <Link to="/jobs" className="rj-btn rj-btn-secondary">
-              <Icon name="search" size={16} />
-              <span>Tìm thêm việc làm</span>
-            </Link>
+            <div className="rj-row">
+              <Link to="/candidate/offers" className="rj-btn rj-btn-secondary">
+                <Icon name="mail" size={16} />
+                <span>Offer của tôi</span>
+              </Link>
+              <Link to="/jobs" className="rj-btn rj-btn-secondary">
+                <Icon name="search" size={16} />
+                <span>Tìm thêm việc làm</span>
+              </Link>
+            </div>
           }
         />
 
