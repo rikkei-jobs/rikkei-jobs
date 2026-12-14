@@ -1,0 +1,14 @@
+/* HS-04 Public Profile — lean layout extending components.css & cv.css primitives */
+
+.hs04-public {
+  align-items: center;
+  padding: var(--rj-primitive-space-6) var(--rj-primitive-space-4);
+}
+
+.hs04-public-card {
+  max-width: 32.5rem;
+}
+
+.hs04-public-card-wide {
+  max-width: 47.5rem;
+}

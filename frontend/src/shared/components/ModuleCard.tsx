@@ -15,15 +15,15 @@ interface ModuleCardProps {
 
 export const ModuleCard: React.FC<ModuleCardProps> = ({ module }) => {
   return (
-    <article className="module-card" data-testid={`module-${module.id}`}>
-      <div className="module-card-header">
-        <span className="module-code">{module.code}</span>
-        <span className="module-badge">{module.badge}</span>
+    <article className="rj-surface-card rj-stack-sm" data-testid={`module-${module.id}`}>
+      <div className="rj-row-between">
+        <span className="rj-badge rj-badge-brand">{module.code}</span>
+        <span className="rj-badge rj-badge-neutral">{module.badge}</span>
       </div>
-      <h3 className="module-name">{module.name}</h3>
-      <p className="module-desc">{module.description}</p>
-      <div className="module-target">
-        <span className="target-label">Đối tượng:</span> {module.roleTarget}
+      <h3 className="rj-role-card-title">{module.name}</h3>
+      <p className="rj-role-card-desc">{module.description}</p>
+      <div className="rj-cand-meta">
+        <span>Đối tượng:</span> {module.roleTarget}
       </div>
     </article>
   );

@@ -39,7 +39,7 @@ Create database indexes in Flyway migrations based on actual query patterns:
   - Baseline in `backend/src/main/resources/db/migration/V1__init_schema.sql` `EXISTS`: `idx_users_email`, `idx_users_lms_user_id`, and `idx_skills_code`.
   - Candidate in `backend/src/main/resources/db/migration/V3__skill_profile.sql` `EXISTS`: `idx_skills_skill_group`, `idx_external_records_user_id`, `idx_skill_mappings_source_code`, and `idx_skill_evidences_user_skill`.
   - Identity in `backend/src/main/resources/db/migration/V5__auth_identity_evolution.sql` `EXISTS`: `idx_users_company_id`, `idx_password_reset_tokens_token_hash`, and `idx_password_reset_tokens_user_id`.
-  - Assessment in `backend/src/main/resources/db/migration/V7__evaluation.sql` `EXISTS`: `idx_evaluations_user_status`, `idx_evaluations_mentor_id`, and `idx_evaluation_scores_evaluation_id`.
+  - Assessment in `backend/src/main/resources/db/migration/V7__evaluation.sql` `EXISTS`: `idx_evaluations_user_status`, `idx_evaluations_mentor_id`, `idx_evaluation_scores_evaluation_id`, and `V25__dg04_mentor_evaluation.sql` (`idx_evaluations_mentor_id_status`).
   - Company in `backend/src/main/resources/db/migration/V9__company_profile.sql` `EXISTS`: `idx_companies_status` and `idx_companies_created_by`.
   - Company & AI in `backend/src/main/resources/db/migration/V11__jobs_and_recommendations.sql` `EXISTS`: `idx_jobs_status_deadline`, `idx_job_skills_job_id`, `idx_job_skills_code`, `idx_job_recommendations_user_id`, and `idx_job_recommendations_created_at`.
   - Candidate in `backend/src/main/resources/db/migration/V13__target_positions_gap_analysis.sql` `EXISTS`: `idx_position_skills_position_id` and `idx_gap_results_user_target`.

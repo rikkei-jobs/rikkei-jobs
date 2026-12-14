@@ -27,7 +27,7 @@ public class DefaultSkillCatalogService implements SkillCatalogService {
         }
         return skillRepository.findAllById(ids).stream()
                 .map(DefaultSkillCatalogService::toDto)
-                .collect(Collectors.toMap(SkillDto::id, Function.identity()));
+                .collect(Collectors.toMap(skill -> skill.id(), Function.identity()));
     }
 
     @Override
@@ -38,7 +38,7 @@ public class DefaultSkillCatalogService implements SkillCatalogService {
         }
         return skillRepository.findByCodeIn(codes).stream()
                 .map(DefaultSkillCatalogService::toDto)
-                .collect(Collectors.toMap(SkillDto::code, Function.identity()));
+                .collect(Collectors.toMap(skill -> skill.code(), Function.identity()));
     }
 
     private static SkillDto toDto(Skill skill) {

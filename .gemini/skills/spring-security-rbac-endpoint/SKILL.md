@@ -7,7 +7,7 @@ description: Use when securing backend REST endpoints, configuring role-based ac
 
 ## 1. Overview
 
-This skill defines the security architecture, endpoint authorization standards, and authentication governance for the Rikkei Jobs backend running on Spring Boot 4.1.2 and Spring Security.
+This skill defines the security architecture, endpoint authorization standards, and authentication governance for the Rikkei Jobs backend running on Spring Boot 4.2.0 and Spring Security.
 
 The platform enforces:
 

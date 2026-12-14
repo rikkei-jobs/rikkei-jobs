@@ -17,7 +17,32 @@ To run and develop **Rikkei Jobs** locally, ensure your machine has the followin
 
 ### 2. Running Components Independently (Without Full Docker Stack)
 
-While `docker compose up -d --build --wait` orchestrates all 5 services, developing individual components is faster when running them standalone on the host.
+While `docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait` orchestrates all 5 services, developing individual components is faster when running them standalone on the host.
+
+#### Full Docker & E2E Stack (`--env-file .env.example` & Dev/E2E Rate-Limit Headroom)
+
+When booting the full 5-service stack locally or running the opaque-box E2E suite, always pass `--env-file .env.example` (and rebuild a clean volume with `down -v` before E2E runs):
+
+- **Linux / macOS (Bash)**:
+
+  ```bash
+  APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true docker compose -p rikkei-jobs --env-file .env.example down -v
+  APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
+  node e2e/run-all.mjs
+  docker compose -p rikkei-jobs --env-file .env.example down -v
+  ```
+
+- **Windows PowerShell**:
+
+  ```powershell
+  $env:APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS = "true"
+  docker compose -p rikkei-jobs --env-file .env.example down -v
+  docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
+  node e2e/run-all.mjs
+  docker compose -p rikkei-jobs --env-file .env.example down -v
+  ```
+
+- **Auth Rate-Limit Headroom (Dev/E2E Only)**: `.env.example` sets `APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP=400` and `APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP=120`, whereas `AuthRateLimitProperties` and `docker-compose.yml` pass-through defaults remain `160` and `60` per 60-second window. A full 33-suite E2E run on a fast host consumes ~165 `POST /api/v1/auth/login` and ~57 `POST /api/v1/auth/sso` requests within a single 60-second window, so omitting `--env-file .env.example` triggers HTTP `429`. **Production MUST NOT set these headroom overrides** and must keep the `160` / `60` code defaults.
 
 #### Step 1: Start Supporting Infrastructure Services
 
@@ -69,12 +94,17 @@ export SPRING_DATASOURCE_USERNAME="rikkei_app"
 export SPRING_DATASOURCE_PASSWORD="rikkei_secret"
 export EXTERNAL_BASE_URL="http://localhost:9000"
 export EXTERNAL_SERVICE_KEY="dev-key"
+export APP_FRONTEND_URL="http://localhost:3000"
+export APP_MAIL_FROM="no-reply@rikkeijobs.local"
 
 # Run with the dev profile to enable seed data and Swagger UI
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 # Output: Tomcat started on port 8080
 # Health check: curl -i http://localhost:8080/api/v1/health
 ```
+
+**Backend Integration Tests (`@ActiveProfiles("prod")`)**:
+When authoring or running backend integration tests with `@ActiveProfiles("prod")`, both `ProdEnvironmentValidator` and `AuthRateLimitProdValidator` enforce fail-fast configuration validation at `prod` startup (the latter whenever `app.security.rate-limit.enabled=true`, the default). Every `@ActiveProfiles("prod")` test class must explicitly declare all 4 required `prod` properties inside `@SpringBootTest(properties = {...})`: `APP_FRONTEND_URL` (e.g., `https://jobs.rikkei.edu.vn`), `APP_MAIL_FROM` (e.g., `noreply@rikkei.edu.vn`), `APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true`, and `APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES` (e.g., `127.0.0.1`); otherwise `ApplicationContext` startup will fail fast with an `IllegalStateException`.
 
 #### Step 4: Run the React Frontend
 
@@ -98,7 +128,9 @@ npm run dev
 | **Mock Returns 401 `INVALID_SERVICE_KEY`** | The request to `/lms`, `/exam`, `/pm`, or `/meet` is missing the `X-Service-Key` header or passed an incorrect value. | Add `X-Service-Key: dev-key` to your HTTP request headers. (Note: `/mock/*` routes do not require this key). |
 | **CORS Blocked in Browser** | Frontend origin (`http://localhost:3000`) is not listed in backend CORS configuration. | Configure `CORS_ALLOWED_ORIGINS` in `.env` (comma-separated list, e.g. `http://localhost:3000,http://127.0.0.1:3000`). Wildcard `*` with credentials is strictly disallowed. In production, `CORS_ALLOWED_ORIGINS` is mandatory and fails fast on startup if empty. |
 | **Backend Returns 503 `EXTERNAL_UNAVAILABLE`** | The mock server on port 9000 is stopped, crashed, or taking longer than 5 seconds to respond. | Verify the mock process is running with `curl -i http://localhost:9000/mock/requests`. If down, start it with `npm start` in the `mock/` folder. |
-| **Frontend Nginx Proxy Crashes on Startup** | Nginx cannot resolve the `backend` container hostname when backend starts slower than frontend. | Use a dynamic variable proxy with resolver directive `resolver 127.0.0.11 valid=30s;` in `nginx.conf` so Nginx starts smoothly even if backend is temporarily down. |
+| **Frontend Nginx Proxy Crashes on Startup or 502 After Backend Recreate** | Nginx cannot resolve the `backend` container hostname at startup, or caches a stale container IP after `backend` is recreated. | `docker-compose.yml` enforces `depends_on: backend: condition: service_healthy` at startup, and `frontend/nginx.conf` / `frontend/nginx.conf.template` configure `resolver 127.0.0.11 valid=5s ipv6=off` with `zone backend_upstream 64k`, `server backend:8080 resolve`, and `keepalive 64`. Backend IP changes recover within `<= 5s` without restarting `nginx`, while keeping HTTP/1.1 keepalive pooling (`keepalive_timeout 60s` < Tomcat `65000 ms`). |
+| **Auth Rate Limit Shares One Bucket Behind Nginx or Dev Mock CSP Blocked** | `X-Real-IP` is ignored when the proxy subnet is untrusted, or `localhost:9000` mock endpoints/logos are omitted in dev CSP. | `docker-compose.yml` fixes `rikkei-network` subnet (`172.28.0.0/16`) and sets `APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true` + `APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES=172.28.0.0/16` so `AuthRateLimiter` trusts `X-Real-IP` only from the proxy subnet. For dev mock `:9000` flows, Compose injects `CSP_DEV_IMG_SRC` and `CSP_DEV_CONNECT_SRC` into `nginx.conf.template` via `envsubst` (production default ships empty with zero `localhost` origins). |
+| **HTTP 429 `RATE_LIMIT_EXCEEDED` During Full E2E Run** | Full 33-suite E2E run consumes ~165 `POST /api/v1/auth/login` and ~57 `POST /api/v1/auth/sso` requests in one 60s window, exceeding the `160` / `60` code default when `--env-file .env.example` is omitted. | Start Compose with `--env-file .env.example` so `APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP=400` and `APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP=120` provide dev/E2E headroom. Never set these overrides in production (code and `docker-compose.yml` defaults remain `160` / `60`). |
 
 ---
 
@@ -140,7 +172,32 @@ To guarantee that the codebase passes all quality gates identically to GitHub Ac
 
 ### 2. Hướng dẫn Chạy Từng Thành phần Độc lập (Không cần Docker Toàn phần)
 
-Mặc dù lệnh `docker compose up -d --build --wait` có thể khởi động tự động toàn bộ 5 container, việc chạy độc lập từng dịch vụ trực tiếp trên máy host sẽ giúp quá trình lập trình và gỡ lỗi diễn ra nhanh chóng hơn.
+Mặc dù lệnh `docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait` có thể khởi động tự động toàn bộ 5 container, việc chạy độc lập từng dịch vụ trực tiếp trên máy host sẽ giúp quá trình lập trình và gỡ lỗi diễn ra nhanh chóng hơn.
+
+#### Chạy Full Docker Stack & E2E (Dùng `--env-file .env.example` và Headroom Giới hạn Tần suất)
+
+Khi khởi chạy toàn bộ 5 dịch vụ hoặc chạy bộ kiểm thử E2E hộp đen, luôn truyền `--env-file .env.example` (và dọn sạch volume bằng `down -v` trước mỗi lượt E2E):
+
+- **Linux / macOS (Bash)**:
+
+  ```bash
+  APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true docker compose -p rikkei-jobs --env-file .env.example down -v
+  APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
+  node e2e/run-all.mjs
+  docker compose -p rikkei-jobs --env-file .env.example down -v
+  ```
+
+- **Windows PowerShell**:
+
+  ```powershell
+  $env:APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS = "true"
+  docker compose -p rikkei-jobs --env-file .env.example down -v
+  docker compose -p rikkei-jobs --env-file .env.example up -d --build --wait
+  node e2e/run-all.mjs
+  docker compose -p rikkei-jobs --env-file .env.example down -v
+  ```
+
+- **Headroom Giới hạn Tần suất Đăng nhập/SSO (Chỉ dành cho Dev/E2E)**: Tệp `.env.example` đặt `APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP=400` và `APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP=120`, trong khi mặc định trong code (`AuthRateLimitProperties`) và `docker-compose.yml` vẫn là `160` và `60` lượt mỗi cửa sổ 60 giây. Khi chạy trên máy nhanh, toàn bộ 33 suite E2E tiêu thụ khoảng 165 lượt `POST /api/v1/auth/login` và 57 lượt `POST /api/v1/auth/sso` trong cùng một cửa sổ 60 giây nên sẽ gặp HTTP `429` nếu thiếu `--env-file .env.example`. **Môi trường production tuyệt đối KHÔNG được đặt các biến ghi đè headroom này** và phải giữ nguyên mặc định `160` / `60` của mã nguồn.
 
 #### Bước 1: Khởi động Hạ tầng Cơ sở Dữ liệu & Mail
 
@@ -192,12 +249,17 @@ export SPRING_DATASOURCE_USERNAME="rikkei_app"
 export SPRING_DATASOURCE_PASSWORD="rikkei_secret"
 export EXTERNAL_BASE_URL="http://localhost:9000"
 export EXTERNAL_SERVICE_KEY="dev-key"
+export APP_FRONTEND_URL="http://localhost:3000"
+export APP_MAIL_FROM="no-reply@rikkeijobs.local"
 
 # Chạy với profile dev để tự động nạp dữ liệu mẫu seed và bật OpenAPI Swagger UI
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 # Thông báo thành công: Tomcat started on port 8080
 # Kiểm tra sức khỏe: curl -i http://localhost:8080/api/v1/health
 ```
+
+**Kiểm thử Tích hợp Backend (`@ActiveProfiles("prod")`)**:
+Khi viết hoặc chạy các bài kiểm thử tích hợp backend dùng `@ActiveProfiles("prod")`, cả `ProdEnvironmentValidator` và `AuthRateLimitProdValidator` đều thực thi kiểm định fail-fast lúc khởi động profile `prod` (với validator sau khi `app.security.rate-limit.enabled=true`, giá trị mặc định). Mọi lớp kiểm thử `@ActiveProfiles("prod")` bắt buộc phải khai báo tường minh đủ 4 biến `prod` trong `@SpringBootTest(properties = {...})`: `APP_FRONTEND_URL` (ví dụ `https://jobs.rikkei.edu.vn`), `APP_MAIL_FROM` (ví dụ `noreply@rikkei.edu.vn`), `APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true` và `APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES` (ví dụ `127.0.0.1`); nếu thiếu, quá trình khởi tạo `ApplicationContext` sẽ fail-fast với lỗi `IllegalStateException`.
 
 #### Bước 4: Chạy Frontend React
 
@@ -221,7 +283,9 @@ npm run dev
 | **Mock báo lỗi 401 `INVALID_SERVICE_KEY`** | Lời gọi API tới `/lms`, `/exam`, `/pm`, hoặc `/meet` bị thiếu header `X-Service-Key` hoặc truyền sai giá trị. | Bổ sung header `X-Service-Key: dev-key` vào HTTP request. (Lưu ý: Các route tiện ích `/mock/*` không đòi hỏi header này). |
 | **Trình duyệt báo lỗi chặn CORS** | Tên miền frontend (`http://localhost:3000`) chưa được khai báo trong danh sách origin cho phép của Backend. | Cấu hình biến `CORS_ALLOWED_ORIGINS` trong `.env` (danh sách phân tách bởi dấu phẩy, ví dụ `http://localhost:3000,http://127.0.0.1:3000`). Tuyệt đối không dùng wildcard `*` kèm credentials. Trên production, biến này là bắt buộc và server sẽ fail-fast từ chối khởi động nếu bị bỏ trống. |
 | **Backend trả về lỗi 503 `EXTERNAL_UNAVAILABLE`** | Mock server trên cổng 9000 bị tắt, bị treo hoặc phản hồi quá thời gian timeout (5 giây). | Kiểm tra xem tiến trình Mock có đang chạy hay không bằng lệnh `curl -i http://localhost:9000/mock/requests`. Nếu chưa chạy, thực hiện `npm start` trong thư mục `mock/`. |
-| **Nginx Proxy ở Frontend bị crash khi khởi động** | Nginx không thể phân giải tên miền container `backend` nếu container backend khởi động chậm hơn container frontend. | Sử dụng biến proxy động kết hợp chỉ thị resolver nội bộ Docker: `resolver 127.0.0.11 valid=30s;` trong `nginx.conf` để Nginx khởi động ổn định ngay cả khi Backend chưa sẵn sàng. |
+| **Nginx Proxy ở Frontend bị crash khi khởi động hoặc trả 502 sau khi recreate Backend** | Nginx không thể phân giải tên miền container `backend` lúc khởi động, hoặc giữ IP cũ trong cache sau khi container `backend` được tạo lại. | `docker-compose.yml` bắt buộc `depends_on: backend: condition: service_healthy` lúc khởi động, đồng thời `frontend/nginx.conf` và `frontend/nginx.conf.template` cấu hình `resolver 127.0.0.11 valid=5s ipv6=off` kèm `zone backend_upstream 64k`, `server backend:8080 resolve` và `keepalive 64`. Khi `backend` đổi IP, Nginx tự cập nhật trong `<= 5s` mà không cần khởi động lại, vẫn giữ pool keepalive (`keepalive_timeout 60s` < Tomcat `65000 ms`). |
+| **Rate limit Auth gộp chung 1 bucket sau Nginx hoặc CSP dev chặn Mock `:9000`** | `X-Real-IP` bị bỏ qua khi dải mạng proxy chưa được tin cậy, hoặc CSP chặn endpoint/ảnh mock `localhost:9000` ở môi trường dev. | `docker-compose.yml` cố định subnet `rikkei-network` (`172.28.0.0/16`) và truyền `APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS=true` + `APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES=172.28.0.0/16` để `AuthRateLimiter` chỉ tin `X-Real-IP` từ subnet proxy. Với mock `:9000` ở dev, Compose nạp `CSP_DEV_IMG_SRC` và `CSP_DEV_CONNECT_SRC` vào `nginx.conf.template` qua `envsubst` (mặc định production rỗng, không chứa `localhost`). |
+| **Lỗi HTTP 429 `RATE_LIMIT_EXCEEDED` khi chạy đầy đủ E2E** | Toàn bộ 33 suite E2E tiêu thụ ~165 lượt `POST /api/v1/auth/login` và ~57 lượt `POST /api/v1/auth/sso` trong 1 cửa sổ 60 giây, vượt ngưỡng mặc định `160` / `60` nếu không nạp `.env.example`. | Khởi chạy Docker Compose với `--env-file .env.example` để nạp headroom `APP_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS_PER_IP=400` và `APP_SECURITY_RATE_LIMIT_SSO_MAX_REQUESTS_PER_IP=120` cho dev/E2E. Không bao giờ đặt các biến ghi đè này trên production (mặc định code và `docker-compose.yml` vẫn là `160` / `60`). |
 
 ---
 

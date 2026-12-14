@@ -10,10 +10,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
-/** Interview round entity belonging to an application (UT-02). */
+/**
+ * Entity representing an interview round for a recruitment application (UT-02). Owned exclusively
+ * by the recruitment module; cross-module FKs are prohibited.
+ */
 @Entity
 @Table(name = "interview_rounds")
 public class InterviewRound {
@@ -26,7 +30,7 @@ public class InterviewRound {
     private Long applicationId;
 
     @Column(name = "round_no", nullable = false)
-    private int roundNo;
+    private Integer roundNo;
 
     @Column(name = "name", nullable = false, length = 100)
     private String name;
@@ -47,36 +51,52 @@ public class InterviewRound {
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
+    @Column(name = "created_at")
     private OffsetDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
 
     public InterviewRound() {}
 
     public InterviewRound(
             Long applicationId,
-            int roundNo,
+            Integer roundNo,
             String name,
             String interviewerEmail,
             OffsetDateTime scheduledAt) {
+        this(applicationId, roundNo, name, interviewerEmail, scheduledAt, null, null);
+    }
+
+    public InterviewRound(
+            Long applicationId,
+            Integer roundNo,
+            String name,
+            String interviewerEmail,
+            OffsetDateTime scheduledAt,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt) {
         this.applicationId = applicationId;
         this.roundNo = roundNo;
         this.name = name;
         this.interviewerEmail = interviewerEmail;
         this.scheduledAt = scheduledAt;
         this.result = InterviewResult.PENDING;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
     @PrePersist
-    public void prePersist() {
-        OffsetDateTime now = OffsetDateTime.now();
+    void prePersist() {
         if (createdAt == null) {
-            createdAt = now;
+            createdAt = OffsetDateTime.now();
         }
         if (updatedAt == null) {
-            updatedAt = now;
+            updatedAt = createdAt;
         }
         if (result == null) {
             result = InterviewResult.PENDING;
@@ -84,16 +104,14 @@ public class InterviewRound {
     }
 
     @PreUpdate
-    public void preUpdate() {
-        updatedAt = OffsetDateTime.now();
+    void preUpdate() {
+        if (updatedAt == null) {
+            updatedAt = OffsetDateTime.now();
+        }
     }
 
     public Long getId() {
         return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     public Long getApplicationId() {
@@ -104,11 +122,11 @@ public class InterviewRound {
         this.applicationId = applicationId;
     }
 
-    public int getRoundNo() {
+    public Integer getRoundNo() {
         return roundNo;
     }
 
-    public void setRoundNo(int roundNo) {
+    public void setRoundNo(Integer roundNo) {
         this.roundNo = roundNo;
     }
 
@@ -158,6 +176,14 @@ public class InterviewRound {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public OffsetDateTime getCreatedAt() {

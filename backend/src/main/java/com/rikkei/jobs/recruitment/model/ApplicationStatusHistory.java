@@ -11,7 +11,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 
-/** Audit log entry for every application status transition. */
+/** Audit log recording every application status transition. */
 @Entity
 @Table(name = "application_status_history")
 public class ApplicationStatusHistory {
@@ -37,7 +37,7 @@ public class ApplicationStatusHistory {
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at")
     private OffsetDateTime createdAt;
 
     public ApplicationStatusHistory() {}
@@ -48,11 +48,22 @@ public class ApplicationStatusHistory {
             ApplicationStatus toStatus,
             Long actorId,
             String note) {
+        this(applicationId, fromStatus, toStatus, actorId, note, null);
+    }
+
+    public ApplicationStatusHistory(
+            Long applicationId,
+            ApplicationStatus fromStatus,
+            ApplicationStatus toStatus,
+            Long actorId,
+            String note,
+            OffsetDateTime createdAt) {
         this.applicationId = applicationId;
         this.fromStatus = fromStatus;
         this.toStatus = toStatus;
         this.actorId = actorId;
         this.note = note;
+        this.createdAt = createdAt;
     }
 
     @PrePersist
@@ -61,6 +72,8 @@ public class ApplicationStatusHistory {
             createdAt = OffsetDateTime.now();
         }
     }
+
+    // Getters and Setters
 
     public Long getId() {
         return id;

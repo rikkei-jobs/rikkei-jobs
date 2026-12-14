@@ -11,7 +11,7 @@ Rikkei Jobs is an enterprise education and recruitment platform engineered as a 
 
 ## 2. Verified Technology Stack
 
-- Backend: Java 25 LTS (Eclipse Temurin 25.0.5_8), Spring Boot 4.1.2, Flyway 12.4.0, PostgreSQL 18.6-alpine, Testcontainers 2.0.5.
+- Backend: Java 25 LTS (Eclipse Temurin 25.0.5_8), Spring Boot 4.2.0, Flyway 12.11.0, PostgreSQL 18.6-alpine, Testcontainers 2.0.5.
 - Frontend: React 19.3.1, Vite 8.3.7, TypeScript 6.0.3 (strict), Vitest 5.1.0, ESLint 10.14.0, Prettier 3.9.10.
 - Linters & Static Analysis: Spotless 3.11.0, Google Java Format 1.30.0, SpotBugs 4.10.5.0, Markdownlint 0.24.0, CSpell 10.4.1.
 - External Mock Server: Express 5.3.0 on Node.js 24 Alpine, shared header X-Service-Key: dev-key (development profile only).
@@ -45,7 +45,7 @@ Rikkei Jobs is an enterprise education and recruitment platform engineered as a 
 @./.gemini/rules/15-backend-observability-ops.md
 @./.gemini/rules/16-backend-integrations.md
 
-- Skills Location: .gemini/skills/<skill-name>/SKILL.md (28 task-triggered skills).
+- Skills Location: .gemini/skills/<skill-name>/SKILL.md (29 task-triggered skills, including `frontend-taste-anti-slop` for frontend anti-slop copy, restraint, and polish).
   - Trigger Pattern: Every skill description starts with an explicit trigger phrase ("Use when ...").
   - Mandatory Workflow: Always review using-rikkei-skills before undertaking complex or multi-step tasks.
 - Command Fallbacks: .gemini/commands/*.toml provide direct command definitions for environments without automatic skill indexing.
