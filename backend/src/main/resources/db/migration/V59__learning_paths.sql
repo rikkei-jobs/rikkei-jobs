@@ -1,4 +1,4 @@
--- Migration V45: Supplementary learning path from the DT-01 gap and DT-02 course suggestions (DT-03)
+-- Migration V59: Supplementary learning path from the DT-01 gap and DT-02 course suggestions (DT-03)
 -- Module Learning: learning_paths, learning_path_steps
 -- No cross-module foreign keys: user_id / skill_id / lms_course_id are plain scalar references.
 -- learning_paths snapshots one generated roadmap per candidate target: the readiness computed when
@@ -15,10 +15,11 @@ CREATE TABLE IF NOT EXISTS learning_paths (
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'
         CHECK (status IN ('ACTIVE', 'ARCHIVED')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    version BIGINT NOT NULL DEFAULT 0
 );
 
--- At most one ACTIVE path per candidate: generating a new path archives the previous one.
+-- At most one ACTIVE path per candidate: generating a new path or switching targets archives the previous one.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_learning_paths_one_active_per_user
     ON learning_paths (user_id) WHERE status = 'ACTIVE';
 
@@ -36,6 +37,7 @@ CREATE TABLE IF NOT EXISTS learning_path_steps (
     done_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    version BIGINT NOT NULL DEFAULT 0,
     CONSTRAINT uq_learning_path_steps_path_order UNIQUE (path_id, step_order),
     CONSTRAINT uq_learning_path_steps_path_course UNIQUE (path_id, lms_course_id)
 );

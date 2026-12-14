@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (92 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (93 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -638,23 +638,37 @@ class OpenApiCoverageIntegrationTest {
             assertErrorResponsesAnd403(refreshPost, "CANDIDATE", "401", "403", "503");
             assertTrue(refreshPost.path("responses").has("200"));
 
+            JsonNode learningPathGet = paths.path("/api/v1/me/learning-path").path("get");
+            assertErrorResponsesAnd403(learningPathGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(learningPathGet.path("responses").has("200"));
+
+            JsonNode learningPathPost = paths.path("/api/v1/me/learning-path").path("post");
+            assertErrorResponsesAnd403(learningPathPost, "CANDIDATE", "401", "403", "404");
+            assertTrue(learningPathPost.path("responses").has("201"));
+
             assertTrue(schemas.has("CourseSuggestionsResponse"));
             assertTrue(schemas.has("EnrollCourseRequest"));
             assertTrue(schemas.has("EnrollmentDto"));
             assertTrue(schemas.has("EnrollmentRefreshResponse"));
+            assertTrue(schemas.has("LearningPathResponse"));
+            assertTrue(schemas.has("LearningPathStepDto"));
+            assertTrue(schemas.has("LearningPathRadarSkillDto"));
+            assertTrue(schemas.has("LearningPathHistoryDto"));
 
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 52 paths / 56 operations before HS-02/HS-03/DG-02/HS-05/HS-04/HS-06/AI-02/DT-02;
+            // 52 paths / 56 operations before
+            // HS-02/HS-03/DG-02/HS-05/HS-04/HS-06/AI-02/DT-02/DT-03;
             // HS-02/HS-03 add 15 paths (profile 6, files 2, portfolio 7) and 22 operations
             // (11 + 2 + 9); DG-02 adds 3 paths and 3 operations; HS-05 adds 7 paths and 7
             // operations; HS-04 adds 6 paths and 9 operations; HS-06 adds 2 paths and 2 operations;
-            // AI-02 adds 4 paths and 4 operations; DT-02 adds 3 paths and 4 operations.
-            assertEquals(92, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(107, operationCount, "Default /api/api-docs operation count mismatch");
+            // AI-02 adds 4 paths and 4 operations; DT-02 adds 3 paths and 4 operations; DT-03 adds
+            // 1 path (/api/v1/me/learning-path) and 2 operations (GET, POST).
+            assertEquals(93, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(109, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

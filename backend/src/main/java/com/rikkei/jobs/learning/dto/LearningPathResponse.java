@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** A supplementary learning path with its steps, completion percent, and readiness comparison. */
+/** A supplementary learning path with its steps, radar comparison, and archived history. */
 @Schema(description = "Lộ trình học bổ sung tới vị trí mục tiêu")
 public record LearningPathResponse(
         @Schema(description = "ID lộ trình", example = "1") Long id,
@@ -26,4 +26,8 @@ public record LearningPathResponse(
         @Schema(description = "Phần trăm bước đã hoàn thành (0-100)", example = "50")
                 int completionPercent,
         @Schema(description = "Các bước theo thứ tự học") List<LearningPathStepDto> steps,
+        @Schema(description = "So sánh kỹ năng hiện tại và yêu cầu cho biểu đồ radar")
+                List<LearningPathRadarSkillDto> radarSkills,
+        @Schema(description = "Lịch sử các lộ trình đã lưu trữ (ARCHIVED)")
+                List<LearningPathHistoryDto> history,
         @Schema(description = "Thời điểm tạo lộ trình") OffsetDateTime createdAt) {}

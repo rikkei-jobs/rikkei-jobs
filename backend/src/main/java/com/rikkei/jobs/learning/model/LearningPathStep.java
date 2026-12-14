@@ -12,7 +12,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 /**
  * One ordered step of a learning path (DT-03): a suggested LMS course for a missing skill. Table:
@@ -41,6 +43,9 @@ public class LearningPathStep {
     @JoinColumn(name = "path_id", nullable = false)
     private LearningPath path;
 
+    @Column(name = "path_id", insertable = false, updatable = false)
+    private Long pathId;
+
     @Column(name = "step_order", nullable = false)
     private int stepOrder;
 
@@ -63,6 +68,10 @@ public class LearningPathStep {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     protected LearningPathStep() {}
 
     public LearningPathStep(
@@ -82,18 +91,25 @@ public class LearningPathStep {
 
     /**
      * Syncs this step with the enrollment progress reported by the LMS through DT-02. DONE is
-     * terminal: {@code doneAt} is stamped once and never rewritten.
+     * terminal: {@code doneAt} is stamped once and never rewritten. Returns {@code true} only when
+     * {@code status} or {@code doneAt} actually changes so no-op syncs never bump {@code @Version}.
      */
-    public void syncWithEnrollment(
+    public boolean syncWithEnrollment(
             LearningPathStepStatus derivedStatus, OffsetDateTime completedAt, OffsetDateTime now) {
         if (this.status == LearningPathStepStatus.DONE) {
-            return;
+            return false;
+        }
+        OffsetDateTime targetDoneAt =
+                derivedStatus == LearningPathStepStatus.DONE
+                        ? (completedAt != null ? completedAt : now)
+                        : this.doneAt;
+        if (this.status == derivedStatus && Objects.equals(this.doneAt, targetDoneAt)) {
+            return false;
         }
         this.status = derivedStatus;
-        if (derivedStatus == LearningPathStepStatus.DONE) {
-            this.doneAt = completedAt != null ? completedAt : now;
-        }
+        this.doneAt = targetDoneAt;
         this.updatedAt = now;
+        return true;
     }
 
     public Long getId() {
@@ -102,6 +118,10 @@ public class LearningPathStep {
 
     public LearningPath getPath() {
         return path;
+    }
+
+    public Long getPathId() {
+        return pathId != null ? pathId : (path != null ? path.getId() : null);
     }
 
     public int getStepOrder() {
@@ -130,5 +150,9 @@ public class LearningPathStep {
 
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 }
