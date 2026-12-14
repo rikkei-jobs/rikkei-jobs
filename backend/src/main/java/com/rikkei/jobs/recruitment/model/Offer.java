@@ -9,9 +9,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /** Job offer entity owned by recruitment module (UT-07). */
 @Entity
@@ -19,7 +22,8 @@ import java.time.OffsetDateTime;
 public class Offer {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "offers_seq")
+    @SequenceGenerator(name = "offers_seq", sequenceName = "offers_id_seq", allocationSize = 1)
     private Long id;
 
     @Column(name = "application_id", nullable = false, unique = true)
@@ -53,6 +57,10 @@ public class Offer {
     @Column(name = "decline_reason", columnDefinition = "TEXT")
     private String declineReason;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -69,6 +77,28 @@ public class Offer {
             String workLocation,
             String note,
             OffsetDateTime responseDeadline) {
+        this(
+                applicationId,
+                position,
+                salary,
+                startDate,
+                workLocation,
+                note,
+                responseDeadline,
+                null,
+                null);
+    }
+
+    public Offer(
+            Long applicationId,
+            String position,
+            String salary,
+            LocalDate startDate,
+            String workLocation,
+            String note,
+            OffsetDateTime responseDeadline,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt) {
         this.applicationId = applicationId;
         this.position = position;
         this.salary = salary;
@@ -77,16 +107,18 @@ public class Offer {
         this.note = note;
         this.responseDeadline = responseDeadline;
         this.status = OfferStatus.SENT;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
     @PrePersist
     public void prePersist() {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         if (createdAt == null) {
             createdAt = now;
         }
         if (updatedAt == null) {
-            updatedAt = now;
+            updatedAt = createdAt;
         }
         if (status == null) {
             status = OfferStatus.SENT;
@@ -95,7 +127,9 @@ public class Offer {
 
     @PreUpdate
     public void preUpdate() {
-        updatedAt = OffsetDateTime.now();
+        if (updatedAt == null) {
+            updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        }
     }
 
     public Long getId() {
@@ -184,6 +218,14 @@ public class Offer {
 
     public void setDeclineReason(String declineReason) {
         this.declineReason = declineReason;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public OffsetDateTime getCreatedAt() {

@@ -35,6 +35,18 @@
       "type": "java.lang.Integer",
       "description": "Default JPA query execution timeout in milliseconds.",
       "defaultValue": 5000
+    },
+    {
+      "name": "app.recruitment.offer-expiration-cron",
+      "type": "java.lang.String",
+      "description": "Cron expression for the scheduled job that expires overdue recruitment offers.",
+      "defaultValue": "0 0 * * * *"
+    },
+    {
+      "name": "app.recruitment.offer-expiration-zone",
+      "type": "java.lang.String",
+      "description": "IANA time zone ID used to evaluate the offer expiration cron expression.",
+      "defaultValue": "UTC"
     }
   ]
 }

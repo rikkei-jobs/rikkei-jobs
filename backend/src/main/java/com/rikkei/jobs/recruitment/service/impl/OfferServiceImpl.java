@@ -4,8 +4,6 @@ import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.common.security.OwnershipGuard;
-import com.rikkei.jobs.company.dto.JobRecruitmentInfoDto;
-import com.rikkei.jobs.company.service.JobRecruitmentQueryService;
 import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
@@ -13,102 +11,110 @@ import com.rikkei.jobs.recruitment.dto.CreateOfferRequest;
 import com.rikkei.jobs.recruitment.dto.DeclineOfferRequest;
 import com.rikkei.jobs.recruitment.dto.EmploymentRecordResponse;
 import com.rikkei.jobs.recruitment.dto.OfferResponse;
+import com.rikkei.jobs.recruitment.integration.JobSummaryDto;
+import com.rikkei.jobs.recruitment.integration.JobVerificationClient;
+import com.rikkei.jobs.recruitment.integration.OfferSentNotificationEvent;
 import com.rikkei.jobs.recruitment.model.Application;
 import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusHistory;
 import com.rikkei.jobs.recruitment.model.EmploymentRecord;
-import com.rikkei.jobs.recruitment.model.InterviewRound;
 import com.rikkei.jobs.recruitment.model.Offer;
 import com.rikkei.jobs.recruitment.model.OfferStatus;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
 import com.rikkei.jobs.recruitment.repository.EmploymentRecordRepository;
-import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
 import com.rikkei.jobs.recruitment.repository.OfferRepository;
+import com.rikkei.jobs.recruitment.repository.OfferRepository.OverdueOfferRef;
 import com.rikkei.jobs.recruitment.service.OfferService;
+import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Service implementing UT-07 Offer lifecycle: HR send offer, candidate accept/decline, hourly
- * expiration, and HR onboarding confirmation.
+ * Service implementing UT-07 Offer lifecycle: HR send offer, candidate accept/decline with
+ * canonical AB-BA lock order ({@code Application -> Offer}), hourly expiration delegation, and HR
+ * onboarding confirmation.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class OfferServiceImpl implements OfferService {
 
     private static final Logger log = LoggerFactory.getLogger(OfferServiceImpl.class);
-    private static final String OFFER_NOT_FOUND = "Không tìm thấy Offer";
-    private static final String APP_NOT_FOUND = "Không tìm thấy đơn ứng tuyển";
+    private static final String OFFER_NOT_FOUND = "Không tìm thấy Offer.";
+    private static final String APP_NOT_FOUND = "Không tìm thấy đơn ứng tuyển.";
 
     private final OfferRepository offerRepository;
     private final ApplicationRepository applicationRepository;
-    private final InterviewRoundRepository interviewRoundRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final EmploymentRecordRepository employmentRecordRepository;
-    private final JobRecruitmentQueryService jobRecruitmentQueryService;
+    private final JobVerificationClient jobVerificationClient;
     private final IdentityPublicService identityPublicService;
-    private final RecruitmentMailService recruitmentMailService;
+    private final RecruitmentProcessService recruitmentProcessService;
+    private final OfferExpirationTxService offerExpirationTxService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public OfferServiceImpl(
             OfferRepository offerRepository,
             ApplicationRepository applicationRepository,
-            InterviewRoundRepository interviewRoundRepository,
             ApplicationStatusHistoryRepository historyRepository,
             EmploymentRecordRepository employmentRecordRepository,
-            JobRecruitmentQueryService jobRecruitmentQueryService,
+            JobVerificationClient jobVerificationClient,
             IdentityPublicService identityPublicService,
-            RecruitmentMailService recruitmentMailService,
+            RecruitmentProcessService recruitmentProcessService,
+            OfferExpirationTxService offerExpirationTxService,
+            ApplicationEventPublisher eventPublisher,
             Clock clock) {
         this.offerRepository = offerRepository;
         this.applicationRepository = applicationRepository;
-        this.interviewRoundRepository = interviewRoundRepository;
         this.historyRepository = historyRepository;
         this.employmentRecordRepository = employmentRecordRepository;
-        this.jobRecruitmentQueryService = jobRecruitmentQueryService;
+        this.jobVerificationClient = jobVerificationClient;
         this.identityPublicService = identityPublicService;
-        this.recruitmentMailService = recruitmentMailService;
+        this.recruitmentProcessService = recruitmentProcessService;
+        this.offerExpirationTxService = offerExpirationTxService;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public OfferResponse sendOffer(
             Long applicationId, UserPrincipal principal, CreateOfferRequest request) {
+        validatePositiveId(applicationId, APP_NOT_FOUND);
         Application app =
                 applicationRepository
-                        .findById(applicationId)
+                        .findByIdForUpdate(applicationId)
                         .orElseThrow(() -> new ResourceNotFoundException(APP_NOT_FOUND));
-        JobRecruitmentInfoDto job = jobRecruitmentQueryService.getJobById(app.getJobId());
-        OwnershipGuard.requireCompanyAccess(principal, job.companyId(), APP_NOT_FOUND);
+        JobSummaryDto job = jobVerificationClient.getJobSummary(app.getJobId());
+        requireHrCompanyAccess(principal, job.companyId());
 
-        Offer existing = offerRepository.findByApplicationId(applicationId).orElse(null);
-        if (existing != null) {
+        if (offerRepository.findByApplicationId(applicationId).isPresent()) {
             throw new ConflictException(
                     "OFFER_ALREADY_EXISTS", "Đơn ứng tuyển này đã có Offer trước đó.");
         }
 
-        List<InterviewRound> rounds =
-                interviewRoundRepository.findByApplicationIdOrderByRoundNoAsc(applicationId);
-        if (!OfferEligibilityEvaluator.canSendOffer(app.getStatus(), rounds, false)) {
+        if (!recruitmentProcessService.isOfferAllowed(applicationId)) {
             throw new ConflictException(
                     "OFFER_NOT_ELIGIBLE",
-                    "Chỉ được gửi Offer khi đơn đang ở trạng thái INTERVIEW và vòng phỏng vấn cuối"
-                            + " cùng đạt PASS.");
+                    "Chỉ được gửi Offer khi đơn đang ở trạng thái INTERVIEW và vòng phỏng vấn cuối cùng đạt PASS.");
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock);
-        if (!request.responseDeadline().isAfter(now)) {
+        if (request == null
+                || request.responseDeadline() == null
+                || !request.responseDeadline().isAfter(now)) {
             throw new ValidationException(
                     "Hạn cuối phản hồi Offer phải ở thời điểm trong tương lai.");
         }
@@ -123,70 +129,62 @@ public class OfferServiceImpl implements OfferService {
                         request.startDate(),
                         request.workLocation().trim(),
                         note,
-                        request.responseDeadline());
-        Offer savedOffer = offerRepository.save(offer);
+                        request.responseDeadline(),
+                        now,
+                        now);
+        Offer savedOffer = offerRepository.saveAndFlush(offer);
 
         ApplicationStatus previousStatus = app.getStatus();
         app.setStatus(ApplicationStatus.OFFER);
-        applicationRepository.save(app);
+        app.setUpdatedAt(now);
+        applicationRepository.saveAndFlush(app);
         historyRepository.save(
                 new ApplicationStatusHistory(
                         applicationId,
                         previousStatus,
                         ApplicationStatus.OFFER,
                         principal.getId(),
-                        "HR gửi Offer vị trí " + savedOffer.getPosition()));
+                        "HR gửi Offer vị trí " + savedOffer.getPosition(),
+                        now));
 
         UserSummaryDto candidate = identityPublicService.getUserById(app.getUserId());
-        String companyName = resolveCompanyName(job);
-        recruitmentMailService.sendOfferSentEmail(
-                candidate != null ? candidate.email() : null,
-                candidate != null ? candidate.fullName() : null,
-                savedOffer.getPosition(),
-                companyName,
-                savedOffer.getSalary(),
-                savedOffer.getStartDate(),
-                savedOffer.getWorkLocation(),
-                savedOffer.getResponseDeadline());
+        eventPublisher.publishEvent(
+                new OfferSentNotificationEvent(
+                        savedOffer.getId(),
+                        applicationId,
+                        app.getUserId(),
+                        candidate != null ? candidate.email() : null,
+                        candidate != null ? candidate.fullName() : null,
+                        savedOffer.getPosition(),
+                        job.companyName(),
+                        savedOffer.getSalary(),
+                        savedOffer.getStartDate(),
+                        savedOffer.getWorkLocation(),
+                        savedOffer.getResponseDeadline()));
 
-        return RecruitmentMapper.toOfferResponse(
-                savedOffer, app, job, candidate, companyName, null);
+        return OfferMapper.toOfferResponse(savedOffer, app, job, candidate, null, now);
     }
 
     @Override
     public List<OfferResponse> getMyOffers(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            return List.of();
+        }
         List<Application> myApps =
-                applicationRepository.findByUserIdOrderByCreatedAtDesc(candidateUserId);
+                applicationRepository.findByUserIdOrderByCreatedAtDescIdDesc(candidateUserId);
         if (myApps.isEmpty()) {
             return List.of();
         }
         Map<Long, Application> appsById =
-                myApps.stream().collect(Collectors.toMap(Application::getId, Function.identity()));
+                myApps.stream().collect(Collectors.toMap(app -> app.getId(), Function.identity()));
         List<Offer> offers =
                 offerRepository.findByApplicationIdInOrderByCreatedAtDescIdDesc(appsById.keySet());
         if (offers.isEmpty()) {
             return List.of();
         }
 
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        for (Offer offer : offers) {
-            if (isOverdue(offer, now)) {
-                Application app = appsById.get(offer.getApplicationId());
-                if (app != null) {
-                    markExpired(offer, app, now);
-                }
-            }
-        }
-
-        Set<Long> jobIds = myApps.stream().map(Application::getJobId).collect(Collectors.toSet());
-        Map<Long, JobRecruitmentInfoDto> jobs = jobRecruitmentQueryService.getJobsByIds(jobIds);
-        Set<Long> companyIds =
-                jobs.values().stream()
-                        .map(JobRecruitmentInfoDto::companyId)
-                        .filter(Objects::nonNull)
-                        .collect(Collectors.toSet());
-        Map<Long, String> companyNames =
-                jobRecruitmentQueryService.getCompanyNamesByIds(companyIds);
+        Set<Long> jobIds = myApps.stream().map(app -> app.getJobId()).collect(Collectors.toSet());
+        Map<Long, JobSummaryDto> jobsById = jobVerificationClient.getJobSummaries(jobIds);
         Map<Long, OffsetDateTime> confirmedByAppId =
                 employmentRecordRepository.findByApplicationIdIn(appsById.keySet()).stream()
                         .filter(
@@ -195,29 +193,31 @@ public class OfferServiceImpl implements OfferService {
                                                 && rec.getApplicationId() != null)
                         .collect(
                                 Collectors.toMap(
-                                        EmploymentRecord::getApplicationId,
-                                        EmploymentRecord::getConfirmedAt));
+                                        rec -> rec.getApplicationId(),
+                                        rec -> rec.getConfirmedAt(),
+                                        (first, second) -> first));
         UserSummaryDto candidate = identityPublicService.getUserById(candidateUserId);
+        OffsetDateTime now = OffsetDateTime.now(clock);
 
         return offers.stream()
                 .map(
                         offer -> {
                             Application app = appsById.get(offer.getApplicationId());
-                            JobRecruitmentInfoDto job = jobs.get(app.getJobId());
-                            String compName = resolveCompanyName(job, companyNames);
-                            return RecruitmentMapper.toOfferResponse(
+                            JobSummaryDto job = app != null ? jobsById.get(app.getJobId()) : null;
+                            return OfferMapper.toOfferResponse(
                                     offer,
                                     app,
                                     job,
                                     candidate,
-                                    compName,
-                                    confirmedByAppId.get(app.getId()));
+                                    app != null ? confirmedByAppId.get(app.getId()) : null,
+                                    now);
                         })
                 .toList();
     }
 
     @Override
     public OfferResponse getMyOfferDetail(Long offerId, Long candidateUserId) {
+        validatePositiveId(offerId, OFFER_NOT_FOUND);
         Offer offer =
                 offerRepository
                         .findById(offerId)
@@ -228,33 +228,38 @@ public class OfferServiceImpl implements OfferService {
                         .orElseThrow(() -> new ResourceNotFoundException(OFFER_NOT_FOUND));
         OwnershipGuard.requireSelf(candidateUserId, app.getUserId(), OFFER_NOT_FOUND);
 
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        if (isOverdue(offer, now)) {
-            markExpired(offer, app, now);
-        }
-
-        JobRecruitmentInfoDto job = jobRecruitmentQueryService.getJobById(app.getJobId());
+        JobSummaryDto job = jobVerificationClient.getJobSummary(app.getJobId());
         UserSummaryDto candidate = identityPublicService.getUserById(candidateUserId);
         OffsetDateTime confirmedAt =
                 employmentRecordRepository
                         .findByApplicationId(app.getId())
-                        .map(EmploymentRecord::getConfirmedAt)
+                        .map(rec -> rec.getConfirmedAt())
                         .orElse(null);
-        return RecruitmentMapper.toOfferResponse(
-                offer, app, job, candidate, resolveCompanyName(job), confirmedAt);
+        return OfferMapper.toOfferResponse(
+                offer, app, job, candidate, confirmedAt, OffsetDateTime.now(clock));
     }
 
     @Override
-    @Transactional(noRollbackFor = ConflictException.class)
+    @Transactional(noRollbackFor = ConflictException.class, rollbackFor = Exception.class)
     public OfferResponse acceptMyOffer(Long offerId, Long candidateUserId) {
-        Offer offer =
+        validatePositiveId(offerId, OFFER_NOT_FOUND);
+        Long applicationId =
                 offerRepository
-                        .findById(offerId)
+                        .findApplicationIdById(offerId)
                         .orElseThrow(() -> new ResourceNotFoundException(OFFER_NOT_FOUND));
+
+        // Canonical AB-BA lock order: always acquire Application lock before Offer lock.
         Application app =
                 applicationRepository
-                        .findById(offer.getApplicationId())
+                        .findByIdForUpdate(applicationId)
                         .orElseThrow(() -> new ResourceNotFoundException(OFFER_NOT_FOUND));
+        Offer offer =
+                offerRepository
+                        .findByIdForUpdate(offerId)
+                        .orElseThrow(() -> new ResourceNotFoundException(OFFER_NOT_FOUND));
+        if (!applicationId.equals(offer.getApplicationId())) {
+            throw new ResourceNotFoundException(OFFER_NOT_FOUND);
+        }
         OwnershipGuard.requireSelf(candidateUserId, app.getUserId(), OFFER_NOT_FOUND);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -277,56 +282,71 @@ public class OfferServiceImpl implements OfferService {
                     "INVALID_APPLICATION_STATUS", "Đơn ứng tuyển không còn ở trạng thái OFFER.");
         }
 
-        JobRecruitmentInfoDto job = jobRecruitmentQueryService.getJobById(app.getJobId());
+        JobSummaryDto job = jobVerificationClient.getJobSummary(app.getJobId());
 
         offer.setStatus(OfferStatus.ACCEPTED);
         offer.setRespondedAt(now);
-        Offer savedOffer = offerRepository.save(offer);
+        offer.setUpdatedAt(now);
+        Offer savedOffer = offerRepository.saveAndFlush(offer);
 
         app.setStatus(ApplicationStatus.HIRED);
-        applicationRepository.save(app);
+        app.setUpdatedAt(now);
+        applicationRepository.saveAndFlush(app);
         historyRepository.save(
                 new ApplicationStatusHistory(
                         app.getId(),
                         ApplicationStatus.OFFER,
                         ApplicationStatus.HIRED,
                         candidateUserId,
-                        "Ứng viên xác nhận nhận Offer"));
+                        "Ứng viên xác nhận nhận Offer",
+                        now));
 
         Long companyId = job.companyId() != null ? job.companyId() : 0L;
         employmentRecordRepository
                 .findByApplicationId(app.getId())
                 .orElseGet(
                         () ->
-                                employmentRecordRepository.save(
+                                employmentRecordRepository.saveAndFlush(
                                         new EmploymentRecord(
                                                 candidateUserId,
                                                 companyId,
                                                 app.getJobId(),
                                                 app.getId(),
                                                 savedOffer.getPosition(),
-                                                savedOffer.getStartDate())));
+                                                savedOffer.getStartDate(),
+                                                now,
+                                                now)));
 
         UserSummaryDto candidate = identityPublicService.getUserById(candidateUserId);
-        return RecruitmentMapper.toOfferResponse(
-                savedOffer, app, job, candidate, resolveCompanyName(job), null);
+        return OfferMapper.toOfferResponse(savedOffer, app, job, candidate, null, now);
     }
 
     @Override
-    @Transactional(noRollbackFor = ConflictException.class)
+    @Transactional(noRollbackFor = ConflictException.class, rollbackFor = Exception.class)
     public OfferResponse declineMyOffer(
             Long offerId, Long candidateUserId, DeclineOfferRequest request) {
-        Offer offer =
+        validatePositiveId(offerId, OFFER_NOT_FOUND);
+        Long applicationId =
                 offerRepository
-                        .findById(offerId)
+                        .findApplicationIdById(offerId)
                         .orElseThrow(() -> new ResourceNotFoundException(OFFER_NOT_FOUND));
+
+        // Canonical AB-BA lock order: always acquire Application lock before Offer lock.
         Application app =
                 applicationRepository
-                        .findById(offer.getApplicationId())
+                        .findByIdForUpdate(applicationId)
                         .orElseThrow(() -> new ResourceNotFoundException(OFFER_NOT_FOUND));
+        Offer offer =
+                offerRepository
+                        .findByIdForUpdate(offerId)
+                        .orElseThrow(() -> new ResourceNotFoundException(OFFER_NOT_FOUND));
+        if (!applicationId.equals(offer.getApplicationId())) {
+            throw new ResourceNotFoundException(OFFER_NOT_FOUND);
+        }
         OwnershipGuard.requireSelf(candidateUserId, app.getUserId(), OFFER_NOT_FOUND);
 
-        String trimmedReason = request.reason() != null ? request.reason().trim() : "";
+        String trimmedReason =
+                request != null && request.reason() != null ? request.reason().trim() : "";
         if (trimmedReason.isEmpty()) {
             throw new ValidationException("Lý do từ chối Offer không được để trống.");
         }
@@ -346,40 +366,48 @@ public class OfferServiceImpl implements OfferService {
                     "OFFER_ALREADY_RESPONDED",
                     "Offer đã ở trạng thái " + offer.getStatus() + ", không thể thao tác lại.");
         }
+        if (app.getStatus() != ApplicationStatus.OFFER) {
+            throw new ConflictException(
+                    "INVALID_APPLICATION_STATUS", "Đơn ứng tuyển không còn ở trạng thái OFFER.");
+        }
 
         offer.setStatus(OfferStatus.DECLINED);
         offer.setRespondedAt(now);
         offer.setDeclineReason(trimmedReason);
-        Offer savedOffer = offerRepository.save(offer);
+        offer.setUpdatedAt(now);
+        Offer savedOffer = offerRepository.saveAndFlush(offer);
 
         app.setStatus(ApplicationStatus.REJECTED);
-        applicationRepository.save(app);
+        app.setUpdatedAt(now);
+        applicationRepository.saveAndFlush(app);
         historyRepository.save(
                 new ApplicationStatusHistory(
                         app.getId(),
                         ApplicationStatus.OFFER,
                         ApplicationStatus.REJECTED,
                         candidateUserId,
-                        "Ứng viên từ chối Offer: " + trimmedReason));
+                        "Ứng viên từ chối Offer: " + trimmedReason,
+                        now));
 
-        JobRecruitmentInfoDto job = jobRecruitmentQueryService.getJobById(app.getJobId());
+        JobSummaryDto job = jobVerificationClient.getJobSummary(app.getJobId());
         UserSummaryDto candidate = identityPublicService.getUserById(candidateUserId);
-        return RecruitmentMapper.toOfferResponse(
-                savedOffer, app, job, candidate, resolveCompanyName(job), null);
+        return OfferMapper.toOfferResponse(savedOffer, app, job, candidate, null, now);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public OfferResponse confirmOnboard(Long applicationId, UserPrincipal principal) {
+        validatePositiveId(applicationId, APP_NOT_FOUND);
         Application app =
                 applicationRepository
-                        .findById(applicationId)
+                        .findByIdForUpdate(applicationId)
                         .orElseThrow(() -> new ResourceNotFoundException(APP_NOT_FOUND));
-        JobRecruitmentInfoDto job = jobRecruitmentQueryService.getJobById(app.getJobId());
-        OwnershipGuard.requireCompanyAccess(principal, job.companyId(), APP_NOT_FOUND);
+        JobSummaryDto job = jobVerificationClient.getJobSummary(app.getJobId());
+        requireHrCompanyAccess(principal, job.companyId());
 
         Offer offer =
                 offerRepository
-                        .findByApplicationId(applicationId)
+                        .findByApplicationIdForUpdate(applicationId)
                         .orElseThrow(
                                 () ->
                                         new ConflictException(
@@ -392,6 +420,7 @@ public class OfferServiceImpl implements OfferService {
                     "Chỉ có thể xác nhận đi làm sau khi ứng viên đã chấp nhận Offer (HIRED).");
         }
 
+        OffsetDateTime now = OffsetDateTime.now(clock);
         EmploymentRecord record =
                 employmentRecordRepository
                         .findByApplicationId(applicationId)
@@ -403,65 +432,66 @@ public class OfferServiceImpl implements OfferService {
                                                 app.getJobId(),
                                                 applicationId,
                                                 offer.getPosition(),
-                                                offer.getStartDate()));
+                                                offer.getStartDate(),
+                                                now,
+                                                now));
 
         if (record.getConfirmedAt() == null) {
-            record.setConfirmedAt(OffsetDateTime.now(clock));
-            record = employmentRecordRepository.save(record);
+            record.setConfirmedAt(now);
+            record.setUpdatedAt(now);
+            record = employmentRecordRepository.saveAndFlush(record);
         }
 
         UserSummaryDto candidate = identityPublicService.getUserById(app.getUserId());
-        return RecruitmentMapper.toOfferResponse(
-                offer, app, job, candidate, resolveCompanyName(job), record.getConfirmedAt());
+        return OfferMapper.toOfferResponse(
+                offer, app, job, candidate, record.getConfirmedAt(), now);
     }
 
     @Override
-    @Transactional(readOnly = true)
     public List<EmploymentRecordResponse> getMyEmploymentRecords(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            return List.of();
+        }
         List<EmploymentRecord> records =
                 employmentRecordRepository.findByUserIdOrderByStartDateDescCreatedAtDesc(
                         candidateUserId);
         if (records.isEmpty()) {
             return List.of();
         }
-        Set<Long> jobIds =
-                records.stream().map(EmploymentRecord::getJobId).collect(Collectors.toSet());
-        Set<Long> companyIds =
-                records.stream()
-                        .map(EmploymentRecord::getCompanyId)
-                        .filter(id -> id != null && id > 0)
-                        .collect(Collectors.toSet());
-        Map<Long, JobRecruitmentInfoDto> jobs = jobRecruitmentQueryService.getJobsByIds(jobIds);
-        Map<Long, String> companyNames =
-                jobRecruitmentQueryService.getCompanyNamesByIds(companyIds);
+        Set<Long> jobIds = records.stream().map(rec -> rec.getJobId()).collect(Collectors.toSet());
+        Map<Long, JobSummaryDto> jobsById = jobVerificationClient.getJobSummaries(jobIds);
 
         return records.stream()
                 .map(
                         rec -> {
-                            String compName = companyNames.get(rec.getCompanyId());
-                            if (compName == null || compName.isBlank()) {
-                                JobRecruitmentInfoDto job = jobs.get(rec.getJobId());
-                                compName = job != null ? job.companyName() : "";
-                            }
-                            return RecruitmentMapper.toEmploymentRecordResponse(rec, compName);
+                            JobSummaryDto job = jobsById.get(rec.getJobId());
+                            String compName = job != null ? job.companyName() : "";
+                            return OfferMapper.toEmploymentRecordResponse(rec, compName);
                         })
                 .toList();
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public int expireOverdueOffers() {
         OffsetDateTime now = OffsetDateTime.now(clock);
-        List<Offer> overdue =
-                offerRepository.findByStatusAndResponseDeadlineBefore(OfferStatus.SENT, now);
+        List<OverdueOfferRef> overdue = offerRepository.findOverdueOfferIds(OfferStatus.SENT, now);
         if (overdue.isEmpty()) {
             return 0;
         }
         int expiredCount = 0;
-        for (Offer offer : overdue) {
-            Application app = applicationRepository.findById(offer.getApplicationId()).orElse(null);
-            if (app != null) {
-                markExpired(offer, app, now);
-                expiredCount++;
+        for (OverdueOfferRef ref : overdue) {
+            try {
+                if (offerExpirationTxService.expireSingleOffer(
+                        ref.getId(), ref.getApplicationId(), now)) {
+                    expiredCount++;
+                }
+            } catch (RuntimeException ex) {
+                log.warn(
+                        "Failed to expire overdue offerId={} applicationId={} cause={}",
+                        ref.getId(),
+                        ref.getApplicationId(),
+                        ex.getClass().getSimpleName());
             }
         }
         if (expiredCount > 0) {
@@ -470,54 +500,42 @@ public class OfferServiceImpl implements OfferService {
         return expiredCount;
     }
 
-    private boolean isOverdue(Offer offer, OffsetDateTime now) {
-        return offer.getStatus() == OfferStatus.SENT && !offer.getResponseDeadline().isAfter(now);
+    private static void validatePositiveId(Long id, String notFoundMessage) {
+        if (id == null || id <= 0) {
+            throw new ResourceNotFoundException(notFoundMessage);
+        }
+    }
+
+    private static void requireHrCompanyAccess(UserPrincipal principal, Long targetCompanyId) {
+        if (principal == null || !OwnershipGuard.hasRole(principal, OwnershipGuard.ROLE_HR)) {
+            throw new ResourceNotFoundException(APP_NOT_FOUND);
+        }
+        OwnershipGuard.requireCompanyAccess(principal, targetCompanyId, APP_NOT_FOUND);
+    }
+
+    private static boolean isOverdue(Offer offer, OffsetDateTime now) {
+        return offer.getStatus() == OfferStatus.SENT
+                && offer.getResponseDeadline() != null
+                && !offer.getResponseDeadline().isAfter(now);
     }
 
     private void markExpired(Offer offer, Application app, OffsetDateTime now) {
         offer.setStatus(OfferStatus.EXPIRED);
         offer.setUpdatedAt(now);
-        offerRepository.save(offer);
+        offerRepository.saveAndFlush(offer);
 
         if (app.getStatus() == ApplicationStatus.OFFER) {
             app.setStatus(ApplicationStatus.REJECTED);
-            applicationRepository.save(app);
+            app.setUpdatedAt(now);
+            applicationRepository.saveAndFlush(app);
             historyRepository.save(
                     new ApplicationStatusHistory(
                             app.getId(),
                             ApplicationStatus.OFFER,
                             ApplicationStatus.REJECTED,
                             0L,
-                            "Offer quá hạn phản hồi (EXPIRED)"));
+                            "Offer quá hạn phản hồi (EXPIRED)",
+                            now));
         }
-    }
-
-    private String resolveCompanyName(JobRecruitmentInfoDto job) {
-        if (job == null) {
-            return "";
-        }
-        if (job.companyId() != null) {
-            Map<Long, String> names =
-                    jobRecruitmentQueryService.getCompanyNamesByIds(List.of(job.companyId()));
-            String mapped = names.get(job.companyId());
-            if (mapped != null && !mapped.isBlank()) {
-                return mapped;
-            }
-        }
-        return job.companyName() != null ? job.companyName() : "";
-    }
-
-    private static String resolveCompanyName(
-            JobRecruitmentInfoDto job, Map<Long, String> companyNames) {
-        if (job == null) {
-            return "";
-        }
-        if (job.companyId() != null) {
-            String mapped = companyNames.get(job.companyId());
-            if (mapped != null && !mapped.isBlank()) {
-                return mapped;
-            }
-        }
-        return job.companyName() != null ? job.companyName() : "";
     }
 }

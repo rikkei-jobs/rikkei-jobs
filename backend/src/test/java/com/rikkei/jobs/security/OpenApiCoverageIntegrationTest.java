@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (97 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (104 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -687,16 +687,58 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("ScoreAdjustmentRequest"));
             assertTrue(schemas.has("SkillSourceContributionDto"));
 
+            // Spot-check UT-07 Offer & Onboarding endpoints and schemas
+            JsonNode offerPost = paths.path("/api/v1/applications/{id}/offer").path("post");
+            assertErrorResponsesAnd403(offerPost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(offerPost.path("responses").has("201"));
+
+            JsonNode confirmOnboardPost =
+                    paths.path("/api/v1/applications/{id}/offer/confirm-onboard").path("post");
+            assertErrorResponsesAnd403(confirmOnboardPost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(confirmOnboardPost.path("responses").has("200"));
+
+            JsonNode myOffersGet = paths.path("/api/v1/me/offers").path("get");
+            assertErrorResponsesAnd403(myOffersGet, "CANDIDATE", "401", "403");
+            assertTrue(myOffersGet.path("responses").has("200"));
+
+            JsonNode myOfferDetailGet = paths.path("/api/v1/me/offers/{id}").path("get");
+            assertErrorResponsesAnd403(myOfferDetailGet, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(myOfferDetailGet.path("responses").has("200"));
+
+            JsonNode acceptOfferPost = paths.path("/api/v1/me/offers/{id}/accept").path("post");
+            assertErrorResponsesAnd403(
+                    acceptOfferPost, "CANDIDATE", "400", "401", "403", "404", "409");
+            assertTrue(acceptOfferPost.path("responses").has("200"));
+
+            JsonNode declineOfferPost = paths.path("/api/v1/me/offers/{id}/decline").path("post");
+            assertErrorResponsesAnd403(
+                    declineOfferPost, "CANDIDATE", "400", "401", "403", "404", "409");
+            assertTrue(declineOfferPost.path("responses").has("200"));
+
+            JsonNode employmentRecordsGet = paths.path("/api/v1/me/employment-records").path("get");
+            assertErrorResponsesAnd403(employmentRecordsGet, "CANDIDATE", "401", "403");
+            assertTrue(employmentRecordsGet.path("responses").has("200"));
+
+            assertTrue(schemas.has("OfferResponse"));
+            assertTrue(schemas.has("EmploymentRecordResponse"));
+            assertTrue(schemas.has("CreateOfferRequest"));
+            assertTrue(schemas.has("DeclineOfferRequest"));
+            assertTrue(
+                    schemas.path("ApplicationProcessDetailResponse")
+                            .path("properties")
+                            .has("offer"),
+                    "ApplicationProcessDetailResponse schema must expose offer");
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 93 paths / 109 operations before DG-03; DG-03 adds 4 paths (/profiles/me/competency,
-            // /profiles/{userId}/competency, /profiles/{userId}/badges,
-            // /admin/users/{id}/skills/{skillId}/score) and 5 operations.
-            assertEquals(97, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(114, operationCount, "Default /api/api-docs operation count mismatch");
+            // 97 paths / 114 operations before UT-07; UT-07 adds 7 paths (/applications/{id}/offer,
+            // /applications/{id}/offer/confirm-onboard, /me/offers, /me/offers/{id},
+            // /me/offers/{id}/accept, /me/offers/{id}/decline, /me/employment-records) and 7 ops.
+            assertEquals(104, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(121, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

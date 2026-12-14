@@ -38,9 +38,13 @@ import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusHistory;
 import com.rikkei.jobs.recruitment.model.InterviewResult;
 import com.rikkei.jobs.recruitment.model.InterviewRound;
+import com.rikkei.jobs.recruitment.model.Offer;
+import com.rikkei.jobs.recruitment.model.OfferStatus;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
+import com.rikkei.jobs.recruitment.repository.EmploymentRecordRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
+import com.rikkei.jobs.recruitment.repository.OfferRepository;
 import com.rikkei.jobs.recruitment.service.impl.RecruitmentProcessServiceImpl;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -510,6 +514,63 @@ class RecruitmentProcessServiceTest {
                 pageableCaptor.getValue().getSort().stream()
                         .map(order -> order.getProperty() + ":" + order.getDirection())
                         .toList());
+    }
+
+    @Test
+    @DisplayName(
+            "getApplicationDetail computes effective EXPIRED offer via OfferMapper and disables canSendOffer when Offer exists")
+    void shouldComputeEffectiveExpiredOfferAndDisableCanSendOfferInDetail() {
+        OfferRepository offerRepo = org.mockito.Mockito.mock(OfferRepository.class);
+        EmploymentRecordRepository employmentRepo =
+                org.mockito.Mockito.mock(EmploymentRecordRepository.class);
+        RecruitmentProcessServiceImpl serviceWithOffer =
+                new RecruitmentProcessServiceImpl(
+                        applicationRepository,
+                        interviewRoundRepository,
+                        historyRepository,
+                        jobVerificationClient,
+                        identityPublicService,
+                        candidatePublicService,
+                        cvSnapshotService,
+                        matchScoreCalculator,
+                        eventPublisher,
+                        clock,
+                        offerRepo,
+                        employmentRepo);
+
+        app.setStatus(ApplicationStatus.INTERVIEW);
+        OffsetDateTime pastDeadline = OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC).minusHours(1);
+        Offer sentOverdueOffer =
+                new Offer(
+                        3L,
+                        "Java Backend",
+                        "25M",
+                        java.time.LocalDate.of(2026, 12, 15),
+                        "Ha Noi",
+                        null,
+                        pastDeadline,
+                        pastDeadline.minusDays(2),
+                        pastDeadline.minusDays(2));
+        sentOverdueOffer.setId(55L);
+
+        when(applicationRepository.findById(3L)).thenReturn(Optional.of(app));
+        when(jobVerificationClient.getJobSummary(1L)).thenReturn(jobCo1);
+        when(identityPublicService.getUserById(1L))
+                .thenReturn(new UserSummaryDto(1L, "Candidate 1", "c1@rikkeijobs.test"));
+        when(interviewRoundRepository.findByApplicationIdOrderByRoundNoAsc(3L))
+                .thenReturn(List.of(round(1, InterviewResult.PASS)));
+        when(historyRepository.findByApplicationIdOrderByCreatedAtAscIdAsc(3L))
+                .thenReturn(List.of());
+        when(offerRepo.findByApplicationId(3L)).thenReturn(Optional.of(sentOverdueOffer));
+        when(employmentRepo.findByApplicationId(3L)).thenReturn(Optional.empty());
+        when(matchScoreCalculator.calculateMatchScore(1L, 1L)).thenReturn(85);
+
+        ApplicationProcessDetailResponse detail =
+                serviceWithOffer.getApplicationDetail(3L, hrCompany1);
+
+        assertFalse(detail.canSendOffer());
+        assertEquals(OfferStatus.EXPIRED, detail.offer().status());
+        assertEquals(55L, detail.offer().id());
     }
 
     private InterviewRound round(int roundNo, InterviewResult result) {
