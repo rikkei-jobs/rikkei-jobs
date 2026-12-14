@@ -3266,4 +3266,91 @@ describe('ApplicationDetailPage', () => {
       1,
     );
   });
+
+  it('wires ProposeSlotsModal into ApplicationDetailPage with 409 recovery, slot summary, and zero raw enum leakage', async () => {
+    const pendingRound: InterviewRoundResponse = {
+      ...sampleRound,
+      id: 92,
+      roundNo: 2,
+      name: 'Vòng 2 Kiến trúc',
+      scheduledAt: null,
+      result: 'PENDING',
+      score: null,
+      note: null,
+      slots: [],
+      activeSchedule: null,
+      schedules: [],
+      version: 0,
+    };
+    const initialDetail = makeDetail({
+      rounds: [pendingRound],
+      canSendOffer: false,
+    });
+    const proposedSlots = [
+      {
+        id: 201,
+        roundId: 92,
+        startAt: '2099-06-01T02:00:00Z',
+        endAt: '2099-06-01T03:00:00Z',
+        status: 'OPEN' as const,
+      },
+    ];
+    const updatedDetail = makeDetail({
+      rounds: [{ ...pendingRound, slots: proposedSlots }],
+      canSendOffer: false,
+    });
+
+    const getSpy = vi
+      .spyOn(recruitmentApi, 'getApplicationProcessDetail')
+      .mockResolvedValueOnce(initialDetail)
+      .mockResolvedValueOnce(initialDetail)
+      .mockResolvedValueOnce(updatedDetail);
+    const proposeSpy = vi
+      .spyOn(recruitmentApi, 'proposeInterviewSlots')
+      .mockRejectedValueOnce(new ApiError(409, 'Conflict', 'CONFLICT'))
+      .mockResolvedValueOnce(proposedSlots);
+
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const proposeBtn = await screen.findByRole('button', { name: /Đề xuất lịch/i });
+    proposeBtn.focus();
+    fireEvent.click(proposeBtn);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: /Đề xuất lịch phỏng vấn — Vòng #2/i,
+    });
+    const dialogScope = within(dialog);
+    fireEvent.change(dialogScope.getByLabelText(/Thời gian bắt đầu #1/i), {
+      target: { value: '2099-06-01T09:00' },
+    });
+    fireEvent.change(dialogScope.getByLabelText(/Thời gian kết thúc #1/i), {
+      target: { value: '2099-06-01T10:00' },
+    });
+    fireEvent.click(dialogScope.getByRole('button', { name: /Gửi lời mời phỏng vấn/i }));
+
+    const reloadBtn = await dialogScope.findByRole('button', {
+      name: 'Tải lại dữ liệu mới nhất',
+    });
+    fireEvent.click(reloadBtn);
+    await waitFor(() => expect(getSpy).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(dialogScope.getByRole('button', { name: /Gửi lời mời phỏng vấn/i }));
+    await waitFor(() => {
+      expect(proposeSpy).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    expect(
+      await screen.findByText('Đã gửi đề xuất khung giờ phỏng vấn cho ứng viên.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Đang mở')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đổi lịch/i })).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\b(OPEN|PICKED|CANCELLED|SCHEDULED|DONE)\b/);
+  });
 });
