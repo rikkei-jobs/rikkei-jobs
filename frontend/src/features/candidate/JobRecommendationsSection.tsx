@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CompanyAvatar } from '../../shared/components/Avatar';
+import { EmptyState } from '../../shared/components/EmptyState';
+import { ErrorState } from '../../shared/components/ErrorState';
 import { Icon } from '../../shared/components/Icon';
+import { ListSkeleton } from '../../shared/components/ListSkeleton';
+import { MatchScoreBadge } from '../../shared/components/MatchScoreBadge';
+import { SalaryChip } from '../../shared/components/SalaryChip';
+import { SectionTitle } from '../../shared/components/SectionTitle';
+import { ApplyDialog, type JobApplyTarget } from '../recruitment';
 import type { JobRecommendation, JobRecommendationsResponse } from './types';
 import { fetchJobRecommendations } from './api/jobRecommendations';
 import './styles/jobRecommendations.css';
@@ -11,6 +19,7 @@ export const JobRecommendationsSection: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [applyTarget, setApplyTarget] = useState<JobApplyTarget | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -81,12 +90,6 @@ export const JobRecommendationsSection: React.FC = () => {
     }
   };
 
-  const getScoreBadgeClass = (score: number) => {
-    if (score >= 80) return 'score-badge score-high';
-    if (score >= 60) return 'score-badge score-medium';
-    return 'score-badge score-low';
-  };
-
   const formatDate = (isoStr: string) => {
     if (!isoStr) return '';
     try {
@@ -98,164 +101,263 @@ export const JobRecommendationsSection: React.FC = () => {
   };
 
   return (
-    <section className="job-recommendations-section" aria-label="Việc làm phù hợp với bạn">
-      <div className="recommendations-header">
-        <div className="recommendations-title-group">
-          <h2>
-            <Icon name="sparkles" size={22} />
-            Việc làm phù hợp với bạn
-          </h2>
-          <p className="recommendations-subtitle">
-            Hệ thống tự động phân tích hồ sơ năng lực đã xác thực và gợi ý các vị trí tối ưu nhất
-          </p>
-        </div>
-
-        <div className="recommendations-controls">
+    <section
+      className="rj-surface-card rj-stack-md jr-section"
+      aria-label="Việc làm phù hợp với bạn"
+    >
+      <SectionTitle
+        title="Việc làm phù hợp với bạn"
+        count={
+          !loading && !error && recommendations.length > 0 ? recommendations.length : undefined
+        }
+        subtitle="Gợi ý các vị trí dựa trên điểm kỹ năng đã xác thực của bạn."
+        actions={
           <button
             type="button"
-            className="refresh-button"
+            className="rj-btn rj-btn-secondary rj-btn-sm"
             onClick={handleRefresh}
             disabled={loading || refreshing}
             aria-label="Làm mới danh sách gợi ý"
           >
-            <span className={`refresh-icon ${refreshing ? 'spinning' : ''}`}>
-              <Icon name="refresh" size={16} />
-            </span>
+            <Icon name="refresh" size={16} className={refreshing ? 'rj-spin' : undefined} />
             <span>{refreshing ? 'Đang tính toán...' : 'Làm mới'}</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {meta && (
-        <div className="meta-status-bar">
-          <div>
-            Đã tìm thấy <strong>{recommendations.length}</strong> vị trí phù hợp nhất với năng lực
-            của bạn
+        <div className="rj-surface-card--inset jr-meta-bar">
+          <div className="rj-tabular-nums">
+            Tìm thấy <strong>{recommendations.length}</strong> vị trí phù hợp với kỹ năng của bạn
           </div>
-          <div className="meta-badges">
+          <div className="rj-row">
             {meta.isCached ? (
-              <span className="badge-tag badge-cached">
+              <span className="rj-badge rj-badge-brand">
                 <Icon name="clock" size={14} />
-                Đã lưu bộ nhớ đệm (hiệu lực 24h)
+                <span>Cập nhật trong ngày</span>
               </span>
             ) : (
-              <span className="badge-tag badge-cached">
+              <span className="rj-badge rj-badge-success">
                 <Icon name="sparkles" size={14} />
-                Mới tính toán
+                <span>Vừa cập nhật</span>
               </span>
             )}
-            <span className="badge-tag badge-provider">
-              <Icon name="network" size={14} />
-              AI Provider: {meta.activeProvider}
-            </span>
           </div>
         </div>
       )}
 
       {loading && !refreshing && (
-        <div className="recommendations-loading">
-          <p>
-            <Icon name="spinner" size={18} className="spinning" />
-            Đang phân tích hồ sơ kỹ năng và tính toán độ tương đồng công việc...
-          </p>
-        </div>
+        <ListSkeleton
+          variant="card"
+          count={3}
+          label="Đang phân tích hồ sơ kỹ năng và tìm vị trí phù hợp..."
+        />
       )}
 
-      {error && (
-        <div className="recommendations-error">
-          <p>
-            <Icon name="alert-circle" size={18} />
-            {error}
-          </p>
-          <button type="button" className="details-button" onClick={handleRetry}>
-            Thử lại
-          </button>
-        </div>
-      )}
+      {error && <ErrorState message={error} headingLevel={3} onRetry={handleRetry} />}
 
       {!loading && !error && recommendations.length === 0 && (
-        <div className="recommendations-empty">
-          <p>Hiện chưa có tin tuyển dụng nào phù hợp với hồ sơ kỹ năng hiện tại của bạn.</p>
-        </div>
+        <EmptyState
+          icon="briefcase"
+          headingLevel={3}
+          title="Chưa có việc làm gợi ý phù hợp"
+          description={
+            meta?.message ||
+            'Hiện chưa có tin tuyển dụng nào phù hợp với hồ sơ kỹ năng hiện tại của bạn.'
+          }
+          action={
+            <Link to="/jobs" className="rj-btn rj-btn-secondary">
+              <Icon name="search" size={16} />
+              <span>Khám phá việc làm công khai</span>
+            </Link>
+          }
+        />
       )}
 
       {!loading && !error && recommendations.length > 0 && (
-        <div className="jobs-grid">
-          {recommendations.map((job) => (
-            <article key={job.jobId} className="job-card">
-              <div>
-                <div className="job-card-header">
-                  <div className="job-rank-title">
-                    <span className="rank-indicator">#{job.rank}</span>
-                    <h3 className="job-title">{job.title}</h3>
-                  </div>
-                  <span className={getScoreBadgeClass(job.score)}>{job.score}% khớp</span>
-                </div>
+        <>
+          {meta?.message && (
+            <div className="rj-alert rj-alert-warning rj-mb-0" role="status">
+              <Icon name="alert-circle" size={18} />
+              <span>{meta.message}</span>
+            </div>
+          )}
 
-                <div className="job-company">
-                  <Icon name="building" size={16} />
-                  {job.companyName}
-                </div>
+          <div className="jr-grid">
+            {recommendations.map((job) => {
+              const clampedScore = Math.max(0, Math.min(100, Math.round(job.score)));
+              const hasRequiredSkills = Boolean(
+                job.requiredSkills && job.requiredSkills.length > 0,
+              );
+              const hasMatchingSkills = Boolean(
+                job.matchingSkills && job.matchingSkills.length > 0,
+              );
+              const hasMissingSkills = Boolean(job.missingSkills && job.missingSkills.length > 0);
 
-                <div className="job-details-meta">
-                  {job.location && <span className="detail-item">Địa điểm: {job.location}</span>}
-                  {job.salaryRange && <span className="detail-item">Lương: {job.salaryRange}</span>}
-                  {job.deadline && (
-                    <span className="detail-item">
-                      <Icon name="calendar" size={14} />
-                      Hạn: {formatDate(job.deadline)}
-                    </span>
-                  )}
-                </div>
+              return (
+                <article
+                  key={job.jobId}
+                  className="rj-surface-card rj-surface-card--interactive jr-card"
+                >
+                  <div className="rj-stack-sm">
+                    {/* Zone 1: Identity & Match Score */}
+                    <div className="rj-row-between rj-items-start">
+                      <div className="rj-row-start rj-flex-1">
+                        <CompanyAvatar name={job.companyName} size="md" />
+                        <div className="rj-min-w-0 rj-flex-1">
+                          <div className="rj-row">
+                            <span className="rj-badge rj-badge-neutral rj-tabular-nums">
+                              #{job.rank}
+                            </span>
+                            <span className="jr-company">{job.companyName}</span>
+                          </div>
+                          <h3 className="rj-role-card-title">{job.title}</h3>
+                        </div>
+                      </div>
+                      <div className="jr-score-col">
+                        <MatchScoreBadge score={clampedScore} />
+                        <span className="jr-score-text rj-tabular-nums">{clampedScore}% khớp</span>
+                      </div>
+                    </div>
 
-                <div className="ai-explanation-box">
-                  <div className="explanation-badge-row">
-                    {job.isAiGenerated ? (
-                      <span className="ai-label">
-                        <Icon name="sparkles" size={14} />
-                        Do AI tạo
-                      </span>
-                    ) : (
-                      <span className="system-label">
-                        <Icon name="network" size={14} />
-                        Gợi ý hệ thống
-                      </span>
+                    {/* Zone 2: Facts, Emerald Progress, Explanation & Skills (including missingSkills) */}
+                    <div className="rj-row">
+                      <SalaryChip salaryRange={job.salaryRange} />
+                      {job.location && (
+                        <span className="rj-badge rj-badge-neutral">
+                          <Icon name="map-pin" size={14} />
+                          <span>{job.location}</span>
+                        </span>
+                      )}
+                      {job.deadline && (
+                        <span className="rj-badge rj-badge-neutral rj-tabular-nums">
+                          <Icon name="calendar" size={14} />
+                          <span>Hạn: {formatDate(job.deadline)}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      className="rj-progress-track"
+                      role="progressbar"
+                      aria-label={`Mức độ phù hợp ${job.title}: ${clampedScore}%`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={clampedScore}
+                    >
+                      <span
+                        className="rj-progress-fill"
+                        style={{ transform: `scaleX(${(clampedScore / 100).toFixed(3)})` }}
+                      />
+                    </div>
+
+                    <div className="rj-surface-card--inset rj-accent-left rj-stack-xs">
+                      <div className="rj-row">
+                        {job.isAiGenerated ? (
+                          <span className="rj-badge rj-badge-brand ai-label">
+                            <Icon name="sparkles" size={14} />
+                            <span>Do AI tạo</span>
+                          </span>
+                        ) : (
+                          <span className="rj-badge rj-badge-neutral system-label">
+                            <Icon name="network" size={14} />
+                            <span>Gợi ý hệ thống</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="rj-role-card-desc">{job.explanation}</p>
+                    </div>
+
+                    {(hasRequiredSkills || hasMatchingSkills || hasMissingSkills) && (
+                      <div className="rj-stack-xs">
+                        {hasRequiredSkills ? (
+                          <div className="rj-stack-xs">
+                            <div className="rj-page-header-kicker rj-mb-0">Kỹ năng phân tích:</div>
+                            <div className="rj-row">
+                              {job.requiredSkills.map((sk) => (
+                                <span
+                                  key={sk.skillCode}
+                                  className={`rj-badge ${sk.satisfied ? 'rj-badge-success' : 'rj-badge-warning'}`}
+                                  title={sk.satisfied ? 'Đã đạt yêu cầu' : 'Chưa đạt mức yêu cầu'}
+                                >
+                                  <Icon name={sk.satisfied ? 'check' : 'x'} size={12} />
+                                  <span className="rj-tabular-nums">
+                                    {sk.skillName} ({sk.candidateScore}/{sk.requiredLevel})
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          hasMatchingSkills && (
+                            <div className="rj-stack-xs">
+                              <div className="rj-page-header-kicker rj-mb-0">
+                                Kỹ năng đạt yêu cầu:
+                              </div>
+                              <div className="rj-row">
+                                {job.matchingSkills.map((skillName) => (
+                                  <span key={skillName} className="rj-badge rj-badge-success">
+                                    <Icon name="check" size={12} />
+                                    <span>{skillName}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )
+                        )}
+
+                        {/* Always show missingSkills prominently even when rounded score === 100 */}
+                        {hasMissingSkills && (
+                          <div className="rj-stack-xs jr-missing-group">
+                            <div className="jr-missing-label">
+                              <Icon name="alert-circle" size={14} />
+                              <span>Kỹ năng còn thiếu:</span>
+                            </div>
+                            <div className="rj-row">
+                              {job.missingSkills.map((skillName) => (
+                                <span key={skillName} className="rj-badge rj-badge-warning">
+                                  <Icon name="alert-circle" size={12} />
+                                  <span>{skillName}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
-                  <p className="explanation-text">{job.explanation}</p>
-                </div>
 
-                {job.requiredSkills && job.requiredSkills.length > 0 && (
-                  <div className="skills-tags-container">
-                    <div className="skills-tags-label">Kỹ năng phân tích:</div>
-                    <div className="skills-tags">
-                      {job.requiredSkills.map((sk) => (
-                        <span
-                          key={sk.skillCode}
-                          className={`skill-pill ${sk.satisfied ? 'skill-match' : 'skill-gap'}`}
-                          title={sk.satisfied ? 'Đã đạt yêu cầu' : 'Chưa đạt mức yêu cầu'}
-                        >
-                          <Icon name={sk.satisfied ? 'check' : 'x'} size={12} />
-                          {sk.skillName} ({sk.candidateScore}/{sk.requiredLevel})
-                        </span>
-                      ))}
-                    </div>
+                  {/* Zone 3: Primary & Secondary Actions */}
+                  <div className="rj-row rj-divider-top jr-card-actions">
+                    <button
+                      type="button"
+                      className="rj-btn rj-btn-primary rj-flex-1"
+                      onClick={() =>
+                        setApplyTarget({
+                          jobId: job.jobId,
+                          title: job.title,
+                          companyName: job.companyName,
+                        })
+                      }
+                    >
+                      Ứng tuyển
+                    </button>
+                    <Link to={`/candidate/jobs/${job.jobId}`} className="rj-btn rj-btn-secondary">
+                      Chi tiết JD
+                    </Link>
                   </div>
-                )}
-              </div>
-
-              <div className="job-card-actions">
-                <button type="button" className="apply-button">
-                  Ứng tuyển ngay
-                </button>
-                <Link to={`/candidate/jobs/${job.jobId}`} className="details-button">
-                  Chi tiết JD
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
+
+      <ApplyDialog
+        isOpen={applyTarget !== null}
+        job={applyTarget}
+        onClose={() => setApplyTarget(null)}
+      />
     </section>
   );
 };

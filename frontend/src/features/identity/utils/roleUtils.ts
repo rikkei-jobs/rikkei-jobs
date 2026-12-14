@@ -90,6 +90,18 @@ export const extractFromPathname = (state: unknown): string | undefined => {
   return undefined;
 };
 
+export const resolveRedirectInput = (state: unknown, search: string): string | undefined => {
+  const fromState = extractFromPathname(state);
+  if (fromState !== undefined && fromState.length > 0) {
+    return fromState;
+  }
+  if (typeof search !== 'string' || search.length === 0) {
+    return undefined;
+  }
+  const redirectParam = new URLSearchParams(search).get('redirect');
+  return redirectParam !== null && redirectParam.length > 0 ? redirectParam : undefined;
+};
+
 export const resolvePostLoginPath = (
   fromPathname: unknown,
   userRole?: string | null,

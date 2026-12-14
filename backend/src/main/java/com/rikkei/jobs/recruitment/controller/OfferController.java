@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Validated
 @RequestMapping("/api/v1/applications")
+@SecurityRequirement(name = "bearerAuth")
 @Tag(
         name = "Recruitment - Offers (HR)",
         description = "HR gửi Offer và xác nhận ứng viên đã đi làm (UT-07)")
@@ -59,7 +60,8 @@ public class OfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền HR: FORBIDDEN",
+                        description =
+                                "Không có quyền HR hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
@@ -67,7 +69,8 @@ public class OfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "409",
-                        description = "Đơn chưa đủ điều kiện gửi Offer hoặc đã có Offer",
+                        description =
+                                "Đơn chưa đủ điều kiện gửi Offer hoặc đã có Offer: OFFER_NOT_ELIGIBLE, OFFER_ALREADY_EXISTS",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/{id}/offer")
@@ -84,7 +87,7 @@ public class OfferController {
             summary = "HR xác nhận ứng viên đã đi làm (Onboard)",
             description =
                     "Chỉ thực hiện khi Offer đã ACCEPTED và đơn ở trạng thái HIRED. Ghi nhận"
-                            + " confirmed_at vào employment_records.",
+                            + " confirmed_at vào employment_records (idempotent).",
             security = @SecurityRequirement(name = "bearerAuth"),
             responses = {
                 @ApiResponse(
@@ -92,12 +95,17 @@ public class OfferController {
                         description = "Xác nhận đi làm thành công",
                         content = @Content(schema = @Schema(implementation = OfferResponse.class))),
                 @ApiResponse(
+                        responseCode = "400",
+                        description = "ID đơn ứng tuyển không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền HR: FORBIDDEN",
+                        description =
+                                "Không có quyền HR hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
@@ -105,7 +113,8 @@ public class OfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "409",
-                        description = "Offer chưa được chấp nhận hoặc chưa ở trạng thái HIRED",
+                        description =
+                                "Offer chưa được chấp nhận hoặc chưa ở trạng thái HIRED: OFFER_NOT_FOUND, ONBOARD_NOT_ELIGIBLE",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/{id}/offer/confirm-onboard")

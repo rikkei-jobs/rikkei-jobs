@@ -16,7 +16,9 @@ export const RequireAuth: React.FC<RequireAuthProps> = ({ children }) => {
       <Navigate
         to="/login"
         state={
-          isExplicitLogout || isExcludedPostLoginPath(location.pathname) ? null : { from: location }
+          isExplicitLogout || isExcludedPostLoginPath(location.pathname)
+            ? null
+            : { from: location }
         }
         replace
       />

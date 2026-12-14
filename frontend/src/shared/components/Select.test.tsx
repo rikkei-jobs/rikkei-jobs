@@ -1,6 +1,12 @@
 import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  isInDesktopScaleQuery,
+  parseCssLeafRules,
+  readFrontendSrcFile,
+  selectorParts,
+} from '../styles/__tests__/cssRuleParser';
 import { Select } from './Select';
 
 function mockBoundingClientRect(element: HTMLElement, rect: Partial<DOMRect>): void {
@@ -164,9 +170,22 @@ describe('Select', () => {
       const hintEl = document.getElementById('size-select-hint');
       const errorEl = document.getElementById('size-select-error');
       expect(hintEl).toHaveTextContent('Chọn quy mô hiện tại');
-      expect(errorEl).toHaveTextContent('Vui lòng chọn quy mô');
+      expect(errorEl).toHaveTextContent('Lỗi: Vui lòng chọn quy mô');
+      expect(errorEl?.querySelector('.rj-error-state-prefix')).toHaveTextContent('Lỗi:');
       expect(errorEl).toHaveAttribute('aria-live', 'polite');
       expect(errorEl).not.toHaveAttribute('role', 'alert');
+    });
+
+    it('renders single "Lỗi:" prefix without duplicating caller-supplied prefix', () => {
+      render(
+        <Select id="dup-prefix-select" label="Quy mô" error="Lỗi: Quy mô nhân sự không hợp lệ.">
+          <option value="1-50">1 - 50</option>
+        </Select>,
+      );
+
+      const errorEl = document.getElementById('dup-prefix-select-error');
+      expect(errorEl).toHaveTextContent('Lỗi: Quy mô nhân sự không hợp lệ.');
+      expect(errorEl?.textContent?.match(/Lỗi:/g)).toHaveLength(1);
     });
 
     it('allows explicit aria-invalid override when error is absent', () => {
@@ -243,7 +262,12 @@ describe('Select', () => {
       const handleChange = vi.fn();
       render(
         <div>
-          <Select id="mouse-select" label="Vai trò" defaultValue="candidate" onChange={handleChange}>
+          <Select
+            id="mouse-select"
+            label="Vai trò"
+            defaultValue="candidate"
+            onChange={handleChange}
+          >
             <option value="candidate">Ứng viên</option>
             <option value="locked" disabled>
               Đã khóa
@@ -616,7 +640,12 @@ describe('Select', () => {
       const handleChange = vi.fn();
 
       render(
-        <Select id="arrow-space-select" label="Ngôn ngữ" defaultValue="alpha" onChange={handleChange}>
+        <Select
+          id="arrow-space-select"
+          label="Ngôn ngữ"
+          defaultValue="alpha"
+          onChange={handleChange}
+        >
           <option value="alpha">Alpha</option>
           <option value="java">Java</option>
           <option value="python">Python</option>
@@ -924,5 +953,24 @@ describe('Select', () => {
       fireEvent.scroll(ancestor);
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     });
+  });
+
+  it('F1 regression: adds desktop-scoped headroom on .rj-select-value without modifying mobile geometry', () => {
+    const rules = parseCssLeafRules(readFrontendSrcFile('shared/components/Select.css'));
+    const outsideHeadroom = rules.filter(
+      (rule) =>
+        !isInDesktopScaleQuery(rule) &&
+        selectorParts(rule.selector).includes('.rj-select-value') &&
+        /padding-top|margin-top/i.test(rule.declarations),
+    );
+    expect(outsideHeadroom).toEqual([]);
+
+    const desktopHeadroom = rules.find(
+      (rule) =>
+        isInDesktopScaleQuery(rule) && selectorParts(rule.selector).includes('.rj-select-value'),
+    );
+    expect(desktopHeadroom).toBeDefined();
+    expect(desktopHeadroom?.declarations).toMatch(/padding-top\s*:\s*3px/);
+    expect(desktopHeadroom?.declarations).toMatch(/margin-top\s*:\s*-3px/);
   });
 });

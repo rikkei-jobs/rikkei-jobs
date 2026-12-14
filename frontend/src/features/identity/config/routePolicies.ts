@@ -18,6 +18,16 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/skills',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateProfile: {
+    id: 'candidateProfile',
+    path: '/candidate/profile',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidatePortfolio: {
+    id: 'candidatePortfolio',
+    path: '/candidate/portfolio',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateJobs: {
     id: 'candidateJobs',
     path: '/candidate/jobs',
@@ -33,9 +43,19 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/gap-analysis',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateLearning: {
+    id: 'candidateLearning',
+    path: '/candidate/learning',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateEvaluations: {
     id: 'candidateEvaluations',
     path: '/candidate/evaluations',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidateInternships: {
+    id: 'candidateInternships',
+    path: '/candidate/internships',
     allowedRoles: ['CANDIDATE'],
   },
   candidateApplications: {
@@ -51,6 +71,16 @@ export const PROTECTED_ROUTE_POLICIES = {
   candidateOffers: {
     id: 'candidateOffers',
     path: '/candidate/offers',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidateCvs: {
+    id: 'candidateCvs',
+    path: '/candidate/cvs',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidateApplicationDetail: {
+    id: 'candidateApplicationDetail',
+    path: '/candidate/applications/:id',
     allowedRoles: ['CANDIDATE'],
   },
   hrHome: {
@@ -73,14 +103,34 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/hr/interviews',
     allowedRoles: ['HR'],
   },
+  hrJobApplications: {
+    id: 'hrJobApplications',
+    path: '/hr/jobs/:jobId/applications',
+    allowedRoles: ['HR'],
+  },
   hrApplicationDetail: {
     id: 'hrApplicationDetail',
-    path: '/hr/applications/:applicationId',
+    path: '/hr/applications/:id',
     allowedRoles: ['HR'],
   },
   mentorHome: {
     id: 'mentorHome',
     path: '/mentor',
+    allowedRoles: ['MENTOR'],
+  },
+  mentorEvaluations: {
+    id: 'mentorEvaluations',
+    path: '/mentor/evaluations',
+    allowedRoles: ['MENTOR'],
+  },
+  mentorEvaluationNew: {
+    id: 'mentorEvaluationNew',
+    path: '/mentor/evaluations/new',
+    allowedRoles: ['MENTOR'],
+  },
+  mentorEvaluationDetail: {
+    id: 'mentorEvaluationDetail',
+    path: '/mentor/evaluations/:id',
     allowedRoles: ['MENTOR'],
   },
   staffHome: {
@@ -95,7 +145,17 @@ export const PROTECTED_ROUTE_POLICIES = {
   },
   staffApplicationDetail: {
     id: 'staffApplicationDetail',
-    path: '/staff/applications/:applicationId',
+    path: '/staff/applications/:id',
+    allowedRoles: ['STAFF'],
+  },
+  staffDataSync: {
+    id: 'staffDataSync',
+    path: '/staff/data-sync',
+    allowedRoles: ['STAFF'],
+  },
+  staffProfileReviews: {
+    id: 'staffProfileReviews',
+    path: '/staff/profile-reviews',
     allowedRoles: ['STAFF'],
   },
   adminHome: {
@@ -103,6 +163,8 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/admin',
     allowedRoles: ['ADMIN'],
   },
+  adminAiConfig: { id: 'adminAiConfig', path: '/admin/ai-config', allowedRoles: ['ADMIN'] },
+  adminAiLogs: { id: 'adminAiLogs', path: '/admin/ai-logs', allowedRoles: ['ADMIN'] },
   forbidden: {
     id: 'forbidden',
     path: '/403',

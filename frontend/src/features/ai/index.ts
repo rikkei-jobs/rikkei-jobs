@@ -19,3 +19,9 @@ export const aiModuleConfig = {
   roleTarget: formatRoleList(['CANDIDATE', 'HR']),
   badge: 'Module 7',
 };
+
+export { AiConfigPage } from './admin/AiConfigPage';
+export { AiLogsPage } from './admin/AiLogsPage';
+export { getAiConfig, getAiUsage } from './admin/api';
+export { FEATURE_LABELS } from './admin/types';
+export type { AiConfig, AiFeature, AiProvider, AiUsageSummary, UsageBucket } from './admin/types';

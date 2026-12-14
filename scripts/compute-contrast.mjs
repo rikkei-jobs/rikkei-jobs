@@ -458,18 +458,18 @@ for (const table of parsedTables) {
 console.log('--- [Invariant Suite] CIELAB Surface Separation Invariants (Round E) ---');
 
 const surfaceInvariants = [
-  // Light Mode Invariants
-  { name: 'Light Canvas -> Card Container', h1: '#EEF2F8', h2: '#FFFFFF', minDeltaL: 4.0 },
-  { name: 'Light Hero Panel -> Card Container', h1: '#E1E8F2', h2: '#FFFFFF', minDeltaL: 3.5 },
-  { name: 'Light Canvas -> Hero Panel (60/40 Split)', h1: '#EEF2F8', h2: '#E1E8F2', minDeltaL: 2.0 },
-  { name: 'Light Card Container -> Field Inset', h1: '#FFFFFF', h2: '#F8FAFD', minDeltaL: 1.5 },
+  // Light Mode Invariants (Direction A: Rikkei Vivid Career)
+  { name: 'Light Canvas -> Card Container', h1: '#F0F2F5', h2: '#FFFFFF', minDeltaL: 4.0 },
+  { name: 'Light Hero Panel -> Card Container', h1: '#E6E9EE', h2: '#FFFFFF', minDeltaL: 3.5 },
+  { name: 'Light Canvas -> Hero Panel (60/40 Split)', h1: '#F0F2F5', h2: '#E6E9EE', minDeltaL: 2.0 },
+  { name: 'Light Card Container -> Field Inset', h1: '#FFFFFF', h2: '#F9FAFB', minDeltaL: 1.5 },
 
-  // Dark Mode Invariants
-  { name: 'Dark Canvas -> Card Container', h1: '#0B1019', h2: '#162030', minDeltaL: 4.0 },
-  { name: 'Dark Hero Panel -> Card Container', h1: '#101724', h2: '#162030', minDeltaL: 3.5 },
-  { name: 'Dark Canvas -> Hero Panel (60/40 Split)', h1: '#0B1019', h2: '#101724', minDeltaL: 2.0 },
-  { name: 'Dark Card Container -> Field Inset', h1: '#162030', h2: '#0D1420', minDeltaL: 1.5 },
-  { name: 'Dark Card Container -> Elevated Surface', h1: '#162030', h2: '#1E2C42', minDeltaL: 3.5 }
+  // Dark Mode Invariants (Direction A: Rikkei Vivid Career)
+  { name: 'Dark Canvas -> Card Container', h1: '#0A111E', h2: '#182338', minDeltaL: 4.0 },
+  { name: 'Dark Hero Panel -> Card Container', h1: '#101829', h2: '#182338', minDeltaL: 3.5 },
+  { name: 'Dark Canvas -> Hero Panel (60/40 Split)', h1: '#0A111E', h2: '#101829', minDeltaL: 2.0 },
+  { name: 'Dark Card Container -> Field Inset', h1: '#182338', h2: '#0E1626', minDeltaL: 1.5 },
+  { name: 'Dark Card Container -> Elevated Surface', h1: '#182338', h2: '#212E47', minDeltaL: 3.5 }
 ];
 
 for (const inv of surfaceInvariants) {
@@ -497,16 +497,22 @@ console.log('');
 console.log('--- [Invariant Suite] UI Boundary Border Contrast Invariants (SC 1.4.11 >= 3.0:1) ---');
 
 const uiBorderInvariants = [
-  { name: 'Light Form Interactive Border on Card', fg: '#6F8094', bg: '#FFFFFF', minCr: 3.0 },
-  { name: 'Light Form Interactive Border on Field Inset', fg: '#6F8094', bg: '#F8FAFD', minCr: 3.0 },
-  { name: 'Light Focus Ring on Card', fg: '#0D55B8', bg: '#FFFFFF', minCr: 3.0 },
-  { name: 'Light Focus Ring on Canvas', fg: '#0D55B8', bg: '#EEF2F8', minCr: 3.0 },
-  { name: 'Dark Form Interactive Border on Card', fg: '#5B7083', bg: '#162030', minCr: 3.0 },
-  { name: 'Dark Form Interactive Border on Field Inset', fg: '#5B7083', bg: '#0D1420', minCr: 3.0 },
-  { name: 'Dark Focus Ring on Card', fg: '#508CEE', bg: '#162030', minCr: 3.0 },
-  { name: 'Dark Focus Ring on Canvas', fg: '#508CEE', bg: '#0B1019', minCr: 3.0 },
-  { name: 'Brand Mark Red on Light Canvas', fg: '#C8161D', bg: '#EEF2F8', minCr: 3.0 },
-  { name: 'Brand Mark Red on Dark Canvas', fg: '#C8161D', bg: '#0B1019', minCr: 3.0 }
+  { name: 'Light Form Interactive Border on Card', fg: '#64748B', bg: '#FFFFFF', minCr: 3.0 },
+  { name: 'Light Form Interactive Border on Field Inset', fg: '#64748B', bg: '#F9FAFB', minCr: 3.0 },
+  { name: 'Light Focus Ring on Card', fg: '#C8161D', bg: '#FFFFFF', minCr: 3.0 },
+  { name: 'Light Focus Ring on Canvas', fg: '#C8161D', bg: '#F0F2F5', minCr: 3.0 },
+  { name: 'Dark Form Interactive Border on Card', fg: '#64748B', bg: '#182338', minCr: 3.0 },
+  { name: 'Dark Form Interactive Border on Field Inset', fg: '#64748B', bg: '#0E1626', minCr: 3.0 },
+  { name: 'Dark Focus Ring on Card', fg: '#FF5C62', bg: '#182338', minCr: 3.0 },
+  { name: 'Dark Focus Ring on Canvas', fg: '#FF5C62', bg: '#0A111E', minCr: 3.0 },
+  { name: 'Brand Mark Red on Light Canvas', fg: '#C8161D', bg: '#F0F2F5', minCr: 3.0 },
+  { name: 'Brand Mark Red on Dark Canvas', fg: '#C8161D', bg: '#0A111E', minCr: 3.0 },
+  { name: 'Light Positive Progress Fill on Card', fg: '#047857', bg: '#FFFFFF', minCr: 3.0 },
+  { name: 'Light Positive Progress Fill on Track', fg: '#047857', bg: '#E5E7EB', minCr: 3.0 },
+  { name: 'Dark Positive Progress Fill on Card', fg: '#34D399', bg: '#182338', minCr: 3.0 },
+  { name: 'Dark Positive Progress Fill on Track', fg: '#34D399', bg: '#26334D', minCr: 3.0 },
+  { name: 'Hero Text White on Deep Crimson', fg: '#FFFFFF', bg: '#991116', minCr: 4.5 },
+  { name: 'Hero Text White on Brand Core', fg: '#FFFFFF', bg: '#C8161D', minCr: 4.5 }
 ];
 
 for (const ui of uiBorderInvariants) {

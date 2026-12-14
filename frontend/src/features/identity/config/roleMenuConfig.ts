@@ -13,10 +13,22 @@ export interface RoleMenuItem {
 export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]>> = {
   CANDIDATE: [
     {
+      id: 'candidate-profile',
+      label: 'Hồ sơ của tôi',
+      path: '/candidate/profile',
+      icon: 'user',
+    },
+    {
+      id: 'candidate-portfolio',
+      label: 'Portfolio',
+      path: '/candidate/portfolio',
+      icon: 'briefcase',
+    },
+    {
       id: 'candidate-skills',
       label: 'Hồ sơ',
       path: '/candidate/skills',
-      icon: 'user',
+      icon: 'shield-check',
     },
     {
       id: 'candidate-jobs',
@@ -43,10 +55,28 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'mail',
     },
     {
+      id: 'candidate-cvs',
+      label: 'CV của tôi',
+      path: '/candidate/cvs',
+      icon: 'file-text',
+    },
+    {
       id: 'candidate-gap',
       label: 'Lộ trình',
       path: '/candidate/gap-analysis',
       icon: 'sparkles',
+    },
+    {
+      id: 'candidate-learning',
+      label: 'Khoá học',
+      path: '/candidate/learning',
+      icon: 'graduation-cap',
+    },
+    {
+      id: 'candidate-internships',
+      label: 'Thực tập IOC',
+      path: '/candidate/internships',
+      icon: 'graduation-cap',
     },
     {
       id: 'candidate-ai',
@@ -95,23 +125,27 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       id: 'mentor-evaluations',
       label: 'Cần đánh giá',
       icon: 'badge-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
+      path: '/mentor/evaluations',
     },
   ],
   STAFF: [
     {
       id: 'staff-applications',
-      label: 'Đơn ứng tuyển',
+      label: 'Hồ sơ ứng tuyển',
       path: '/staff/applications',
-      icon: 'file-check',
+      icon: 'file-text',
+    },
+    {
+      id: 'staff-data-sync',
+      label: 'Đồng bộ dữ liệu',
+      path: '/staff/data-sync',
+      icon: 'refresh',
     },
     {
       id: 'staff-profiles',
       label: 'Duyệt hồ sơ',
+      path: '/staff/profile-reviews',
       icon: 'user-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'staff-jds',
@@ -143,6 +177,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     },
   ],
   ADMIN: [
+    { id: 'admin-ai-config', label: 'Cấu hình AI', path: '/admin/ai-config', icon: 'shield-check' },
+    { id: 'admin-ai-logs', label: 'Nhật ký AI', path: '/admin/ai-logs', icon: 'clock' },
     {
       id: 'admin-portal',
       label: 'Quản trị',

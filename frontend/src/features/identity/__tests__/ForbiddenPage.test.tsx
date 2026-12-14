@@ -19,7 +19,7 @@ const LocationProbe = () => {
 const createUser = (role: string, overrides: Partial<UserDto> = {}): UserDto => ({
   id: 50,
   email: `${role.toLowerCase()}@rikkei.vn`,
-  fullName: `User ${role}`,
+  fullName: 'Nguyễn Văn Kiểm Thử',
   role,
   companyId: role === 'HR' ? 1 : null,
   status: 'ACTIVE',
@@ -204,7 +204,7 @@ describe('ForbiddenPage & Route Guard 403 Behavior (F2 + D8)', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Cổng Đăng Nhập/i }),
+      await screen.findByRole('heading', { level: 1, name: /^Đăng nhập$/i }),
     ).toBeInTheDocument();
   });
 
@@ -227,5 +227,29 @@ describe('ForbiddenPage & Route Guard 403 Behavior (F2 + D8)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đăng Xuất/i }));
     expect(screen.getByTestId('forbidden-location')).toHaveTextContent('/login');
     expect(screen.getByTestId('forbidden-state')).toHaveTextContent('null');
+  });
+
+  it('renders diagnostic strip with primary CTA to role home and quiet secondary link to /jobs', () => {
+    const { container } = render(
+      <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+        <MemoryRouter initialEntries={['/403']}>
+          <ForbiddenPage />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const strip = container.querySelector('.rj-diagnostic-strip');
+    expect(strip).toBeInTheDocument();
+    expect(container.querySelector('.rj-diagnostic-head')).toBeInTheDocument();
+    expect(container.querySelector('.rj-diagnostic-grid')).toBeInTheDocument();
+    expect(container.querySelector('.rj-diagnostic-foot')).toBeInTheDocument();
+
+    const primaryCta = screen.getByRole('link', { name: /Quay lại trang chủ/i });
+    expect(primaryCta).toHaveClass('rj-btn', 'rj-btn-primary');
+    expect(primaryCta).toHaveAttribute('href', '/candidate');
+
+    const secondaryLink = screen.getByRole('link', { name: /Tìm việc công khai/i });
+    expect(secondaryLink).toHaveClass('rj-btn', 'rj-btn-quiet');
+    expect(secondaryLink).toHaveAttribute('href', '/jobs');
   });
 });

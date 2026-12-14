@@ -23,9 +23,13 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
 
-  const combinedDescribedBy =
-    [error ? errorId : null, hint ? hintId : null, externalDescribedBy].filter(Boolean).join(' ') ||
-    undefined;
+  const combinedDescribedBy = [
+    error ? errorId : null,
+    hint ? hintId : null,
+    externalDescribedBy,
+  ]
+    .filter(Boolean)
+    .join(' ') || undefined;
 
   return (
     <div className="rj-form-group">
@@ -48,9 +52,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
           id={id}
           type={showPassword ? 'text' : 'password'}
           className={`rj-input has-left-icon has-right-icon ${className}`.trim()}
-          aria-invalid={
-            props['aria-invalid'] !== undefined ? props['aria-invalid'] : Boolean(error)
-          }
+          aria-invalid={props['aria-invalid'] !== undefined ? props['aria-invalid'] : Boolean(error)}
           aria-describedby={combinedDescribedBy}
           autoComplete={props.autoComplete || 'current-password'}
           {...props}

@@ -7,9 +7,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /** Employment record created when a candidate accepts an offer (UT-07). */
 @Entity
@@ -17,7 +20,11 @@ import java.time.OffsetDateTime;
 public class EmploymentRecord {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "employment_records_seq")
+    @SequenceGenerator(
+            name = "employment_records_seq",
+            sequenceName = "employment_records_id_seq",
+            allocationSize = 1)
     private Long id;
 
     @Column(name = "user_id", nullable = false)
@@ -41,6 +48,10 @@ public class EmploymentRecord {
     @Column(name = "confirmed_at")
     private OffsetDateTime confirmedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -56,28 +67,44 @@ public class EmploymentRecord {
             Long applicationId,
             String position,
             LocalDate startDate) {
+        this(userId, companyId, jobId, applicationId, position, startDate, null, null);
+    }
+
+    public EmploymentRecord(
+            Long userId,
+            Long companyId,
+            Long jobId,
+            Long applicationId,
+            String position,
+            LocalDate startDate,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt) {
         this.userId = userId;
         this.companyId = companyId;
         this.jobId = jobId;
         this.applicationId = applicationId;
         this.position = position;
         this.startDate = startDate;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
     @PrePersist
     public void prePersist() {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         if (createdAt == null) {
             createdAt = now;
         }
         if (updatedAt == null) {
-            updatedAt = now;
+            updatedAt = createdAt;
         }
     }
 
     @PreUpdate
     public void preUpdate() {
-        updatedAt = OffsetDateTime.now();
+        if (updatedAt == null) {
+            updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        }
     }
 
     public Long getId() {
@@ -142,6 +169,14 @@ public class EmploymentRecord {
 
     public void setConfirmedAt(OffsetDateTime confirmedAt) {
         this.confirmedAt = confirmedAt;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public OffsetDateTime getCreatedAt() {

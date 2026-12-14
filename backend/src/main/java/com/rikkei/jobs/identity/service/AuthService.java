@@ -46,7 +46,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -85,7 +84,6 @@ public class AuthService {
     private final Clock clock;
     private final ObjectMapper objectMapper;
 
-    @Autowired
     public AuthService(
             UserRepository userRepository,
             RoleRepository roleRepository,
@@ -116,16 +114,6 @@ public class AuthService {
                 Objects.requireNonNull(passwordEncoder, "passwordEncoder cannot be null");
         this.clock = Objects.requireNonNull(clock, "clock cannot be null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper cannot be null");
-    }
-
-    /**
-     * Prevents finalizer attacks on partially constructed instances when constructor throws
-     * exceptions (CERT ERR08-J / SpotBugs CT_CONSTRUCTOR_THROW).
-     */
-    @Override
-    @SuppressWarnings({"deprecation", "removal"})
-    protected final void finalize() {
-        // Empty final implementation ensures subclasses cannot resurrect uninitialized instances
     }
 
     /**

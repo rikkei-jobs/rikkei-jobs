@@ -5,10 +5,7 @@ import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.recruitment.dto.DeclineOfferRequest;
 import com.rikkei.jobs.recruitment.dto.EmploymentRecordResponse;
 import com.rikkei.jobs.recruitment.dto.OfferResponse;
-import com.rikkei.jobs.recruitment.dto.RecruitmentPageResponse;
-import com.rikkei.jobs.recruitment.dto.StaffApplicationSummaryResponse;
 import com.rikkei.jobs.recruitment.service.OfferService;
-import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -16,8 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,7 +23,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -37,18 +31,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Validated
 @RequestMapping("/api/v1/me")
+@SecurityRequirement(name = "bearerAuth")
 @Tag(
         name = "Recruitment - Candidate Offers & Employment",
         description = "Ứng viên xem Offer, nhận/từ chối Offer và xem lịch sử nhận việc (UT-07)")
 public class CandidateOfferController {
 
     private final OfferService offerService;
-    private final RecruitmentProcessService recruitmentProcessService;
 
-    public CandidateOfferController(
-            OfferService offerService, RecruitmentProcessService recruitmentProcessService) {
+    public CandidateOfferController(OfferService offerService) {
         this.offerService = offerService;
-        this.recruitmentProcessService = recruitmentProcessService;
     }
 
     @Operation(
@@ -62,7 +54,8 @@ public class CandidateOfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
+                        description =
+                                "Không có quyền CANDIDATE hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @GetMapping("/offers")
@@ -82,12 +75,17 @@ public class CandidateOfferController {
                         description = "Chi tiết Offer",
                         content = @Content(schema = @Schema(implementation = OfferResponse.class))),
                 @ApiResponse(
+                        responseCode = "400",
+                        description = "ID Offer không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
+                        description =
+                                "Không có quyền CANDIDATE hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
@@ -114,12 +112,17 @@ public class CandidateOfferController {
                         description = "Nhận Offer thành công",
                         content = @Content(schema = @Schema(implementation = OfferResponse.class))),
                 @ApiResponse(
+                        responseCode = "400",
+                        description = "ID Offer không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
+                        description =
+                                "Không có quyền CANDIDATE hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
@@ -127,7 +130,8 @@ public class CandidateOfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "409",
-                        description = "Offer đã hết hạn hoặc đã phản hồi trước đó",
+                        description =
+                                "Offer đã hết hạn hoặc đã phản hồi trước đó: OFFER_EXPIRED, OFFER_ALREADY_RESPONDED, INVALID_APPLICATION_STATUS",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/offers/{id}/accept")
@@ -155,7 +159,8 @@ public class CandidateOfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
+                        description =
+                                "Không có quyền CANDIDATE hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
@@ -163,7 +168,8 @@ public class CandidateOfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "409",
-                        description = "Offer đã hết hạn hoặc đã phản hồi trước đó",
+                        description =
+                                "Offer đã hết hạn hoặc đã phản hồi trước đó: OFFER_EXPIRED, OFFER_ALREADY_RESPONDED, INVALID_APPLICATION_STATUS",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/offers/{id}/decline")
@@ -186,7 +192,8 @@ public class CandidateOfferController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
+                        description =
+                                "Không có quyền CANDIDATE hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @GetMapping("/employment-records")
@@ -194,30 +201,5 @@ public class CandidateOfferController {
     public ResponseEntity<List<EmploymentRecordResponse>> getMyEmploymentRecords(
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(offerService.getMyEmploymentRecords(principal.getId()));
-    }
-
-    @Operation(
-            summary = "Danh sách đơn ứng tuyển của ứng viên hiện tại",
-            security = @SecurityRequirement(name = "bearerAuth"),
-            responses = {
-                @ApiResponse(responseCode = "200", description = "Danh sách đơn ứng tuyển cá nhân"),
-                @ApiResponse(
-                        responseCode = "401",
-                        description = "Chưa xác thực: UNAUTHORIZED",
-                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-                @ApiResponse(
-                        responseCode = "403",
-                        description = "Không có quyền CANDIDATE: FORBIDDEN",
-                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-            })
-    @GetMapping("/applications")
-    @PreAuthorize("hasRole('CANDIDATE')")
-    public ResponseEntity<RecruitmentPageResponse<StaffApplicationSummaryResponse>>
-            getMyApplications(
-                    @AuthenticationPrincipal UserPrincipal principal,
-                    @RequestParam(defaultValue = "0") @Min(0) int page,
-                    @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return ResponseEntity.ok(
-                recruitmentProcessService.getCandidateApplications(principal.getId(), page, size));
     }
 }
