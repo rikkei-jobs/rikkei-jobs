@@ -8,7 +8,7 @@
 
 This table details the official verified versions of all programming languages, runtimes, frameworks, build plugins, libraries, database engines, container images, and code quality linters used in the **Rikkei Jobs** platform.
 
-- **Verification Date**: **2026-12-11**
+- **Verification Date**: **2026-12-14**
 - **Verification Method**: Verified directly against project manifests (`backend/pom.xml`, `backend/.mvn/wrapper/maven-wrapper.properties`, `mock/package.json`, `frontend/package.json`, `Dockerfiles`, `docker-compose.yml`, `scripts/tool-versions.env`) and official vendor registries (Maven Central, npm registry, Docker Hub).
 
 ### 2. Official Technology & Library Version Matrix
@@ -35,6 +35,7 @@ This table details the official verified versions of all programming languages, 
 | **Frontend Library** | React | `19.3.1` | Declarative UI component library | [https://www.npmjs.com/package/react/v/19.3.1](https://www.npmjs.com/package/react/v/19.3.1) |
 | **Frontend DOM Engine**| React DOM | `19.3.1` | React renderer for web browser DOM | [https://www.npmjs.com/package/react-dom/v/19.3.1](https://www.npmjs.com/package/react-dom/v/19.3.1) |
 | **Frontend Routing** | React Router DOM | `7.18.5` | Declarative client-side routing, protected routes, and authentication guards for SPA | [https://www.npmjs.com/package/react-router-dom/v/7.18.5](https://www.npmjs.com/package/react-router-dom/v/7.18.5) |
+| **Frontend Drag & Drop** | @dnd-kit/core | `6.3.1` | Accessible drag-and-drop engine for the 6-column Kanban recruitment board (UT-04) | [https://www.npmjs.com/package/@dnd-kit/core/v/6.3.1](https://www.npmjs.com/package/@dnd-kit/core/v/6.3.1) |
 | **Frontend Language** | TypeScript | `6.0.3` | Type-safe static analysis. Pinned to 6.0.3 because typescript-eslint@8.72.2 peer range is '>=4.8.4 <6.1.0' (npm latest 7.0.2 is unsupported) | [https://www.npmjs.com/package/typescript/v/6.0.3](https://www.npmjs.com/package/typescript/v/6.0.3) |
 | **Frontend Bundler** | Vite | `8.3.7` | Fast ESM build tool and development server | [https://www.npmjs.com/package/vite/v/8.3.7](https://www.npmjs.com/package/vite/v/8.3.7) |
 | **Frontend Testing** | Vitest | `5.1.0` | High-performance unit test runner for React components | [https://www.npmjs.com/package/vitest/v/5.1.0](https://www.npmjs.com/package/vitest/v/5.1.0) |
@@ -58,7 +59,7 @@ This table details the official verified versions of all programming languages, 
 
 Bảng dưới đây kê khai chi tiết các phiên bản chính thức đã được xác thực của toàn bộ ngôn ngữ lập trình, môi trường thực thi (runtime), framework, plugin build, thư viện, hệ quản trị cơ sở dữ liệu, Docker images và các công cụ lint chất lượng mã nguồn sử dụng trong hệ thống **Rikkei Jobs**.
 
-- **Ngày xác thực chính thức**: **11/12/2026**
+- **Ngày xác thực chính thức**: **14/12/2026**
 - **Phương thức xác thực**: Tra cứu và đối chiếu trực tiếp từ các tệp manifest cấu hình dự án (`backend/pom.xml`, `backend/.mvn/wrapper/maven-wrapper.properties`, `mock/package.json`, `frontend/package.json`, `Dockerfiles`, `docker-compose.yml`, `scripts/tool-versions.env`) và các kho lưu trữ chính thức (Maven Central, npm registry, Docker Hub).
 
 ### 2. Bảng Ma trận Phiên bản Công nghệ Chính thức
@@ -85,6 +86,7 @@ Bảng dưới đây kê khai chi tiết các phiên bản chính thức đã đ
 | **Thư viện Giao diện** | React | `19.3.1` | Thư viện xây dựng giao diện người dùng đơn trang (SPA) | [https://www.npmjs.com/package/react/v/19.3.1](https://www.npmjs.com/package/react/v/19.3.1) |
 | **Renderer Giao diện** | React DOM | `19.3.1` | Bộ render DOM trên trình duyệt web cho React | [https://www.npmjs.com/package/react-dom/v/19.3.1](https://www.npmjs.com/package/react-dom/v/19.3.1) |
 | **Điều hướng Frontend** | React Router DOM | `7.18.5` | Định tuyến phía client, bảo vệ route và phân quyền truy cập cho ứng dụng SPA | [https://www.npmjs.com/package/react-router-dom/v/7.18.5](https://www.npmjs.com/package/react-router-dom/v/7.18.5) |
+| **Kéo thả Frontend** | @dnd-kit/core | `6.3.1` | Thư viện kéo thả hỗ trợ bàn phím và cảm ứng cho bảng Kanban tuyển dụng 6 cột (UT-04) | [https://www.npmjs.com/package/@dnd-kit/core/v/6.3.1](https://www.npmjs.com/package/@dnd-kit/core/v/6.3.1) |
 | **Ngôn ngữ Frontend** | TypeScript | `6.0.3` | Kiểm soát kiểu dữ liệu tĩnh. Giữ cố định 6.0.3 vì dải peer của typescript-eslint@8.72.2 là '>=4.8.4 <6.1.0' (bản npm latest 7.0.2 không tương thích) | [https://www.npmjs.com/package/typescript/v/6.0.3](https://www.npmjs.com/package/typescript/v/6.0.3) |
 | **Bộ công cụ Bundler** | Vite | `8.3.7` | Máy chủ phát triển siêu tốc và đóng gói ứng dụng web | [https://www.npmjs.com/package/vite/v/8.3.7](https://www.npmjs.com/package/vite/v/8.3.7) |
 | **Kiểm thử Giao diện** | Vitest | `5.1.0` | Bộ chạy kiểm thử đơn vị cho các component React | [https://www.npmjs.com/package/vitest/v/5.1.0](https://www.npmjs.com/package/vitest/v/5.1.0) |

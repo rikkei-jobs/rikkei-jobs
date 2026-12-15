@@ -696,6 +696,15 @@ Round `UT-06` (`T0236BB`) adds `1` production migration and `1` development seed
 
 ---
 
+### 12. UT-04 Kanban Board Index Addendum (`V67` & Dev `V68`)
+
+Round `UT-04` (`T023784`) adds `1` production migration and `1` development seed (`27` total odd prod migrations through `V67`, `23` total even dev seeds through `V68`, `50` combined in `dev`) without modifying any pre-existing immutable migration (`V1..V66`):
+
+- **Production Index (`V67__applications_job_status_index.sql`, `recruitment` module)**: Executes `CREATE INDEX IF NOT EXISTS idx_applications_job_status ON applications (job_id, status, created_at DESC);` to optimize single-query Kanban grouping and card sorting on `applications(job_id, status)` without adding cross-module foreign keys or new tables (Rule 14).
+- **Dev Seed (`V68__dev_kanban_board_seed.sql`)**: Executes `ANALYZE applications;` and `SELECT setval('applications_id_seq', COALESCE((SELECT MAX(id) FROM applications), 1));` only, preserving the `7` `V22` applications spanning all 6 Kanban columns (`SUBMITTED`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` + `WITHDRAWN`) and preserving `candidate2 = 0` applications.
+
+---
+
 ## Part 2: Vietnamese Section / Bản dịch Tiếng Việt
 
 ### 1. Nguyên tắc Kiến trúc và Cô lập Dữ liệu
@@ -966,3 +975,12 @@ Vòng `UT-06` (`T0236BB`) bổ sung `1` migration production và `1` seed dev (n
   - `interview_slots`: `id BIGSERIAL PK`, `round_id BIGINT NOT NULL`, `start_at TIMESTAMPTZ NOT NULL`, `end_at TIMESTAMPTZ NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'OPEN'` (`chk_interview_slots_status CHECK (status IN ('OPEN', 'PICKED', 'CANCELLED'))`), `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; ràng buộc `chk_interview_slots_range CHECK (end_at > start_at)`; chỉ mục `idx_interview_slots_round_id_start_at (round_id, start_at ASC)`; chỉ mục duy nhất bán phần `uq_interview_slots_one_picked ON interview_slots (round_id) WHERE status = 'PICKED'`.
   - `interview_schedules`: `id BIGSERIAL PK`, `round_id BIGINT NOT NULL`, `slot_id BIGINT NOT NULL`, `meet_url VARCHAR(500) NOT NULL`, `reminded_24h_at TIMESTAMPTZ`, `reminded_1h_at TIMESTAMPTZ`, `status VARCHAR(20) NOT NULL DEFAULT 'SCHEDULED'` (`chk_interview_schedules_status CHECK (status IN ('SCHEDULED', 'DONE', 'CANCELLED'))`), `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; các chỉ mục `idx_interview_schedules_round_id (round_id)`, `idx_interview_schedules_status_created (status, created_at DESC)`, `idx_interview_schedules_slot_id (slot_id)`; chỉ mục duy nhất bán phần `uq_interview_schedules_one_scheduled ON interview_schedules (round_id) WHERE status = 'SCHEDULED'`.
 - **Dữ liệu Mẫu Dev (`V66__dev_interview_schedules_seed.sql`)**: Giữ nguyên `7` đơn `V22` và `6` vòng `V24`; tạo sẵn `interview_slots` `1..3` (`OPEN`, gắn `round_id = 2` của đơn `#3` thuộc `candidate1`) và `4` (`PICKED`, `round_id = 1`), kèm `interview_schedules` `1` (`DONE`, `round_id = 1`, `slot_id = 4`, `https://meet.rikkei.edu.vn/room-seed0001`), đồng thời cập nhật `interview_slots_id_seq` và `interview_schedules_id_seq`.
+
+---
+
+### 12. Phụ lục Chỉ mục Bảng Kanban UT-04 (`V67` & Dev `V68`)
+
+Vòng `UT-04` (`T023784`) bổ sung `1` migration production và `1` seed dev (nâng tổng lên `27` migration prod lẻ đến `V67`, `23` seed dev chẵn đến `V68`, `50` migration kết hợp ở `dev`) mà không sửa bất kỳ migration bất biến nào trước đó (`V1..V66`):
+
+- **Chỉ mục Production (`V67__applications_job_status_index.sql`, module `recruitment`)**: Thực thi `CREATE INDEX IF NOT EXISTS idx_applications_job_status ON applications (job_id, status, created_at DESC);` để tối ưu truy vấn gom nhóm 6 cột Kanban theo `job_id, status`, không tạo khóa ngoại hay bảng chéo module (Rule 14).
+- **Dữ liệu Mẫu Dev (`V68__dev_kanban_board_seed.sql`)**: Chỉ thực thi `ANALYZE applications;` và `SELECT setval('applications_id_seq', COALESCE((SELECT MAX(id) FROM applications), 1));`, bảo toàn nguyên vẹn `7` đơn `V22` phủ đủ 6 cột Kanban (`SUBMITTED`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` cùng `WITHDRAWN`) và giữ `candidate2 = 0` đơn.
