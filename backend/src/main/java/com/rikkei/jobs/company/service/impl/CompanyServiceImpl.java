@@ -1,5 +1,6 @@
 package com.rikkei.jobs.company.service.impl;
 
+import com.rikkei.jobs.common.dto.PageResponse;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
@@ -7,15 +8,12 @@ import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.request.CreateCompanyRequest;
 import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
 import com.rikkei.jobs.company.dto.request.UpdateCompanyRequest;
-import com.rikkei.jobs.company.dto.response.CompanyJobSummaryResponse;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
 import com.rikkei.jobs.company.mapper.CompanyMapper;
 import com.rikkei.jobs.company.model.Company;
 import com.rikkei.jobs.company.model.CompanyStatus;
-import com.rikkei.jobs.company.model.Job;
 import com.rikkei.jobs.company.repository.CompanyRepository;
-import com.rikkei.jobs.company.repository.JobRepository;
 import com.rikkei.jobs.company.service.CompanyLogoValidator;
 import com.rikkei.jobs.company.service.CompanyLogoValidator.ValidatedLogo;
 import com.rikkei.jobs.company.service.CompanyService;
@@ -32,8 +30,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import org.hibernate.exception.ConstraintViolationException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,8 +46,13 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class CompanyServiceImpl implements CompanyService {
 
+    private static final int MIN_PAGE = 1;
+    private static final int MIN_PAGE_SIZE = 1;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final Sort STAFF_COMPANY_SORT =
+            Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"));
+
     private final CompanyRepository companyRepository;
-    private final JobRepository jobRepository;
     private final CompanyMapper companyMapper;
     private final IdentityPublicService identityPublicService;
     private final CompanyLogoValidator logoValidator;
@@ -63,29 +68,7 @@ public class CompanyServiceImpl implements CompanyService {
             LogoStorage logoStorage,
             PlatformTransactionManager transactionManager,
             Clock clock) {
-        this(
-                companyRepository,
-                null,
-                companyMapper,
-                identityPublicService,
-                logoValidator,
-                logoStorage,
-                transactionManager,
-                clock);
-    }
-
-    @Autowired
-    public CompanyServiceImpl(
-            CompanyRepository companyRepository,
-            JobRepository jobRepository,
-            CompanyMapper companyMapper,
-            IdentityPublicService identityPublicService,
-            CompanyLogoValidator logoValidator,
-            LogoStorage logoStorage,
-            PlatformTransactionManager transactionManager,
-            Clock clock) {
         this.companyRepository = companyRepository;
-        this.jobRepository = jobRepository;
         this.companyMapper = companyMapper;
         this.identityPublicService = identityPublicService;
         this.logoValidator = logoValidator;
@@ -96,10 +79,17 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CompanyResponse> listAllCompaniesForStaff() {
-        return companyRepository.findAllByOrderByNameAsc().stream()
-                .map(companyMapper::toResponse)
-                .toList();
+    public PageResponse<CompanyResponse> listCompaniesForStaff(int page, int size) {
+        if (page < MIN_PAGE || size < MIN_PAGE_SIZE || size > MAX_PAGE_SIZE) {
+            throw new ValidationException(
+                    "Tham số phân trang không hợp lệ (page >= 1, 1 <= size <= 100)");
+        }
+        Page<Company> companies =
+                companyRepository.findAll(PageRequest.of(page - 1, size, STAFF_COMPANY_SORT));
+        List<CompanyResponse> items =
+                companies.getContent().stream().map(companyMapper::toResponse).toList();
+        return new PageResponse<>(
+                items, page, size, companies.getTotalElements(), companies.getTotalPages());
     }
 
     @Override
@@ -204,40 +194,6 @@ public class CompanyServiceImpl implements CompanyService {
                         .findById(companyId)
                         .orElseThrow(() -> new ResourceNotFoundException(notFoundMessage));
         return companyMapper.toResponse(company);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<CompanyJobSummaryResponse> listJobsByCompany(
-            Long companyId, UserPrincipal principal) {
-        String notFoundMessage = "Không tìm thấy doanh nghiệp";
-        OwnershipGuard.requireCompanyAccess(principal, companyId, notFoundMessage);
-        Company company =
-                companyRepository
-                        .findById(companyId)
-                        .orElseThrow(() -> new ResourceNotFoundException(notFoundMessage));
-        if (jobRepository == null) {
-            return List.of();
-        }
-        return jobRepository.findByCompanyIdOrderByIdDesc(companyId).stream()
-                .map(job -> toJobSummary(job, company.getName()))
-                .toList();
-    }
-
-    private static CompanyJobSummaryResponse toJobSummary(Job job, String companyName) {
-        String resolvedCompanyName =
-                companyName != null && !companyName.isBlank()
-                        ? companyName
-                        : (job.getCompanyName() != null ? job.getCompanyName() : "");
-        return new CompanyJobSummaryResponse(
-                job.getId(),
-                job.getCompanyId(),
-                resolvedCompanyName,
-                job.getTitle(),
-                job.getLocation(),
-                job.getSalaryRange(),
-                job.getStatus(),
-                job.getDeadline());
     }
 
     @Override

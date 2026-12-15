@@ -49,12 +49,18 @@ public class RecruitmentBoardController {
                                 @Content(
                                         schema = @Schema(implementation = JobBoardResponse.class))),
                 @ApiResponse(
+                        responseCode = "400",
+                        description = "ID tin tuyển dụng không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
                         responseCode = "401",
                         description = "Chưa xác thực: UNAUTHORIZED",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "403",
-                        description = "Không có quyền HR/STAFF: FORBIDDEN",
+                        description =
+                                "Không có quyền HR/STAFF hoặc cần đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
