@@ -1,5 +1,6 @@
 package com.rikkei.jobs.company.service.impl;
 
+import com.rikkei.jobs.common.dto.PageResponse;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
@@ -25,10 +26,14 @@ import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +45,12 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Service
 public class CompanyServiceImpl implements CompanyService {
+
+    private static final int MIN_PAGE = 1;
+    private static final int MIN_PAGE_SIZE = 1;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final Sort STAFF_COMPANY_SORT =
+            Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"));
 
     private final CompanyRepository companyRepository;
     private final CompanyMapper companyMapper;
@@ -64,6 +75,21 @@ public class CompanyServiceImpl implements CompanyService {
         this.logoStorage = logoStorage;
         this.writeTxTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<CompanyResponse> listCompaniesForStaff(int page, int size) {
+        if (page < MIN_PAGE || size < MIN_PAGE_SIZE || size > MAX_PAGE_SIZE) {
+            throw new ValidationException(
+                    "Tham số phân trang không hợp lệ (page >= 1, 1 <= size <= 100)");
+        }
+        Page<Company> companies =
+                companyRepository.findAll(PageRequest.of(page - 1, size, STAFF_COMPANY_SORT));
+        List<CompanyResponse> items =
+                companies.getContent().stream().map(companyMapper::toResponse).toList();
+        return new PageResponse<>(
+                items, page, size, companies.getTotalElements(), companies.getTotalPages());
     }
 
     @Override

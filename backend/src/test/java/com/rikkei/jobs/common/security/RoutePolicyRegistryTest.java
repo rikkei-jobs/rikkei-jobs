@@ -392,6 +392,52 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName(
+            "UT-04 Kanban board & staff company/job selector policies enforce literal ordering and RBAC")
+    void ut04KanbanBoardPoliciesAreOrderedAndDeclared() {
+        List<RoutePolicy> policies = registry.policies();
+
+        int staffCompaniesGet = indexOf(policies, HttpMethod.GET, "/api/v1/staff/companies");
+        int staffCompanyJobsGet =
+                indexOf(policies, HttpMethod.GET, "/api/v1/staff/companies/{id}/jobs");
+        int staffHrAccountsPost =
+                indexOf(policies, HttpMethod.POST, "/api/v1/staff/companies/{id}/hr-accounts");
+        assertTrue(staffCompaniesGet >= 0);
+        assertTrue(staffCompanyJobsGet >= 0);
+        assertTrue(staffHrAccountsPost >= 0);
+        assertTrue(
+                staffCompaniesGet < staffCompanyJobsGet,
+                "Literal GET /api/v1/staff/companies must precede /api/v1/staff/companies/{id}/jobs");
+        assertTrue(
+                staffCompaniesGet < staffHrAccountsPost,
+                "Literal GET /api/v1/staff/companies must precede /api/v1/staff/companies/{id}/hr-accounts");
+
+        RoutePolicy companiesPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/staff/companies").orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, companiesPolicy.accessType());
+        assertEquals(Set.of("STAFF"), companiesPolicy.allowedRoles());
+        assertTrue(companiesPolicy.methodScoped());
+
+        RoutePolicy companyJobsPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/staff/companies/{id}/jobs")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, companyJobsPolicy.accessType());
+        assertEquals(Set.of("STAFF"), companyJobsPolicy.allowedRoles());
+        assertTrue(companyJobsPolicy.methodScoped());
+
+        RoutePolicy boardPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/jobs/{id}/board").orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, boardPolicy.accessType());
+        assertEquals(Set.of("HR", "STAFF"), boardPolicy.allowedRoles());
+        assertTrue(boardPolicy.methodScoped());
+        assertEquals(
+                "/api/v1/jobs/{id}/board",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/jobs/2/board")
+                        .orElseThrow()
+                        .pattern());
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

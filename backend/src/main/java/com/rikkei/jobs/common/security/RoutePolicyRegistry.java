@@ -641,10 +641,22 @@ public class RoutePolicyRegistry {
 
                     // 7. Staff & Company (literal /me and /me/logo BEFORE parameterized /{id})
                     RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/companies",
+                            true,
+                            "Staff lists paginated companies to open read-only Kanban boards (UT-04)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
                             HttpMethod.POST,
                             "/api/v1/staff/companies",
                             true,
                             "Staff creates a new company",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/companies/{id}/jobs",
+                            true,
+                            "Staff lists paginated jobs of a company for read-only Kanban board (UT-04)",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.POST,
@@ -978,7 +990,17 @@ public class RoutePolicyRegistry {
                             "/api/v1/admin/users/{id}/skills/{skillId}/score",
                             true,
                             "DG-03: ADMIN removes a manual score adjustment and recomputes",
-                            OwnershipGuard.ROLE_ADMIN));
+                            OwnershipGuard.ROLE_ADMIN),
+
+                    // 14. Recruitment Kanban Board (UT-04)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/board",
+                            true,
+                            "HR (company-scoped 404) & STAFF (read-only) inspect 6-column Kanban"
+                                    + " board for a job (UT-04)",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

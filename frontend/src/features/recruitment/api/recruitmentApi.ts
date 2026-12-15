@@ -7,9 +7,12 @@ import type {
   ApplicationStatus,
   ApplicationSummaryResponse,
   ApplyJobRequest,
+  BoardCardItem,
+  BoardColumn,
   CandidateCvItem,
   CandidateCvListResult,
   CandidateInterviewInvitationResponse,
+  CompanySummaryOption,
   CreateInterviewRoundRequest,
   CreateOfferRequest,
   DeclineOfferRequest,
@@ -23,6 +26,7 @@ import type {
   InterviewScheduleStatus,
   InterviewSlotResponse,
   InterviewSlotStatus,
+  JobBoardData,
   ListHrJobApplicationsParams,
   ListHrJobsParams,
   ListMyApplicationsParams,
@@ -933,6 +937,69 @@ export async function listStaffApplications(
   );
 }
 
+const BOARD_SELECTOR_PAGE_SIZE = 100;
+
+async function collectAllPages<T>(
+  fetchPage: (page: number, size: number) => Promise<PageResponse<T>>,
+  signal?: AbortSignal,
+): Promise<readonly T[]> {
+  const firstPage = await fetchPage(1, BOARD_SELECTOR_PAGE_SIZE);
+  const items = [...firstPage.items];
+  const totalPages = Math.max(firstPage.totalPages, 1);
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    const nextPage = await fetchPage(page, BOARD_SELECTOR_PAGE_SIZE);
+    items.push(...nextPage.items);
+  }
+
+  return items;
+}
+
+export async function getJobBoard(jobId: number, signal?: AbortSignal): Promise<JobBoardData> {
+  return httpClient.request<JobBoardData>(`/api/v1/jobs/${jobId}/board`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function getStaffCompanies(
+  signal?: AbortSignal,
+): Promise<readonly CompanySummaryOption[]> {
+  return collectAllPages(
+    (page, size) =>
+      httpClient.request<PageResponse<CompanySummaryOption>>(
+        `/api/v1/staff/companies?page=${page}&size=${size}`,
+        {
+          method: 'GET',
+          signal,
+        },
+      ),
+    signal,
+  );
+}
+
+export async function getStaffCompanyJobs(
+  companyId: number,
+  signal?: AbortSignal,
+): Promise<readonly HrJobSummaryResponse[]> {
+  return collectAllPages(
+    (page, size) =>
+      httpClient.request<PageResponse<HrJobSummaryResponse>>(
+        `/api/v1/staff/companies/${companyId}/jobs?page=${page}&size=${size}`,
+        {
+          method: 'GET',
+          signal,
+        },
+      ),
+    signal,
+  );
+}
+
+export type { BoardCardItem, BoardColumn, CompanySummaryOption, JobBoardData };
+
 export const recruitmentApi = {
   applyToJob,
   listMyApplications,
@@ -960,6 +1027,9 @@ export const recruitmentApi = {
   declineMyOffer,
   getMyEmploymentRecords,
   listStaffApplications,
+  getJobBoard,
+  getStaffCompanies,
+  getStaffCompanyJobs,
   isRecruitmentConflictError,
   mapRecruitmentError,
 };

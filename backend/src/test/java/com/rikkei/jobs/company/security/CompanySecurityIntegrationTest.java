@@ -450,6 +450,16 @@ class CompanySecurityIntegrationTest {
                                                 + "@rikkeijobs.test\",\"fullName\":\"Blocked\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
+
+        mockMvc.perform(get("/api/v1/staff/companies?page=1&size=20").with(asUser(lockedStaff)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
+
+        mockMvc.perform(
+                        get("/api/v1/staff/companies/1/jobs?page=1&size=20")
+                                .with(asUser(lockedStaff)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
     }
 
     @FunctionalInterface

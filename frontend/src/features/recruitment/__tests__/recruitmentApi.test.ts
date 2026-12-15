@@ -16,7 +16,10 @@ import {
   formatApplicationTime,
   getApplicationProcessDetail,
   getInterviewResultMeta,
+  getJobBoard,
   getMyApplicationDetail,
+  getStaffCompanies,
+  getStaffCompanyJobs,
   isRecruitmentConflictError,
   listHrJobApplications,
   listHrJobs,
@@ -406,5 +409,78 @@ describe('recruitmentApi', () => {
     expect(formatApplicationTime(null)).toBe('');
     expect(formatApplicationTime(undefined)).toBe('');
     expect(formatApplicationTime('not-a-date')).toBe('');
+  });
+
+  it('getJobBoard, getStaffCompanies, and getStaffCompanyJobs unwrap paginated responses cleanly', async () => {
+    const boardPayload = {
+      jobId: 2,
+      jobTitle: 'Fresher Java Developer',
+      companyId: 2,
+      companyName: 'FPT Software',
+      readOnly: true,
+      columns: [],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonOk(boardPayload))
+      .mockResolvedValueOnce(
+        jsonOk({
+          items: [{ id: 1, name: 'Rikkeisoft', taxCode: '010', status: 'ACTIVE' }],
+          page: 1,
+          size: 100,
+          totalItems: 2,
+          totalPages: 2,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          items: [{ id: 2, name: 'FPT Software', taxCode: '020', status: 'ACTIVE' }],
+          page: 2,
+          size: 100,
+          totalItems: 2,
+          totalPages: 2,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          items: [
+            {
+              id: 2,
+              title: 'Fresher Java Developer',
+              companyId: 2,
+              companyName: 'FPT Software',
+              status: 'APPROVED',
+              expired: false,
+              deadline: '2027-12-31T23:59:59Z',
+              createdAt: '2026-11-01T00:00:00Z',
+              updatedAt: '2026-11-01T00:00:00Z',
+            },
+          ],
+          page: 1,
+          size: 100,
+          totalItems: 1,
+          totalPages: 1,
+        }),
+      );
+    globalThis.fetch = fetchMock;
+
+    const board = await getJobBoard(2);
+    expect(board).toEqual(boardPayload);
+    expect((fetchMock.mock.calls[0] as [string])[0]).toBe('/api/v1/jobs/2/board');
+
+    const companies = await getStaffCompanies();
+    expect(companies).toHaveLength(2);
+    expect((fetchMock.mock.calls[1] as [string])[0]).toBe(
+      '/api/v1/staff/companies?page=1&size=100',
+    );
+    expect((fetchMock.mock.calls[2] as [string])[0]).toBe(
+      '/api/v1/staff/companies?page=2&size=100',
+    );
+
+    const jobs = await getStaffCompanyJobs(2);
+    expect(jobs).toHaveLength(1);
+    expect((fetchMock.mock.calls[3] as [string])[0]).toBe(
+      '/api/v1/staff/companies/2/jobs?page=1&size=100',
+    );
   });
 });

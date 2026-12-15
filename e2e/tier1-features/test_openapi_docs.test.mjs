@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 109-path / 126-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 111-path / 129-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -29,7 +29,8 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/auth/reset-password", ["post"]],
   ["/api/v1/auth/me", ["get"]],
   ["/api/v1/health", ["get"]],
-  ["/api/v1/staff/companies", ["post"]],
+  ["/api/v1/staff/companies", ["get", "post"]],
+  ["/api/v1/staff/companies/{id}/jobs", ["get"]],
   ["/api/v1/staff/companies/{id}/hr-accounts", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
   ["/api/v1/companies/me/logo", ["post"]],
@@ -87,6 +88,7 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/hr/jobs/{jobId}/applications/{applicationId}", ["get"]],
   ["/api/v1/hr/jobs/{jobId}/applications/{applicationId}/cv-snapshot", ["get"]],
   ["/api/v1/hr/jobs", ["get"]],
+  ["/api/v1/jobs/{id}/board", ["get"]],
   ["/api/v1/applications/{id}", ["get"]],
   ["/api/v1/applications/{id}/cv-snapshot", ["get"]],
   ["/api/v1/applications/{id}/transition", ["post"]],
@@ -388,7 +390,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 109 paths / 126 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 111 paths / 129 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -499,13 +501,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      109,
-      `Expected 109 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      111,
+      `Expected 111 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      126,
-      `Expected 126 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      129,
+      `Expected 129 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1840,6 +1842,64 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas.InterviewRoundResponse?.properties?.[roundField],
         `OpenAPI InterviewRoundResponse schema must expose ${roundField}`,
+      );
+    }
+
+    // Spot-check UT-04 Kanban Board & Staff Selector endpoints & schemas
+    const jobBoardGet = paths["/api/v1/jobs/{id}/board"]?.get;
+    assertErrorResponsesAnd403(
+      jobBoardGet,
+      "GET /api/v1/jobs/{id}/board",
+      "HR",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (jobBoardGet.responses?.["403"]?.description || "").includes("STAFF"),
+      "GET /api/v1/jobs/{id}/board 403 description must mention STAFF",
+    );
+    const jobBoard200 =
+      jobBoardGet.responses?.["200"]?.content?.["application/json"] ??
+      jobBoardGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      jobBoard200?.schema?.$ref,
+      "#/components/schemas/JobBoardResponse",
+    );
+
+    const staffCompaniesGet = paths["/api/v1/staff/companies"]?.get;
+    assertErrorResponsesAnd403(
+      staffCompaniesGet,
+      "GET /api/v1/staff/companies",
+      "STAFF",
+      ["400", "401", "403"],
+    );
+    assert.ok(
+      staffCompaniesGet.responses?.["200"],
+      "GET /api/v1/staff/companies must document 200",
+    );
+
+    const staffCompanyJobsGet =
+      paths["/api/v1/staff/companies/{id}/jobs"]?.get;
+    assertErrorResponsesAnd403(
+      staffCompanyJobsGet,
+      "GET /api/v1/staff/companies/{id}/jobs",
+      "STAFF",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      staffCompanyJobsGet.responses?.["200"],
+      "GET /api/v1/staff/companies/{id}/jobs must document 200",
+    );
+
+    for (const ut04SchemaName of [
+      "JobBoardResponse",
+      "BoardColumnResponse",
+      "BoardCardItemResponse",
+      "PageResponseCompanyResponse",
+      "PageResponseHrJobSummaryDto",
+    ]) {
+      assert.ok(
+        schemas[ut04SchemaName],
+        `OpenAPI components.schemas must include ${ut04SchemaName}`,
       );
     }
 

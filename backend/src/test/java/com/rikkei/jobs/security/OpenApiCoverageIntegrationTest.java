@@ -82,7 +82,7 @@ class OpenApiCoverageIntegrationTest {
 
         @Test
         @DisplayName(
-                "100% of non-@Hidden controllers appear across default /api/api-docs (109 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
+                "100% of non-@Hidden controllers appear across default /api/api-docs (111 paths) and /api/api-docs/public-jobs (4 paths) with server '/'")
         void shouldDocumentAllProductionEndpointsInBothApiDocsEndpoints() throws Exception {
             String apiDocsJson =
                     mockMvc.perform(get("/api/api-docs"))
@@ -759,16 +759,37 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("ProposeInterviewSlotsRequest"));
             assertTrue(schemas.has("PickInterviewSlotRequest"));
 
+            // Spot-check UT-04 Kanban Board & Staff Selector endpoints and schemas
+            JsonNode jobBoardGet = paths.path("/api/v1/jobs/{id}/board").path("get");
+            assertErrorResponsesAnd403(jobBoardGet, "HR", "400", "401", "403", "404");
+            assertErrorResponsesAnd403(jobBoardGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(jobBoardGet.path("responses").has("200"));
+
+            JsonNode staffCompaniesGet = paths.path("/api/v1/staff/companies").path("get");
+            assertErrorResponsesAnd403(staffCompaniesGet, "STAFF", "400", "401", "403");
+            assertTrue(staffCompaniesGet.path("responses").has("200"));
+
+            JsonNode staffCompanyJobsGet =
+                    paths.path("/api/v1/staff/companies/{id}/jobs").path("get");
+            assertErrorResponsesAnd403(staffCompanyJobsGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(staffCompanyJobsGet.path("responses").has("200"));
+
+            assertTrue(schemas.has("JobBoardResponse"));
+            assertTrue(schemas.has("BoardColumnResponse"));
+            assertTrue(schemas.has("BoardCardItemResponse"));
+            assertTrue(schemas.has("PageResponseCompanyResponse"));
+            assertTrue(schemas.has("PageResponseHrJobSummaryDto"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 104 paths / 121 operations before UT-06; UT-06 adds 5 paths (/rounds/{roundId}/slots,
-            // /rounds/{roundId}/reschedule, /companies/me/interviews, /me/interviews,
-            // /me/interviews/{roundId}/pick) and 5 operations.
-            assertEquals(109, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(126, operationCount, "Default /api/api-docs operation count mismatch");
+            // 109 paths / 126 operations before UT-04; UT-04 adds 2 new paths (/jobs/{id}/board,
+            // /staff/companies/{id}/jobs; GET /staff/companies shares path with POST) and 3
+            // operations.
+            assertEquals(111, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(129, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

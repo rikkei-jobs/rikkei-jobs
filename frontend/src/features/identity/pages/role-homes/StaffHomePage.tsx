@@ -212,7 +212,6 @@ export const StaffHomePage: React.FC = () => {
               vị trí mục tiêu chuẩn và kiểm tra đồng bộ dữ liệu ngoài.
             </p>
           </div>
-
           <div className="rj-cmd-actions">
             <Link
               to="/staff/applications"
@@ -227,6 +226,21 @@ export const StaffHomePage: React.FC = () => {
             >
               <Icon name="file-text" size={18} />
               <span>Theo dõi hồ sơ ứng tuyển</span>
+            </Link>
+
+            <Link
+              to="/staff/board"
+              className="rj-btn rj-btn-secondary"
+              onMouseEnter={() => {
+                void preloadRouteForPath('/staff/board');
+              }}
+              onFocus={() => {
+                void preloadRouteForPath('/staff/board');
+              }}
+              onClick={(e) => handleRouteLink(e, '/staff/board')}
+            >
+              <Icon name="sliders" size={18} />
+              <span>Bảng Kanban</span>
             </Link>
           </div>
         </header>

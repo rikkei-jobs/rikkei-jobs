@@ -3,6 +3,7 @@ package com.rikkei.jobs.recruitment.repository;
 import com.rikkei.jobs.recruitment.model.Application;
 import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -60,4 +61,38 @@ public interface ApplicationRepository
     Optional<Application> findByIdAndJobId(Long id, Long jobId);
 
     boolean existsByIdAndUserId(Long id, Long userId);
+
+    /**
+     * Loads all active Kanban applications for a job along with the earliest upcoming interview
+     * timestamp in a single intra-module SQL query using {@code idx_applications_job_status}.
+     */
+    @Query(
+            value =
+                    """
+                    SELECT a.id AS applicationId,
+                           a.user_id AS candidateUserId,
+                           a.status AS status,
+                           a.created_at AS appliedAt,
+                           COALESCE(
+                                   (SELECT MIN(sl.start_at)
+                                    FROM interview_rounds ir
+                                    JOIN interview_schedules isch ON isch.round_id = ir.id
+                                        AND isch.status = 'SCHEDULED'
+                                    JOIN interview_slots sl ON sl.id = isch.slot_id
+                                    WHERE ir.application_id = a.id
+                                      AND sl.start_at > :now),
+                                   (SELECT MIN(ir2.scheduled_at)
+                                    FROM interview_rounds ir2
+                                    WHERE ir2.application_id = a.id
+                                      AND ir2.scheduled_at > :now
+                                      AND ir2.result = 'PENDING')
+                           ) AS nextInterviewAt
+                    FROM applications a
+                    WHERE a.job_id = :jobId
+                      AND a.status IN ('SUBMITTED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED')
+                    ORDER BY a.status ASC, a.created_at DESC, a.id DESC
+                    """,
+            nativeQuery = true)
+    List<BoardApplicationProjection> findBoardRowsByJobId(
+            @Param("jobId") Long jobId, @Param("now") OffsetDateTime now);
 }

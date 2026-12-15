@@ -45,6 +45,7 @@ export { CandidateInterviewsPage } from './pages/CandidateInterviewsPage';
 export { CandidateOffersPage } from './pages/CandidateOffersPage';
 export { HrRecruitmentPage } from './pages/HrRecruitmentPage';
 export { HrInterviewCalendarPage } from './pages/HrInterviewCalendarPage';
+export { RecruitmentBoardPage } from './pages/RecruitmentBoardPage';
 export { StaffApplicationsPage } from './pages/StaffApplicationsPage';
 export {
   ApplicationDetailPage,
@@ -68,11 +69,14 @@ export {
   getInterviewResultMeta,
   getInterviewScheduleStatusMeta,
   getInterviewSlotStatusMeta,
+  getJobBoard,
   getMyEmploymentRecords,
   getMyInterviews,
   getMyOfferDetail,
   getMyOffers,
   getOfferStatusMeta,
+  getStaffCompanies,
+  getStaffCompanyJobs,
   getStatusMeta,
   isRecruitmentConflictError,
   mapRecruitmentError,
@@ -89,9 +93,12 @@ export type {
   ApplicationStatusHistoryResponse,
   ApplicationSummaryResponse,
   ApplyJobRequest,
+  BoardCardItem,
+  BoardColumn,
   CandidateCvItem,
   CandidateCvListResult,
   CandidateInterviewInvitationResponse,
+  CompanySummaryOption,
   CreateInterviewRoundRequest,
   CreateOfferRequest,
   DeclineOfferRequest,
@@ -107,6 +114,7 @@ export type {
   InterviewSlotResponse,
   InterviewSlotStatus,
   JobApplyTarget,
+  JobBoardData,
   ListHrJobApplicationsParams,
   ListHrJobsParams,
   ListMyApplicationsParams,

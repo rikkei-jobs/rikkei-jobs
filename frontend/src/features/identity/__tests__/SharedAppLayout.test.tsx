@@ -146,6 +146,8 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       preloadRouteForPath('/hr'),
       preloadRouteForPath('/hr/company'),
       preloadRouteForPath('/hr/recruitment'),
+      preloadRouteForPath('/hr/board'),
+      preloadRouteForPath('/staff/board'),
     ]);
   });
 
@@ -218,6 +220,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Công ty', path: '/hr/company', disabled: false },
         { label: 'JD', path: undefined, disabled: true },
         { label: 'Tuyển dụng', path: '/hr/recruitment', disabled: false },
+        { label: 'Bảng Kanban', path: '/hr/board', disabled: false },
         { label: 'Lịch phỏng vấn', path: '/hr/interviews', disabled: false },
         { label: 'Thực tập sinh', path: undefined, disabled: true },
       ]);
@@ -234,6 +237,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         })),
       ).toEqual([
         { label: 'Hồ sơ ứng tuyển', path: '/staff/applications', disabled: false },
+        { label: 'Bảng Kanban', path: '/staff/board', disabled: false },
         { label: 'Đồng bộ dữ liệu', path: '/staff/data-sync', disabled: false },
         { label: 'Duyệt hồ sơ', path: '/staff/profile-reviews', disabled: false },
         { label: 'Duyệt JD', path: undefined, disabled: true },
@@ -285,7 +289,14 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         density: 'dense',
         badgeClass: 'rj-role-hr',
         icon: 'building' as const,
-        expectedItems: ['Công ty', 'JD', 'Tuyển dụng', 'Lịch phỏng vấn', 'Thực tập sinh'],
+        expectedItems: [
+          'Công ty',
+          'JD',
+          'Tuyển dụng',
+          'Bảng Kanban',
+          'Lịch phỏng vấn',
+          'Thực tập sinh',
+        ],
         forbiddenItems: [
           'Hồ sơ',
           'Việc làm',
@@ -312,6 +323,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         icon: 'briefcase' as const,
         expectedItems: [
           'Hồ sơ ứng tuyển',
+          'Bảng Kanban',
           'Đồng bộ dữ liệu',
           'Duyệt hồ sơ',
           'Duyệt JD',
@@ -582,6 +594,21 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         unmountHrRec();
       }
 
+      const { unmount: unmountHrBoard } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr/board']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
+              <div>Bảng Kanban HR</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+      const hrBoardLink = screen.getByRole('link', { name: 'Bảng Kanban' });
+      expect(hrBoardLink).toHaveAttribute('aria-current', 'page');
+      expect(hrBoardLink).toHaveAttribute('href', '/hr/board');
+      expect(screen.getByRole('link', { name: 'Tuyển dụng' })).not.toHaveAttribute('aria-current');
+      unmountHrBoard();
+
       for (const staffAppPath of ['/staff/applications', '/staff/applications/10']) {
         const { unmount: unmountStaffApp } = render(
           <AuthProvider initialToken="jwt" initialUser={createUser('STAFF')}>
@@ -599,6 +626,23 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
         unmountStaffApp();
       }
+
+      const { unmount: unmountStaffBoard } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('STAFF')}>
+          <MemoryRouter initialEntries={['/staff/board']}>
+            <SharedAppLayout roleBadgeClass="rj-role-staff" roleIcon="briefcase">
+              <div>Bảng Kanban STAFF</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+      const staffBoardLink = screen.getByRole('link', { name: 'Bảng Kanban' });
+      expect(staffBoardLink).toHaveAttribute('aria-current', 'page');
+      expect(staffBoardLink).toHaveAttribute('href', '/staff/board');
+      expect(screen.getByRole('link', { name: 'Hồ sơ ứng tuyển' })).not.toHaveAttribute(
+        'aria-current',
+      );
+      unmountStaffBoard();
 
       for (const mentorEvalPath of [
         '/mentor/evaluations',

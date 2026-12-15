@@ -121,6 +121,7 @@ if (fs.existsSync(fePkgPath)) {
   manifests['React'] = fp.dependencies?.react || '';
   manifests['React DOM'] = fp.dependencies?.['react-dom'] || '';
   manifests['React Router DOM'] = fp.dependencies?.['react-router-dom'] || '';
+  manifests['@dnd-kit/core'] = fp.dependencies?.['@dnd-kit/core'] || '';
   manifests['TypeScript'] = fp.devDependencies?.typescript || '';
   manifests['Vite'] = fp.devDependencies?.vite || '';
   manifests['Vitest'] = fp.devDependencies?.vitest || '';

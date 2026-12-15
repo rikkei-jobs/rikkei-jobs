@@ -460,6 +460,9 @@ describe('Role Home Pages', () => {
     const hrInterviewsLink = within(cmdHeader).getByRole('link', { name: /Lịch phỏng vấn/i });
     expect(hrInterviewsLink).toHaveAttribute('href', '/hr/interviews');
     expect(hrInterviewsLink).toHaveClass('rj-btn-secondary');
+    const hrBoardLink = within(cmdHeader).getByRole('link', { name: /Bảng Kanban/i });
+    expect(hrBoardLink).toHaveAttribute('href', '/hr/board');
+    expect(hrBoardLink).toHaveClass('rj-btn-secondary');
   });
 
   it('shows both company logo prompt and live recruitment entry when company logo is missing', async () => {
@@ -961,10 +964,14 @@ describe('Role Home Pages', () => {
     expect(within(kpiStrip).getByText('Trạng thái đồng bộ gần nhất')).toBeInTheDocument();
     expect(within(kpiStrip).getByText('Thành công')).toBeInTheDocument();
 
+    const main = screen.getByRole('main');
     expect(screen.getByRole('link', { name: /Theo dõi hồ sơ ứng tuyển/i })).toHaveAttribute(
       'href',
       '/staff/applications',
     );
+    const staffBoardLink = within(main).getByRole('link', { name: /Bảng Kanban/i });
+    expect(staffBoardLink).toHaveAttribute('href', '/staff/board');
+    expect(staffBoardLink).toHaveClass('rj-btn-secondary');
     expect(screen.getByRole('link', { name: /Mở danh sách đầy đủ/i })).toHaveAttribute(
       'href',
       '/staff/applications',
@@ -977,7 +984,6 @@ describe('Role Home Pages', () => {
       'href',
       '/staff/data-sync',
     );
-    const main = screen.getByRole('main');
     expect(within(main).queryByText('Sắp ra mắt')).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\b(STAFF|INTERVIEW|SUCCESS|MANUAL)\b/);
   });

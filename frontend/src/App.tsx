@@ -95,6 +95,9 @@ const CompanyProfilePage = lazyRoute(async () => {
   return { default: m.CompanyProfilePage };
 });
 const HrRecruitmentPage = lazyRoute(() => import('./features/recruitment/pages/HrRecruitmentPage'));
+const RecruitmentBoardPage = lazyRoute(
+  () => import('./features/recruitment/pages/RecruitmentBoardPage'),
+);
 const HrInterviewCalendarPage = lazyRoute(
   () => import('./features/recruitment/pages/HrInterviewCalendarPage'),
 );
@@ -232,6 +235,11 @@ registerRoutePreloader(
   HrInterviewCalendarPage.preload,
   HrInterviewCalendarPage.isLoaded,
 );
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrBoard.path,
+  RecruitmentBoardPage.preload,
+  RecruitmentBoardPage.isLoaded,
+);
 registerPrefixRoutePreloader('/hr/jobs/', HrRecruitmentPage.preload, HrRecruitmentPage.isLoaded);
 registerPrefixRoutePreloader(
   '/hr/applications/',
@@ -267,6 +275,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffApplications.path,
   StaffApplicationsPage.preload,
   StaffApplicationsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffBoard.path,
+  RecruitmentBoardPage.preload,
+  RecruitmentBoardPage.isLoaded,
 );
 registerPrefixRoutePreloader(
   '/staff/applications/',
@@ -599,6 +612,14 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.hrBoard.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrBoard.allowedRoles}>
+                  <RecruitmentBoardPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.hrJobApplications.path}
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobApplications.allowedRoles}>
@@ -666,6 +687,14 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffApplications.allowedRoles}>
                   <StaffApplicationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffBoard.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffBoard.allowedRoles}>
+                  <RecruitmentBoardPage />
                 </RequireRole>
               }
             />
