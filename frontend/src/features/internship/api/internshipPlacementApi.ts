@@ -1,5 +1,15 @@
 import { request } from '../../../shared/api/httpClient';
 
+export interface ActivePlacementSummary {
+  readonly placementId: number;
+  readonly userId: number;
+  readonly fullName: string | null;
+  readonly email: string | null;
+  readonly applicationId: number;
+  readonly batchId: string;
+  readonly placedAt: string;
+}
+
 export interface InternshipDemand {
   readonly jobId: number;
   readonly title: string;
@@ -9,6 +19,7 @@ export interface InternshipDemand {
   readonly durationWeeks: number | null;
   readonly deadline: string | null;
   readonly hiredWaitingPlacement: number;
+  readonly activePlacements: readonly ActivePlacementSummary[];
 }
 
 export interface CreateInternshipPlacementRequest {
@@ -48,9 +59,7 @@ export interface CompanyIntern {
   readonly placedAt: string;
 }
 
-export const fetchInternshipDemands = (
-  signal?: AbortSignal,
-): Promise<InternshipDemand[]> =>
+export const fetchInternshipDemands = (signal?: AbortSignal): Promise<InternshipDemand[]> =>
   request<InternshipDemand[]>('/api/v1/staff/internship-demands', {
     method: 'GET',
     signal,
@@ -64,9 +73,12 @@ export const createInternshipPlacement = (
     body: JSON.stringify(payload),
   });
 
-export const fetchCompanyInterns = (
-  signal?: AbortSignal,
-): Promise<CompanyIntern[]> =>
+export const cancelInternshipPlacement = (id: number): Promise<InternshipPlacement> =>
+  request<InternshipPlacement>(`/api/v1/staff/internship-placements/${id}/cancel`, {
+    method: 'POST',
+  });
+
+export const fetchCompanyInterns = (signal?: AbortSignal): Promise<CompanyIntern[]> =>
   request<CompanyIntern[]>('/api/v1/companies/me/interns', {
     method: 'GET',
     signal,
