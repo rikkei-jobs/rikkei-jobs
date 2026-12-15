@@ -361,14 +361,3 @@ export interface CompanySummaryOption {
   readonly taxCode: string;
   readonly status: string;
 }
-
-export interface CompanyJobOption {
-  readonly id: number;
-  readonly companyId: number;
-  readonly companyName: string;
-  readonly title: string;
-  readonly location: string | null;
-  readonly salaryRange: string | null;
-  readonly status: string;
-  readonly deadline: string;
-}

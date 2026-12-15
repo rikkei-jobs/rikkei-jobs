@@ -10,18 +10,23 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { MatchScoreBadge } from '../../../shared/components/MatchScoreBadge';
+import { Select } from '../../../shared/components/Select';
 import { useAuth } from '../../identity/context/useAuth';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
-  getJobBoard,
-  getMyCompanyJobs,
-  getStaffCompanies,
-  getStaffCompanyJobs,
-  transitionApplicationStatus,
+  formatApplicationDate,
+  formatApplicationDateTime,
+  isAbortError,
+  mapRecruitmentError,
+  recruitmentApi,
 } from '../api/recruitmentApi';
 import { BoardApplicationDrawer } from '../components/BoardApplicationDrawer';
 import '../styles/recruitment.css';
@@ -29,11 +34,30 @@ import type {
   ApplicationStatus,
   BoardCardItem,
   BoardColumn,
-  CompanyJobOption,
   CompanySummaryOption,
+  HrJobSummaryResponse,
   JobBoardData,
 } from '../types';
 import { KANBAN_COLUMN_LABELS, applyOptimisticMove } from '../utils/kanbanUtils';
+
+const KANBAN_TRANSITION_NOTE = 'Chuyển trạng thái từ bảng Kanban';
+const HR_JOBS_PAGE_SIZE = 100;
+
+async function listAllHrJobs(signal?: AbortSignal): Promise<readonly HrJobSummaryResponse[]> {
+  const firstPage = await recruitmentApi.listHrJobs({ page: 1, size: HR_JOBS_PAGE_SIZE }, signal);
+  const items = [...firstPage.items];
+  const totalPages = Math.max(firstPage.totalPages, 1);
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    const nextPage = await recruitmentApi.listHrJobs({ page, size: HR_JOBS_PAGE_SIZE }, signal);
+    items.push(...nextPage.items);
+  }
+
+  return items;
+}
 
 function KanbanCardView({
   item,
@@ -48,83 +72,62 @@ function KanbanCardView({
   readonly onSelect?: (applicationId: number) => void;
   readonly dragHandleProps?: Record<string, unknown>;
 }) {
+  const candidateLabel = item.candidateName || `Ứng viên #${item.candidateUserId}`;
+
   return (
-    <div
-      className={[
-        'rj-rec-kanban-card',
-        isDragging ? 'rj-rec-kanban-card-dragging' : '',
-        readOnly ? 'rj-rec-kanban-card-readonly' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+    <article
+      className={[isDragging ? 'rj-surface-card--inset' : 'rj-surface-card', 'rj-stack-2'].join(
+        ' ',
+      )}
     >
-      <div className="rj-rec-kanban-card-top">
+      <div className="rj-row-between">
         <button
           type="button"
-          className="rj-rec-btn rj-rec-btn-secondary"
-          style={{
-            padding: '4px 8px',
-            minHeight: 'auto',
-            border: 'none',
-            background: 'transparent',
-            textAlign: 'left',
-            fontWeight: 700,
-          }}
+          className="rj-btn rj-btn-ghost rj-btn-sm"
           onClick={() => onSelect?.(item.applicationId)}
         >
-          <span className="rj-rec-kanban-card-name">
-            {item.candidateName || `Ứng viên #${item.candidateUserId}`}
-          </span>
+          <span>{candidateLabel}</span>
         </button>
-        <span className="rj-rec-badge rj-rec-badge-success rj-rec-tabular">{item.matchScore}%</span>
+        <MatchScoreBadge score={item.matchScore} />
       </div>
 
-      <div className="rj-rec-kanban-card-meta">
-        <span>{item.candidateEmail}</span>
-        <span className="rj-rec-tabular">
-          Nộp: {new Date(item.appliedAt).toLocaleDateString('vi-VN')}
+      <div className="rj-stack-2xs">
+        <span className="rec-cell-subtext">{item.candidateEmail}</span>
+        <span className="rec-cell-subtext rj-tabular-nums">
+          Nộp: {formatApplicationDate(item.appliedAt)}
         </span>
         {item.nextInterviewAt && (
-          <span className="rj-rec-tabular" style={{ color: 'var(--rj-color-status-info-text)' }}>
-            PV: {new Date(item.nextInterviewAt).toLocaleString('vi-VN')}
+          <span className="rj-badge rj-badge-info rj-tabular-nums">
+            PV: {formatApplicationDateTime(item.nextInterviewAt)}
           </span>
         )}
       </div>
 
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '8px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span className="rj-rec-subtitle" style={{ fontSize: '0.75rem', margin: 0 }}>
-            #{item.applicationId}
-          </span>
+      <div className="rj-row-between">
+        <div className="rj-row">
+          <span className="rec-cell-subtext rj-tabular-nums">#{item.applicationId}</span>
           {!readOnly && dragHandleProps && (
             <button
               type="button"
-              className="rj-rec-kanban-drag-handle"
-              aria-label={`Di chuyển ${item.candidateName || `Ứng viên #${item.candidateUserId}`}`}
+              className="rj-btn rj-btn-secondary rj-btn-sm rec-table-action-btn"
+              aria-label={`Di chuyển ${candidateLabel}`}
               {...dragHandleProps}
             >
-              Kéo
+              <Icon name="sliders" size={13} />
+              <span>Kéo</span>
             </button>
           )}
         </div>
         <button
           type="button"
-          className="rj-rec-btn rj-rec-btn-secondary"
-          style={{ minHeight: '30px', padding: '4px 10px', fontSize: '0.75rem' }}
+          className="rj-btn rj-btn-secondary rj-btn-sm rec-table-action-btn"
           onClick={() => onSelect?.(item.applicationId)}
         >
-          <Icon name="eye" size={12} />
+          <Icon name="eye" size={13} />
           <span>Chi tiết</span>
         </button>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -184,12 +187,12 @@ function DroppableKanbanColumn({
       ref={setNodeRef}
       data-testid={`kanban-col-${column.status}`}
       aria-label={`Cột ${label}`}
-      className={isOver ? 'rj-rec-kanban-col rj-rec-kanban-col-over' : 'rj-rec-kanban-col'}
+      className={`rj-surface-card--inset rj-stack-2 rec-kanban-col${isOver ? ' is-selected' : ''}`}
     >
-      <div className="rj-rec-kanban-col-head">
-        <h3 className="rj-rec-kanban-col-title">{label}</h3>
+      <div className="rj-row-between">
+        <h3 className="rec-section-heading">{label}</h3>
         <span
-          className="rj-rec-badge rj-rec-badge-muted rj-rec-tabular"
+          className="rj-badge rj-badge-neutral rj-tabular-nums"
           data-testid={`kanban-count-${column.status}`}
         >
           {filteredItems.length}
@@ -197,9 +200,9 @@ function DroppableKanbanColumn({
       </div>
 
       {filteredItems.length === 0 ? (
-        <p className="rj-rec-week-empty">Chưa có ứng viên</p>
+        <p className="rec-cell-subtext">Chưa có ứng viên</p>
       ) : (
-        <div className="rj-rec-kanban-list">
+        <div className="rj-stack-sm">
           {filteredItems.map((item) => (
             <DraggableKanbanCard
               key={item.applicationId}
@@ -221,7 +224,7 @@ export const RecruitmentBoardPage: React.FC = () => {
 
   const [companies, setCompanies] = useState<readonly CompanySummaryOption[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<number | ''>('');
-  const [jobs, setJobs] = useState<readonly CompanyJobOption[]>([]);
+  const [jobs, setJobs] = useState<readonly HrJobSummaryResponse[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<number | ''>('');
 
   const [board, setBoard] = useState<JobBoardData | null>(null);
@@ -230,107 +233,122 @@ export const RecruitmentBoardPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [selectorReloadSeq, setSelectorReloadSeq] = useState(0);
 
   const [searchText, setSearchText] = useState('');
   const [minMatchScore, setMinMatchScore] = useState<number>(0);
   const [activeCard, setActiveCard] = useState<BoardCardItem | null>(null);
   const [drawerApplicationId, setDrawerApplicationId] = useState<number | null>(null);
 
+  const inFlightRef = useRef(false);
+  const actionErrorRef = useRef<HTMLDivElement | null>(null);
+  const boardLoadAbortRef = useRef<AbortController | null>(null);
+  const boardRequestSeqRef = useRef(0);
+  const selectedJobIdRef = useRef<number | ''>(selectedJobId);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor),
   );
 
+  useEffect(() => {
+    if (actionError && actionErrorRef.current) {
+      actionErrorRef.current.focus();
+    }
+  }, [actionError]);
+
   // 1. Load initial options (Companies for STAFF; own company JDs for HR)
   useEffect(() => {
-    type SelectorResult =
-      | { readonly kind: 'staff'; readonly companyList: readonly CompanySummaryOption[] }
-      | { readonly kind: 'hr'; readonly jobList: readonly CompanyJobOption[] };
-
     const controller = new AbortController();
     let active = true;
 
-    Promise.resolve()
-      .then(async (): Promise<SelectorResult | null> => {
-        if (!active) return null;
-        setLoadingSelectors(true);
-        setError(null);
+    const loadInitialOptions = async () => {
+      setLoadingSelectors(true);
+      setError(null);
+      try {
         if (isStaff) {
-          const companyList = await getStaffCompanies(controller.signal);
-          return { kind: 'staff', companyList };
-        }
-        const jobList = await getMyCompanyJobs(controller.signal);
-        return { kind: 'hr', jobList };
-      })
-      .then((res) => {
-        if (!active || !res) return;
-        if (res.kind === 'staff') {
-          setCompanies(res.companyList);
-          if (res.companyList.length > 0) {
-            setSelectedCompanyId(res.companyList[0].id);
+          const companyList = await recruitmentApi.getStaffCompanies(controller.signal);
+          if (!active || controller.signal.aborted) {
+            return;
+          }
+          setCompanies(companyList);
+          if (companyList.length > 0) {
+            setSelectedCompanyId(companyList[0].id);
           } else {
+            setJobs([]);
+            setSelectedJobId('');
+            setLoadingBoard(false);
             setLoadingSelectors(false);
           }
         } else {
-          setJobs(res.jobList);
-          if (res.jobList.length > 0) {
-            setSelectedJobId(res.jobList[0].id);
+          const jobList = await listAllHrJobs(controller.signal);
+          if (!active || controller.signal.aborted) {
+            return;
+          }
+          setJobs(jobList);
+          if (jobList.length > 0) {
+            setSelectedJobId(jobList[0].id);
+          } else {
+            setSelectedJobId('');
+            setLoadingBoard(false);
           }
           setLoadingSelectors(false);
         }
-      })
-      .catch((err: unknown) => {
-        if (!active || (err instanceof Error && err.name === 'AbortError')) return;
-        setError(
-          err instanceof ApiError || err instanceof Error
-            ? err.message
-            : isStaff
-              ? 'Không thể tải danh sách doanh nghiệp.'
-              : 'Không thể tải danh sách tin tuyển dụng của công ty.',
-        );
+      } catch (err: unknown) {
+        if (!active || controller.signal.aborted || isAbortError(err)) {
+          return;
+        }
+        setError(mapRecruitmentError(err, 'jobs'));
         setLoadingSelectors(false);
-      });
+      }
+    };
+
+    void loadInitialOptions();
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [isStaff]);
+  }, [isStaff, selectorReloadSeq]);
 
   // 2. When STAFF picks a company, load its JDs
   useEffect(() => {
     if (!isStaff || selectedCompanyId === '') {
-      return;
+      return undefined;
     }
 
     const controller = new AbortController();
     let active = true;
 
-    Promise.resolve()
-      .then(() => {
-        if (!active) return null;
-        setLoadingSelectors(true);
-        setBoard(null);
-        setSelectedJobId('');
-        return getStaffCompanyJobs(Number(selectedCompanyId), controller.signal);
-      })
-      .then((jobList) => {
-        if (!active || !jobList) return;
+    const loadCompanyJobs = async () => {
+      setLoadingSelectors(true);
+      setError(null);
+      setBoard(null);
+      setSelectedJobId('');
+      setLoadingBoard(false);
+      try {
+        const jobList = await recruitmentApi.getStaffCompanyJobs(
+          Number(selectedCompanyId),
+          controller.signal,
+        );
+        if (!active || controller.signal.aborted) {
+          return;
+        }
         setJobs(jobList);
         if (jobList.length > 0) {
           setSelectedJobId(jobList[0].id);
         }
         setLoadingSelectors(false);
-      })
-      .catch((err: unknown) => {
-        if (!active || (err instanceof Error && err.name === 'AbortError')) return;
-        setError(
-          err instanceof ApiError || err instanceof Error
-            ? err.message
-            : 'Không thể tải danh sách tin tuyển dụng của doanh nghiệp.',
-        );
+      } catch (err: unknown) {
+        if (!active || controller.signal.aborted || isAbortError(err)) {
+          return;
+        }
+        setError(mapRecruitmentError(err, 'jobs'));
         setLoadingSelectors(false);
-      });
+      }
+    };
+
+    void loadCompanyJobs();
 
     return () => {
       active = false;
@@ -338,46 +356,71 @@ export const RecruitmentBoardPage: React.FC = () => {
     };
   }, [isStaff, selectedCompanyId]);
 
-  const loadBoard = useCallback(async (jobId: number, signal?: AbortSignal) => {
+  const loadBoard = useCallback(async (jobId: number) => {
+    boardLoadAbortRef.current?.abort();
+    const controller = new AbortController();
+    boardLoadAbortRef.current = controller;
+    const seq = ++boardRequestSeqRef.current;
+
     setLoadingBoard(true);
     setError(null);
     try {
-      const data = await getJobBoard(jobId, signal);
+      const data = await recruitmentApi.getJobBoard(jobId, controller.signal);
+      if (
+        controller.signal.aborted ||
+        seq !== boardRequestSeqRef.current ||
+        selectedJobIdRef.current !== jobId
+      ) {
+        return;
+      }
       setBoard(data);
     } catch (err: unknown) {
-      if (err instanceof Error && err.name === 'AbortError') return;
-      setError(
-        err instanceof ApiError || err instanceof Error
-          ? err.message
-          : 'Không thể tải dữ liệu bảng Kanban tuyển dụng.',
-      );
+      if (
+        controller.signal.aborted ||
+        isAbortError(err) ||
+        seq !== boardRequestSeqRef.current ||
+        selectedJobIdRef.current !== jobId
+      ) {
+        return;
+      }
+      setError(mapRecruitmentError(err, 'list'));
     } finally {
-      setLoadingBoard(false);
+      if (!controller.signal.aborted && seq === boardRequestSeqRef.current) {
+        setLoadingBoard(false);
+      }
     }
   }, []);
 
   // 3. Load Kanban board whenever selectedJobId changes
   useEffect(() => {
+    selectedJobIdRef.current = selectedJobId;
     if (selectedJobId === '') {
-      return;
+      boardLoadAbortRef.current?.abort();
+      boardRequestSeqRef.current += 1;
+      return undefined;
     }
-    const controller = new AbortController();
-    Promise.resolve()
-      .then(() => loadBoard(Number(selectedJobId), controller.signal))
-      .catch(() => {
-        // Error handled inside loadBoard
-      });
-    return () => controller.abort();
+    const jobId = Number(selectedJobId);
+    void Promise.resolve().then(() => {
+      if (selectedJobIdRef.current === jobId) {
+        return loadBoard(jobId);
+      }
+      return undefined;
+    });
+    return () => {
+      boardLoadAbortRef.current?.abort();
+    };
   }, [selectedJobId, loadBoard]);
 
   const effectiveReadOnly = Boolean(isStaff || board?.readOnly);
 
   const handleCardMove = useCallback(
     async (applicationId: number, fromStatus: ApplicationStatus, toStatus: ApplicationStatus) => {
-      if (!board || effectiveReadOnly || fromStatus === toStatus) {
+      if (!board || effectiveReadOnly || fromStatus === toStatus || inFlightRef.current) {
         return;
       }
 
+      inFlightRef.current = true;
+      const originJobId = board.jobId;
       const previousBoard = board;
       setActionError(null);
       setActionSuccess(null);
@@ -386,24 +429,31 @@ export const RecruitmentBoardPage: React.FC = () => {
       setBoard(applyOptimisticMove(board, applicationId, fromStatus, toStatus));
 
       try {
-        await transitionApplicationStatus(applicationId, { toStatus });
+        await recruitmentApi.transitionApplicationStatus(applicationId, {
+          toStatus,
+          note: KANBAN_TRANSITION_NOTE,
+        });
+        if (selectedJobIdRef.current !== originJobId) {
+          return;
+        }
         setActionSuccess(
           `Đã chuyển ứng viên #${applicationId} từ ${KANBAN_COLUMN_LABELS[fromStatus] ?? fromStatus} sang ${KANBAN_COLUMN_LABELS[toStatus] ?? toStatus}.`,
         );
-        if (selectedJobId !== '') {
-          await loadBoard(Number(selectedJobId));
-        }
+        await loadBoard(originJobId);
       } catch (err: unknown) {
+        if (selectedJobIdRef.current !== originJobId) {
+          return;
+        }
         // Automatic rollback on invalid rule or API error
         setBoard(previousBoard);
-        setActionError(
-          err instanceof ApiError || err instanceof Error
-            ? err.message
-            : 'Không thể chuyển trạng thái do vi phạm quy tắc nghiệp vụ.',
-        );
+        const backendRuleMessage =
+          err instanceof ApiError && err.message.trim().length > 0 ? err.message : null;
+        setActionError(backendRuleMessage ?? mapRecruitmentError(err, 'transition'));
+      } finally {
+        inFlightRef.current = false;
       }
     },
-    [board, effectiveReadOnly, loadBoard, selectedJobId],
+    [board, effectiveReadOnly, loadBoard],
   );
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -415,7 +465,7 @@ export const RecruitmentBoardPage: React.FC = () => {
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveCard(null);
-    if (!event.over || effectiveReadOnly) {
+    if (!event.over || effectiveReadOnly || inFlightRef.current) {
       return;
     }
 
@@ -451,29 +501,41 @@ export const RecruitmentBoardPage: React.FC = () => {
     });
   }, [board, searchText, minMatchScore]);
 
+  const hasActiveFilters = searchText.trim().length > 0 || minMatchScore > 0;
+
   return (
     <RoleHomeLayout
-      roleTitle={isStaff ? 'Cán bộ đào tạo (Staff)' : 'Doanh nghiệp (HR)'}
+      roleTitle={isStaff ? 'Nhân viên' : 'HR'}
       roleBadgeClass={isStaff ? 'rj-role-staff' : 'rj-role-hr'}
       roleIcon={isStaff ? 'briefcase' : 'building'}
-      description="Bảng Kanban quản lý ứng viên theo từng tin tuyển dụng (UT-04)"
+      description="Bảng Kanban quản lý ứng viên theo từng tin tuyển dụng"
       density="dense"
       hideAccountCard
     >
-      <div className="rj-rec-page">
-        <div className="rj-rec-top-bar">
-          <div className="rj-rec-header">
-            <h1 className="rj-rec-title">Bảng tuyển dụng Kanban (UT-04)</h1>
-            <p className="rj-rec-subtitle">
+      <section className="rj-stack-md rj-page" aria-labelledby="rec-board-heading">
+        <header className="rj-cmd-header">
+          <div className="rj-cmd-header-main">
+            <div className="rj-cmd-kicker">Điều phối tuyển dụng</div>
+            <h1 id="rec-board-heading" className="rj-cmd-title">
+              Bảng tuyển dụng Kanban
+            </h1>
+            <p className="rj-cmd-sub">
               {effectiveReadOnly
-                ? 'Chế độ chỉ xem cho Cán bộ: chọn doanh nghiệp và tin tuyển dụng để giám sát.'
+                ? 'Chế độ chỉ đọc cho Cán bộ: chọn doanh nghiệp và tin tuyển dụng để giám sát.'
                 : 'Kéo thả thẻ ứng viên giữa các cột hợp lệ hoặc mở ngăn chi tiết để đặt lịch, chấm vòng phỏng vấn và gửi Offer.'}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+
+          <div className="rj-cmd-actions">
+            {effectiveReadOnly && (
+              <span className="rj-role-badge rj-role-staff">
+                <Icon name="eye" size={14} />
+                <span>Chế độ chỉ đọc</span>
+              </span>
+            )}
             <Link
               to={isStaff ? '/staff/applications' : '/hr/recruitment'}
-              className="rj-rec-btn rj-rec-btn-secondary"
+              className="rj-btn rj-btn-secondary rj-btn-sm"
             >
               <Icon name="arrow-left" size={16} />
               <span>Danh sách dạng bảng</span>
@@ -481,182 +543,212 @@ export const RecruitmentBoardPage: React.FC = () => {
             {selectedJobId !== '' && (
               <button
                 type="button"
-                className="rj-rec-btn rj-rec-btn-primary"
+                className="rj-btn rj-btn-primary rj-btn-sm"
+                disabled={loadingBoard}
                 onClick={() => void loadBoard(Number(selectedJobId))}
               >
-                <Icon name="refresh" size={16} />
+                <Icon
+                  name={loadingBoard ? 'spinner' : 'refresh'}
+                  size={16}
+                  className={loadingBoard ? 'rj-spin' : undefined}
+                />
                 <span>Làm mới bảng</span>
               </button>
             )}
           </div>
-        </div>
+        </header>
 
-        <section className="rj-rec-card" aria-label="Chọn tin tuyển dụng và bộ lọc Kanban">
-          <div className="rj-rec-kanban-toolbar">
+        <section className="rj-docked-panel" aria-label="Chọn tin tuyển dụng và bộ lọc Kanban">
+          <div className="rj-docked-toolbar">
             {isStaff && (
-              <div className="rj-rec-field" style={{ minWidth: '240px', flex: 1 }}>
-                <label htmlFor="board-company-select" className="rj-rec-label">
-                  Chọn doanh nghiệp
-                </label>
-                <select
-                  id="board-company-select"
-                  className="rj-rec-select"
-                  value={selectedCompanyId}
-                  onChange={(e) => {
-                    const nextVal = e.target.value ? Number(e.target.value) : '';
-                    setSelectedCompanyId(nextVal);
-                    if (nextVal === '') {
-                      setJobs([]);
-                      setSelectedJobId('');
-                      setBoard(null);
-                    }
-                  }}
-                  disabled={loadingSelectors}
-                >
-                  {companies.length === 0 ? (
-                    <option value="">Không có doanh nghiệp</option>
-                  ) : (
-                    companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.taxCode})
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-            )}
-
-            <div className="rj-rec-field" style={{ minWidth: '260px', flex: 1 }}>
-              <label htmlFor="board-job-select" className="rj-rec-label">
-                Chọn tin tuyển dụng (JD)
-              </label>
-              <select
-                id="board-job-select"
-                className="rj-rec-select"
-                value={selectedJobId}
+              <Select
+                id="board-company-select"
+                label="Chọn doanh nghiệp"
+                wrapperClassName="rec-filter-control"
+                value={selectedCompanyId === '' ? '' : String(selectedCompanyId)}
                 onChange={(e) => {
-                  const nextJob = e.target.value ? Number(e.target.value) : '';
-                  setSelectedJobId(nextJob);
-                  if (nextJob === '') {
+                  const nextVal = e.target.value ? Number(e.target.value) : '';
+                  setSelectedCompanyId(nextVal);
+                  if (nextVal === '') {
+                    setJobs([]);
+                    setSelectedJobId('');
                     setBoard(null);
+                    setLoadingBoard(false);
                   }
                 }}
                 disabled={loadingSelectors}
               >
-                {jobs.length === 0 ? (
-                  <option value="">Chưa có tin tuyển dụng</option>
+                {companies.length === 0 ? (
+                  <option value="">Không có doanh nghiệp</option>
                 ) : (
-                  jobs.map((job) => (
-                    <option key={job.id} value={job.id}>
-                      #{job.id} - {job.title} ({job.status})
+                  companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.taxCode})
                     </option>
                   ))
                 )}
-              </select>
-            </div>
+              </Select>
+            )}
 
-            <div className="rj-rec-field" style={{ minWidth: '220px', flex: 1 }}>
-              <label htmlFor="board-search-candidate" className="rj-rec-label">
+            <Select
+              id="board-job-select"
+              label="Chọn tin tuyển dụng (JD)"
+              wrapperClassName="rec-filter-control"
+              value={selectedJobId === '' ? '' : String(selectedJobId)}
+              onChange={(e) => {
+                const nextJob = e.target.value ? Number(e.target.value) : '';
+                setSelectedJobId(nextJob);
+                if (nextJob === '') {
+                  setBoard(null);
+                  setLoadingBoard(false);
+                }
+              }}
+              disabled={loadingSelectors}
+            >
+              {jobs.length === 0 ? (
+                <option value="">Chưa có tin tuyển dụng</option>
+              ) : (
+                jobs.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    #{job.id} - {job.title}
+                  </option>
+                ))
+              )}
+            </Select>
+
+            <div className="rj-form-group rec-filter-control">
+              <label htmlFor="board-search-candidate" className="rj-label">
                 Tìm theo tên / email ứng viên
               </label>
               <input
                 id="board-search-candidate"
                 type="search"
-                className="rj-rec-input"
+                className="rj-input"
                 placeholder="Nhập tên hoặc email..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
             </div>
 
-            <div className="rj-rec-field" style={{ minWidth: '180px' }}>
-              <label htmlFor="board-score-filter" className="rj-rec-label">
-                Lọc điểm matching
-              </label>
-              <select
-                id="board-score-filter"
-                className="rj-rec-select"
-                value={minMatchScore}
-                onChange={(e) => setMinMatchScore(Number(e.target.value))}
+            <Select
+              id="board-score-filter"
+              label="Lọc điểm matching"
+              wrapperClassName="rec-filter-control"
+              value={String(minMatchScore)}
+              onChange={(e) => setMinMatchScore(Number(e.target.value))}
+            >
+              <option value="0">Tất cả điểm</option>
+              <option value="75">Từ 75% trở lên</option>
+              <option value="80">Từ 80% trở lên</option>
+              <option value="85">Từ 85% trở lên</option>
+              <option value="90">Từ 90% trở lên</option>
+            </Select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="rj-btn rj-btn-secondary rj-btn-sm"
+                onClick={() => {
+                  setSearchText('');
+                  setMinMatchScore(0);
+                }}
               >
-                <option value={0}>Tất cả điểm</option>
-                <option value={75}>Từ 75% trở lên</option>
-                <option value={80}>Từ 80% trở lên</option>
-                <option value={85}>Từ 85% trở lên</option>
-                <option value={90}>Từ 90% trở lên</option>
-              </select>
-            </div>
+                <Icon name="x" size={14} />
+                <span>Xóa bộ lọc</span>
+              </button>
+            )}
+          </div>
+
+          <div className="rj-docked-panel-body rj-stack-md">
+            {actionError && (
+              <div
+                ref={actionErrorRef}
+                tabIndex={-1}
+                className="rj-alert rj-alert-danger"
+                role="alert"
+              >
+                <Icon name="alert-circle" size={18} />
+                <div>
+                  <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+                  <strong>Chuyển trạng thái không hợp lệ:</strong> {actionError}
+                </div>
+              </div>
+            )}
+
+            {actionSuccess && (
+              <div className="rj-alert rj-alert-success" role="status" aria-live="polite">
+                <Icon name="check-circle" size={18} />
+                <span>{actionSuccess}</span>
+              </div>
+            )}
+
+            {(loadingSelectors || loadingBoard) && (
+              <ListSkeleton variant="card" count={3} label="Đang tải dữ liệu bảng Kanban" />
+            )}
+
+            {!loadingSelectors && !loadingBoard && error && (
+              <ErrorState
+                title="Không thể tải dữ liệu bảng Kanban"
+                message={error}
+                onRetry={() => {
+                  if (selectedJobId !== '') {
+                    void loadBoard(Number(selectedJobId));
+                  } else {
+                    setSelectorReloadSeq((s) => s + 1);
+                  }
+                }}
+              />
+            )}
+
+            {!loadingSelectors && !loadingBoard && !error && !board && (
+              <EmptyState
+                icon="briefcase"
+                title="Chưa có dữ liệu bảng Kanban"
+                description="Vui lòng chọn một tin tuyển dụng để hiển thị bảng Kanban."
+              />
+            )}
+
+            {!loadingBoard && !error && board && (
+              <>
+                <div className="rj-alert rj-alert-info" role="note">
+                  <Icon name={effectiveReadOnly ? 'eye' : 'briefcase'} size={18} />
+                  <span>
+                    <strong>{board.jobTitle}</strong> • {board.companyName}
+                    {effectiveReadOnly
+                      ? ' — Chế độ chỉ đọc (STAFF không thể kéo thả hay chỉnh sửa)'
+                      : ''}
+                  </span>
+                </div>
+
+                <DndContext
+                  sensors={sensors}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                >
+                  <div
+                    className="rj-metrics-strip rec-table-scroll rec-kanban-board"
+                    role="region"
+                    aria-label="Bảng 6 cột Kanban"
+                  >
+                    {filteredColumns.map(({ column, items }) => (
+                      <DroppableKanbanColumn
+                        key={column.status}
+                        column={column}
+                        filteredItems={items}
+                        readOnly={effectiveReadOnly}
+                        onSelectCard={(id) => setDrawerApplicationId(id)}
+                      />
+                    ))}
+                  </div>
+
+                  <DragOverlay>
+                    {activeCard ? <KanbanCardView item={activeCard} readOnly={false} /> : null}
+                  </DragOverlay>
+                </DndContext>
+              </>
+            )}
           </div>
         </section>
-
-        {actionError && (
-          <div className="rj-rec-banner rj-rec-banner-danger" role="alert">
-            <Icon name="alert-circle" size={18} />
-            <div>
-              <strong>Chuyển trạng thái không hợp lệ:</strong> {actionError}
-            </div>
-          </div>
-        )}
-
-        {actionSuccess && (
-          <div className="rj-rec-banner rj-rec-banner-success" role="status">
-            <Icon name="check-circle" size={18} />
-            <span>{actionSuccess}</span>
-          </div>
-        )}
-
-        {error && (
-          <div className="rj-rec-banner rj-rec-banner-danger" role="alert">
-            <Icon name="alert-circle" size={18} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {(loadingSelectors || loadingBoard) && (
-          <div className="rj-rec-banner rj-rec-banner-info" role="status">
-            <Icon name="spinner" size={18} />
-            <span>Đang tải dữ liệu bảng Kanban...</span>
-          </div>
-        )}
-
-        {!loadingSelectors && !loadingBoard && !error && !board && (
-          <div className="rj-rec-banner rj-rec-banner-info">
-            <Icon name="briefcase" size={18} />
-            <span>Vui lòng chọn một tin tuyển dụng để hiển thị bảng Kanban.</span>
-          </div>
-        )}
-
-        {!loadingBoard && !error && board && (
-          <>
-            <div className="rj-rec-banner rj-rec-banner-info">
-              <Icon name={effectiveReadOnly ? 'eye' : 'briefcase'} size={18} />
-              <span>
-                <strong>{board.jobTitle}</strong> &bull; {board.companyName}
-                {effectiveReadOnly
-                  ? ' — Chế độ chỉ đọc (STAFF không thể kéo thả hay chỉnh sửa)'
-                  : ''}
-              </span>
-            </div>
-
-            <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-              <div className="rj-rec-kanban-board" role="region" aria-label="Bảng 6 cột Kanban">
-                {filteredColumns.map(({ column, items }) => (
-                  <DroppableKanbanColumn
-                    key={column.status}
-                    column={column}
-                    filteredItems={items}
-                    readOnly={effectiveReadOnly}
-                    onSelectCard={(id) => setDrawerApplicationId(id)}
-                  />
-                ))}
-              </div>
-
-              <DragOverlay>
-                {activeCard ? <KanbanCardView item={activeCard} readOnly={false} /> : null}
-              </DragOverlay>
-            </DndContext>
-          </>
-        )}
 
         <BoardApplicationDrawer
           key={drawerApplicationId ?? 'drawer-closed'}
@@ -669,7 +761,7 @@ export const RecruitmentBoardPage: React.FC = () => {
             }
           }}
         />
-      </div>
+      </section>
     </RoleHomeLayout>
   );
 };

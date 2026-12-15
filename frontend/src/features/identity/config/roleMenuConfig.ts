@@ -110,7 +110,7 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       id: 'hr-board',
       label: 'Bảng Kanban',
       path: '/hr/board',
-      icon: 'briefcase',
+      icon: 'sliders',
     },
     {
       id: 'hr-interviews',
@@ -142,16 +142,16 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'file-text',
     },
     {
+      id: 'staff-board',
+      label: 'Bảng Kanban',
+      path: '/staff/board',
+      icon: 'sliders',
+    },
+    {
       id: 'staff-data-sync',
       label: 'Đồng bộ dữ liệu',
       path: '/staff/data-sync',
       icon: 'refresh',
-    },
-    {
-      id: 'staff-board',
-      label: 'Bảng Kanban',
-      path: '/staff/board',
-      icon: 'briefcase',
     },
     {
       id: 'staff-profiles',
