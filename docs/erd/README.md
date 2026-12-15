@@ -705,6 +705,17 @@ Round `UT-04` (`T023784`) adds `1` production migration and `1` development seed
 
 ---
 
+### 13. TT-02 Internship Placements & Job Demand Columns Addendum (`V69` & Dev `V70`)
+
+Round `TT-02` (`T023A49`) adds `1` production migration and `1` development seed (`28` total odd prod migrations through `V69`, `24` total even dev seeds through `V70`, `52` combined in `dev`) without modifying any pre-existing immutable migration (`V1..V68`):
+
+- **Module Ownership (`company` & `internship`) & Zero Cross-Module FKs (Rule 14)**:
+  - `jobs` (`company` module, altered in `V69`): adds `type VARCHAR(30) NOT NULL DEFAULT 'RECRUITMENT'` (`chk_jobs_type CHECK (type IN ('RECRUITMENT', 'INTERNSHIP'))`), `preferred_batch VARCHAR(255)`, `duration_weeks INTEGER` (`chk_jobs_duration_weeks CHECK (duration_weeks IS NULL OR duration_weeks > 0)`), and composite index `idx_jobs_type_status (type, status, created_at DESC, id DESC)`.
+  - `internship_placements` (`internship` module, created in `V69`): `id BIGSERIAL PK`, `job_id BIGINT NOT NULL`, `user_id BIGINT NOT NULL`, `application_id BIGINT NOT NULL`, `batch_id VARCHAR(255) NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'PLACED'` (`chk_internship_placements_status CHECK (status IN ('PLACED', 'CANCELLED'))`), `placed_by BIGINT NOT NULL`, `placed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; lookup indexes `idx_internship_placements_job_status`, `idx_internship_placements_user_status`, `idx_internship_placements_batch_status`; partial unique indexes `uq_internship_placements_active_application (application_id) WHERE status = 'PLACED'` and `uq_internship_placements_active_user_batch (user_id, batch_id) WHERE status = 'PLACED'`. Zero physical foreign keys exist on `internship_placements` (`job_id`, `user_id`, `application_id`, `placed_by` are plain `BIGINT` scalars).
+- **Dev Seed (`V70__dev_internship_placement_seed.sql`)**: Seeds `job 13` (`Thực tập sinh Java Backend`, `company_id = 1`, `INTERNSHIP`, `IOC-JB-2026-12`, `12` weeks) and `job 14` (`Thực tập sinh Backend IOC (Đợt 09/2026)`, `company_id = 1`, `INTERNSHIP`, `IOC-JB-2026-09`, `12` weeks), `application 8..9` (`HIRED` for `candidate3`, `user_id = 3`), and `internship_placements` `id = 1` (`job_id = 14`, `user_id = 3`, `application_id = 9`, `batch_id = 'IOC-JB-2026-09'`, `PLACED`, `placed_by = 7`), advancing `jobs_id_seq`, `applications_id_seq`, and `internship_placements_id_seq` while leaving `candidate1` (`7`), `candidate2` (`0`), `application_cv_snapshots` (`7`), `internships` (`1`), `internship_tasks` (`0`), `users` (`9`), and `hr2` jobs (`[2, 8, 12]`) untouched.
+
+---
+
 ## Part 2: Vietnamese Section / Bản dịch Tiếng Việt
 
 ### 1. Nguyên tắc Kiến trúc và Cô lập Dữ liệu
@@ -984,3 +995,14 @@ Vòng `UT-04` (`T023784`) bổ sung `1` migration production và `1` seed dev (n
 
 - **Chỉ mục Production (`V67__applications_job_status_index.sql`, module `recruitment`)**: Thực thi `CREATE INDEX IF NOT EXISTS idx_applications_job_status ON applications (job_id, status, created_at DESC);` để tối ưu truy vấn gom nhóm 6 cột Kanban theo `job_id, status`, không tạo khóa ngoại hay bảng chéo module (Rule 14).
 - **Dữ liệu Mẫu Dev (`V68__dev_kanban_board_seed.sql`)**: Chỉ thực thi `ANALYZE applications;` và `SELECT setval('applications_id_seq', COALESCE((SELECT MAX(id) FROM applications), 1));`, bảo toàn nguyên vẹn `7` đơn `V22` phủ đủ 6 cột Kanban (`SUBMITTED`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` cùng `WITHDRAWN`) và giữ `candidate2 = 0` đơn.
+
+---
+
+### 13. Phụ lục Ghép Thực tập & Cột Nhu cầu Thực tập TT-02 (`V69` & Dev `V70`)
+
+Vòng `TT-02` (`T023A49`) bổ sung `1` migration production và `1` seed dev (nâng tổng lên `28` migration prod lẻ đến `V69`, `24` seed dev chẵn đến `V70`, `52` migration kết hợp ở `dev`) mà không sửa bất kỳ migration bất biến nào trước đó (`V1..V68`):
+
+- **Quyền sở hữu module (`company` & `internship`) và Không có Khóa ngoại Chéo Module (Rule 14)**:
+  - `jobs` (module `company`, mở rộng ở `V69`): thêm `type VARCHAR(30) NOT NULL DEFAULT 'RECRUITMENT'` (`chk_jobs_type CHECK (type IN ('RECRUITMENT', 'INTERNSHIP'))`), `preferred_batch VARCHAR(255)`, `duration_weeks INTEGER` (`chk_jobs_duration_weeks CHECK (duration_weeks IS NULL OR duration_weeks > 0)`) và chỉ mục `idx_jobs_type_status (type, status, created_at DESC, id DESC)`.
+  - `internship_placements` (module `internship`, tạo mới ở `V69`): `id BIGSERIAL PK`, `job_id BIGINT NOT NULL`, `user_id BIGINT NOT NULL`, `application_id BIGINT NOT NULL`, `batch_id VARCHAR(255) NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'PLACED'` (`chk_internship_placements_status CHECK (status IN ('PLACED', 'CANCELLED'))`), `placed_by BIGINT NOT NULL`, `placed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; các chỉ mục `idx_internship_placements_job_status`, `idx_internship_placements_user_status`, `idx_internship_placements_batch_status`; 2 chỉ mục duy nhất bán phần `uq_internship_placements_active_application (application_id) WHERE status = 'PLACED'` và `uq_internship_placements_active_user_batch (user_id, batch_id) WHERE status = 'PLACED'`. Không có khóa ngoại vật lý liên module (`job_id`, `user_id`, `application_id`, `placed_by` là `BIGINT` vô hướng).
+- **Dữ liệu Mẫu Dev (`V70__dev_internship_placement_seed.sql`)**: Nạp sẵn `job 13` (`Thực tập sinh Java Backend`, `company_id = 1`, `INTERNSHIP`, `IOC-JB-2026-12`, `12` tuần) và `job 14` (`Thực tập sinh Backend IOC (Đợt 09/2026)`, `company_id = 1`, `INTERNSHIP`, `IOC-JB-2026-09`, `12` tuần), `application 8..9` (`HIRED` cho `candidate3`, `user_id = 3`) và `internship_placements` `id = 1` (`job_id = 14`, `user_id = 3`, `application_id = 9`, `batch_id = 'IOC-JB-2026-09'`, `PLACED`, `placed_by = 7`), cập nhật sequence và bảo toàn nguyên vẹn `candidate1` (`7`), `candidate2` (`0`), `application_cv_snapshots` (`7`), `internships` (`1`), `internship_tasks` (`0`), `users` (`9`) và JD của `hr2` (`[2, 8, 12]`).
