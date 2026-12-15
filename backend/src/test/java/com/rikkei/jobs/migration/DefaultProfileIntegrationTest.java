@@ -58,11 +58,11 @@ public class DefaultProfileIntegrationTest {
                         "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                         Integer.class);
         assertEquals(
-                27,
+                28,
                 migrationCount,
                 "Default profile must only apply schema migrations V1, V3, V5, V7, V9, V11, V13,"
                         + " V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55,"
-                        + " V57, V59, V61, V63, V65 and V67, count must be 27");
+                        + " V57, V59, V61, V63, V65, V67 and V69, count must be 28");
 
         Boolean hasV2 =
                 jdbcTemplate.queryForObject(
@@ -407,6 +407,22 @@ public class DefaultProfileIntegrationTest {
         assertFalse(
                 Boolean.TRUE.equals(hasV68),
                 "V68 dev seed migration must NOT be applied in default profile");
+
+        Boolean hasV69 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '69')",
+                        Boolean.class);
+        assertTrue(
+                Boolean.TRUE.equals(hasV69),
+                "V69 schema migration must be applied in default profile");
+
+        Boolean hasV70 =
+                jdbcTemplate.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '70')",
+                        Boolean.class);
+        assertFalse(
+                Boolean.TRUE.equals(hasV70),
+                "V70 dev seed migration must NOT be applied in default profile");
     }
 
     @Test

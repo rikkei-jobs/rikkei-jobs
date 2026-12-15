@@ -56,7 +56,8 @@ const testTiers = [
       'test_recruitment_board.test.mjs',
       'test_data_sync.test.mjs',
       'test_learning_enrollment.test.mjs',
-      'test_learning_path.test.mjs'
+      'test_learning_path.test.mjs',
+      'test_internship_placements.test.mjs'
     ]
   },
   {

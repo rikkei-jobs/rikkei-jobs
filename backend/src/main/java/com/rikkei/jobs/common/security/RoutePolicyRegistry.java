@@ -690,6 +690,12 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
+                            "/api/v1/companies/me/interns",
+                            true,
+                            "HR retrieves interns and progress belonging to own company (TT-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
                             "/api/v1/companies/{id}",
                             false,
                             "HR reads own company (404 on mismatch), STAFF reads any (methodScoped=false preserves 405 on PUT)",
@@ -1000,6 +1006,27 @@ public class RoutePolicyRegistry {
                             "HR (company-scoped 404) & STAFF (read-only) inspect 6-column Kanban"
                                     + " board for a job (UT-04)",
                             OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 15. Internship Placement & Company Internship Tracking (TT-02)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/internship-demands",
+                            true,
+                            "STAFF retrieves approved internship demands and hired candidates"
+                                    + " waiting for IOC placement (TT-02)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/internship-placements",
+                            true,
+                            "STAFF places a hired candidate into an IOC internship batch (TT-02)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/internship-placements/{id}/cancel",
+                            true,
+                            "STAFF cancels an internship placement (TT-02)",
                             OwnershipGuard.ROLE_STAFF));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

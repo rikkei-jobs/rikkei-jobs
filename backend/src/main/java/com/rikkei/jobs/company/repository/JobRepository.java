@@ -32,6 +32,8 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
                     + "FROM Job j WHERE j.id IN :jobIds")
     List<JobApplicationInfoDto> findApplicationInfoByIds(@Param("jobIds") Set<Long> jobIds);
 
+    List<Job> findByTypeAndStatusOrderByCreatedAtDescIdDesc(String type, String status);
+
     @Query(
             "SELECT j FROM Job j "
                     + "WHERE j.id = :jobId "

@@ -72,6 +72,14 @@ const CandidateEvaluationsPage = lazyRoute(
 const CandidateInternshipsPage = lazyRoute(
   () => import('./features/internship/pages/CandidateInternshipsPage'),
 );
+const StaffInternshipPlacementsPage = lazyRoute(async () => {
+  const m = await import('./features/internship');
+  return { default: m.StaffInternshipPlacementsPage };
+});
+const CompanyInternsPage = lazyRoute(async () => {
+  const m = await import('./features/internship');
+  return { default: m.CompanyInternsPage };
+});
 const MyApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/MyApplicationsPage'),
 );
@@ -247,6 +255,11 @@ registerPrefixRoutePreloader(
   ApplicationDetailPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrInterns.path,
+  CompanyInternsPage.preload,
+  CompanyInternsPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.mentorHome.path,
   MentorHomePage.preload,
   MentorHomePage.isLoaded,
@@ -295,6 +308,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffProfileReviews.path,
   StaffProfileReviewPage.preload,
   StaffProfileReviewPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffInternshipPlacements.path,
+  StaffInternshipPlacementsPage.preload,
+  StaffInternshipPlacementsPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
@@ -638,6 +656,14 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.hrInterns.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrInterns.allowedRoles}>
+                  <CompanyInternsPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.mentorHome.path}
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.mentorHome.allowedRoles}>
@@ -723,6 +749,16 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.staffProfileReviews.allowedRoles}
                 >
                   <StaffProfileReviewPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffInternshipPlacements.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.staffInternshipPlacements.allowedRoles}
+                >
+                  <StaffInternshipPlacementsPage />
                 </RequireRole>
               }
             />

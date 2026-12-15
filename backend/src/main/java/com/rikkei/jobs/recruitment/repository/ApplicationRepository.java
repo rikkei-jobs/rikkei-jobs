@@ -62,6 +62,11 @@ public interface ApplicationRepository
 
     boolean existsByIdAndUserId(Long id, Long userId);
 
+    Optional<Application> findByJobIdAndUserIdAndStatus(
+            Long jobId, Long userId, ApplicationStatus status);
+
+    List<Application> findByJobIdInAndStatus(Collection<Long> jobIds, ApplicationStatus status);
+
     /**
      * Loads all active Kanban applications for a job along with the earliest upcoming interview
      * timestamp in a single intra-module SQL query using {@code idx_applications_job_status}.

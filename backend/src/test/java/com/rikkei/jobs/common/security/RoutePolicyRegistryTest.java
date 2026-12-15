@@ -438,6 +438,44 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("TT-02 internship placement and company interns policies enforce order and RBAC")
+    void tt02InternshipPlacementPoliciesEnforceOrderAndRbac() {
+        List<RoutePolicy> policies = registry.policies();
+
+        int meInternsIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/me/interns");
+        int companiesByIdIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/{id}");
+        assertTrue(meInternsIdx >= 0 && companiesByIdIdx >= 0);
+        assertTrue(
+                meInternsIdx < companiesByIdIdx,
+                "/api/v1/companies/me/interns MUST precede /api/v1/companies/{id}");
+        assertEquals(
+                "/api/v1/companies/me/interns",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/companies/me/interns")
+                        .orElseThrow()
+                        .pattern());
+
+        RoutePolicy internsPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/companies/me/interns")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, internsPolicy.accessType());
+        assertEquals(Set.of("HR"), internsPolicy.allowedRoles());
+        assertTrue(internsPolicy.methodScoped());
+
+        for (String staffRoute :
+                List.of(
+                        "GET /api/v1/staff/internship-demands",
+                        "POST /api/v1/staff/internship-placements",
+                        "POST /api/v1/staff/internship-placements/{id}/cancel")) {
+            String[] parts = staffRoute.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("STAFF"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+        }
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

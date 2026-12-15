@@ -81,7 +81,7 @@ public class RecruitmentMigrationIntegrationTest {
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
-                        Integer.valueOf(27),
+                        Integer.valueOf(28),
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -119,12 +119,12 @@ public class RecruitmentMigrationIntegrationTest {
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
-                        Integer.valueOf(50),
+                        Integer.valueOf(52),
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
                 assertEquals(
-                        Integer.valueOf(7),
+                        Integer.valueOf(9),
                         jdbc.queryForObject("SELECT count(*) FROM applications", Integer.class));
                 assertEquals(
                         Integer.valueOf(7),
@@ -138,10 +138,10 @@ public class RecruitmentMigrationIntegrationTest {
                 Long nextAppId =
                         jdbc.queryForObject(
                                 "INSERT INTO applications (job_id, user_id, cv_id, cv_snapshot_url, status) "
-                                        + "VALUES (7, 2, 1, '/api/v1/me/applications/8/cv-snapshot', 'SUBMITTED') RETURNING id",
+                                        + "VALUES (7, 2, 1, '/api/v1/me/applications/10/cv-snapshot', 'SUBMITTED') RETURNING id",
                                 Long.class);
                 assertNotNull(nextAppId);
-                assertTrue(nextAppId >= 8L, "applications_id_seq must advance past 7");
+                assertTrue(nextAppId >= 10L, "applications_id_seq must advance past 9");
 
                 Long nextRoundId =
                         jdbc.queryForObject(
@@ -175,11 +175,11 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(18, prodExecuted);
+                assertEquals(19, prodExecuted);
 
                 JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
                 assertEquals(
-                        Integer.valueOf(27),
+                        Integer.valueOf(28),
                         prodJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -204,16 +204,16 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(34, devExecuted);
+                assertEquals(36, devExecuted);
 
                 JdbcTemplate devJdbc = new JdbcTemplate(devDataSource);
                 assertEquals(
-                        Integer.valueOf(50),
+                        Integer.valueOf(52),
                         devJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
                 assertEquals(
-                        Integer.valueOf(7),
+                        Integer.valueOf(9),
                         devJdbc.queryForObject("SELECT count(*) FROM applications", Integer.class));
                 assertEquals(
                         Integer.valueOf(6),
@@ -256,9 +256,9 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(16, prodExecuted);
+                assertEquals(17, prodExecuted);
                 assertEquals(
-                        Integer.valueOf(27),
+                        Integer.valueOf(28),
                         prodJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -299,9 +299,9 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(31, devExecuted);
+                assertEquals(33, devExecuted);
                 assertEquals(
-                        Integer.valueOf(50),
+                        Integer.valueOf(52),
                         devJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -330,9 +330,9 @@ public class RecruitmentMigrationIntegrationTest {
                 Long beforeRerunId =
                         jdbc.queryForObject(
                                 "INSERT INTO applications (job_id, user_id, cv_id, cv_snapshot_url, status) "
-                                        + "VALUES (7, 2, 1, '/api/v1/me/applications/8/cv-snapshot', 'SUBMITTED') RETURNING id",
+                                        + "VALUES (7, 2, 1, '/api/v1/me/applications/10/cv-snapshot', 'SUBMITTED') RETURNING id",
                                 Long.class);
-                assertEquals(Long.valueOf(8L), beforeRerunId);
+                assertEquals(Long.valueOf(10L), beforeRerunId);
 
                 Long beforeRerunRoundId =
                         jdbc.queryForObject(
@@ -355,7 +355,7 @@ public class RecruitmentMigrationIntegrationTest {
                 flyway.validate();
                 assertEquals(0, flyway.migrate().migrationsExecuted);
                 assertEquals(
-                        Integer.valueOf(8),
+                        Integer.valueOf(10),
                         jdbc.queryForObject("SELECT count(*) FROM applications", Integer.class));
                 assertEquals(
                         Integer.valueOf(7),
@@ -365,9 +365,9 @@ public class RecruitmentMigrationIntegrationTest {
                 Long afterRerunId =
                         jdbc.queryForObject(
                                 "INSERT INTO applications (job_id, user_id, cv_id, cv_snapshot_url, status) "
-                                        + "VALUES (9, 2, 1, '/api/v1/me/applications/9/cv-snapshot', 'SUBMITTED') RETURNING id",
+                                        + "VALUES (9, 2, 1, '/api/v1/me/applications/11/cv-snapshot', 'SUBMITTED') RETURNING id",
                                 Long.class);
-                assertEquals(Long.valueOf(9L), afterRerunId);
+                assertEquals(Long.valueOf(11L), afterRerunId);
 
                 Long afterRerunRoundId =
                         jdbc.queryForObject(

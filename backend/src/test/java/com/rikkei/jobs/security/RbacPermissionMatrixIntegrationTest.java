@@ -402,6 +402,34 @@ class RbacPermissionMatrixIntegrationTest {
                                 "FORBIDDEN"),
                         new RoleAccessCase(
                                 "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/companies/me/interns",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/staff/internship-demands",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.POST,
+                                "/api/v1/staff/internship-placements",
+                                "{\"jobId\":13,\"userId\":3,\"batchId\":\"IOC-JB-2026-12\"}",
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
+                                HttpMethod.POST,
+                                "/api/v1/staff/internship-placements/1/cancel",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "candidate1@rikkeijobs.test",
                                 HttpMethod.POST,
                                 "/api/v1/staff/companies",
                                 "{\"name\":\"Blocked\",\"taxCode\":\"9999999999\"}",
@@ -622,6 +650,34 @@ class RbacPermissionMatrixIntegrationTest {
                                 null,
                                 200,
                                 null),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/companies/me/interns",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/staff/internship-demands",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.POST,
+                                "/api/v1/staff/internship-placements",
+                                "{\"jobId\":13,\"userId\":3,\"batchId\":\"IOC-JB-2026-12\"}",
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "hr2@rikkeijobs.test",
+                                HttpMethod.POST,
+                                "/api/v1/staff/internship-placements/1/cancel",
+                                null,
+                                403,
+                                "FORBIDDEN"),
                         new RoleAccessCase(
                                 "hr2@rikkeijobs.test",
                                 HttpMethod.GET,
@@ -1097,6 +1153,20 @@ class RbacPermissionMatrixIntegrationTest {
                                 null,
                                 403,
                                 "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/companies/me/interns",
+                                null,
+                                403,
+                                "FORBIDDEN"),
+                        new RoleAccessCase(
+                                "mentor1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/staff/internship-demands",
+                                null,
+                                403,
+                                "FORBIDDEN"),
 
                         // STAFF allowed
                         new RoleAccessCase(
@@ -1184,6 +1254,20 @@ class RbacPermissionMatrixIntegrationTest {
                                 null,
                                 200,
                                 null),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/staff/internship-demands",
+                                null,
+                                200,
+                                null),
+                        new RoleAccessCase(
+                                "staff1@rikkeijobs.test",
+                                HttpMethod.GET,
+                                "/api/v1/companies/me/interns",
+                                null,
+                                403,
+                                "FORBIDDEN"),
                         // STAFF blocked from HR routes & mutations
                         new RoleAccessCase(
                                 "staff1@rikkeijobs.test",

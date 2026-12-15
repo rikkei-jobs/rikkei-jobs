@@ -22,6 +22,7 @@ import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Shared HTTP Client for communication with external systems (Mock LMS, Exam, PM, Meet). -
@@ -35,11 +36,14 @@ public class ExternalApiClient {
 
     private static final Logger log = LoggerFactory.getLogger(ExternalApiClient.class);
     private static final long FAST_FAIL_TIMEOUT_MILLIS = 2500L;
+    private static final long PM_PLACEMENT_TIMEOUT_MILLIS = 3000L;
+    private static final int MAX_BATCH_ID_LENGTH = 255;
 
     private final ExternalApiProperties properties;
     private final HttpClient httpClient;
     private final HttpClient fastFailHttpClient;
     private final Duration fastFailTimeout;
+    private final Duration pmPlacementTimeout;
     private final ObjectMapper objectMapper;
 
     public ExternalApiClient(ExternalApiProperties properties, ObjectMapper objectMapper) {
@@ -54,6 +58,8 @@ public class ExternalApiClient {
         long configuredMillis = Math.max(1L, properties.getTimeoutSeconds()) * 1000L;
         this.fastFailTimeout =
                 Duration.ofMillis(Math.min(FAST_FAIL_TIMEOUT_MILLIS, configuredMillis));
+        this.pmPlacementTimeout =
+                Duration.ofMillis(Math.min(PM_PLACEMENT_TIMEOUT_MILLIS, configuredMillis));
         this.fastFailHttpClient =
                 HttpClient.newBuilder()
                         .connectTimeout(fastFailTimeout)
@@ -438,6 +444,50 @@ public class ExternalApiClient {
     public String getStudentInternshipsFastFail(String lmsUserId) {
         String path = "/pm/students/" + encodeLmsUserId(lmsUserId) + "/internships";
         return executeRequest(fastFailHttpClient, "GET", path, null, null, fastFailTimeout, 0);
+    }
+
+    /**
+     * Enrolls a candidate in an IOC PM batch via POST /pm/batches/{batchId}/members with fast-fail
+     * non-retry semantics (0 retries, <= 3000 ms timeout) and maps 401 InvalidServiceKeyException
+     * to 503 ExternalUnavailableException so upstream service-key issues never log out callers.
+     */
+    public String postPmBatchMember(String batchId, String lmsUserId) {
+        if (batchId == null || batchId.isBlank()) {
+            throw new ValidationException("Mã đợt thực tập không hợp lệ");
+        }
+        String trimmedBatchId = batchId.trim();
+        if (trimmedBatchId.length() > MAX_BATCH_ID_LENGTH
+                || trimmedBatchId.contains("/")
+                || trimmedBatchId.contains("\\")
+                || trimmedBatchId.contains("..")
+                || ".".equals(trimmedBatchId)) {
+            throw new ValidationException("Mã đợt thực tập không hợp lệ");
+        }
+        if (lmsUserId == null || lmsUserId.isBlank()) {
+            throw new ValidationException("Ứng viên chưa có LMS User ID");
+        }
+
+        String path =
+                UriComponentsBuilder.fromPath("/pm/batches/{batchId}/members")
+                        .buildAndExpand(trimmedBatchId)
+                        .encode()
+                        .toUriString();
+        String jsonPayload;
+        try {
+            jsonPayload = objectMapper.writeValueAsString(Map.of("lmsUserId", lmsUserId.trim()));
+        } catch (JsonProcessingException e) {
+            log.warn(
+                    "Failed to serialize PM batch member payload: {}",
+                    sanitizeControlChars(e.getMessage()));
+            throw new ValidationException("Không thể tạo dữ liệu gửi sang PM");
+        }
+
+        try {
+            return executeRequest(
+                    fastFailHttpClient, "POST", path, jsonPayload, null, pmPlacementTimeout, 0);
+        } catch (InvalidServiceKeyException ex) {
+            throw new ExternalUnavailableException("Hệ thống PM tạm thời không khả dụng", ex);
+        }
     }
 
     /**

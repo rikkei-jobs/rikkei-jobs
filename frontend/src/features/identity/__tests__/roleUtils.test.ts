@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 36 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 38 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(36);
+      expect(policies).toHaveLength(38);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -130,6 +130,7 @@ describe('roleUtils', () => {
         ['/hr/board', ['HR']],
         ['/hr/jobs/:jobId/applications', ['HR']],
         ['/hr/applications/:id', ['HR']],
+        ['/hr/interns', ['HR']],
         ['/mentor', ['MENTOR']],
         ['/mentor/evaluations', ['MENTOR']],
         ['/mentor/evaluations/new', ['MENTOR']],
@@ -140,6 +141,7 @@ describe('roleUtils', () => {
         ['/staff/applications/:id', ['STAFF']],
         ['/staff/data-sync', ['STAFF']],
         ['/staff/profile-reviews', ['STAFF']],
+        ['/staff/internship-placements', ['STAFF']],
         ['/admin', ['ADMIN']],
         ['/admin/ai-config', ['ADMIN']],
         ['/admin/ai-logs', ['ADMIN']],
@@ -156,6 +158,8 @@ describe('roleUtils', () => {
       expect(getAllowedRolesForPathname('/hr/interviews')).toEqual(['HR']);
       expect(getAllowedRolesForPathname('/hr/board')).toEqual(['HR']);
       expect(getAllowedRolesForPathname('/staff/board')).toEqual(['STAFF']);
+      expect(getAllowedRolesForPathname('/staff/internship-placements')).toEqual(['STAFF']);
+      expect(getAllowedRolesForPathname('/hr/interns')).toEqual(['HR']);
       expect(getAllowedRolesForPathname('/candidate/applications/42')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications/42/extra')).toBeNull();
       expect(getAllowedRolesForPathname('/candidate/jobs/42')).toEqual(['CANDIDATE']);
@@ -212,6 +216,10 @@ describe('roleUtils', () => {
       expect(isPathAllowedForRole('/staff/profile-reviews', 'STAFF')).toBe(true);
       expect(isPathAllowedForRole('/staff/profile-reviews', 'HR')).toBe(false);
       expect(isPathAllowedForRole('/staff/profile-reviews', 'CANDIDATE')).toBe(false);
+      expect(isPathAllowedForRole('/staff/internship-placements', 'STAFF')).toBe(true);
+      expect(isPathAllowedForRole('/staff/internship-placements', 'HR')).toBe(false);
+      expect(isPathAllowedForRole('/hr/interns', 'HR')).toBe(true);
+      expect(isPathAllowedForRole('/hr/interns', 'STAFF')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications', 'HR')).toBe(false);
       expect(isPathAllowedForRole('/staff/applications/10', 'CANDIDATE')).toBe(false);
       expect(isPathAllowedForRole('/hr/company', 'hr')).toBe(false);

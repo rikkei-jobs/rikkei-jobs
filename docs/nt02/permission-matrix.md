@@ -23,7 +23,7 @@ Rikkei Jobs enforces **deny-by-default** authorization across all HTTP endpoints
    - Specific literal paths MUST appear before parameterized sibling paths in `RoutePolicyRegistry.POLICIES` so Spring Security's first-match `RequestMatcher` evaluation never shadows a stricter `/me` or `/facets` policy:
      - `/api/v1/public/jobs/facets` (`PUBLIC`) appears strictly before `/api/v1/public/jobs/{jobId}` (`PUBLIC`).
      - `/api/v1/profiles/me/skills` and `/api/v1/profiles/me/skills/recompute` (`CANDIDATE` only) appear before `/api/v1/profiles/{userId}/skills` (`CANDIDATE`, `HR`).
-     - `/api/v1/companies/me` (`GET`, `PUT`), `/api/v1/companies/me/logo`, and `/api/v1/companies/me/interviews` (`HR` only) appear strictly before `/api/v1/companies/{id}` (`HR`, `STAFF`).
+     - `/api/v1/companies/me` (`GET`, `PUT`), `/api/v1/companies/me/logo`, `/api/v1/companies/me/interviews`, and `/api/v1/companies/me/interns` (`HR` only) appear strictly before `/api/v1/companies/{id}` (`HR`, `STAFF`).
      - `/api/v1/me/offers` and `/api/v1/me/employment-records` (`CANDIDATE` only) appear strictly before `/api/v1/me/offers/{id}` (`CANDIDATE` only).
      - `/api/v1/me/interviews` (`CANDIDATE` only) appears strictly before `/api/v1/me/interviews/{roundId}/pick` (`CANDIDATE` only).
      - `GET /api/v1/staff/companies` (`STAFF` only, literal) appears strictly before `/api/v1/staff/companies/{id}/jobs` and `/api/v1/staff/companies/{id}/hr-accounts` (`STAFF` only).
@@ -60,7 +60,7 @@ To prevent horizontal Insecure Direct Object Reference (IDOR) probing, Team Lead
   - `GET /api/v1/jobs/{jobId}` and `GET /api/v1/target-positions` are `authenticated-any` solely because they expose `APPROVED`, non-expired public JDs (`deadline > now(clock)`) and reference target positions.
   - **Any future endpoint exposing draft JDs (`DRAFT`) or company-scoped JD management/listing MUST enforce `OwnershipGuard` (such as `OwnershipGuard.requireCompanyAccess`) so `HR` can never read or mutate another company's draft JDs.**
 
-### 1.3 Complete Permission Matrix (35 NT-02 Baseline + 7 UT-02 + 3 Public Jobs + 7 UT-07 + 5 UT-06 + 3 UT-04 Endpoints)
+### 1.3 Complete Permission Matrix (35 NT-02 Baseline + 7 UT-02 + 3 Public Jobs + 7 UT-07 + 5 UT-06 + 3 UT-04 + 4 TT-02 Endpoints)
 
 Legend:
 
@@ -131,6 +131,10 @@ Legend:
 | 58 | `GET /api/v1/staff/companies` | `StaffCompanyController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (all companies, 1-based paginated) / `400` | `403` | Global `STAFF`; literal route declared BEFORE `/staff/companies/{id}/*`; `page >= 1`, `1 <= size <= 100`, ordered `name ASC, id ASC` | `RecruitmentBoardIntegrationTest`, `RoutePolicyRegistryTest`, `RbacPermissionMatrixIntegrationTest` |
 | 59 | `GET /api/v1/staff/companies/{id}/jobs` | `StaffCompanyController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (company JDs, 1-based paginated) / `400` / `404` | `403` | Global `STAFF`; verifies company exists (`404` if missing); delegates to `JobQueryService#findJobsByCompanyId` | `RecruitmentBoardIntegrationTest`, `OpenApiCoverageIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
 | 60 | `GET /api/v1/jobs/{id}/board` | `RecruitmentBoardController` | `ROLES(HR, STAFF)` + `@PreAuthorize("hasAnyRole('HR', 'STAFF')")` | `401` | `403` | `200` (`readOnly=false`, own company) / `404` (other, missing) | `403` | `200` (`readOnly=true`, any) / `404` (missing) | `403` | `OwnershipGuard.requireCompanyAccess`; 6 fixed columns (`WITHDRAWN` excluded); 1 intra-module SQL + O(1) batch enrichment | `RecruitmentBoardIntegrationTest`, `RecruitmentBoardServiceTest`, `RbacPermissionMatrixIntegrationTest` |
+| 61 | `GET /api/v1/companies/me/interns` | `CompanyInternshipController` | `ROLES(HR)` + `@PreAuthorize("hasRole('HR')")` | `401` | `403` | `200` (own company) / `404` if `companyId == null` | `403` | `403` | `403` | Strictly `principal.getCompanyId()`; declared BEFORE `/api/v1/companies/{id}`; O(1) `<= 6` queries with `@EntityGraph` | `InternshipPlacementControllerIntegrationTest`, `RoutePolicyRegistryTest`, `OpenApiCoverageIntegrationTest` |
+| 62 | `GET /api/v1/staff/internship-demands` | `StaffInternshipPlacementController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (approved `INTERNSHIP` JDs) | `403` | Global `STAFF`; O(1) `<= 5` queries; includes `hiredWaitingPlacement` and `activePlacements` | `InternshipPlacementControllerIntegrationTest`, `OpenApiCoverageIntegrationTest` |
+| 63 | `POST /api/v1/staff/internship-placements` | `StaffInternshipPlacementController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `201` / `400` / `404` / `409` / `503` | `403` | Global `STAFF`; `NOT_SUPPORTED` + per-`applicationId` lock; PM HTTP outside TX; `409 PLACEMENT_NOT_ELIGIBLE` / `ALREADY_PLACED` | `InternshipPlacementControllerIntegrationTest`, `InternshipPlacementServiceTest` |
+| 64 | `POST /api/v1/staff/internship-placements/{id}/cancel` | `StaffInternshipPlacementController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (`CANCELLED`) / `404` / `409` (`PLACEMENT_ALREADY_CANCELLED`) | `403` | Global `STAFF`; pessimistic `findByIdForUpdate`; idempotency guard (`409` on re-cancel) | `InternshipPlacementControllerIntegrationTest`, `InternshipPlacementServiceTest` |
 
 **Infrastructure, OpenAPI & Fallback Routes (in `RoutePolicyRegistry`)**:
 
@@ -156,16 +160,16 @@ Legend:
    - Pre-NT02 (`DN-01`), `/api/v1/companies/{id}` had no route handler, so `PUT /api/v1/companies/{id}` returned `404 NOT_FOUND`.
    - With `GET /api/v1/companies/{id}` mapped in NT-02 (`D6`) and `RoutePolicy.methodScoped = false`, `PUT /api/v1/companies/{id}` returns uniform `405 METHOD_NOT_ALLOWED` for `HR` and `STAFF` across own company, cross-company, and nonexistent IDs (with DB unchanged), `403 FORBIDDEN` for `CANDIDATE`/`MENTOR`/`ADMIN`, and `401 UNAUTHORIZED` for anonymous callers.
 
-### 1.5 Frontend Protected Route Policies (`36` Protected Routes in `PROTECTED_ROUTE_POLICIES`)
+### 1.5 Frontend Protected Route Policies (`38` Protected Routes in `PROTECTED_ROUTE_POLICIES`)
 
-`frontend/src/features/identity/config/routePolicies.ts` defines **`36` protected routes** enforced by `RequireAuth`, `RequireMustChangePassword`, and `RequireRole` (`roleUtils.test.ts`), including UT-07's **`/candidate/offers`** (`candidateOffers`), UT-06's **`/candidate/interviews`** (`candidateInterviews`, `"Lịch phỏng vấn"` in `ROLE_MENU_CONFIG.CANDIDATE`) and **`/hr/interviews`** (`hrInterviews`, `"Lịch phỏng vấn"` in `ROLE_MENU_CONFIG.HR`), and UT-04's **`/hr/board`** (`hrBoard`, `"Bảng Kanban"` in `ROLE_MENU_CONFIG.HR`) and **`/staff/board`** (`staffBoard`, `"Bảng Kanban"` in `ROLE_MENU_CONFIG.STAFF`):
+`frontend/src/features/identity/config/routePolicies.ts` defines **`38` protected routes** enforced by `RequireAuth`, `RequireMustChangePassword`, and `RequireRole` (`roleUtils.test.ts`), including UT-07's **`/candidate/offers`** (`candidateOffers`), UT-06's **`/candidate/interviews`** (`candidateInterviews`, `"Lịch phỏng vấn"` in `ROLE_MENU_CONFIG.CANDIDATE`) and **`/hr/interviews`** (`hrInterviews`, `"Lịch phỏng vấn"` in `ROLE_MENU_CONFIG.HR`), UT-04's **`/hr/board`** (`hrBoard`, `"Bảng Kanban"` in `ROLE_MENU_CONFIG.HR`) and **`/staff/board`** (`staffBoard`, `"Bảng Kanban"` in `ROLE_MENU_CONFIG.STAFF`), and TT-02's **`/hr/interns`** (`hrInterns`, `"Thực tập sinh"` in `ROLE_MENU_CONFIG.HR`) and **`/staff/internship-placements`** (`staffInternshipPlacements`, `"Ghép thực tập"` in `ROLE_MENU_CONFIG.STAFF`):
 
 | Role Scope | Count | Protected Paths (`PROTECTED_ROUTE_POLICIES`) |
 |---|---:|---|
 | `CANDIDATE` | `15` | `/candidate`, `/candidate/skills`, `/candidate/profile`, `/candidate/portfolio`, `/candidate/jobs`, `/candidate/jobs/:jobId`, `/candidate/gap-analysis`, `/candidate/learning`, `/candidate/evaluations`, `/candidate/internships`, `/candidate/applications`, **`/candidate/interviews`** (`UT-06`), **`/candidate/offers`** (`UT-07`), `/candidate/cvs`, `/candidate/applications/:id` |
-| `HR` | `7` | `/hr`, `/hr/company`, `/hr/recruitment`, **`/hr/interviews`** (`UT-06`), **`/hr/board`** (`UT-04`), `/hr/jobs/:jobId/applications`, `/hr/applications/:id` |
+| `HR` | `8` | `/hr`, `/hr/company`, `/hr/recruitment`, **`/hr/interviews`** (`UT-06`), **`/hr/board`** (`UT-04`), `/hr/jobs/:jobId/applications`, `/hr/applications/:id`, **`/hr/interns`** (`TT-02`) |
 | `MENTOR` | `4` | `/mentor`, `/mentor/evaluations`, `/mentor/evaluations/new`, `/mentor/evaluations/:id` |
-| `STAFF` | `6` | `/staff`, `/staff/applications`, **`/staff/board`** (`UT-04`), `/staff/applications/:id`, `/staff/data-sync`, `/staff/profile-reviews` |
+| `STAFF` | `7` | `/staff`, `/staff/applications`, **`/staff/board`** (`UT-04`), `/staff/applications/:id`, `/staff/data-sync`, `/staff/profile-reviews`, **`/staff/internship-placements`** (`TT-02`) |
 | `ADMIN` | `3` | `/admin`, `/admin/ai-config`, `/admin/ai-logs` |
 | All 5 Roles | `1` | `/403` (`forbidden`) |
 
@@ -188,7 +192,7 @@ Rikkei Jobs áp dụng nguyên tắc **từ chối mặc định (deny-by-defaul
    - Các đường dẫn tường minh bắt buộc đứng trước các đường dẫn anh em có tham số trong `RoutePolicyRegistry.POLICIES` để cơ chế khớp đầu tiên (`RequestMatcher`) không bao giờ che khuất chính sách `/me` hoặc `/facets`:
      - `/api/v1/public/jobs/facets` (`PUBLIC`) đứng trước `/api/v1/public/jobs/{jobId}` (`PUBLIC`).
      - `/api/v1/profiles/me/skills` và `/api/v1/profiles/me/skills/recompute` (chỉ `CANDIDATE`) đứng trước `/api/v1/profiles/{userId}/skills` (`CANDIDATE`, `HR`).
-     - `/api/v1/companies/me` (`GET`, `PUT`), `/api/v1/companies/me/logo` và `/api/v1/companies/me/interviews` (chỉ `HR`) đứng nghiêm ngặt trước `/api/v1/companies/{id}` (`HR`, `STAFF`).
+     - `/api/v1/companies/me` (`GET`, `PUT`), `/api/v1/companies/me/logo`, `/api/v1/companies/me/interviews` và `/api/v1/companies/me/interns` (chỉ `HR`) đứng nghiêm ngặt trước `/api/v1/companies/{id}` (`HR`, `STAFF`).
      - `/api/v1/me/offers` và `/api/v1/me/employment-records` (chỉ `CANDIDATE`) đứng trước `/api/v1/me/offers/{id}` (chỉ `CANDIDATE`).
      - `/api/v1/me/interviews` (chỉ `CANDIDATE`) đứng trước `/api/v1/me/interviews/{roundId}/pick` (chỉ `CANDIDATE`).
      - `GET /api/v1/staff/companies` (chỉ `STAFF`, literal) đứng trước `/api/v1/staff/companies/{id}/jobs` và `/api/v1/staff/companies/{id}/hr-accounts` (chỉ `STAFF`).
@@ -225,7 +229,7 @@ Rikkei Jobs áp dụng nguyên tắc **từ chối mặc định (deny-by-defaul
   - `GET /api/v1/jobs/{jobId}` và `GET /api/v1/target-positions` được mở `authenticated-any` chỉ vì cung cấp JD đã duyệt (`APPROVED`) còn hạn (`deadline > now(clock)`) và danh mục vị trí chuẩn.
   - **Mọi endpoint phát triển sau này cho phép xem JD nháp (`DRAFT`) hoặc JD theo từng công ty bắt buộc phải dùng `OwnershipGuard` (như `OwnershipGuard.requireCompanyAccess`) để `HR` không thể đọc hoặc sửa JD nháp của doanh nghiệp khác.**
 
-### 2.3 Ma trận phân quyền đầy đủ (35 Endpoint nền NT-02 + 7 Endpoint UT-02 + 3 Public Jobs + 7 Endpoint UT-07 + 5 Endpoint UT-06 + 3 Endpoint UT-04)
+### 2.3 Ma trận phân quyền đầy đủ (35 Endpoint nền NT-02 + 7 Endpoint UT-02 + 3 Public Jobs + 7 Endpoint UT-07 + 5 Endpoint UT-06 + 3 Endpoint UT-04 + 4 Endpoint TT-02)
 
 Chú thích:
 
@@ -296,6 +300,10 @@ Chú thích:
 | 58 | `GET /api/v1/staff/companies` | `StaffCompanyController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (toàn bộ doanh nghiệp, phân trang 1-based) / `400` | `403` | Quyền `STAFF`; đặt literal TRƯỚC `/staff/companies/{id}/*`; `page >= 1`, `1 <= size <= 100`, sắp `name ASC, id ASC` | `RecruitmentBoardIntegrationTest`, `RoutePolicyRegistryTest`, `RbacPermissionMatrixIntegrationTest` |
 | 59 | `GET /api/v1/staff/companies/{id}/jobs` | `StaffCompanyController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (JD công ty, phân trang 1-based) / `400` / `404` | `403` | Quyền `STAFF`; kiểm tra doanh nghiệp tồn tại (`404` nếu thiếu); ủy quyền `JobQueryService#findJobsByCompanyId` | `RecruitmentBoardIntegrationTest`, `OpenApiCoverageIntegrationTest`, `RbacPermissionMatrixIntegrationTest` |
 | 60 | `GET /api/v1/jobs/{id}/board` | `RecruitmentBoardController` | `ROLES(HR, STAFF)` + `@PreAuthorize("hasAnyRole('HR', 'STAFF')")` | `401` | `403` | `200` (`readOnly=false`, công ty mình) / `404` (khác, thiếu) | `403` | `200` (`readOnly=true`, mọi công ty) / `404` (thiếu) | `403` | `OwnershipGuard.requireCompanyAccess`; 6 cột cố định (loại `WITHDRAWN`); 1 câu SQL nội bộ + nạp lô `O(1)` | `RecruitmentBoardIntegrationTest`, `RecruitmentBoardServiceTest`, `RbacPermissionMatrixIntegrationTest` |
+| 61 | `GET /api/v1/companies/me/interns` | `CompanyInternshipController` | `ROLES(HR)` + `@PreAuthorize("hasRole('HR')")` | `401` | `403` | `200` (công ty mình) / `404` nếu `companyId == null` | `403` | `403` | `403` | Chỉ đọc theo `principal.getCompanyId()`; đặt TRƯỚC `/api/v1/companies/{id}`; `O(1)` `<= 6` câu SQL nhờ `@EntityGraph` | `InternshipPlacementControllerIntegrationTest`, `RoutePolicyRegistryTest`, `OpenApiCoverageIntegrationTest` |
+| 62 | `GET /api/v1/staff/internship-demands` | `StaffInternshipPlacementController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (JD `INTERNSHIP` đã duyệt) | `403` | Quyền `STAFF`; `O(1)` `<= 5` câu SQL; gồm `hiredWaitingPlacement` và `activePlacements` | `InternshipPlacementControllerIntegrationTest`, `OpenApiCoverageIntegrationTest` |
+| 63 | `POST /api/v1/staff/internship-placements` | `StaffInternshipPlacementController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `201` / `400` / `404` / `409` / `503` | `403` | Quyền `STAFF`; `NOT_SUPPORTED` + khóa `applicationId`; gọi PM ngoài TX; `409 PLACEMENT_NOT_ELIGIBLE` / `ALREADY_PLACED` | `InternshipPlacementControllerIntegrationTest`, `InternshipPlacementServiceTest` |
+| 64 | `POST /api/v1/staff/internship-placements/{id}/cancel` | `StaffInternshipPlacementController` | `ROLES(STAFF)` + `@PreAuthorize("hasRole('STAFF')")` | `401` | `403` | `403` | `403` | `200` (`CANCELLED`) / `404` / `409` (`PLACEMENT_ALREADY_CANCELLED`) | `403` | Quyền `STAFF`; khóa bi quan `findByIdForUpdate`; chặn hủy trùng bằng `409` | `InternshipPlacementControllerIntegrationTest`, `InternshipPlacementServiceTest` |
 
 **Các đường dẫn hạ tầng, OpenAPI & Đường dẫn chưa khai báo (trong `RoutePolicyRegistry`)**:
 
@@ -321,15 +329,15 @@ Chú thích:
    - Trước NT-02 (`DN-01`), `/api/v1/companies/{id}` chưa có route nên `PUT /api/v1/companies/{id}` trả `404 NOT_FOUND`.
    - Sau khi NT-02 (`D6`) ánh xạ `GET /api/v1/companies/{id}` với `RoutePolicy.methodScoped = false`, `PUT /api/v1/companies/{id}` trả về `405 METHOD_NOT_ALLOWED` đồng nhất cho `HR` và `STAFF` trên cả ID công ty mình, công ty khác, và ID không tồn tại (CSDL không đổi), `403 FORBIDDEN` cho `CANDIDATE`/`MENTOR`/`ADMIN`, và `401 UNAUTHORIZED` cho người gọi ẩn danh.
 
-### 2.5 Các tuyến giao diện được bảo vệ (`36` route trong `PROTECTED_ROUTE_POLICIES`)
+### 2.5 Các tuyến giao diện được bảo vệ (`38` route trong `PROTECTED_ROUTE_POLICIES`)
 
-`frontend/src/features/identity/config/routePolicies.ts` định nghĩa **`36` tuyến được bảo vệ** qua `RequireAuth`, `RequireMustChangePassword` và `RequireRole` (`roleUtils.test.ts`), bổ sung tuyến **`/candidate/offers`** (`candidateOffers`) của `UT-07`, **`/candidate/interviews`** (`candidateInterviews`, mục `"Lịch phỏng vấn"` trong `ROLE_MENU_CONFIG.CANDIDATE`) và **`/hr/interviews`** (`hrInterviews`, mục `"Lịch phỏng vấn"` trong `ROLE_MENU_CONFIG.HR`) cho `UT-06`, cùng **`/hr/board`** (`hrBoard`, mục `"Bảng Kanban"` trong `ROLE_MENU_CONFIG.HR`) và **`/staff/board`** (`staffBoard`, mục `"Bảng Kanban"` trong `ROLE_MENU_CONFIG.STAFF`) cho `UT-04`:
+`frontend/src/features/identity/config/routePolicies.ts` định nghĩa **`38` tuyến được bảo vệ** qua `RequireAuth`, `RequireMustChangePassword` và `RequireRole` (`roleUtils.test.ts`), bổ sung tuyến **`/candidate/offers`** (`candidateOffers`) của `UT-07`, **`/candidate/interviews`** (`candidateInterviews`, mục `"Lịch phỏng vấn"` trong `ROLE_MENU_CONFIG.CANDIDATE`) và **`/hr/interviews`** (`hrInterviews`, mục `"Lịch phỏng vấn"` trong `ROLE_MENU_CONFIG.HR`) cho `UT-06`, **`/hr/board`** (`hrBoard`, mục `"Bảng Kanban"` trong `ROLE_MENU_CONFIG.HR`) và **`/staff/board`** (`staffBoard`, mục `"Bảng Kanban"` trong `ROLE_MENU_CONFIG.STAFF`) cho `UT-04`, cùng **`/hr/interns`** (`hrInterns`, mục `"Thực tập sinh"` trong `ROLE_MENU_CONFIG.HR`) và **`/staff/internship-placements`** (`staffInternshipPlacements`, mục `"Ghép thực tập"` trong `ROLE_MENU_CONFIG.STAFF`) cho `TT-02`:
 
 | Phạm vi vai trò | Số lượng | Đường dẫn được bảo vệ (`PROTECTED_ROUTE_POLICIES`) |
 |---|---:|---|
 | `CANDIDATE` | `15` | `/candidate`, `/candidate/skills`, `/candidate/profile`, `/candidate/portfolio`, `/candidate/jobs`, `/candidate/jobs/:jobId`, `/candidate/gap-analysis`, `/candidate/learning`, `/candidate/evaluations`, `/candidate/internships`, `/candidate/applications`, **`/candidate/interviews`** (`UT-06`), **`/candidate/offers`** (`UT-07`), `/candidate/cvs`, `/candidate/applications/:id` |
-| `HR` | `7` | `/hr`, `/hr/company`, `/hr/recruitment`, **`/hr/interviews`** (`UT-06`), **`/hr/board`** (`UT-04`), `/hr/jobs/:jobId/applications`, `/hr/applications/:id` |
+| `HR` | `8` | `/hr`, `/hr/company`, `/hr/recruitment`, **`/hr/interviews`** (`UT-06`), **`/hr/board`** (`UT-04`), `/hr/jobs/:jobId/applications`, `/hr/applications/:id`, **`/hr/interns`** (`TT-02`) |
 | `MENTOR` | `4` | `/mentor`, `/mentor/evaluations`, `/mentor/evaluations/new`, `/mentor/evaluations/:id` |
-| `STAFF` | `6` | `/staff`, `/staff/applications`, **`/staff/board`** (`UT-04`), `/staff/applications/:id`, `/staff/data-sync`, `/staff/profile-reviews` |
+| `STAFF` | `7` | `/staff`, `/staff/applications`, **`/staff/board`** (`UT-04`), `/staff/applications/:id`, `/staff/data-sync`, `/staff/profile-reviews`, **`/staff/internship-placements`** (`TT-02`) |
 | `ADMIN` | `3` | `/admin`, `/admin/ai-config`, `/admin/ai-logs` |
 | Cả 5 vai trò | `1` | `/403` (`forbidden`) |
