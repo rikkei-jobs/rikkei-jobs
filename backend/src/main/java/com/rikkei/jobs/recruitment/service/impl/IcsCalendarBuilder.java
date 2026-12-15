@@ -4,7 +4,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
-/** Generates RFC 5545 iCalendar (.ics) payloads for interview invitation attachments (UT-06). */
+/**
+ * Generates RFC 5545 iCalendar (.ics) payloads for interview invitation attachments (UT-06) with
+ * CWE-93 CRLF and parameter-delimiter sanitization.
+ */
 public final class IcsCalendarBuilder {
 
     private static final DateTimeFormatter ICS_UTC_FMT =
@@ -20,7 +23,10 @@ public final class IcsCalendarBuilder {
             OffsetDateTime startAt,
             OffsetDateTime endAt,
             String organizerEmail,
-            String attendeeEmail,
+            String candidateName,
+            String candidateEmail,
+            String interviewerName,
+            String interviewerEmail,
             OffsetDateTime createdAt) {
         String dtStart = ICS_UTC_FMT.format(startAt.withOffsetSameInstant(ZoneOffset.UTC));
         String dtEnd = ICS_UTC_FMT.format(endAt.withOffsetSameInstant(ZoneOffset.UTC));
@@ -30,55 +36,100 @@ public final class IcsCalendarBuilder {
                                 .withOffsetSameInstant(ZoneOffset.UTC));
 
         String uid = "rikkei-interview-" + scheduleId + "@rikkeijobs.vn";
-        return "BEGIN:VCALENDAR\r\n"
-                + "VERSION:2.0\r\n"
-                + "PRODID:-//Rikkei Jobs//Interview Scheduler//VI\r\n"
-                + "CALSCALE:GREGORIAN\r\n"
-                + "METHOD:REQUEST\r\n"
-                + "BEGIN:VEVENT\r\n"
-                + "UID:"
-                + uid
-                + "\r\n"
-                + "DTSTAMP:"
-                + dtStamp
-                + "\r\n"
-                + "DTSTART:"
-                + dtStart
-                + "\r\n"
-                + "DTEND:"
-                + dtEnd
-                + "\r\n"
-                + "SUMMARY:"
-                + escapeIcsText(summary)
-                + "\r\n"
-                + "DESCRIPTION:"
-                + escapeIcsText(description)
-                + "\r\n"
-                + "LOCATION:"
-                + escapeIcsText(meetUrl)
-                + "\r\n"
-                + "URL:"
-                + escapeIcsText(meetUrl)
-                + "\r\n"
-                + (organizerEmail != null && !organizerEmail.isBlank()
-                        ? "ORGANIZER:MAILTO:" + organizerEmail.trim() + "\r\n"
-                        : "")
-                + (attendeeEmail != null && !attendeeEmail.isBlank()
-                        ? "ATTENDEE;RSVP=TRUE:MAILTO:" + attendeeEmail.trim() + "\r\n"
-                        : "")
-                + "STATUS:CONFIRMED\r\n"
-                + "END:VEVENT\r\n"
-                + "END:VCALENDAR\r\n";
+        StringBuilder ics = new StringBuilder();
+        ics.append("BEGIN:VCALENDAR\r\n")
+                .append("VERSION:2.0\r\n")
+                .append("PRODID:-//Rikkei Jobs//Interview Scheduler//VI\r\n")
+                .append("CALSCALE:GREGORIAN\r\n")
+                .append("METHOD:REQUEST\r\n")
+                .append("BEGIN:VEVENT\r\n")
+                .append("UID:")
+                .append(uid)
+                .append("\r\n")
+                .append("DTSTAMP:")
+                .append(dtStamp)
+                .append("\r\n")
+                .append("DTSTART:")
+                .append(dtStart)
+                .append("\r\n")
+                .append("DTEND:")
+                .append(dtEnd)
+                .append("\r\n")
+                .append("SUMMARY:")
+                .append(escapeIcsText(summary))
+                .append("\r\n")
+                .append("DESCRIPTION:")
+                .append(escapeIcsText(description))
+                .append("\r\n")
+                .append("LOCATION:")
+                .append(escapeIcsText(meetUrl))
+                .append("\r\n")
+                .append("URL:")
+                .append(sanitizeUriValue(meetUrl))
+                .append("\r\n");
+
+        String safeOrganizer = sanitizeMailtoAddress(organizerEmail);
+        if (!safeOrganizer.isEmpty()) {
+            ics.append("ORGANIZER:MAILTO:").append(safeOrganizer).append("\r\n");
+        }
+
+        appendAttendee(ics, candidateName, candidateEmail);
+        appendAttendee(ics, interviewerName, interviewerEmail);
+
+        ics.append("STATUS:CONFIRMED\r\n").append("END:VEVENT\r\n").append("END:VCALENDAR\r\n");
+        return ics.toString();
     }
 
-    private static String escapeIcsText(String input) {
+    private static void appendAttendee(StringBuilder ics, String displayName, String email) {
+        String safeEmail = sanitizeMailtoAddress(email);
+        if (safeEmail.isEmpty()) {
+            return;
+        }
+        String safeCn = sanitizeParamValue(displayName);
+        ics.append("ATTENDEE;RSVP=TRUE");
+        if (!safeCn.isEmpty()) {
+            ics.append(";CN=").append(safeCn);
+        }
+        ics.append(":MAILTO:").append(safeEmail).append("\r\n");
+    }
+
+    /** Strips CRLF, tabs, control chars, and RFC 5545 parameter/URI delimiters (: ; "). */
+    static String sanitizeMailtoAddress(String email) {
+        if (email == null) {
+            return "";
+        }
+        return email.replaceAll("[\\r\\n\\t\\p{Cntrl}:;\"]", "").trim();
+    }
+
+    /** Strips CRLF, tabs, control chars, and RFC 5545 parameter delimiters (: ; , "). */
+    static String sanitizeParamValue(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replaceAll("[\\r\\n\\t\\p{Cntrl}:;,\"\\\\]", " ")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
+    }
+
+    private static String sanitizeUriValue(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replaceAll("[\\r\\n\\t\\p{Cntrl}]", "").trim();
+    }
+
+    static String escapeIcsText(String input) {
         if (input == null) {
             return "";
         }
-        return input.replace("\\", "\\\\")
+        String normalized =
+                input.replace("\r\n", "\n")
+                        .replace('\r', '\n')
+                        .replaceAll("[\\t\\p{Cntrl}&&[^\\n]]", "");
+        return normalized
+                .replace("\\", "\\\\")
                 .replace(";", "\\;")
                 .replace(",", "\\,")
-                .replace("\r\n", "\\n")
                 .replace("\n", "\\n");
     }
 }

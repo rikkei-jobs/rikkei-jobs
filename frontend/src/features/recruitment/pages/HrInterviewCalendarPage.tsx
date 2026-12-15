@@ -1,120 +1,333 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ApiError } from '../../../shared/api/auth';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { useScrollLock } from '../../../shared/hooks/useScrollLock';
+import {
+  getFocusableElements,
+  handleDialogTabTrap,
+  restoreDialogFocus,
+} from '../../../shared/utils/dialogFocusUtils';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
-import { getHrCompanyInterviews } from '../api/recruitmentApi';
+import {
+  formatApplicationDate,
+  formatApplicationDateTime,
+  formatApplicationTime,
+  isAbortError,
+  mapRecruitmentError,
+  recruitmentApi,
+} from '../api/recruitmentApi';
 import { InterviewScheduleStatusBadge } from '../components/ApplicationStatusBadge';
+import type { HrInterviewCalendarItemResponse } from '../types';
 import '../styles/recruitment.css';
-import type { HrInterviewCalendarItem } from '../types';
 
-const DAY_NAMES = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+const DAY_NAMES = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'] as const;
 
-function getWeekBounds(weekOffset: number): {
-  readonly weekStart: Date;
-  readonly weekEnd: Date;
-  readonly days: readonly Date[];
-} {
-  const now = new Date();
-  const dayOfWeek = now.getDay();
-  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+const vnDateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: VN_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
-  const weekStart = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + diffToMonday + weekOffset * 7,
-  );
-  weekStart.setHours(0, 0, 0, 0);
+const vnDisplayDateFormatter = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: VN_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
 
-  const days: Date[] = [];
-  for (let i = 0; i < 7; i += 1) {
-    const d = new Date(weekStart);
-    d.setDate(weekStart.getDate() + i);
-    days.push(d);
-  }
-
-  const weekEnd = new Date(days[6]);
-  weekEnd.setHours(23, 59, 59, 999);
-
-  return { weekStart, weekEnd, days };
+function toVnDateKey(date: Date): string {
+  return vnDateKeyFormatter.format(date);
 }
 
-function toLocalDateKey(date: Date): string {
-  const pad = (val: number): string => String(val).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+function parseDateKeyUtcNoon(dateKey: string): Date {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+}
+
+interface WeekDayInfo {
+  readonly key: string;
+  readonly displayDate: string;
+  readonly dayName: string;
+}
+
+function getVnWeekBounds(weekOffset: number): {
+  readonly fromIso: string;
+  readonly toIso: string;
+  readonly rangeLabel: string;
+  readonly days: readonly WeekDayInfo[];
+} {
+  const todayKey = toVnDateKey(new Date());
+  const todayUtcNoon = parseDateKeyUtcNoon(todayKey);
+  const utcDay = todayUtcNoon.getUTCDay();
+  const diffToMonday = utcDay === 0 ? -6 : 1 - utcDay;
+
+  const mondayUtcNoon = new Date(todayUtcNoon);
+  mondayUtcNoon.setUTCDate(todayUtcNoon.getUTCDate() + diffToMonday + weekOffset * 7);
+
+  const days: WeekDayInfo[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(mondayUtcNoon);
+    d.setUTCDate(mondayUtcNoon.getUTCDate() + i);
+    days.push({
+      key: toVnDateKey(d),
+      displayDate: vnDisplayDateFormatter.format(d),
+      dayName: DAY_NAMES[i],
+    });
+  }
+
+  const mondayKey = days[0].key;
+  const sundayKey = days[6].key;
+
+  return {
+    fromIso: new Date(`${mondayKey}T00:00:00.000+07:00`).toISOString(),
+    toIso: new Date(`${sundayKey}T23:59:59.999+07:00`).toISOString(),
+    rangeLabel: `${days[0].displayDate} – ${days[6].displayDate}`,
+    days,
+  };
 }
 
 function formatTimeRange(startIso: string, endIso: string): string {
-  const start = new Date(startIso);
-  const end = new Date(endIso);
-  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
-  return `${start.toLocaleTimeString('vi-VN', opts)} - ${end.toLocaleTimeString('vi-VN', opts)}`;
+  const start = formatApplicationTime(startIso);
+  const end = formatApplicationTime(endIso);
+  if (start && end) {
+    return `${start} – ${end}`;
+  }
+  return formatApplicationDateTime(startIso);
 }
+
+const ScheduleDetailDialog: React.FC<{
+  readonly item: HrInterviewCalendarItemResponse;
+  readonly onClose: () => void;
+}> = ({ item, onClose }) => {
+  const titleId = useId();
+  const descId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useScrollLock(true);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+
+    const focusTimer = window.setTimeout(() => {
+      const focusable = getFocusableElements(dialogRef.current);
+      if (focusable.length > 0) {
+        focusable[0].focus();
+      }
+    }, 0);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      restoreDialogFocus(previousFocusRef.current, () =>
+        document.getElementById('hr-calendar-heading'),
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      handleDialogTabTrap(event, dialogRef.current);
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const dialogTree = (
+    <div
+      className="rj-dialog-backdrop rec-dialog-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="rj-dialog rec-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+      >
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
+              Chi tiết buổi phỏng vấn — Vòng #{item.roundNo}
+            </h2>
+            <p id={descId} className="rj-dialog-subtitle">
+              {item.roundName} · {item.jobTitle}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="rj-btn rj-btn-ghost rj-dialog-close"
+            aria-label="Đóng"
+            onClick={onClose}
+          >
+            <Icon name="x" size={20} />
+          </button>
+        </div>
+
+        <div className="rj-dialog-body">
+          <dl className="rj-spec-dl rec-inspector-dl">
+            <div className="rj-spec-row">
+              <dt>Ứng viên</dt>
+              <dd>
+                {item.candidateName} ({item.candidateEmail})
+              </dd>
+            </div>
+            <div className="rj-spec-row">
+              <dt>Vị trí tuyển dụng</dt>
+              <dd>{item.jobTitle}</dd>
+            </div>
+            <div className="rj-spec-row">
+              <dt>Vòng phỏng vấn</dt>
+              <dd>
+                Vòng #{item.roundNo}: {item.roundName}
+              </dd>
+            </div>
+            <div className="rj-spec-row">
+              <dt>Người phỏng vấn</dt>
+              <dd className="rj-mono rec-inspector-email">{item.interviewerEmail}</dd>
+            </div>
+            <div className="rj-spec-row">
+              <dt>Thời gian</dt>
+              <dd className="rj-tabular-nums">
+                {formatTimeRange(item.startAt, item.endAt)} · {formatApplicationDate(item.startAt)}
+              </dd>
+            </div>
+            <div className="rj-spec-row">
+              <dt>Trạng thái</dt>
+              <dd>
+                <InterviewScheduleStatusBadge status={item.status} />
+              </dd>
+            </div>
+          </dl>
+
+          <div className="rj-alert rj-alert-info" role="note">
+            <Icon name="mail" size={18} />
+            <div className="rj-min-w-0">
+              <strong>Phòng họp Rikkei Meet:</strong>{' '}
+              <span className="rj-mono rec-inspector-email">{item.meetUrl}</span>
+            </div>
+          </div>
+
+          <div className="rj-dialog-actions">
+            <Link to={`/hr/applications/${item.applicationId}`} className="rj-btn rj-btn-secondary">
+              <Icon name="file-check" size={16} />
+              <span>Xem đơn &amp; đổi lịch</span>
+            </Link>
+            {item.status !== 'CANCELLED' && (
+              <a
+                href={item.meetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rj-btn rj-btn-primary"
+              >
+                <Icon name="eye" size={16} />
+                <span>Vào phòng họp</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(dialogTree, document.body);
+};
 
 export const HrInterviewCalendarPage: React.FC = () => {
   const [weekOffset, setWeekOffset] = useState(0);
-  const [items, setItems] = useState<readonly HrInterviewCalendarItem[]>([]);
+  const [items, setItems] = useState<readonly HrInterviewCalendarItemResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedItem, setSelectedItem] = useState<HrInterviewCalendarItem | null>(null);
+  const [selectedItem, setSelectedItem] = useState<HrInterviewCalendarItemResponse | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const { weekStart, weekEnd, days } = useMemo(() => getWeekBounds(weekOffset), [weekOffset]);
-  const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const { fromIso, toIso, rangeLabel, days } = useMemo(
+    () => getVnWeekBounds(weekOffset),
+    [weekOffset],
+  );
+  const todayKey = useMemo(() => toVnDateKey(new Date()), []);
 
   const loadInterviews = useCallback(
     async (signal?: AbortSignal) => {
-      const data = await getHrCompanyInterviews(
-        weekStart.toISOString(),
-        weekEnd.toISOString(),
-        signal,
-      );
-      return data;
+      return recruitmentApi.getHrCompanyInterviews(fromIso, toIso, signal);
     },
-    [weekStart, weekEnd],
+    [fromIso, toIso],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
 
     loadInterviews(controller.signal)
       .then((data) => {
-        if (!active) return;
-        setItems(data);
-        setError(null);
-        setLoading(false);
+        if (!controller.signal.aborted && isMountedRef.current) {
+          setItems(Array.isArray(data) ? data : []);
+          setError(null);
+          setLoading(false);
+        }
       })
       .catch((err: unknown) => {
-        if (!active || (err instanceof Error && err.name === 'AbortError')) {
+        if (controller.signal.aborted || isAbortError(err) || !isMountedRef.current) {
           return;
         }
-        setError(
-          err instanceof ApiError || err instanceof Error
-            ? err.message
-            : 'Không thể tải lịch phỏng vấn tuần của công ty.',
-        );
+        setError(mapRecruitmentError(err, 'interview'));
         setLoading(false);
       });
 
     return () => {
-      active = false;
       controller.abort();
     };
   }, [loadInterviews, refreshKey]);
 
   const itemsByDay = useMemo(() => {
-    const map = new Map<string, HrInterviewCalendarItem[]>();
+    const map = new Map<string, HrInterviewCalendarItemResponse[]>();
     for (const day of days) {
-      map.set(toLocalDateKey(day), []);
+      map.set(day.key, []);
     }
     for (const item of items) {
-      const key = toLocalDateKey(new Date(item.startAt));
+      const parsed = new Date(item.startAt);
+      if (Number.isNaN(parsed.getTime())) {
+        continue;
+      }
+      const key = toVnDateKey(parsed);
       const list = map.get(key);
       if (list) {
         list.push(item);
-      } else {
-        map.set(key, [item]);
       }
     }
     return map;
@@ -132,135 +345,143 @@ export const HrInterviewCalendarPage: React.FC = () => {
 
   return (
     <RoleHomeLayout
-      roleTitle="Doanh nghiệp (HR)"
+      roleTitle="HR"
       roleBadgeClass="rj-role-hr"
       roleIcon="building"
       description="Lịch phỏng vấn theo tuần dành cho doanh nghiệp tuyển dụng"
       density="dense"
       hideAccountCard
     >
-      <div className="rj-rec-page">
-        <div className="rj-rec-header">
-          <div>
-            <h2 className="rj-rec-title">Lịch phỏng vấn theo tuần</h2>
-            <p className="rj-rec-subtitle">
+      <section className="rj-stack-md rj-page" aria-labelledby="hr-calendar-heading">
+        <header className="rj-cmd-header">
+          <div className="rj-cmd-header-main">
+            <div className="rj-cmd-kicker">
+              <span className="rj-role-badge rj-role-hr">
+                <Icon name="building" size={14} />
+                <span>Không gian doanh nghiệp</span>
+              </span>
+            </div>
+            <h1 id="hr-calendar-heading" className="rj-cmd-title" tabIndex={-1}>
+              Lịch phỏng vấn theo tuần
+            </h1>
+            <p className="rj-cmd-sub">
               Theo dõi toàn bộ các buổi phỏng vấn đã xác nhận và truy cập phòng họp Rikkei Meet.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <Link to="/hr/recruitment" className="rj-rec-btn rj-rec-btn-secondary">
+
+          <div className="rj-cmd-actions">
+            <Link to="/hr/recruitment" className="rj-btn rj-btn-secondary">
               <Icon name="briefcase" size={16} />
               <span>Quản lý đơn ứng tuyển</span>
             </Link>
-            <button type="button" className="rj-rec-btn rj-rec-btn-primary" onClick={handleRefresh}>
+            <button type="button" className="rj-btn rj-btn-primary" onClick={handleRefresh}>
               <Icon name="refresh" size={16} />
               <span>Làm mới</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        <section className="rj-rec-card" aria-label="Điều hướng tuần">
-          <div className="rj-rec-week-controls">
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <section className="rj-docked-panel" aria-label="Điều hướng tuần">
+          <div className="rj-docked-toolbar rj-row-between">
+            <div className="rj-row">
               <button
                 type="button"
-                className="rj-rec-btn rj-rec-btn-secondary"
+                className="rj-btn rj-btn-secondary rj-btn-sm"
                 onClick={() => handleShiftWeek(weekOffset - 1)}
               >
-                <Icon name="arrow-left" size={16} />
+                <Icon name="arrow-left" size={15} />
                 <span>Tuần trước</span>
               </button>
               <button
                 type="button"
-                className="rj-rec-btn rj-rec-btn-secondary"
+                className="rj-btn rj-btn-secondary rj-btn-sm"
                 onClick={() => handleShiftWeek(0)}
                 disabled={weekOffset === 0}
               >
-                <Icon name="calendar" size={16} />
+                <Icon name="calendar" size={15} />
                 <span>Tuần này</span>
               </button>
               <button
                 type="button"
-                className="rj-rec-btn rj-rec-btn-secondary"
+                className="rj-btn rj-btn-secondary rj-btn-sm"
                 onClick={() => handleShiftWeek(weekOffset + 1)}
               >
                 <span>Tuần sau</span>
-                <Icon name="arrow-right" size={16} />
+                <Icon name="arrow-right" size={15} />
               </button>
             </div>
 
-            <div className="rj-rec-tabular" style={{ fontWeight: 600 }}>
-              {weekStart.toLocaleDateString('vi-VN')} &ndash; {weekEnd.toLocaleDateString('vi-VN')}{' '}
-              ({items.length} buổi)
-            </div>
+            <strong className="rj-tabular-nums">
+              {rangeLabel} ({items.length} buổi)
+            </strong>
           </div>
         </section>
 
         {loading && (
-          <div className="rj-rec-banner rj-rec-banner-info" role="status">
-            <Icon name="spinner" size={18} />
-            <span>Đang tải lịch phỏng vấn trong tuần...</span>
+          <div
+            className="rj-stack-md"
+            role="status"
+            aria-live="polite"
+            aria-label="Đang tải lịch phỏng vấn trong tuần"
+          >
+            <span className="rj-sr-only">Đang tải lịch phỏng vấn trong tuần...</span>
+            <div aria-hidden="true">
+              <ListSkeleton variant="card" count={2} />
+            </div>
           </div>
         )}
 
-        {error && (
-          <div className="rj-rec-banner rj-rec-banner-danger" role="alert">
-            <Icon name="alert-circle" size={18} />
-            <span>{error}</span>
-          </div>
+        {!loading && error && (
+          <ErrorState
+            title="Không thể tải lịch phỏng vấn trong tuần"
+            message={error}
+            onRetry={handleRefresh}
+          />
         )}
 
         {!loading && !error && (
-          <div className="rj-rec-week-grid" role="region" aria-label="Lưới lịch tuần 7 ngày">
-            {days.map((day, index) => {
-              const key = toLocalDateKey(day);
-              const dayItems = itemsByDay.get(key) ?? [];
-              const isToday = key === todayKey;
+          <div
+            className="rj-metrics-strip rec-week-grid"
+            role="region"
+            aria-label="Lưới lịch tuần 7 ngày"
+          >
+            {days.map((day) => {
+              const dayItems = itemsByDay.get(day.key) ?? [];
+              const isToday = day.key === todayKey;
 
               return (
                 <section
-                  key={key}
-                  className={isToday ? 'rj-rec-week-day rj-rec-week-day-today' : 'rj-rec-week-day'}
-                  aria-label={`${DAY_NAMES[index]} ${day.toLocaleDateString('vi-VN')}`}
+                  key={day.key}
+                  className={`rj-surface-card rj-stack-sm${isToday ? ' rj-card-accent-top' : ''}`}
+                  aria-label={`${day.dayName} ${day.displayDate}`}
                 >
-                  <div className="rj-rec-week-day-head">
-                    <span className="rj-rec-week-day-name">{DAY_NAMES[index]}</span>
-                    <span className="rj-rec-week-day-date rj-rec-tabular">
-                      {day.toLocaleDateString('vi-VN')}
-                    </span>
+                  <div className="rj-row-between">
+                    <strong className="rec-section-heading">{day.dayName}</strong>
+                    <span className="rec-cell-subtext rj-tabular-nums">{day.displayDate}</span>
                   </div>
 
                   {dayItems.length === 0 ? (
-                    <p className="rj-rec-week-empty">Không có lịch</p>
+                    <p className="rj-cmd-sub">Không có lịch</p>
                   ) : (
-                    dayItems.map((item) => (
-                      <button
-                        key={item.scheduleId}
-                        type="button"
-                        className={
-                          item.status === 'CANCELLED'
-                            ? 'rj-rec-week-item rj-rec-week-item-cancelled'
-                            : 'rj-rec-week-item'
-                        }
-                        onClick={() => setSelectedItem(item)}
-                      >
-                        <div
-                          className="rj-rec-tabular"
-                          style={{ fontWeight: 700, fontSize: '0.8125rem' }}
+                    <div className="rj-stack-xs">
+                      {dayItems.map((item) => (
+                        <button
+                          key={item.scheduleId}
+                          type="button"
+                          className="rj-surface-card--inset rj-stack-xs rec-week-item"
+                          onClick={() => setSelectedItem(item)}
                         >
-                          {formatTimeRange(item.startAt, item.endAt)}
-                        </div>
-                        <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>
-                          {item.candidateName}
-                        </div>
-                        <div className="rj-rec-subtitle" style={{ fontSize: '0.75rem' }}>
-                          {item.jobTitle} &bull; Vòng {item.roundNo}
-                        </div>
-                        <div style={{ marginTop: '4px' }}>
+                          <span className="rj-tabular-nums rec-round-score">
+                            {formatTimeRange(item.startAt, item.endAt)}
+                          </span>
+                          <span className="rec-section-heading">{item.candidateName}</span>
+                          <span className="rec-cell-subtext">
+                            {item.jobTitle} · Vòng #{item.roundNo}
+                          </span>
                           <InterviewScheduleStatusBadge status={item.status} />
-                        </div>
-                      </button>
-                    ))
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </section>
               );
@@ -269,98 +490,9 @@ export const HrInterviewCalendarPage: React.FC = () => {
         )}
 
         {selectedItem && (
-          <div className="rj-rec-modal-backdrop" role="presentation">
-            <div
-              className="rj-rec-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="calendar-detail-title"
-            >
-              <div className="rj-rec-modal-header">
-                <h3 id="calendar-detail-title" className="rj-rec-modal-title">
-                  Chi tiết buổi phỏng vấn &mdash; Vòng {selectedItem.roundNo}
-                </h3>
-                <button
-                  type="button"
-                  className="rj-rec-btn rj-rec-btn-secondary"
-                  aria-label="Đóng"
-                  onClick={() => setSelectedItem(null)}
-                >
-                  <Icon name="x" size={16} />
-                </button>
-              </div>
-
-              <div className="rj-rec-meta-grid">
-                <div className="rj-rec-meta-item">
-                  <span className="rj-rec-meta-label">Ứng viên</span>
-                  <span className="rj-rec-meta-value">
-                    {selectedItem.candidateName} ({selectedItem.candidateEmail})
-                  </span>
-                </div>
-                <div className="rj-rec-meta-item">
-                  <span className="rj-rec-meta-label">Vị trí tuyển dụng</span>
-                  <span className="rj-rec-meta-value">{selectedItem.jobTitle}</span>
-                </div>
-                <div className="rj-rec-meta-item">
-                  <span className="rj-rec-meta-label">Vòng phỏng vấn</span>
-                  <span className="rj-rec-meta-value">
-                    Vòng {selectedItem.roundNo}: {selectedItem.roundName}
-                  </span>
-                </div>
-                <div className="rj-rec-meta-item">
-                  <span className="rj-rec-meta-label">Người phỏng vấn</span>
-                  <span className="rj-rec-meta-value">{selectedItem.interviewerEmail}</span>
-                </div>
-                <div className="rj-rec-meta-item">
-                  <span className="rj-rec-meta-label">Thời gian</span>
-                  <span className="rj-rec-meta-value rj-rec-tabular">
-                    {new Date(selectedItem.startAt).toLocaleString('vi-VN')} &ndash;{' '}
-                    {new Date(selectedItem.endAt).toLocaleTimeString('vi-VN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </div>
-                <div className="rj-rec-meta-item">
-                  <span className="rj-rec-meta-label">Trạng thái</span>
-                  <div>
-                    <InterviewScheduleStatusBadge status={selectedItem.status} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="rj-rec-banner rj-rec-banner-info">
-                <Icon name="mail" size={18} />
-                <div>
-                  <strong>Phòng họp Rikkei Meet:</strong>{' '}
-                  <span className="rj-rec-tabular">{selectedItem.meetUrl}</span>
-                </div>
-              </div>
-
-              <div className="rj-rec-modal-footer">
-                <Link
-                  to={`/hr/applications/${selectedItem.applicationId}`}
-                  className="rj-rec-btn rj-rec-btn-secondary"
-                >
-                  <Icon name="file-check" size={16} />
-                  <span>Xem đơn &amp; đổi lịch</span>
-                </Link>
-                {selectedItem.status !== 'CANCELLED' && (
-                  <a
-                    href={selectedItem.meetUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rj-rec-btn rj-rec-btn-primary"
-                  >
-                    <Icon name="eye" size={16} />
-                    <span>Vào phòng họp</span>
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
+          <ScheduleDetailDialog item={selectedItem} onClose={() => setSelectedItem(null)} />
         )}
-      </div>
+      </section>
     </RoleHomeLayout>
   );
 };

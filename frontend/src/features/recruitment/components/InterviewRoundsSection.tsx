@@ -1,37 +1,44 @@
-import React from 'react';
+import React, { useId } from 'react';
+import { EmptyState } from '../../../shared/components/EmptyState';
 import { Icon } from '../../../shared/components/Icon';
-import type { ApplicationStatus, InterviewRound } from '../types';
 import {
-  InterviewResultBadge,
-  InterviewScheduleStatusBadge,
-  InterviewSlotStatusBadge,
-} from './ApplicationStatusBadge';
+  formatApplicationDate,
+  formatApplicationDateTime,
+  formatApplicationTime,
+  getInterviewResultMeta,
+} from '../api/recruitmentApi';
+import type { ApplicationStatus, InterviewRoundResponse } from '../types';
+import { InterviewScheduleStatusBadge, InterviewSlotStatusBadge } from './ApplicationStatusBadge';
+import { TruncatedCellText } from './TruncatedCellText';
 
 export interface InterviewRoundsSectionProps {
-  readonly rounds: readonly InterviewRound[];
-  readonly applicationStatus: ApplicationStatus;
+  readonly rounds: readonly InterviewRoundResponse[];
   readonly canManage: boolean;
+  readonly canSendOffer: boolean;
+  readonly applicationStatus: ApplicationStatus;
   readonly candidateName?: string;
   readonly candidateEmail?: string;
-  readonly onAddRound: () => void;
-  readonly onUpdateRound: (round: InterviewRound) => void;
-  readonly onProposeSlots?: (round: InterviewRound) => void;
-  readonly onRescheduleRound?: (round: InterviewRound) => void;
+  readonly onAddRound?: () => void;
+  readonly onUpdateRound?: (round: InterviewRoundResponse) => void;
+  readonly onProposeSlots?: (round: InterviewRoundResponse) => void;
+  readonly onRescheduleRound?: (round: InterviewRoundResponse) => void;
 }
 
 function formatSlotWindow(startAt: string, endAt: string): string {
-  const start = new Date(startAt);
-  const end = new Date(endAt);
-  return `${start.toLocaleString('vi-VN')} - ${end.toLocaleTimeString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })}`;
+  const startTime = formatApplicationTime(startAt);
+  const endTime = formatApplicationTime(endAt);
+  const datePart = formatApplicationDate(startAt);
+  if (startTime && endTime) {
+    return `${startTime} – ${endTime} · ${datePart}`;
+  }
+  return formatApplicationDateTime(startAt);
 }
 
 export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
   rounds,
-  applicationStatus,
   canManage,
+  canSendOffer,
+  applicationStatus,
   candidateName,
   candidateEmail,
   onAddRound,
@@ -39,37 +46,232 @@ export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
   onProposeSlots,
   onRescheduleRound,
 }) => {
-  const isTerminal =
-    applicationStatus === 'HIRED' ||
-    applicationStatus === 'REJECTED' ||
-    applicationStatus === 'WITHDRAWN';
+  const addBlockedHintId = useId();
+  const editBlockedHintId = useId();
+
+  const canAddRound =
+    canManage && (applicationStatus === 'SCREENING' || applicationStatus === 'INTERVIEW');
+  const canEditRound = canManage && applicationStatus === 'INTERVIEW';
+  const canScheduleRound =
+    canManage && (applicationStatus === 'SCREENING' || applicationStatus === 'INTERVIEW');
+
+  const sortedRounds = [...rounds].sort((a, b) => a.roundNo - b.roundNo || a.id - b.id);
+  const roundsWithSchedules = sortedRounds.filter((round) => {
+    const slots = round.slots ?? [];
+    const schedules = round.schedules ?? [];
+    return slots.length > 0 || round.activeSchedule != null || schedules.length > 0;
+  });
+
+  const addBlockedHint =
+    applicationStatus === 'SUBMITTED'
+      ? 'Cần chuyển hồ sơ sang giai đoạn Sàng lọc hoặc Phỏng vấn trước khi thêm vòng phỏng vấn.'
+      : 'Hồ sơ ở trạng thái hiện tại không thể thêm vòng phỏng vấn mới.';
 
   return (
-    <section className="rj-rec-card" aria-labelledby="rounds-section-heading">
-      <div className="rj-rec-card-head">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <h3 id="rounds-section-heading" className="rj-rec-card-title">
-            Các vòng phỏng vấn (UT-02 &amp; UT-06)
-          </h3>
-          <span className="rj-rec-badge rj-rec-badge-muted">{rounds.length} vòng</span>
+    <article className="rj-docked-panel" aria-labelledby="rec-rounds-heading">
+      <div className="rj-docked-panel-head">
+        <div className="rj-row">
+          <h2 id="rec-rounds-heading" className="rj-docked-panel-title">
+            Các vòng phỏng vấn
+          </h2>
+          <span className="rj-section-title-count rj-tabular-nums">{sortedRounds.length}</span>
         </div>
 
-        {canManage && !isTerminal && (
-          <button type="button" className="rj-rec-btn rj-rec-btn-primary" onClick={onAddRound}>
-            <Icon name="calendar" size={16} />
+        {canManage && (
+          <button
+            type="button"
+            className="rj-btn rj-btn-primary rj-btn-sm"
+            disabled={!canAddRound}
+            aria-describedby={!canAddRound ? addBlockedHintId : undefined}
+            onClick={onAddRound}
+          >
+            <Icon name="calendar" size={15} />
             <span>Thêm vòng phỏng vấn</span>
           </button>
         )}
       </div>
 
-      {rounds.length === 0 ? (
-        <div className="rj-rec-banner rj-rec-banner-info">
-          <Icon name="calendar" size={18} />
-          <span>Chưa có vòng phỏng vấn nào được thiết lập cho đơn ứng tuyển này.</span>
+      {((canManage && !canAddRound) ||
+        applicationStatus === 'INTERVIEW' ||
+        sortedRounds.length === 0 ||
+        (canManage && !canEditRound)) && (
+        <div className="rj-docked-panel-body rj-stack-sm rec-rounds-notices">
+          {canManage && !canAddRound && (
+            <p id={addBlockedHintId} className="rj-form-hint rj-mb-0">
+              {addBlockedHint}
+            </p>
+          )}
+
+          {applicationStatus === 'INTERVIEW' && (
+            <div
+              className={`rj-alert ${canSendOffer ? 'rj-alert-success' : 'rj-alert-warning'} rec-offer-banner`}
+              role="note"
+            >
+              <Icon name={canSendOffer ? 'check-circle' : 'alert-circle'} size={18} />
+              <span>
+                {canSendOffer
+                  ? 'Đủ điều kiện đề nghị nhận việc: Mọi vòng phỏng vấn đã hoàn tất và vòng cuối cùng đạt kết quả Đạt.'
+                  : 'Chưa đủ điều kiện đề nghị nhận việc: Cần ít nhất một vòng phỏng vấn, không còn vòng chờ kết quả và vòng cuối cùng phải Đạt.'}
+              </span>
+            </div>
+          )}
+
+          {sortedRounds.length === 0 && (
+            <EmptyState
+              icon="calendar"
+              compact
+              headingLevel={3}
+              title="Chưa có vòng phỏng vấn nào"
+              description={
+                canManage
+                  ? 'Hãy thêm vòng phỏng vấn đầu tiên khi hồ sơ bước vào giai đoạn sàng lọc hoặc phỏng vấn.'
+                  : 'Hồ sơ này hiện chưa có vòng phỏng vấn nào được lên lịch.'
+              }
+            />
+          )}
+
+          {sortedRounds.length > 0 && canManage && !canEditRound && (
+            <p id={editBlockedHintId} className="rj-form-hint rj-mb-0">
+              Chỉ có thể cập nhật kết quả khi hồ sơ đang ở giai đoạn Phỏng vấn.
+            </p>
+          )}
         </div>
-      ) : (
-        <div className="rj-rec-round-list">
-          {rounds.map((round) => {
+      )}
+
+      {sortedRounds.length > 0 && (
+        <div className="rec-table-scroll">
+          <table className="rec-dense-table rec-rounds-table">
+            <thead>
+              <tr>
+                <th scope="col">Vòng &amp; Lịch hẹn</th>
+                <th scope="col">Người phỏng vấn</th>
+                <th scope="col">Kết quả &amp; Điểm</th>
+                <th scope="col">Ghi chú</th>
+                {canManage && <th scope="col">Cập nhật</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {sortedRounds.map((round) => {
+                const resultMeta = getInterviewResultMeta(round.result);
+                const slots = round.slots ?? [];
+                const activeSchedule = round.activeSchedule ?? null;
+                const canProposeForRound =
+                  canScheduleRound && round.result === 'PENDING' && activeSchedule === null;
+                const canRescheduleForRound =
+                  canScheduleRound &&
+                  round.result === 'PENDING' &&
+                  (activeSchedule !== null || slots.length > 0);
+
+                return (
+                  <tr key={round.id}>
+                    <td className="rj-tabular-nums rec-cell-two-line">
+                      <div className="rec-round-title-line">
+                        <span className="rec-round-num">#{round.roundNo}</span>
+                        <TruncatedCellText text={round.name} className="rec-cell-ellipsis" />
+                      </div>
+                      {round.scheduledAt ? (
+                        formatApplicationTime(round.scheduledAt) ? (
+                          <span className="rec-date-cell">
+                            <span className="rec-date-cell-time">
+                              {formatApplicationTime(round.scheduledAt)}
+                            </span>{' '}
+                            <span className="rec-date-cell-date">
+                              {formatApplicationDate(round.scheduledAt)}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="rec-cell-subtext">
+                            {formatApplicationDateTime(round.scheduledAt)}
+                          </span>
+                        )
+                      ) : activeSchedule ? (
+                        <span className="rec-cell-subtext">
+                          {formatSlotWindow(activeSchedule.startAt, activeSchedule.endAt)}
+                        </span>
+                      ) : slots.length > 0 ? (
+                        <span className="rec-cell-subtext">
+                          Đã đề xuất {slots.length} khung giờ
+                        </span>
+                      ) : (
+                        <span className="rec-cell-subtext">Chưa lên lịch</span>
+                      )}
+                    </td>
+                    <td>
+                      <TruncatedCellText
+                        text={round.interviewerEmail}
+                        className="rec-cell-subtext rec-cell-ellipsis"
+                      />
+                    </td>
+                    <td className="rj-tabular-nums rec-cell-two-line">
+                      <div className="rec-round-result-stack">
+                        <span className={`rec-round-badge ${resultMeta.toneClass}`}>
+                          <Icon name={resultMeta.icon} size={14} />
+                          <span>{resultMeta.label}</span>
+                        </span>
+                        <span className="rec-round-score">
+                          {round.score !== null && round.score !== undefined
+                            ? `${round.score} / 100`
+                            : '—'}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      {round.note ? (
+                        <TruncatedCellText
+                          text={round.note}
+                          className="rec-cell-subtext rec-cell-ellipsis"
+                        />
+                      ) : (
+                        <span className="rec-cell-subtext rec-cell-ellipsis">—</span>
+                      )}
+                    </td>
+                    {canManage && (
+                      <td>
+                        <div className="rj-row">
+                          {canProposeForRound && onProposeSlots && (
+                            <button
+                              type="button"
+                              className="rj-btn rj-btn-primary rec-table-action-btn"
+                              onClick={() => onProposeSlots(round)}
+                            >
+                              <Icon name="calendar" size={14} />
+                              <span>Đề xuất lịch</span>
+                            </button>
+                          )}
+                          {canRescheduleForRound && onRescheduleRound && (
+                            <button
+                              type="button"
+                              className="rj-btn rj-btn-secondary rec-table-action-btn"
+                              onClick={() => onRescheduleRound(round)}
+                            >
+                              <Icon name="refresh" size={14} />
+                              <span>Đổi lịch</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="rj-btn rj-btn-secondary rec-table-action-btn"
+                            disabled={!canEditRound}
+                            aria-describedby={!canEditRound ? editBlockedHintId : undefined}
+                            onClick={() => onUpdateRound?.(round)}
+                          >
+                            <Icon name="pencil" size={14} />
+                            <span>Cập nhật kết quả</span>
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {roundsWithSchedules.length > 0 && (
+        <div className="rj-docked-panel-body rj-divider-top rj-stack-sm">
+          {roundsWithSchedules.map((round) => {
             const slots = round.slots ?? [];
             const activeSchedule = round.activeSchedule ?? null;
             const pastSchedules = (round.schedules ?? []).filter(
@@ -77,117 +279,46 @@ export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
             );
 
             return (
-              <article key={round.id} className="rj-rec-round-item">
-                <div className="rj-rec-round-head">
-                  <div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <strong className="rj-rec-round-title">
-                        Vòng {round.roundNo}: {round.name}
-                      </strong>
-                      <InterviewResultBadge result={round.result} />
-                      {round.score !== null && round.score !== undefined && (
-                        <span className="rj-rec-badge rj-rec-badge-muted rj-rec-tabular">
-                          Điểm: {round.score}/100
-                        </span>
-                      )}
-                    </div>
-                    <p className="rj-rec-subtitle" style={{ marginTop: '4px' }}>
-                      Người phỏng vấn: <strong>{round.interviewerEmail}</strong>
-                      {round.scheduledAt && (
-                        <>
-                          {' '}
-                          &bull; Dự kiến:{' '}
-                          <span className="rj-rec-tabular">
-                            {new Date(round.scheduledAt).toLocaleString('vi-VN')}
-                          </span>
-                        </>
-                      )}
-                    </p>
+              <section
+                key={`schedule-${round.id}`}
+                className="rj-surface-card--inset rj-stack-sm"
+                aria-label={`Lịch phỏng vấn vòng ${round.roundNo}`}
+              >
+                <div className="rj-row-between">
+                  <div className="rj-row">
+                    <strong className="rec-section-heading">
+                      Vòng #{round.roundNo}: {round.name}
+                    </strong>
+                    {activeSchedule && (
+                      <InterviewScheduleStatusBadge status={activeSchedule.status} />
+                    )}
                   </div>
 
-                  {canManage && !isTerminal && (
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      {!activeSchedule && onProposeSlots && (
-                        <button
-                          type="button"
-                          className="rj-rec-btn rj-rec-btn-primary"
-                          onClick={() => onProposeSlots(round)}
-                        >
-                          <Icon name="calendar" size={14} />
-                          <span>Đề xuất lịch phỏng vấn</span>
-                        </button>
-                      )}
-                      {(activeSchedule !== null || slots.length > 0) && onRescheduleRound && (
-                        <button
-                          type="button"
-                          className="rj-rec-btn rj-rec-btn-secondary"
-                          onClick={() => onRescheduleRound(round)}
-                        >
-                          <Icon name="refresh" size={14} />
-                          <span>Đổi lịch phỏng vấn</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="rj-rec-btn rj-rec-btn-secondary"
-                        onClick={() => onUpdateRound(round)}
-                      >
-                        <Icon name="pencil" size={14} />
-                        <span>Cập nhật</span>
-                      </button>
-                    </div>
+                  {(candidateName || candidateEmail) && (
+                    <span className="rec-cell-subtext">
+                      Ứng viên: <strong>{candidateName || candidateEmail}</strong>
+                      {candidateName && candidateEmail ? ` (${candidateEmail})` : ''}
+                    </span>
                   )}
                 </div>
 
-                {round.note && (
-                  <p className="rj-rec-subtitle" style={{ margin: 0 }}>
-                    <strong>Nhận xét:</strong> {round.note}
-                  </p>
-                )}
-
                 {activeSchedule && (
-                  <div className="rj-rec-banner rj-rec-banner-success">
+                  <div className="rj-alert rj-alert-success" role="status">
                     <Icon name="check-circle" size={18} />
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '12px',
-                        width: '100%',
-                      }}
-                    >
-                      <div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            flexWrap: 'wrap',
-                          }}
-                        >
-                          <strong>Phòng họp Rikkei Meet đã xác nhận</strong>
-                          <InterviewScheduleStatusBadge status={activeSchedule.status} />
-                        </div>
-                        <div className="rj-rec-tabular" style={{ marginTop: '4px' }}>
+                    <div className="rj-row-between rj-flex-1 rj-min-w-0">
+                      <div className="rj-stack-xs rj-min-w-0">
+                        <strong>Phòng họp Rikkei Meet đã xác nhận</strong>
+                        <span className="rj-tabular-nums">
                           {formatSlotWindow(activeSchedule.startAt, activeSchedule.endAt)}
-                        </div>
+                        </span>
                       </div>
                       <a
                         href={activeSchedule.meetUrl}
                         target="_blank"
-                        rel="noreferrer"
-                        className="rj-rec-btn rj-rec-btn-primary"
+                        rel="noopener noreferrer"
+                        className="rj-btn rj-btn-primary rj-btn-sm"
                       >
-                        <Icon name="eye" size={14} />
+                        <Icon name="eye" size={15} />
                         <span>Vào phòng họp</span>
                       </a>
                     </div>
@@ -195,22 +326,14 @@ export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
                 )}
 
                 {slots.length > 0 && (
-                  <div className="rj-rec-slot-list-box">
-                    <div className="rj-rec-slot-list-header">
-                      <span>Khung giờ đã đề xuất ({slots.length})</span>
-                      {(candidateName || candidateEmail) && (
-                        <span>
-                          Ứng viên nhận lời mời: <strong>{candidateName || candidateEmail}</strong>
-                          {candidateName && candidateEmail ? ` (${candidateEmail})` : ''}
-                        </span>
-                      )}
-                    </div>
-                    <ul className="rj-rec-slot-list">
+                  <div className="rj-stack-xs">
+                    <span className="rj-kpi-label rj-tabular-nums">
+                      Khung giờ đã đề xuất ({slots.length})
+                    </span>
+                    <ul className="rj-list-reset rj-spec-dl">
                       {slots.map((slot) => (
-                        <li key={slot.id} className="rj-rec-slot-chip">
-                          <span className="rj-rec-tabular">
-                            {formatSlotWindow(slot.startAt, slot.endAt)}
-                          </span>
+                        <li key={slot.id} className="rj-spec-row rj-tabular-nums">
+                          <span>{formatSlotWindow(slot.startAt, slot.endAt)}</span>
                           <InterviewSlotStatusBadge status={slot.status} />
                         </li>
                       ))}
@@ -219,27 +342,25 @@ export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
                 )}
 
                 {pastSchedules.length > 0 && (
-                  <div className="rj-rec-slot-list-box">
-                    <div className="rj-rec-slot-list-header">
-                      <span>Lịch sử buổi hẹn ({pastSchedules.length})</span>
-                    </div>
-                    <ul className="rj-rec-slot-list">
+                  <div className="rj-stack-xs">
+                    <span className="rj-kpi-label rj-tabular-nums">
+                      Lịch sử buổi hẹn ({pastSchedules.length})
+                    </span>
+                    <ul className="rj-list-reset rj-spec-dl">
                       {pastSchedules.map((item) => (
-                        <li key={item.id} className="rj-rec-slot-chip">
-                          <span className="rj-rec-tabular">
-                            {formatSlotWindow(item.startAt, item.endAt)}
-                          </span>
+                        <li key={item.id} className="rj-spec-row rj-tabular-nums">
+                          <span>{formatSlotWindow(item.startAt, item.endAt)}</span>
                           <InterviewScheduleStatusBadge status={item.status} />
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-              </article>
+              </section>
             );
           })}
         </div>
       )}
-    </section>
+    </article>
   );
 };

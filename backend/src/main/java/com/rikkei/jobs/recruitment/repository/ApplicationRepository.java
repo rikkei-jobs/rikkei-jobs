@@ -2,46 +2,70 @@ package com.rikkei.jobs.recruitment.repository;
 
 import com.rikkei.jobs.recruitment.model.Application;
 import com.rikkei.jobs.recruitment.model.ApplicationStatus;
+import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
-@Repository
-public interface ApplicationRepository extends JpaRepository<Application, Long> {
+/** Spring Data JPA Repository for Application entities. */
+public interface ApplicationRepository
+        extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
 
-    List<Application> findByUserIdOrderByCreatedAtDesc(Long userId);
+    /**
+     * Acquires a pessimistic write lock on the parent application row for monotonic round_no and
+     * canonical AB-BA lock ordering across UT-02 and UT-07.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Application a WHERE a.id = :id")
+    Optional<Application> findByIdForUpdate(@Param("id") Long id);
 
-    @Query(
-            """
-            SELECT a FROM Application a
-            WHERE (:jobId IS NULL OR a.jobId = :jobId)
-              AND (:status IS NULL OR a.status = :status)
-            ORDER BY a.createdAt DESC, a.id DESC
-            """)
-    Page<Application> findFiltered(
-            @Param("jobId") Long jobId,
-            @Param("status") ApplicationStatus status,
-            Pageable pageable);
+    /** Checks whether the candidate has an open/active application for this job. */
+    boolean existsByJobIdAndUserIdAndStatusIn(
+            Long jobId, Long userId, Collection<ApplicationStatus> statuses);
 
-    @Query(
-            """
-            SELECT a FROM Application a
-            WHERE a.jobId IN :jobIds
-              AND (:jobId IS NULL OR a.jobId = :jobId)
-              AND (:status IS NULL OR a.status = :status)
-            ORDER BY a.createdAt DESC, a.id DESC
-            """)
-    Page<Application> findFilteredByJobIds(
-            @Param("jobIds") Collection<Long> jobIds,
-            @Param("jobId") Long jobId,
-            @Param("status") ApplicationStatus status,
-            Pageable pageable);
+    /** Checks whether the candidate has ever applied to this job. */
+    boolean existsByJobIdAndUserId(Long jobId, Long userId);
 
+    /**
+     * Retrieves all applications for a candidate ordered newest-first (used by UT-07 offer list).
+     */
+    List<Application> findByUserIdOrderByCreatedAtDescIdDesc(Long userId);
+
+    /** Retrieves paginated applications belonging to a candidate. */
+    Page<Application> findByUserId(Long userId, Pageable pageable);
+
+    /** Retrieves paginated applications belonging to a candidate filtered by status. */
+    Page<Application> findByUserIdAndStatus(
+            Long userId, ApplicationStatus status, Pageable pageable);
+
+    /**
+     * Verifies ownership and retrieves application, preventing horizontal privilege escalation
+     * (IDOR).
+     */
+    Optional<Application> findByIdAndUserId(Long id, Long userId);
+
+    /** Retrieves paginated applications for a job (HR read-only view). */
+    Page<Application> findByJobId(Long jobId, Pageable pageable);
+
+    /** Retrieves paginated applications for a job filtered by status (HR read-only view). */
+    Page<Application> findByJobIdAndStatus(Long jobId, ApplicationStatus status, Pageable pageable);
+
+    Optional<Application> findByIdAndJobId(Long id, Long jobId);
+
+    boolean existsByIdAndUserId(Long id, Long userId);
+
+    /**
+     * Loads all active Kanban applications for a job along with the earliest upcoming interview
+     * timestamp in a single intra-module SQL query using {@code idx_applications_job_status}.
+     */
     @Query(
             value =
                     """
@@ -56,11 +80,11 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
                                         AND isch.status = 'SCHEDULED'
                                     JOIN interview_slots sl ON sl.id = isch.slot_id
                                     WHERE ir.application_id = a.id
-                                      AND sl.start_at > CURRENT_TIMESTAMP),
+                                      AND sl.start_at > :now),
                                    (SELECT MIN(ir2.scheduled_at)
                                     FROM interview_rounds ir2
                                     WHERE ir2.application_id = a.id
-                                      AND ir2.scheduled_at > CURRENT_TIMESTAMP
+                                      AND ir2.scheduled_at > :now
                                       AND ir2.result = 'PENDING')
                            ) AS nextInterviewAt
                     FROM applications a
@@ -69,5 +93,6 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
                     ORDER BY a.status ASC, a.created_at DESC, a.id DESC
                     """,
             nativeQuery = true)
-    List<BoardApplicationProjection> findBoardRowsByJobId(@Param("jobId") Long jobId);
+    List<BoardApplicationProjection> findBoardRowsByJobId(
+            @Param("jobId") Long jobId, @Param("now") OffsetDateTime now);
 }

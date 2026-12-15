@@ -1,6 +1,6 @@
 package com.rikkei.jobs.recruitment.model;
 
-/** Outcome state of an interview round (UT-02). */
+/** Result of an interview round in the recruitment process (UT-02). */
 public enum InterviewResult {
     PENDING,
     PASS,

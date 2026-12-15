@@ -7,22 +7,25 @@ import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillLevel;
 import com.rikkei.jobs.candidate.model.SkillMapping;
 import com.rikkei.jobs.candidate.model.SkillScore;
-import com.rikkei.jobs.candidate.model.SkillScoreId;
 import com.rikkei.jobs.candidate.repository.ExternalRecordRepository;
 import com.rikkei.jobs.candidate.repository.SkillEvidenceRepository;
 import com.rikkei.jobs.candidate.repository.SkillMappingRepository;
-import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,60 +38,152 @@ public class SkillRecomputeService {
 
     private static final Logger log = LoggerFactory.getLogger(SkillRecomputeService.class);
 
+    private final CompositeCompetencyService compositeCompetencyService;
+    private final BadgeEvaluationService badgeEvaluationService;
+
+    private static final String INSERT_EVIDENCE_SQL =
+            """
+            INSERT INTO skill_evidences
+                (user_id, skill_id, source, source_ref, title, score, weight, recorded_at, verified, external_record_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """;
+
+    private static final int[] INSERT_EVIDENCE_TYPES = {
+        Types.BIGINT,
+        Types.INTEGER,
+        Types.VARCHAR,
+        Types.VARCHAR,
+        Types.VARCHAR,
+        Types.DECIMAL,
+        Types.DECIMAL,
+        Types.TIMESTAMP,
+        Types.BOOLEAN,
+        Types.BIGINT
+    };
+
+    private static final String UPSERT_SCORE_SQL =
+            """
+            INSERT INTO skill_scores
+                (user_id, skill_id, verified_score, self_score, level, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (user_id, skill_id) DO UPDATE SET
+                verified_score = EXCLUDED.verified_score,
+                self_score = EXCLUDED.self_score,
+                level = EXCLUDED.level,
+                updated_at = EXCLUDED.updated_at
+            """;
+
+    private static final String DELETE_STALE_SCORE_SQL =
+            "DELETE FROM skill_scores WHERE user_id = ? AND skill_id = ?";
+
     private record MappingKey(ExternalSource source, String sourceCode) {}
 
     private final ExternalRecordRepository externalRecordRepository;
     private final SkillMappingRepository skillMappingRepository;
     private final SkillEvidenceRepository skillEvidenceRepository;
-    private final SkillScoreRepository skillScoreRepository;
+    private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
+    private final CandidateSkillLockService candidateSkillLockService;
 
     public SkillRecomputeService(
             ExternalRecordRepository externalRecordRepository,
             SkillMappingRepository skillMappingRepository,
             SkillEvidenceRepository skillEvidenceRepository,
-            SkillScoreRepository skillScoreRepository,
-            Clock clock) {
+            JdbcTemplate jdbcTemplate,
+            Clock clock,
+            CandidateSkillLockService candidateSkillLockService,
+            CompositeCompetencyService compositeCompetencyService,
+            BadgeEvaluationService badgeEvaluationService) {
         this.externalRecordRepository = externalRecordRepository;
         this.skillMappingRepository = skillMappingRepository;
         this.skillEvidenceRepository = skillEvidenceRepository;
-        this.skillScoreRepository = skillScoreRepository;
+        this.jdbcTemplate = jdbcTemplate;
         this.clock = clock;
+        this.candidateSkillLockService = candidateSkillLockService;
+        this.compositeCompetencyService = compositeCompetencyService;
+        this.badgeEvaluationService = badgeEvaluationService;
     }
 
     /** Recomputes evidences and scores of one candidate. Returns the number of scored skills. */
     @Transactional(rollbackFor = Exception.class)
     public int recomputeSkills(Long userId) {
+        candidateSkillLockService.acquireUserLock(userId);
         OffsetDateTime now = OffsetDateTime.now(clock);
 
         skillEvidenceRepository.deleteVerifiedBySources(userId, EvidenceSource.EXTERNAL_DERIVED);
-        skillEvidenceRepository.saveAll(buildVerifiedEvidences(userId));
+        List<SkillEvidence> newEvidences = buildVerifiedEvidences(userId);
+        if (!newEvidences.isEmpty()) {
+            // Batch-insert evidences because IDENTITY generation disables Hibernate JDBC batching.
+            jdbcTemplate.batchUpdate(
+                    INSERT_EVIDENCE_SQL,
+                    newEvidences.stream()
+                            .map(
+                                    e ->
+                                            new Object[] {
+                                                e.getUserId(),
+                                                e.getSkillId(),
+                                                e.getSource().name(),
+                                                e.getSourceRef(),
+                                                e.getTitle(),
+                                                e.getScore(),
+                                                e.getWeight(),
+                                                Timestamp.from(e.getRecordedAt().toInstant()),
+                                                e.isVerified(),
+                                                e.getExternalRecordId()
+                                            })
+                            .toList(),
+                    INSERT_EVIDENCE_TYPES);
+        }
 
         Map<Integer, List<SkillEvidence>> bySkill =
                 skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId).stream()
-                        .collect(Collectors.groupingBy(SkillEvidence::getSkillId));
+                        .collect(Collectors.groupingBy(evidence -> evidence.getSkillId()));
 
-        Map<Integer, SkillScore> existing =
-                skillScoreRepository.findByUserId(userId).stream()
-                        .collect(Collectors.toMap(SkillScore::getSkillId, s -> s));
+        Set<Integer> existingSkillIds =
+                new HashSet<>(
+                        jdbcTemplate.queryForList(
+                                "SELECT skill_id FROM skill_scores WHERE user_id = ?",
+                                Integer.class,
+                                userId));
 
-        List<SkillScore> toSave = new ArrayList<>();
-        for (Map.Entry<Integer, List<SkillEvidence>> entry : bySkill.entrySet()) {
-            SkillScore score =
-                    existing.getOrDefault(entry.getKey(), new SkillScore(userId, entry.getKey()));
-            applyScores(score, entry.getValue(), now);
-            toSave.add(score);
+        if (!bySkill.isEmpty()) {
+            Timestamp updatedAtTs = Timestamp.from(now.toInstant());
+            List<Object[]> upsertArgs = new ArrayList<>(bySkill.size());
+            for (Map.Entry<Integer, List<SkillEvidence>> entry : bySkill.entrySet()) {
+                SkillScore score = new SkillScore(userId, entry.getKey());
+                applyScores(score, entry.getValue(), now);
+                upsertArgs.add(
+                        new Object[] {
+                            userId,
+                            entry.getKey(),
+                            score.getVerifiedScore(),
+                            score.getSelfScore(),
+                            score.getLevel() == null ? null : score.getLevel().name(),
+                            updatedAtTs
+                        });
+            }
+            jdbcTemplate.batchUpdate(UPSERT_SCORE_SQL, upsertArgs);
         }
-        skillScoreRepository.saveAll(toSave);
 
-        List<SkillScoreId> stale =
-                existing.keySet().stream()
+        List<Object[]> staleArgs =
+                existingSkillIds.stream()
                         .filter(skillId -> !bySkill.containsKey(skillId))
-                        .map(skillId -> new SkillScoreId(userId, skillId))
+                        .map(skillId -> new Object[] {userId, skillId})
                         .toList();
-        skillScoreRepository.deleteAllById(stale);
+        if (!staleArgs.isEmpty()) {
+            jdbcTemplate.batchUpdate(DELETE_STALE_SCORE_SQL, staleArgs);
+        }
 
-        log.info("Recomputed skill scores: userId={}, skills={}", userId, bySkill.size());
+        int compositeCount = compositeCompetencyService.recomputeComposite(userId);
+
+        badgeEvaluationService.evaluateUserBadges(userId);
+
+        log.info(
+                "Recomputed skill scores: userId={}, hs01Skills={}, compositeSkills={}",
+                userId,
+                bySkill.size(),
+                compositeCount);
+
         return bySkill.size();
     }
 
@@ -115,7 +210,8 @@ public class SkillRecomputeService {
                                 record.getScore(),
                                 mapping.getWeight(),
                                 record.getRecordedAt(),
-                                true));
+                                true,
+                                record.getId()));
             }
         }
         return evidences;
@@ -125,7 +221,7 @@ public class SkillRecomputeService {
             SkillScore score, List<SkillEvidence> evidences, OffsetDateTime now) {
         List<SkillScoreCalculator.Input> verified =
                 evidences.stream()
-                        .filter(SkillEvidence::isVerified)
+                        .filter(evidence -> evidence.isVerified())
                         .map(
                                 e ->
                                         new SkillScoreCalculator.Input(
@@ -136,8 +232,8 @@ public class SkillRecomputeService {
         BigDecimal selfScore =
                 evidences.stream()
                         .filter(e -> e.getSource() == EvidenceSource.SELF)
-                        .max(Comparator.comparing(SkillEvidence::getRecordedAt))
-                        .map(SkillEvidence::getScore)
+                        .max(Comparator.comparing(evidence -> evidence.getRecordedAt()))
+                        .map(evidence -> evidence.getScore())
                         .orElse(null);
 
         SkillLevel level = verifiedScore.map(SkillLevel::fromScore).orElse(null);

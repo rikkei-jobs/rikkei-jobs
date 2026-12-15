@@ -4,6 +4,53 @@ import { Icon } from '../../../shared/components/Icon';
 import { useAuth } from '../context/useAuth';
 import { AuthEditorialLayout } from '../components/AuthEditorialLayout';
 
+const forgotPasswordStoryGuide = (
+  <div
+    className="rj-surface-card rj-stack-md rj-auth-story-guide"
+    aria-label="Quy trình khôi phục mật khẩu"
+  >
+    <h3 className="rj-auth-story-guide-title">
+      <Icon name="shield-check" size={18} />
+      <span>Quy trình khôi phục 3 bước</span>
+    </h3>
+    <ol className="rj-stack-sm rj-list-reset">
+      <li className="rj-row-start">
+        <span className="rj-auth-guide-step-num" aria-hidden="true">
+          1
+        </span>
+        <div className="rj-stack-xs rj-min-w-0">
+          <span className="rj-auth-guide-step-title">Nhập email công ty đã đăng ký</span>
+          <span className="rj-auth-guide-step-desc">
+            Sử dụng đúng email tài khoản doanh nghiệp đã được Rikkei Jobs cấp quyền.
+          </span>
+        </div>
+      </li>
+      <li className="rj-row-start">
+        <span className="rj-auth-guide-step-num" aria-hidden="true">
+          2
+        </span>
+        <div className="rj-stack-xs rj-min-w-0">
+          <span className="rj-auth-guide-step-title">Nhận liên kết khôi phục trong 30 phút</span>
+          <span className="rj-auth-guide-step-desc">
+            Kiểm tra hộp thư đến để mở liên kết khôi phục mật khẩu dùng một lần.
+          </span>
+        </div>
+      </li>
+      <li className="rj-row-start">
+        <span className="rj-auth-guide-step-num" aria-hidden="true">
+          3
+        </span>
+        <div className="rj-stack-xs rj-min-w-0">
+          <span className="rj-auth-guide-step-title">Đặt mật khẩu mới an toàn</span>
+          <span className="rj-auth-guide-step-desc">
+            Tạo mật khẩu tối thiểu 8 ký tự gồm chữ cái và chữ số để đăng nhập lại.
+          </span>
+        </div>
+      </li>
+    </ol>
+  </div>
+);
+
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -13,8 +60,16 @@ export const ForgotPasswordPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) {
+      return;
+    }
     const cleanEmail = email.trim();
-    if (isLoading || !cleanEmail) {
+    if (!cleanEmail) {
+      setErrorMsg('Vui lòng nhập email doanh nghiệp.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg('Định dạng email doanh nghiệp không hợp lệ.');
       return;
     }
 
@@ -30,20 +85,27 @@ export const ForgotPasswordPage: React.FC = () => {
 
   return (
     <AuthEditorialLayout
-      badgeLabel="Kênh Khôi Phục Truy Cập Doanh Nghiệp"
+      layoutVariant="workflow"
+      workflowSteps={[
+        { label: 'Xác nhận yêu cầu', state: submitted ? 'done' : 'current' },
+        { label: 'Xác thực / Cập nhật', state: submitted ? 'current' : 'upcoming' },
+        { label: 'Hoàn tất phiên', state: 'upcoming' },
+      ]}
+      badgeLabel="Tài khoản doanh nghiệp"
       badgeIcon="key"
-      storyHeading="Khôi Phục Quyền Truy Cập An Toàn — Bảo Mật Đa Tầng"
-      storyLead="Liên kết xác thực khôi phục mật khẩu một lần (TTL 30 phút) được gửi riêng tới email doanh nghiệp đã xác minh, bảo đảm tính toàn vẹn và chống tấn công dò quét tài khoản."
+      storyHeading="Đặt lại mật khẩu tài khoản doanh nghiệp"
+      storyLead="Nhập email công ty đã được cấp tài khoản. Nếu email hợp lệ, hệ thống sẽ gửi liên kết đặt lại mật khẩu có hiệu lực trong 30 phút."
+      storyPanelContent={forgotPasswordStoryGuide}
     >
       <div className="rj-auth-card">
         <header className="rj-auth-header">
           <div className="rj-brand-badge">
             <Icon name="key" size={16} />
-            <span>Khôi Phục Mật Khẩu</span>
+            <span>Tài khoản doanh nghiệp</span>
           </div>
-          <h1 className="rj-auth-title">Quên Mật Khẩu</h1>
+          <h1 className="rj-auth-title">Quên mật khẩu</h1>
           <p className="rj-auth-subtitle">
-            Nhập email tài khoản doanh nghiệp để nhận liên kết khôi phục mật khẩu
+            Nhập email tài khoản doanh nghiệp để nhận liên kết đặt lại mật khẩu
           </p>
         </header>
 
@@ -55,62 +117,60 @@ export const ForgotPasswordPage: React.FC = () => {
             aria-live="assertive"
           >
             <Icon name="alert-circle" size={20} />
-            <span>{errorMsg}</span>
+            <span>
+              <span className="rj-error-state-prefix">Lỗi:</span> {errorMsg}
+            </span>
           </div>
         )}
 
         {submitted ? (
-          <div role="status" aria-live="polite">
-            <div className="rj-alert rj-alert-success">
+          <div role="status" aria-live="polite" className="rj-stagger-item rj-stack-md">
+            <div className="rj-alert rj-alert-success rj-mb-0">
               <Icon name="check-circle" size={20} />
-              <div>
+              <div className="rj-stack-xs">
                 <strong>Yêu cầu đã được ghi nhận!</strong>
-                <p style={{ margin: '4px 0 0 0' }}>
-                  Nếu email tồn tại trong hệ thống, liên kết khôi phục (hiệu lực 30 phút) đã được
-                  gửi đến hòm thư của bạn.
+                <p className="rj-mb-0">
+                  Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu (hiệu lực 30 phút) đã
+                  được gửi đến hòm thư của bạn.
                 </p>
               </div>
             </div>
 
-            {/* Dev Hint */}
             {import.meta.env.DEV && (
-              <div className="rj-dev-ticket-box" style={{ marginTop: '16px' }}>
-                <div className="rj-dev-ticket-title">
+              <details className="rj-dev-tools">
+                <summary className="rj-dev-tools-summary">
                   <Icon name="mail" size={16} />
-                  Môi trường phát triển (Dev)
+                  <span>Hỗ trợ kiểm thử email (chỉ môi trường phát triển)</span>
+                </summary>
+                <div className="rj-dev-tools-body">
+                  <p className="rj-mb-0">
+                    Kiểm tra email đặt lại mật khẩu tại Mailpit UI:{' '}
+                    <a
+                      href="http://127.0.0.1:8025"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rj-link"
+                    >
+                      http://127.0.0.1:8025
+                    </a>
+                  </p>
                 </div>
-                <p
-                  style={{
-                    fontSize: '0.8125rem',
-                    color: 'var(--rj-color-text-secondary)',
-                    margin: '4px 0',
-                  }}
-                >
-                  Kiểm tra email reset mật khẩu tại Mailpit UI:{' '}
-                  <a
-                    href="http://127.0.0.1:8025"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rj-link"
-                  >
-                    http://127.0.0.1:8025
-                  </a>
-                </p>
-              </div>
+              </details>
             )}
 
-            <div style={{ marginTop: '24px' }}>
-              <Link to="/login" className="rj-btn rj-btn-secondary rj-btn-block">
-                <Icon name="arrow-left" size={18} />
-                Quay lại Trang Đăng Nhập
-              </Link>
-            </div>
+            <Link to="/login" className="rj-btn rj-btn-secondary rj-btn-block">
+              <Icon name="arrow-left" size={18} />
+              <span>Quay lại trang đăng nhập</span>
+            </Link>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="rj-form">
-            <div className="rj-form-group">
+          <form onSubmit={handleSubmit} className="rj-form" noValidate>
+            <div
+              className="rj-form-group rj-form-seq"
+              style={{ '--stagger-index': 0 } as React.CSSProperties}
+            >
               <label htmlFor="forgot-email" className="rj-label">
-                Email Doanh Nghiệp
+                Email doanh nghiệp
               </label>
               <div className="rj-input-wrapper">
                 <span className="rj-input-icon">
@@ -132,38 +192,32 @@ export const ForgotPasswordPage: React.FC = () => {
                 />
               </div>
               <span id="forgot-email-hint" className="rj-form-hint">
-                Hệ thống sẽ gửi mã xác thực an toàn tới địa chỉ email này.
+                Hệ thống sẽ gửi liên kết đặt lại mật khẩu tới địa chỉ email này.
               </span>
             </div>
 
             <button
               type="submit"
-              className="rj-btn rj-btn-primary rj-btn-block"
+              className="rj-btn rj-btn-primary rj-btn-block rj-btn-morph rj-form-seq"
+              style={{ '--stagger-index': 1 } as React.CSSProperties}
               disabled={isLoading || !email.trim()}
             >
-              {isLoading ? (
-                <>
+              <span className={`rj-btn-morph-layer ${isLoading ? 'is-hidden' : 'is-visible'}`}>
+                <Icon name="mail" size={20} />
+                <span>Gửi liên kết đặt lại</span>
+              </span>
+              {isLoading && (
+                <span className="rj-btn-morph-layer is-visible">
                   <Icon name="spinner" size={20} className="rj-spin" />
                   <span>Đang gửi...</span>
-                </>
-              ) : (
-                <>
-                  <Icon name="mail" size={20} />
-                  <span>Gửi Liên Kết Khôi Phục</span>
-                </>
+                </span>
               )}
             </button>
 
-            <div style={{ textAlign: 'center', marginTop: '8px' }}>
-              <Link
-                to="/login"
-                className="rj-link"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              >
-                <Icon name="arrow-left" size={16} />
-                <span>Quay lại Đăng nhập</span>
-              </Link>
-            </div>
+            <Link to="/login" className="rj-btn rj-btn-quiet rj-btn-block">
+              <Icon name="arrow-left" size={16} />
+              <span>Quay lại trang đăng nhập</span>
+            </Link>
           </form>
         )}
       </div>

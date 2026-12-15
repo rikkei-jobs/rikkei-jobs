@@ -13,4 +13,16 @@ public record SkillProfileItemDto(
         BigDecimal verifiedScore,
         BigDecimal selfScore,
         String level,
-        List<EvidenceDto> evidences) {}
+        List<EvidenceDto> evidences,
+        List<SkillSourceContributionDto> sourceContributions,
+        boolean manuallyAdjusted) {
+
+    public SkillProfileItemDto(
+            SkillDto skill,
+            BigDecimal verifiedScore,
+            BigDecimal selfScore,
+            String level,
+            List<EvidenceDto> evidences) {
+        this(skill, verifiedScore, selfScore, level, evidences, List.of(), false);
+    }
+}
