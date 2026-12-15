@@ -75,7 +75,7 @@ public class OfferMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(27, flyway.migrate().migrationsExecuted);
+                assertEquals(28, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM offers", Integer.class));
@@ -110,11 +110,11 @@ public class OfferMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(50, flyway.migrate().migrationsExecuted);
+                assertEquals(52, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
-                        7, jdbc.queryForObject("SELECT count(*) FROM applications", Integer.class));
+                        9, jdbc.queryForObject("SELECT count(*) FROM applications", Integer.class));
                 assertEquals(
                         6,
                         jdbc.queryForObject(
@@ -166,12 +166,12 @@ public class OfferMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(3, prodUpgrade.migrate().migrationsExecuted);
+                assertEquals(4, prodUpgrade.migrate().migrationsExecuted);
                 prodUpgrade.validate();
 
                 JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
                 assertEquals(
-                        27,
+                        28,
                         prodJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -196,12 +196,12 @@ public class OfferMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(6, devUpgrade.migrate().migrationsExecuted);
+                assertEquals(8, devUpgrade.migrate().migrationsExecuted);
                 devUpgrade.validate();
 
                 JdbcTemplate jdbc = new JdbcTemplate(devDataSource);
                 assertEquals(
-                        50,
+                        52,
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));

@@ -6,6 +6,7 @@ import com.rikkei.jobs.common.dto.PageResponse;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.company.dto.HrJobSummaryDto;
+import com.rikkei.jobs.company.dto.InternshipJobSummaryDto;
 import com.rikkei.jobs.company.dto.JobApplicationInfoDto;
 import com.rikkei.jobs.company.dto.JobDetailDto;
 import com.rikkei.jobs.company.dto.JobSkillRequirementDto;
@@ -38,6 +39,7 @@ public class JobQueryService {
 
     private static final String APPROVED = "APPROVED";
     private static final String EXPIRED = "EXPIRED";
+    private static final String INTERNSHIP = "INTERNSHIP";
     private static final String NOT_FOUND_MESSAGE = "Không tìm thấy JD đang tuyển dụng";
     private static final int MIN_PAGE = 1;
     private static final int MIN_PAGE_SIZE = 1;
@@ -198,6 +200,42 @@ public class JobQueryService {
     }
 
     /**
+     * Returns all APPROVED internship JDs regardless of deadline so STAFF can inspect and manage
+     * placements even after application deadlines pass.
+     */
+    @Transactional(readOnly = true)
+    public List<InternshipJobSummaryDto> findApprovedInternshipJobs() {
+        return jobRepository
+                .findByTypeAndStatusOrderByCreatedAtDescIdDesc(INTERNSHIP, APPROVED)
+                .stream()
+                .map(JobQueryService::toInternshipJobSummary)
+                .toList();
+    }
+
+    /** Returns an internship job summary by ID for placement validation. */
+    @Transactional(readOnly = true)
+    public Optional<InternshipJobSummaryDto> findJobForInternship(Long jobId) {
+        if (jobId == null || jobId <= 0) {
+            return Optional.empty();
+        }
+        return jobRepository.findById(jobId).map(JobQueryService::toInternshipJobSummary);
+    }
+
+    /** Batch-fetches internship job summaries by IDs in one SQL query (prevents N+1). */
+    @Transactional(readOnly = true)
+    public Map<Long, InternshipJobSummaryDto> findInternshipJobsByIds(Set<Long> jobIds) {
+        if (jobIds == null || jobIds.isEmpty()) {
+            return Map.of();
+        }
+        return jobRepository.findAllById(jobIds).stream()
+                .collect(
+                        Collectors.toMap(
+                                Job::getId,
+                                JobQueryService::toInternshipJobSummary,
+                                (first, second) -> first));
+    }
+
+    /**
      * Returns required skills for a job regardless of open/deadline state (used for match score
      * calculation on existing applications).
      */
@@ -267,6 +305,20 @@ public class JobQueryService {
                 job.getCompanyName(),
                 job.getStatus(),
                 job.getDeadline());
+    }
+
+    private static InternshipJobSummaryDto toInternshipJobSummary(Job job) {
+        return new InternshipJobSummaryDto(
+                job.getId(),
+                job.getTitle(),
+                job.getCompanyId(),
+                job.getCompanyName(),
+                job.getType(),
+                job.getStatus(),
+                job.getPreferredBatch(),
+                job.getDurationWeeks(),
+                job.getDeadline(),
+                job.getCreatedAt());
     }
 
     private static List<JobSkillRequirementDto> toRequirements(

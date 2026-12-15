@@ -149,9 +149,9 @@ class OfferFlowIntegrationTest {
         ((MutableClock) clock).setInstant(BASE_INSTANT);
         jdbcTemplate.update("DELETE FROM employment_records WHERE id > 1");
         jdbcTemplate.update("DELETE FROM offers WHERE id > 2");
-        jdbcTemplate.update("DELETE FROM application_status_history WHERE application_id > 7");
-        jdbcTemplate.update("DELETE FROM interview_rounds WHERE application_id > 7");
-        jdbcTemplate.update("DELETE FROM applications WHERE id > 7");
+        jdbcTemplate.update("DELETE FROM application_status_history WHERE application_id > 9");
+        jdbcTemplate.update("DELETE FROM interview_rounds WHERE application_id > 9");
+        jdbcTemplate.update("DELETE FROM applications WHERE id > 9");
         if (activeHrCo1 != null && activeHrCo1.getId() != null) {
             userRepository.deleteById(activeHrCo1.getId());
             activeHrCo1 = null;

@@ -210,8 +210,8 @@ class InterviewScheduleIntegrationTest {
         meetFailWith503.set(false);
         jdbcTemplate.update("DELETE FROM interview_schedules WHERE id > 1");
         jdbcTemplate.update("DELETE FROM interview_slots WHERE id > 4");
-        jdbcTemplate.update("DELETE FROM interview_rounds WHERE application_id > 7");
-        jdbcTemplate.update("DELETE FROM applications WHERE id > 7");
+        jdbcTemplate.update("DELETE FROM interview_rounds WHERE application_id > 9");
+        jdbcTemplate.update("DELETE FROM applications WHERE id > 9");
         jdbcTemplate.update("DELETE FROM jobs WHERE id = 9101");
     }
 

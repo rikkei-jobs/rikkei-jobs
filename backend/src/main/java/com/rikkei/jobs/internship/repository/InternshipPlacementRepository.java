@@ -3,6 +3,7 @@ package com.rikkei.jobs.internship.repository;
 import com.rikkei.jobs.internship.model.InternshipPlacement;
 import com.rikkei.jobs.internship.model.InternshipPlacementStatus;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,10 +18,8 @@ public interface InternshipPlacementRepository extends JpaRepository<InternshipP
     boolean existsByUserIdAndBatchIdAndStatus(
             Long userId, String batchId, InternshipPlacementStatus status);
 
-    List<InternshipPlacement> findAllByJobIdAndStatusOrderByPlacedAtDesc(
-            Long jobId, InternshipPlacementStatus status);
-
-    List<InternshipPlacement> findAllByStatusOrderByPlacedAtDesc(InternshipPlacementStatus status);
+    List<InternshipPlacement> findAllByJobIdInAndStatusOrderByPlacedAtDescIdDesc(
+            Collection<Long> jobIds, InternshipPlacementStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM InternshipPlacement p WHERE p.id = :id")

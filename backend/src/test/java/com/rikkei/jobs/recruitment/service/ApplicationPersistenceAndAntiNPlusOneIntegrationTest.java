@@ -176,7 +176,7 @@ class ApplicationPersistenceAndAntiNPlusOneIntegrationTest {
         reset(snapshotRepository, javaMailSender);
         ((MutableClock) clock).setInstant(BASE_INSTANT);
         recordingCvPort.clear();
-        jdbcTemplate.update("DELETE FROM applications WHERE id > 7");
+        jdbcTemplate.update("DELETE FROM applications WHERE id > 9");
     }
 
     @Test

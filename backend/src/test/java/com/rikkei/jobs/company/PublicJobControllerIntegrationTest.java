@@ -170,9 +170,9 @@ class PublicJobControllerIntegrationTest {
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.page").value(1))
                         .andExpect(jsonPath("$.size").value(20))
-                        .andExpect(jsonPath("$.totalItems").value(10))
+                        .andExpect(jsonPath("$.totalItems").value(12))
                         .andExpect(jsonPath("$.totalPages").value(1))
-                        .andExpect(jsonPath("$.items", hasSize(10)))
+                        .andExpect(jsonPath("$.items", hasSize(12)))
                         .andReturn();
         assertNoForbiddenKeysRecursively(
                 objectMapper.readTree(listRes.getResponse().getContentAsString()), "$");
@@ -180,7 +180,7 @@ class PublicJobControllerIntegrationTest {
         MvcResult facetsRes =
                 mockMvc.perform(get("/api/v1/public/jobs/facets"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.totalOpenJobs").value(10))
+                        .andExpect(jsonPath("$.totalOpenJobs").value(12))
                         .andExpect(jsonPath("$.closingSoonCount").value(0))
                         .andExpect(jsonPath("$.locations[0].location").value("Hà Nội"))
                         .andExpect(jsonPath("$.locations[0].jobCount").value(5))
@@ -309,11 +309,11 @@ class PublicJobControllerIntegrationTest {
                 .andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(activeJob.getId()));
 
-        // 2. Facets exclude LOCKED job (totalOpenJobs = 10 V12 + 1 activeJob = 11; Cần Thơ = 1;
+        // 2. Facets exclude LOCKED job (totalOpenJobs = 12 seed + 1 activeJob = 13; Cần Thơ = 1;
         // closingSoonCount = 1)
         mockMvc.perform(get("/api/v1/public/jobs/facets"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalOpenJobs").value(11))
+                .andExpect(jsonPath("$.totalOpenJobs").value(13))
                 .andExpect(jsonPath("$.closingSoonCount").value(1))
                 .andExpect(jsonPath("$.locations[?(@.location=='Cần Thơ')].jobCount", hasItem(1)));
 
@@ -527,7 +527,7 @@ class PublicJobControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(42949673))
                 .andExpect(jsonPath("$.size").value(50))
-                .andExpect(jsonPath("$.totalItems").value(10))
+                .andExpect(jsonPath("$.totalItems").value(12))
                 .andExpect(jsonPath("$.items", hasSize(0)));
 
         // offset = (200000000 - 1) * 10 = 1999999990 <= Integer.MAX_VALUE -> 200 empty
@@ -535,7 +535,7 @@ class PublicJobControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(200000000))
                 .andExpect(jsonPath("$.size").value(10))
-                .andExpect(jsonPath("$.totalItems").value(10))
+                .andExpect(jsonPath("$.totalItems").value(12))
                 .andExpect(jsonPath("$.items", hasSize(0)));
 
         // Overflowing 32-bit offset or Integer.MAX_VALUE parameter binding -> 400 VALIDATION_ERROR
@@ -566,17 +566,17 @@ class PublicJobControllerIntegrationTest {
         long beforeSearch = stats.getPrepareStatementCount();
         var page = publicJobService.searchJobs(null, null, null, "newest", 1, 20);
         long searchQueries = stats.getPrepareStatementCount() - beforeSearch;
-        assertEquals(10, page.items().size());
+        assertEquals(12, page.items().size());
         assertTrue(
                 searchQueries <= 5,
-                "Expected <= 5 O(1) SQL statements for searchJobs across 10 jobs, got "
+                "Expected <= 5 O(1) SQL statements for searchJobs across 12 jobs, got "
                         + searchQueries);
 
         stats.clear();
         long beforeFacets = stats.getPrepareStatementCount();
         var facets = publicJobService.getFacets();
         long facetQueries = stats.getPrepareStatementCount() - beforeFacets;
-        assertEquals(10L, facets.totalOpenJobs());
+        assertEquals(12L, facets.totalOpenJobs());
         assertTrue(
                 facetQueries <= 5,
                 "Expected <= 5 O(1) SQL statements for getFacets, got " + facetQueries);
