@@ -9,7 +9,7 @@ export interface SyncStatusBadgeProps {
 export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({ status }) => {
   const isSuccess = status === 'SUCCESS';
   return (
-    <span className={`ds-status-badge ${isSuccess ? 'is-success' : 'is-failed'}`}>
+    <span className={`rj-badge ${isSuccess ? 'rj-badge-success' : 'rj-badge-error'}`}>
       <Icon name={isSuccess ? 'check-circle' : 'alert-circle'} size={14} />
       <span>{isSuccess ? 'Thành công' : 'Thất bại'}</span>
     </span>

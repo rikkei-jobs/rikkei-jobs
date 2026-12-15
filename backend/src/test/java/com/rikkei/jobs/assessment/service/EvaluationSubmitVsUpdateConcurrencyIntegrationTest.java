@@ -129,106 +129,115 @@ class EvaluationSubmitVsUpdateConcurrencyIntegrationTest {
             String putBody =
                     objectMapper.writeValueAsString(new UpdateEvaluationRequest(null, putScores));
 
-            ExecutorService pool = Executors.newFixedThreadPool(2);
-            CyclicBarrier barrier = new CyclicBarrier(2);
-            CountDownLatch done = new CountDownLatch(2);
-            AtomicInteger submitStatus = new AtomicInteger();
-            AtomicInteger putStatus = new AtomicInteger();
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                CyclicBarrier barrier = new CyclicBarrier(2);
+                CountDownLatch done = new CountDownLatch(2);
+                AtomicInteger submitStatus = new AtomicInteger();
+                AtomicInteger putStatus = new AtomicInteger();
 
-            pool.submit(
-                    () -> {
-                        try {
-                            barrier.await(5, TimeUnit.SECONDS);
-                            MvcResult res =
-                                    mockMvc.perform(
-                                                    post("/api/v1/evaluations/"
-                                                                    + evalId
-                                                                    + "/submit")
-                                                            .header(
-                                                                    "Authorization",
-                                                                    "Bearer " + mentorToken))
-                                            .andReturn();
-                            submitStatus.set(res.getResponse().getStatus());
-                        } catch (Exception ex) {
-                            throw new RuntimeException(ex);
-                        } finally {
-                            done.countDown();
-                        }
-                    });
+                try {
+                    pool.submit(
+                            () -> {
+                                try {
+                                    barrier.await(5, TimeUnit.SECONDS);
+                                    MvcResult res =
+                                            mockMvc.perform(
+                                                            post("/api/v1/evaluations/"
+                                                                            + evalId
+                                                                            + "/submit")
+                                                                    .header(
+                                                                            "Authorization",
+                                                                            "Bearer "
+                                                                                    + mentorToken))
+                                                    .andReturn();
+                                    submitStatus.set(res.getResponse().getStatus());
+                                } catch (Exception ex) {
+                                    throw new RuntimeException(ex);
+                                } finally {
+                                    done.countDown();
+                                }
+                            });
 
-            pool.submit(
-                    () -> {
-                        try {
-                            barrier.await(5, TimeUnit.SECONDS);
-                            MvcResult res =
-                                    mockMvc.perform(
-                                                    put("/api/v1/evaluations/" + evalId)
-                                                            .header(
-                                                                    "Authorization",
-                                                                    "Bearer " + mentorToken)
-                                                            .contentType(MediaType.APPLICATION_JSON)
-                                                            .content(putBody))
-                                            .andReturn();
-                            putStatus.set(res.getResponse().getStatus());
-                        } catch (Exception ex) {
-                            throw new RuntimeException(ex);
-                        } finally {
-                            done.countDown();
-                        }
-                    });
+                    pool.submit(
+                            () -> {
+                                try {
+                                    barrier.await(5, TimeUnit.SECONDS);
+                                    MvcResult res =
+                                            mockMvc.perform(
+                                                            put("/api/v1/evaluations/" + evalId)
+                                                                    .header(
+                                                                            "Authorization",
+                                                                            "Bearer " + mentorToken)
+                                                                    .contentType(
+                                                                            MediaType
+                                                                                    .APPLICATION_JSON)
+                                                                    .content(putBody))
+                                                    .andReturn();
+                                    putStatus.set(res.getResponse().getStatus());
+                                } catch (Exception ex) {
+                                    throw new RuntimeException(ex);
+                                } finally {
+                                    done.countDown();
+                                }
+                            });
 
-            assertTrue(done.await(15, TimeUnit.SECONDS));
-            pool.shutdown();
+                    assertTrue(done.await(15, TimeUnit.SECONDS));
+                } finally {
+                    pool.shutdownNow();
+                }
 
-            assertEquals(
-                    200,
-                    submitStatus.get(),
-                    "Submit must succeed with 200 at iter "
-                            + iter
-                            + " (put="
-                            + putStatus.get()
-                            + ")");
-            assertTrue(
-                    putStatus.get() == 200 || putStatus.get() == 409,
-                    "PUT status must be 200 (before submit) or 409 (after submit), got "
-                            + putStatus.get());
-
-            Evaluation reloaded = evaluationRepository.findByIdWithDetails(evalId).orElseThrow();
-            assertEquals(EvaluationStatus.SUBMITTED, reloaded.getStatus());
-
-            List<SkillEvidence> evidences =
-                    skillEvidenceRepository
-                            .findByUserIdOrderByRecordedAtDesc(candidateUserId)
-                            .stream()
-                            .filter(
-                                    e ->
-                                            e.getSource() == EvidenceSource.MENTOR
-                                                    && String.valueOf(evalId)
-                                                            .equals(e.getSourceRef()))
-                            .toList();
-            assertEquals(criteria.size(), evidences.size());
-
-            Map<Integer, BigDecimal> evidenceBySkillId =
-                    evidences.stream()
-                            .collect(
-                                    Collectors.toMap(
-                                            SkillEvidence::getSkillId, SkillEvidence::getScore));
-
-            for (EvaluationScore s : reloaded.getScores()) {
-                Integer skillId = s.getCriterion().getSkill().getId();
-                BigDecimal recordedScore = evidenceBySkillId.get(skillId);
                 assertEquals(
-                        0,
-                        BigDecimal.valueOf(s.getScore()).compareTo(recordedScore),
-                        "Iteration "
+                        200,
+                        submitStatus.get(),
+                        "Submit must succeed with 200 at iter "
                                 + iter
-                                + ": stored score "
-                                + s.getScore()
-                                + " diverged from skill_evidence score "
-                                + recordedScore
-                                + " (putStatus="
+                                + " (put="
                                 + putStatus.get()
                                 + ")");
+                assertTrue(
+                        putStatus.get() == 200 || putStatus.get() == 409,
+                        "PUT status must be 200 (before submit) or 409 (after submit), got "
+                                + putStatus.get());
+
+                Evaluation reloaded =
+                        evaluationRepository.findByIdWithDetails(evalId).orElseThrow();
+                assertEquals(EvaluationStatus.SUBMITTED, reloaded.getStatus());
+
+                List<SkillEvidence> evidences =
+                        skillEvidenceRepository
+                                .findByUserIdOrderByRecordedAtDesc(candidateUserId)
+                                .stream()
+                                .filter(
+                                        e ->
+                                                e.getSource() == EvidenceSource.MENTOR
+                                                        && String.valueOf(evalId)
+                                                                .equals(e.getSourceRef()))
+                                .toList();
+                assertEquals(criteria.size(), evidences.size());
+
+                Map<Integer, BigDecimal> evidenceBySkillId =
+                        evidences.stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                evidence -> evidence.getSkillId(),
+                                                evidence -> evidence.getScore()));
+
+                for (EvaluationScore s : reloaded.getScores()) {
+                    Integer skillId = s.getCriterion().getSkill().getId();
+                    BigDecimal recordedScore = evidenceBySkillId.get(skillId);
+                    assertEquals(
+                            0,
+                            BigDecimal.valueOf(s.getScore()).compareTo(recordedScore),
+                            "Iteration "
+                                    + iter
+                                    + ": stored score "
+                                    + s.getScore()
+                                    + " diverged from skill_evidence score "
+                                    + recordedScore
+                                    + " (putStatus="
+                                    + putStatus.get()
+                                    + ")");
+                }
             }
         }
     }

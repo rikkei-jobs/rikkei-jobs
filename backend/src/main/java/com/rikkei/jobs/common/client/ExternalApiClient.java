@@ -1,6 +1,7 @@
 package com.rikkei.jobs.common.client;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
@@ -15,6 +16,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.TreeMap;
 import org.slf4j.Logger;
@@ -89,6 +91,31 @@ public class ExternalApiClient {
             path = "/lms/courses?skill=" + encodedSkill;
         }
         return executeRequest("GET", path, null, null);
+    }
+
+    /**
+     * Creates an online Rikkei Meet interview room via mock POST /meet/rooms and returns roomUrl.
+     */
+    public String createMeetRoom(String title, OffsetDateTime startAt, OffsetDateTime endAt) {
+        try {
+            String jsonPayload =
+                    objectMapper.writeValueAsString(
+                            Map.of(
+                                    "title", title,
+                                    "startAt", startAt.toString(),
+                                    "endAt", endAt.toString()));
+            String responseBody = executeRequest("POST", "/meet/rooms", jsonPayload, null);
+            JsonNode root = objectMapper.readTree(responseBody);
+            String roomUrl = root.path("roomUrl").asText("");
+            if (roomUrl.isBlank()) {
+                throw new ExternalUnavailableException(
+                        "Không nhận được đường dẫn phòng họp từ hệ thống Rikkei Meet");
+            }
+            return roomUrl;
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to serialize/parse Rikkei Meet room payload: {}", e.getMessage());
+            throw new ExternalUnavailableException("Lỗi xử lý dữ liệu phòng họp Rikkei Meet", e);
+        }
     }
 
     /**
@@ -363,6 +390,21 @@ public class ExternalApiClient {
     }
 
     /**
+     * Fetches LMS student identity fields via GET /lms/students/{lmsUserId}. Used by HS-02 to
+     * bootstrap a candidate profile with read-only program, class and course data.
+     */
+    public String getStudentProfile(String lmsUserId) {
+        if (lmsUserId == null || lmsUserId.isBlank()) {
+            throw new ValidationException("LMS User ID không được để trống");
+        }
+
+        String encodedLmsUserId =
+                URLEncoder.encode(lmsUserId.trim(), StandardCharsets.UTF_8).replace("+", "%20");
+
+        return executeRequest("GET", "/lms/students/" + encodedLmsUserId, null, null);
+    }
+
+    /**
      * Fetches student LMS course results via GET /lms/students/{lmsUserId}/results using the
      * 5-second timeout and 2 network retries policy.
      */
@@ -396,6 +438,37 @@ public class ExternalApiClient {
     public String getStudentInternshipsFastFail(String lmsUserId) {
         String path = "/pm/students/" + encodeLmsUserId(lmsUserId) + "/internships";
         return executeRequest(fastFailHttpClient, "GET", path, null, null, fastFailTimeout, 0);
+    }
+
+    /**
+     * Enrolls a student in an LMS course via POST /lms/enrollments. A duplicated enrollment is
+     * reported by the mock as HTTP 409 and surfaces as {@link ConflictException} so callers can map
+     * it to the platform {@code ALREADY_ENROLLED} contract.
+     */
+    public String enrollCourse(String lmsUserId, String courseId) {
+        if (lmsUserId == null || lmsUserId.isBlank()) {
+            throw new ValidationException("LMS User ID không được để trống");
+        }
+        if (courseId == null || courseId.isBlank()) {
+            throw new ValidationException("Mã khoá học không được để trống");
+        }
+        try {
+            String jsonPayload =
+                    objectMapper.writeValueAsString(
+                            Map.of("lmsUserId", lmsUserId.trim(), "courseId", courseId.trim()));
+            return executeRequest("POST", "/lms/enrollments", jsonPayload, null);
+        } catch (JsonProcessingException e) {
+            log.warn(
+                    "Failed to serialize LMS enrollment payload: {}",
+                    sanitizeControlChars(e.getMessage()));
+            throw new ValidationException("Định dạng yêu cầu ghi danh không hợp lệ");
+        }
+    }
+
+    /** Fetches all runtime enrollments of a student via GET /lms/enrollments/{lmsUserId}. */
+    public String getEnrollments(String lmsUserId) {
+        String path = "/lms/enrollments/" + encodeLmsUserId(lmsUserId);
+        return executeRequest("GET", path, null, null);
     }
 
     private static String encodeLmsUserId(String lmsUserId) {

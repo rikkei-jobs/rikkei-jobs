@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchGapAnalysis, fetchJobDetail, setMyTarget } from '../api/gapAnalysis';
-import type { GapAnalysisResponse, JobDetail } from '../types';
+import { CompanyAvatar } from '../../../shared/components/Avatar';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { SalaryChip } from '../../../shared/components/SalaryChip';
+import { SectionTitle } from '../../../shared/components/SectionTitle';
 import { ApplyDialog } from '../../recruitment';
-import { GapSkillsTable } from './GapSkillsTable';
+import { fetchGapAnalysis, fetchJobDetail, setMyTarget } from '../api/gapAnalysis';
 import { describeGapError } from '../gapUtils';
 import { formatDate, formatScore } from '../skillLabels';
+import type { GapAnalysisResponse, JobDetail } from '../types';
+import { GapSkillsTable } from './GapSkillsTable';
 import '../gapAnalysis.css';
 
 export interface JobDetailPanelProps {
@@ -69,85 +75,182 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
     }
   };
 
-  return (
-    <section className="jd-panel" aria-labelledby="jd-heading">
-      <Link to="/candidate" className="jd-back">
-        <Icon name="arrow-left" size={16} />
-        <span>Quay lại trang ứng viên</span>
-      </Link>
+  const mandatoryCount = job ? job.requiredSkills.filter((skill) => skill.mandatory).length : 0;
 
-      {loading && (
-        <p className="gap-status" role="status">
-          Đang tải chi tiết JD...
-        </p>
-      )}
+  return (
+    <section className="rj-stack-md rj-page" aria-labelledby="jd-heading">
+      <nav aria-label="Đường dẫn" className="rj-row rj-min-w-0">
+        <Link to="/candidate" className="rj-btn rj-btn-quiet rj-btn-sm">
+          <Icon name="arrow-left" size={16} />
+          <span>Quay lại trang ứng viên</span>
+        </Link>
+      </nav>
+
+      {loading && <ListSkeleton variant="card" count={2} label="Đang tải chi tiết JD..." />}
 
       {!loading && error && (
-        <div className="gap-status gap-status-error" role="alert">
-          <p>{error}</p>
-        </div>
+        <ErrorState headingLevel={1} title="Không thể tải chi tiết JD" message={error} />
       )}
 
       {!loading && !error && job && (
-        <article className="jd-card">
-          <header>
-            <p className="jd-eyebrow">Chi tiết JD</p>
-            <h2 id="jd-heading" className="jd-title">
-              {job.title}
-            </h2>
-            <p className="jd-company">{job.companyName}</p>
-            <div className="jd-meta">
-              {job.location && (
-                <span className="jd-meta-item">
-                  <Icon name="building" size={16} />
-                  <span>{job.location}</span>
-                </span>
+        <div className="rj-detail-rail-grid">
+          <div className="rj-stack-md rj-min-w-0">
+            <article className="rj-surface-card rj-card-accent-top jd-header-card">
+              <div className="rj-row-between rj-items-start">
+                <div className="rj-row-start rj-flex-1">
+                  <CompanyAvatar name={job.companyName} size="lg" />
+                  <div className="rj-min-w-0 rj-flex-1">
+                    <p className="rj-page-header-kicker">Chi tiết JD</p>
+                    <h1 id="jd-heading" className="jd-title">
+                      {job.title}
+                    </h1>
+                    <p className="jd-company">{job.companyName}</p>
+                  </div>
+                </div>
+
+                <div className="rj-stack-sm jd-actions">
+                  <button
+                    type="button"
+                    className="rj-btn rj-btn-primary"
+                    onClick={() => setApplyOpen(true)}
+                  >
+                    <Icon name="send" size={18} />
+                    <span>Ứng tuyển</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="rj-btn rj-btn-secondary"
+                    onClick={analyze}
+                    disabled={analyzing}
+                  >
+                    <Icon name="sparkles" size={18} />
+                    <span>{analyzing ? 'Đang phân tích...' : 'Phân tích so với JD này'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="rj-facts-grid rj-divider-top">
+                <div className="rj-fact-box">
+                  <Icon name="banknote" size={20} className="rj-fact-icon" />
+                  <div>
+                    <span className="rj-fact-label">Mức lương</span>
+                    <SalaryChip salaryRange={job.salaryRange} showIcon={false} />
+                  </div>
+                </div>
+
+                <div className="rj-fact-box">
+                  <Icon name="map-pin" size={20} className="rj-fact-icon" />
+                  <div>
+                    <span className="rj-fact-label">Địa điểm</span>
+                    <span className="rj-fact-value">{job.location || 'Chưa cập nhật'}</span>
+                  </div>
+                </div>
+
+                <div className="rj-fact-box">
+                  <Icon name="calendar" size={20} className="rj-fact-icon" />
+                  <div>
+                    <span className="rj-fact-label">Hạn nộp</span>
+                    <span className="rj-fact-value rj-tabular-nums">
+                      {formatDate(job.deadline)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <section className="rj-surface-card rj-stack-md" aria-label="Nội dung tuyển dụng">
+              <SectionTitle title="Mô tả công việc" headingLevel={2} />
+              {job.description ? (
+                <p className="rj-role-card-desc jd-desc">{job.description}</p>
+              ) : (
+                <EmptyState
+                  compact
+                  headingLevel={3}
+                  icon="file-text"
+                  title="Chưa có mô tả chi tiết cho vị trí này"
+                />
               )}
-              {job.salaryRange && (
-                <span className="jd-meta-item">
-                  <Icon name="briefcase" size={16} />
-                  <span>{job.salaryRange}</span>
-                </span>
+
+              <div className="rj-divider-top rj-stack-sm">
+                <SectionTitle
+                  title="Kỹ năng yêu cầu"
+                  count={job.requiredSkills.length}
+                  headingLevel={2}
+                />
+                {job.requiredSkills.length > 0 ? (
+                  <ul className="rj-list-reset rj-row" aria-label="Kỹ năng yêu cầu của JD">
+                    {job.requiredSkills.map((skill) => (
+                      <li key={skill.skillCode} className="jd-requirement">
+                        <strong>{skill.skillName}</strong>
+                        <span className="jd-requirement-score rj-tabular-nums">
+                          {formatScore(skill.requiredLevel)}
+                        </span>
+                        {skill.mandatory && (
+                          <span className="rj-badge rj-badge-brand">Bắt buộc</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    compact
+                    headingLevel={3}
+                    icon="award"
+                    title="Chưa khai báo kỹ năng yêu cầu"
+                  />
+                )}
+              </div>
+
+              {analysisError && (
+                <div className="rj-divider-top">
+                  <ErrorState message={analysisError} headingLevel={3} />
+                </div>
               )}
-              <span className="jd-meta-item">
-                <Icon name="calendar" size={16} />
-                <span>Hạn: {formatDate(job.deadline)}</span>
-              </span>
-            </div>
-          </header>
 
-          {job.description && <p className="jd-description">{job.description}</p>}
-
-          <h3 className="jd-section-title">Kỹ năng yêu cầu</h3>
-          <ul className="jd-requirements" aria-label="Kỹ năng yêu cầu của JD">
-            {job.requiredSkills.map((skill) => (
-              <li key={skill.skillCode} className="jd-requirement">
-                <strong>{skill.skillName}</strong>
-                <span className="jd-requirement-score">{formatScore(skill.requiredLevel)}</span>
-                {skill.mandatory && <span className="jd-mandatory">Bắt buộc</span>}
-              </li>
-            ))}
-          </ul>
-
-          <div className="jd-actions">
-            <button
-              type="button"
-              className="rj-btn rj-btn-primary"
-              onClick={() => setApplyOpen(true)}
-            >
-              <Icon name="send" size={18} />
-              <span>Ứng tuyển</span>
-            </button>
-            <button
-              type="button"
-              className="rj-btn rj-btn-secondary"
-              onClick={analyze}
-              disabled={analyzing}
-            >
-              <Icon name="sparkles" size={18} />
-              <span>{analyzing ? 'Đang phân tích...' : 'Phân tích so với JD này'}</span>
-            </button>
+              {analysis && (
+                <div className="rj-divider-top rj-stack-sm" aria-label="Kết quả phân tích JD">
+                  <SectionTitle title="Kết quả đối chiếu năng lực" headingLevel={3} />
+                  <div className="gap-target-line">
+                    <span className="gap-target-name">JD: {analysis.target.name}</span>
+                    <span
+                      className={`rj-badge ${analysis.readiness >= 70 ? 'rj-badge-success' : 'rj-badge-brand'} rj-tabular-nums gap-readiness`}
+                      data-testid="jd-gap-readiness"
+                    >
+                      <Icon name="badge-check" size={14} />
+                      <span>Sẵn sàng {analysis.readiness}%</span>
+                    </span>
+                  </div>
+                  <GapSkillsTable items={analysis.items} headingLevel={4} />
+                </div>
+              )}
+            </section>
           </div>
+
+          <aside className="rj-stack-md rj-min-w-0 jd-aside-rail" aria-label="Thông tin chung">
+            <div className="rj-surface-card rj-min-w-0">
+              <SectionTitle title="Thông tin chung" headingLevel={2} />
+              <dl className="rj-stack-sm rj-mb-0">
+                <div className="jd-summary-row">
+                  <dt className="rj-fact-label">Mức lương</dt>
+                  <dd className="rj-tabular-nums">{job.salaryRange || 'Thỏa thuận'}</dd>
+                </div>
+                <div className="jd-summary-row">
+                  <dt className="rj-fact-label">Địa điểm</dt>
+                  <dd>{job.location || 'Chưa cập nhật'}</dd>
+                </div>
+                <div className="jd-summary-row">
+                  <dt className="rj-fact-label">Hạn nộp hồ sơ</dt>
+                  <dd className="rj-tabular-nums">{formatDate(job.deadline)}</dd>
+                </div>
+                <div className="jd-summary-row">
+                  <dt>Kỹ năng yêu cầu</dt>
+                  <dd className="rj-tabular-nums">
+                    {job.requiredSkills.length} kỹ năng ({mandatoryCount} bắt buộc)
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </aside>
 
           <ApplyDialog
             isOpen={applyOpen}
@@ -158,25 +261,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
             }}
             onClose={() => setApplyOpen(false)}
           />
-
-          {analysisError && (
-            <div className="gap-status gap-status-error" role="alert">
-              <p>{analysisError}</p>
-            </div>
-          )}
-
-          {analysis && (
-            <div className="jd-analysis" aria-label="Kết quả phân tích JD">
-              <div className="gap-target-line">
-                <span className="gap-target-name">JD: {analysis.target.name}</span>
-                <span className="gap-readiness" data-testid="jd-gap-readiness">
-                  Sẵn sàng {analysis.readiness}%
-                </span>
-              </div>
-              <GapSkillsTable items={analysis.items} />
-            </div>
-          )}
-        </article>
+        </div>
       )}
     </section>
   );

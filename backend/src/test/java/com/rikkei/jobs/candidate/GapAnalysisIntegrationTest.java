@@ -418,18 +418,32 @@ class GapAnalysisIntegrationTest {
     }
 
     @Test
-    @DisplayName("JD 3 uses its own JAVA min_score of 80, yielding the 0.93 fractional gap LOW")
+    @DisplayName(
+            "JD 3 requires JAVA 80 (met by DG-03 80.33), and raising required to 81 yields 0.67 fractional gap LOW")
     void jdMinScoreComesFromTheSelectedJob() throws Exception {
         mockMvc.perform(get("/api/v1/me/gap-analysis").param("jobId", "3").with(candidate(1)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.target.id").value(3))
-                .andExpect(jsonPath("$.readiness").value(75))
-                .andExpect(jsonPath("$.items", hasSize(1)))
-                .andExpect(jsonPath("$.items[0].skillCode").value("JAVA"))
-                .andExpect(jsonPath("$.items[0].required").value(80.0))
-                .andExpect(jsonPath("$.items[0].current").value(79.07))
-                .andExpect(jsonPath("$.items[0].gap").value(0.93))
-                .andExpect(jsonPath("$.items[0].priority").value("LOW"));
+                .andExpect(jsonPath("$.readiness").value(100))
+                .andExpect(jsonPath("$.items", hasSize(0)));
+
+        jdbcTemplate.update(
+                "UPDATE job_skills SET required_level = 81 WHERE job_id = 3 AND skill_code = 'JAVA'");
+        try {
+            mockMvc.perform(get("/api/v1/me/gap-analysis").param("jobId", "3").with(candidate(1)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.target.id").value(3))
+                    .andExpect(jsonPath("$.readiness").value(75))
+                    .andExpect(jsonPath("$.items", hasSize(1)))
+                    .andExpect(jsonPath("$.items[0].skillCode").value("JAVA"))
+                    .andExpect(jsonPath("$.items[0].required").value(81.0))
+                    .andExpect(jsonPath("$.items[0].current").value(80.33))
+                    .andExpect(jsonPath("$.items[0].gap").value(0.67))
+                    .andExpect(jsonPath("$.items[0].priority").value("LOW"));
+        } finally {
+            jdbcTemplate.update(
+                    "UPDATE job_skills SET required_level = 80 WHERE job_id = 3 AND skill_code = 'JAVA'");
+        }
     }
 
     @Test

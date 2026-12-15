@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import {
+  parseCssLeafRules,
+  readFrontendSrcFile,
+  selectorParts,
+} from '../../../shared/styles/__tests__/cssRuleParser';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
 import { resetMotionRegistry } from '../../../shared/utils/motion';
+import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 import { AuthProvider } from '../context/AuthContext';
 import { ROLE_MENU_CONFIG, getRoleMenuItems } from '../config/roleMenuConfig';
@@ -130,6 +136,21 @@ const PortaledModalHost = () => {
 describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
   const originalInnerWidth = window.innerWidth;
 
+  beforeAll(async () => {
+    await Promise.all([
+      preloadRouteForPath('/forgot-password'),
+      preloadRouteForPath('/reset-password/test-token'),
+      preloadRouteForPath('/change-password'),
+      preloadRouteForPath('/candidate/jobs'),
+      preloadRouteForPath('/staff'),
+      preloadRouteForPath('/hr'),
+      preloadRouteForPath('/hr/company'),
+      preloadRouteForPath('/hr/recruitment'),
+      preloadRouteForPath('/hr/board'),
+      preloadRouteForPath('/staff/board'),
+    ]);
+  });
+
   beforeEach(() => {
     resetMotionRegistry();
     resetScrollLockForTests();
@@ -175,10 +196,16 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           disabled: Boolean(i.disabled),
         })),
       ).toEqual([
+        { label: 'Hồ sơ của tôi', path: '/candidate/profile', disabled: false },
+        { label: 'Portfolio', path: '/candidate/portfolio', disabled: false },
         { label: 'Hồ sơ', path: '/candidate/skills', disabled: false },
         { label: 'Việc làm', path: '/candidate/jobs', disabled: false },
         { label: 'Ứng tuyển', path: '/candidate/applications', disabled: false },
+        { label: 'Lịch phỏng vấn', path: '/candidate/interviews', disabled: false },
+        { label: 'Offer', path: '/candidate/offers', disabled: false },
+        { label: 'CV của tôi', path: '/candidate/cvs', disabled: false },
         { label: 'Lộ trình', path: '/candidate/gap-analysis', disabled: false },
+        { label: 'Khoá học', path: '/candidate/learning', disabled: false },
         { label: 'Thực tập IOC', path: '/candidate/internships', disabled: false },
         { label: 'Trợ lý AI', path: undefined, disabled: true },
       ]);
@@ -193,6 +220,8 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Công ty', path: '/hr/company', disabled: false },
         { label: 'JD', path: undefined, disabled: true },
         { label: 'Tuyển dụng', path: '/hr/recruitment', disabled: false },
+        { label: 'Bảng Kanban', path: '/hr/board', disabled: false },
+        { label: 'Lịch phỏng vấn', path: '/hr/interviews', disabled: false },
         { label: 'Thực tập sinh', path: '/hr/interns', disabled: false },
       ]);
 
@@ -208,8 +237,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         })),
       ).toEqual([
         { label: 'Hồ sơ ứng tuyển', path: '/staff/applications', disabled: false },
+        { label: 'Bảng Kanban', path: '/staff/board', disabled: false },
         { label: 'Đồng bộ dữ liệu', path: '/staff/data-sync', disabled: false },
-        { label: 'Duyệt hồ sơ', path: undefined, disabled: true },
+        { label: 'Duyệt hồ sơ', path: '/staff/profile-reviews', disabled: false },
         { label: 'Duyệt JD', path: undefined, disabled: true },
         { label: 'Doanh nghiệp', path: undefined, disabled: true },
         { label: 'Ghép thực tập', path: '/staff/internship-placements', disabled: false },
@@ -237,7 +267,20 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         density: 'airy',
         badgeClass: 'rj-role-candidate',
         icon: 'user' as const,
-        expectedItems: ['Hồ sơ', 'Việc làm', 'Ứng tuyển', 'Lộ trình', 'Thực tập IOC', 'Trợ lý AI'],
+        expectedItems: [
+          'Hồ sơ của tôi',
+          'Portfolio',
+          'Hồ sơ',
+          'Việc làm',
+          'Ứng tuyển',
+          'Lịch phỏng vấn',
+          'Offer',
+          'CV của tôi',
+          'Lộ trình',
+          'Khoá học',
+          'Thực tập IOC',
+          'Trợ lý AI',
+        ],
         forbiddenItems: ['Công ty', 'Duyệt hồ sơ', 'Quản trị', 'Cần đánh giá'],
       },
       {
@@ -246,7 +289,14 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         density: 'dense',
         badgeClass: 'rj-role-hr',
         icon: 'building' as const,
-        expectedItems: ['Công ty', 'JD', 'Tuyển dụng', 'Thực tập sinh'],
+        expectedItems: [
+          'Công ty',
+          'JD',
+          'Tuyển dụng',
+          'Bảng Kanban',
+          'Lịch phỏng vấn',
+          'Thực tập sinh',
+        ],
         forbiddenItems: [
           'Hồ sơ',
           'Việc làm',
@@ -273,6 +323,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         icon: 'briefcase' as const,
         expectedItems: [
           'Hồ sơ ứng tuyển',
+          'Bảng Kanban',
           'Đồng bộ dữ liệu',
           'Duyệt hồ sơ',
           'Duyệt JD',
@@ -459,6 +510,38 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       );
       unmountApplicationDetailQuery();
 
+      const { unmount: unmountOffers } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+          <MemoryRouter initialEntries={['/candidate/offers']}>
+            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+              <div>Offer</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const offersLink = screen.getByRole('link', { name: 'Offer' });
+      expect(offersLink).toHaveAttribute('aria-current', 'page');
+      expect(offersLink).toHaveAttribute('href', '/candidate/offers');
+      expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
+      unmountOffers();
+
+      const { unmount: unmountCandInterviews } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+          <MemoryRouter initialEntries={['/candidate/interviews']}>
+            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+              <div>Lịch phỏng vấn</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const candInterviewsLink = screen.getByRole('link', { name: 'Lịch phỏng vấn' });
+      expect(candInterviewsLink).toHaveAttribute('aria-current', 'page');
+      expect(candInterviewsLink).toHaveAttribute('href', '/candidate/interviews');
+      expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
+      unmountCandInterviews();
+
       const { unmount: unmountHrCompany } = render(
         <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
           <MemoryRouter initialEntries={['/hr/company']}>
@@ -472,6 +555,22 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       expect(screen.getByRole('link', { name: 'Công ty' })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
       unmountHrCompany();
+
+      const { unmount: unmountHrInterviews } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr/interviews']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
+              <div>Lịch phỏng vấn HR</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const hrInterviewsLink = screen.getByRole('link', { name: 'Lịch phỏng vấn' });
+      expect(hrInterviewsLink).toHaveAttribute('aria-current', 'page');
+      expect(hrInterviewsLink).toHaveAttribute('href', '/hr/interviews');
+      expect(screen.getByRole('link', { name: 'Tuyển dụng' })).not.toHaveAttribute('aria-current');
+      unmountHrInterviews();
 
       for (const hrRecPath of [
         '/hr/recruitment',
@@ -495,6 +594,21 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         unmountHrRec();
       }
 
+      const { unmount: unmountHrBoard } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr/board']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
+              <div>Bảng Kanban HR</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+      const hrBoardLink = screen.getByRole('link', { name: 'Bảng Kanban' });
+      expect(hrBoardLink).toHaveAttribute('aria-current', 'page');
+      expect(hrBoardLink).toHaveAttribute('href', '/hr/board');
+      expect(screen.getByRole('link', { name: 'Tuyển dụng' })).not.toHaveAttribute('aria-current');
+      unmountHrBoard();
+
       for (const staffAppPath of ['/staff/applications', '/staff/applications/10']) {
         const { unmount: unmountStaffApp } = render(
           <AuthProvider initialToken="jwt" initialUser={createUser('STAFF')}>
@@ -512,6 +626,23 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         expect(screen.getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
         unmountStaffApp();
       }
+
+      const { unmount: unmountStaffBoard } = render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('STAFF')}>
+          <MemoryRouter initialEntries={['/staff/board']}>
+            <SharedAppLayout roleBadgeClass="rj-role-staff" roleIcon="briefcase">
+              <div>Bảng Kanban STAFF</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+      const staffBoardLink = screen.getByRole('link', { name: 'Bảng Kanban' });
+      expect(staffBoardLink).toHaveAttribute('aria-current', 'page');
+      expect(staffBoardLink).toHaveAttribute('href', '/staff/board');
+      expect(screen.getByRole('link', { name: 'Hồ sơ ứng tuyển' })).not.toHaveAttribute(
+        'aria-current',
+      );
+      unmountStaffBoard();
 
       for (const mentorEvalPath of [
         '/mentor/evaluations',
@@ -609,9 +740,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
     it('toggles desktop sidebar collapse/expand with aria-expanded, aria-controls, and Vietnamese labels', () => {
       const { container } = render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Nội dung</div>
             </SharedAppLayout>
           </MemoryRouter>
@@ -642,9 +773,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
     it('persists desktop sidebar preference in localStorage only on user toggle and never on mount or theme toggle', () => {
       const { unmount } = render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Nội dung</div>
             </SharedAppLayout>
           </MemoryRouter>
@@ -662,9 +793,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       // Remounting at >= 1280px restores the persisted collapsed preference synchronously
       const { container } = render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Nội dung</div>
             </SharedAppLayout>
           </MemoryRouter>
@@ -718,9 +849,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       const { container } = render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Fallback</div>
             </SharedAppLayout>
           </MemoryRouter>
@@ -741,9 +872,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
     it('renders M1a sidebar toggle as icon-only button with hover/focus tooltip and Escape dismiss in both expanded and collapsed states', () => {
       const { container } = render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Nội dung</div>
             </SharedAppLayout>
           </MemoryRouter>
@@ -812,48 +943,48 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Nội dung</div>
             </SharedAppLayout>
           </MemoryRouter>
         </AuthProvider>,
       );
 
-      const profileLink = screen.getByRole('link', { name: 'Hồ sơ' });
-      expect(profileLink).not.toHaveAttribute('title');
+      const companyLink = screen.getByRole('link', { name: 'Công ty' });
+      expect(companyLink).not.toHaveAttribute('title');
 
       // Keyboard focus opens tooltip with accessible aria-describedby
       act(() => {
-        profileLink.focus();
+        companyLink.focus();
       });
       const focusTooltip = screen.getByRole('tooltip');
-      expect(focusTooltip).toHaveTextContent('Hồ sơ');
-      expect(profileLink).toHaveAttribute('aria-describedby', focusTooltip.getAttribute('id')!);
+      expect(focusTooltip).toHaveTextContent('Công ty');
+      expect(companyLink).toHaveAttribute('aria-describedby', focusTooltip.getAttribute('id')!);
 
       // Escape closes tooltip without losing focus on the link
       act(() => {
         fireEvent.keyDown(document, { key: 'Escape' });
       });
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-      expect(profileLink).toHaveFocus();
+      expect(companyLink).toHaveFocus();
 
       // Blur dismisses tooltip as well
-      fireEvent.focus(profileLink);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ');
-      fireEvent.blur(profileLink);
+      fireEvent.focus(companyLink);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
+      fireEvent.blur(companyLink);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
       // Hover opens and leaves closes tooltip on enabled and disabled items
-      fireEvent.mouseEnter(profileLink);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ');
-      fireEvent.mouseLeave(profileLink);
+      fireEvent.mouseEnter(companyLink);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
+      fireEvent.mouseLeave(companyLink);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
-      const disabledItem = screen.getByText('Trợ lý AI').closest('[aria-disabled="true"]')!;
+      const disabledItem = screen.getByText('JD').closest('[aria-disabled="true"]')!;
       fireEvent.mouseEnter(disabledItem);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Trợ lý AI — Sắp ra mắt');
+      expect(screen.getByRole('tooltip')).toHaveTextContent('JD — Sắp ra mắt');
       fireEvent.mouseLeave(disabledItem);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
@@ -866,16 +997,16 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
           <MemoryRouter
-            initialEntries={['/candidate/jobs/2', '/candidate/jobs/1']}
+            initialEntries={['/hr/applications/2', '/hr/applications/1']}
             initialIndex={1}
           >
             <Routes>
               <Route
-                path="/candidate/jobs/:jobId"
+                path="/hr/applications/:id"
                 element={
-                  <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+                  <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
                     <LocationDisplay />
                     <HistoryNavigationControls />
                   </SharedAppLayout>
@@ -886,17 +1017,17 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         </AuthProvider>,
       );
 
-      expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/jobs/1');
-      const profileLink = screen.getByRole('link', { name: 'Hồ sơ' });
-      fireEvent.mouseEnter(profileLink);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ');
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/applications/1');
+      const companyLink = screen.getByRole('link', { name: 'Công ty' });
+      fireEvent.mouseEnter(companyLink);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
 
       fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
-      expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/jobs/2');
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/applications/2');
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Tiến tới' }));
-      expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/jobs/1');
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/applications/1');
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
@@ -908,19 +1039,19 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
           <MemoryRouter
             initialEntries={[
-              '/candidate/jobs/1?tab=overview#top',
-              '/candidate/jobs/1?tab=skills#details',
+              '/hr/applications/1?tab=overview#top',
+              '/hr/applications/1?tab=rounds#details',
             ]}
             initialIndex={1}
           >
             <Routes>
               <Route
-                path="/candidate/jobs/:jobId"
+                path="/hr/applications/:id"
                 element={
-                  <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+                  <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
                     <LocationDisplay />
                     <HistoryNavigationControls />
                   </SharedAppLayout>
@@ -932,47 +1063,47 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       );
 
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=skills#details',
+        '/hr/applications/1?tab=rounds#details',
       );
-      expect(screen.getByRole('link', { name: 'Việc làm' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Tuyển dụng' })).toHaveAttribute(
         'aria-current',
         'page',
       );
 
-      const profileLink = screen.getByRole('link', { name: 'Hồ sơ' });
-      fireEvent.mouseEnter(profileLink);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ');
+      const companyLink = screen.getByRole('link', { name: 'Công ty' });
+      fireEvent.mouseEnter(companyLink);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
 
       fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=overview#top',
+        '/hr/applications/1?tab=overview#top',
       );
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Việc làm' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Tuyển dụng' })).toHaveAttribute(
         'aria-current',
         'page',
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'Tiến tới' }));
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=skills#details',
+        '/hr/applications/1?tab=rounds#details',
       );
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
       act(() => {
-        profileLink.focus();
+        companyLink.focus();
       });
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ');
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
 
       fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=overview#top',
+        '/hr/applications/1?tab=overview#top',
       );
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Tiến tới' }));
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=skills#details',
+        '/hr/applications/1?tab=rounds#details',
       );
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
@@ -985,18 +1116,18 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Nội dung</div>
             </SharedAppLayout>
           </MemoryRouter>
         </AuthProvider>,
       );
 
-      const profileLink = screen.getByRole('link', { name: 'Hồ sơ' });
-      fireEvent.mouseEnter(profileLink);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ');
+      const companyLink = screen.getByRole('link', { name: 'Công ty' });
+      fireEvent.mouseEnter(companyLink);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
 
       act(() => {
         Object.defineProperty(window, 'innerWidth', {
@@ -1029,9 +1160,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       const { container } = render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <LocationDisplay />
             </SharedAppLayout>
           </MemoryRouter>
@@ -1067,7 +1198,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       // Focus trap: Shift+Tab from first element wraps to last link; Tab from last wraps to first
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-      const lastNavLink = screen.getByRole('link', { name: 'Thực tập IOC' });
+      const lastNavLink = screen.getByRole('link', { name: 'Thực tập sinh' });
       expect(lastNavLink).toHaveFocus();
 
       fireEvent.keyDown(document, { key: 'Tab' });
@@ -1098,17 +1229,17 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       fireEvent.click(toggleBtn);
       expect(document.documentElement.getAttribute('data-scroll-locked')).toBe('true');
       expect(document.body.style.overflow).toBe('');
-      const profileLink = screen.getByRole('link', { name: 'Hồ sơ' });
-      fireEvent.click(profileLink);
+      const companyLink = screen.getByRole('link', { name: 'Công ty' });
+      fireEvent.click(companyLink);
       await waitFor(() => {
-        expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/skills');
+        expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/company');
       });
       expect(sidebar).toHaveAttribute('hidden');
       expect(document.documentElement.getAttribute('data-scroll-locked')).toBeNull();
       expect(document.body.style.overflow).toBe('');
     });
 
-    it('keeps mobile drawer closed across Back/Forward navigation on shared parameterized routes (/candidate/jobs/1 <-> /candidate/jobs/2)', () => {
+    it('keeps mobile drawer closed across Back/Forward navigation on shared parameterized routes (/hr/applications/1 <-> /hr/applications/2)', () => {
       Object.defineProperty(window, 'innerWidth', {
         configurable: true,
         writable: true,
@@ -1116,16 +1247,16 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
           <MemoryRouter
-            initialEntries={['/candidate/jobs/2', '/candidate/jobs/1']}
+            initialEntries={['/hr/applications/2', '/hr/applications/1']}
             initialIndex={1}
           >
             <Routes>
               <Route
-                path="/candidate/jobs/:jobId"
+                path="/hr/applications/:id"
                 element={
-                  <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+                  <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
                     <LocationDisplay />
                     <HistoryNavigationControls />
                   </SharedAppLayout>
@@ -1136,29 +1267,29 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         </AuthProvider>,
       );
 
-      expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/jobs/1');
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/applications/1');
       const toggleBtn = screen.getByRole('button', { name: /Mở menu điều hướng/i });
       const sidebar = document.getElementById(toggleBtn.getAttribute('aria-controls')!);
       expect(sidebar).toHaveAttribute('hidden');
 
-      // Open mobile drawer at /candidate/jobs/1
+      // Open mobile drawer at /hr/applications/1
       fireEvent.click(toggleBtn);
       expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
       expect(sidebar).not.toHaveAttribute('hidden');
       expect(document.documentElement.getAttribute('data-scroll-locked')).toBe('true');
       expect(document.body.style.overflow).toBe('');
 
-      // Navigate back (navigate(-1)) to /candidate/jobs/2 -> drawer closes & unlocks scroll
+      // Navigate back (navigate(-1)) to /hr/applications/2 -> drawer closes & unlocks scroll
       fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
-      expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/jobs/2');
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/applications/2');
       expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
       expect(sidebar).toHaveAttribute('hidden');
       expect(document.documentElement.getAttribute('data-scroll-locked')).toBeNull();
       expect(document.body.style.overflow).toBe('');
 
-      // Navigate forward (navigate(1)) back to /candidate/jobs/1 -> drawer MUST remain closed
+      // Navigate forward (navigate(1)) back to /hr/applications/1 -> drawer MUST remain closed
       fireEvent.click(screen.getByRole('button', { name: 'Tiến tới' }));
-      expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/jobs/1');
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/applications/1');
       expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
       expect(sidebar).toHaveAttribute('hidden');
       expect(document.documentElement.getAttribute('data-scroll-locked')).toBeNull();
@@ -1173,19 +1304,19 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
           <MemoryRouter
             initialEntries={[
-              '/candidate/jobs/1?tab=overview#top',
-              '/candidate/jobs/1?tab=skills#details',
+              '/hr/applications/1?tab=overview#top',
+              '/hr/applications/1?tab=rounds#details',
             ]}
             initialIndex={1}
           >
             <Routes>
               <Route
-                path="/candidate/jobs/:jobId"
+                path="/hr/applications/:id"
                 element={
-                  <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+                  <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
                     <LocationDisplay />
                     <HistoryNavigationControls />
                   </SharedAppLayout>
@@ -1197,7 +1328,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       );
 
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=skills#details',
+        '/hr/applications/1?tab=rounds#details',
       );
       const toggleBtn = screen.getByRole('button', { name: /Mở menu điều hướng/i });
       const sidebar = document.getElementById(toggleBtn.getAttribute('aria-controls')!);
@@ -1211,7 +1342,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=overview#top',
+        '/hr/applications/1?tab=overview#top',
       );
       expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
       expect(sidebar).toHaveAttribute('hidden');
@@ -1220,7 +1351,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Tiến tới' }));
       expect(screen.getByTestId('current-location')).toHaveTextContent(
-        '/candidate/jobs/1?tab=skills#details',
+        '/hr/applications/1?tab=rounds#details',
       );
       expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
       expect(sidebar).toHaveAttribute('hidden');
@@ -1236,9 +1367,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <PortaledModalHost />
             </SharedAppLayout>
           </MemoryRouter>
@@ -1469,8 +1600,8 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       try {
         render(
-          <AuthProvider initialToken="cand-jwt" initialUser={createUser('CANDIDATE')}>
-            <MemoryRouter initialEntries={['/candidate']}>
+          <AuthProvider initialToken="hr-jwt" initialUser={createUser('HR')}>
+            <MemoryRouter initialEntries={['/hr']}>
               <LocationDisplay />
               <AppRoutes />
             </MemoryRouter>
@@ -1480,7 +1611,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         await waitFor(
           () => {
             expect(
-              screen.getByRole('heading', { level: 1, name: /Chào mừng/i }),
+              screen.getByRole('heading', { level: 1, name: /Điều phối tuyển dụng doanh nghiệp/i }),
             ).toBeInTheDocument();
           },
           { timeout: 8000 },
@@ -1512,9 +1643,9 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
     it('cascades sidebar items only on initial mount, renders sliding active indicator, and enables shared BrandMark transition', () => {
       const { container, unmount } = render(
-        <AuthProvider initialToken="cand-jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+        <AuthProvider initialToken="hr-jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
               <div>Trang chủ</div>
             </SharedAppLayout>
           </MemoryRouter>
@@ -1530,10 +1661,10 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       // Second mount simulates navigation to a sub-route — cascade must NOT replay
       const { container: secondContainer } = render(
-        <AuthProvider initialToken="cand-jwt" initialUser={createUser('CANDIDATE')}>
-          <MemoryRouter initialEntries={['/candidate/skills']}>
-            <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
-              <div>Kỹ năng</div>
+        <AuthProvider initialToken="hr-jwt" initialUser={createUser('HR')}>
+          <MemoryRouter initialEntries={['/hr/recruitment']}>
+            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
+              <div>Tuyển dụng</div>
             </SharedAppLayout>
           </MemoryRouter>
         </AuthProvider>,
@@ -1548,13 +1679,13 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: () => Promise.resolve([]),
+        json: () => Promise.resolve({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
       } as unknown as Response);
 
       try {
         const { container } = render(
-          <AuthProvider initialToken="cand-jwt" initialUser={createUser('CANDIDATE')}>
-            <MemoryRouter initialEntries={['/candidate']}>
+          <AuthProvider initialToken="hr-jwt" initialUser={createUser('HR')}>
+            <MemoryRouter initialEntries={['/hr']}>
               <LocationDisplay />
               <AppRoutes />
             </MemoryRouter>
@@ -1564,7 +1695,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         await waitFor(
           () => {
             expect(
-              screen.getByRole('heading', { level: 1, name: /Chào mừng/i }),
+              screen.getByRole('heading', { level: 1, name: /Điều phối tuyển dụng doanh nghiệp/i }),
             ).toBeInTheDocument();
           },
           { timeout: 8000 },
@@ -1572,28 +1703,143 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
         const initialHeader = container.querySelector('header.rj-dashboard-nav');
         const initialSidebar = container.querySelector('aside.rj-sidebar');
-        const profileLink = screen.getByRole('link', { name: 'Hồ sơ' });
-        profileLink.focus();
-        expect(profileLink).toHaveFocus();
+        const recruitmentLink = screen.getByRole('link', { name: 'Tuyển dụng' });
+        recruitmentLink.focus();
+        expect(recruitmentLink).toHaveFocus();
 
-        fireEvent.click(profileLink);
+        fireEvent.click(recruitmentLink);
 
         await waitFor(
           () => {
-            expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate/skills');
-            expect(screen.getByRole('heading', { name: 'Hồ sơ năng lực' })).toBeInTheDocument();
+            expect(screen.getByTestId('current-location')).toHaveTextContent('/hr/recruitment');
+            expect(
+              screen.getByRole('heading', { name: 'Quản lý quy trình tuyển dụng' }),
+            ).toBeInTheDocument();
           },
           { timeout: 8000 },
         );
 
         expect(container.querySelector('header.rj-dashboard-nav')).toBe(initialHeader);
         expect(container.querySelector('aside.rj-sidebar')).toBe(initialSidebar);
-        expect(screen.getByRole('link', { name: 'Hồ sơ' })).toBe(profileLink);
-        expect(profileLink).toHaveFocus();
-        expect(profileLink).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Tuyển dụng' })).toBe(recruitmentLink);
+        expect(recruitmentLink).toHaveFocus();
+        expect(recruitmentLink).toHaveAttribute('aria-current', 'page');
       } finally {
         globalThis.fetch = originalFetch;
       }
     }, 15000);
+
+    it('shrinks collapsed desktop sidebar cleanly without clipping tooltips and prevents .rj-control-tooltip from intercepting theme-switch clicks', () => {
+      const rules = parseCssLeafRules(readFrontendSrcFile('features/identity/styles/identity.css'));
+
+      const desktopSidebar = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 && selectorParts(rule.selector).includes('.rj-sidebar'),
+      );
+      expect(desktopSidebar).toBeDefined();
+      expect(desktopSidebar?.declarations).toMatch(/min-width\s*:\s*0/);
+      expect(desktopSidebar?.declarations).not.toMatch(/overflow\s*:\s*hidden/);
+
+      const collapsedSidebar = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes('.rj-sidebar.is-collapsed'),
+      );
+      expect(collapsedSidebar).toBeDefined();
+      expect(collapsedSidebar?.declarations).toMatch(/min-width\s*:\s*0/);
+      expect(collapsedSidebar?.declarations).toMatch(
+        /max-width\s*:\s*var\(--rj-sidebar-width-collapsed\)/,
+      );
+
+      const soonBadge = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes('.rj-role-nav-soon') &&
+          /overflow\s*:\s*hidden/i.test(rule.declarations),
+      );
+      expect(soonBadge).toBeDefined();
+
+      const collapsedSoonRules = rules.filter(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes('.rj-sidebar.is-collapsed .rj-role-nav-soon'),
+      );
+      expect(collapsedSoonRules.length).toBeGreaterThan(0);
+      expect(collapsedSoonRules.some((r) => /margin-left\s*:\s*0/.test(r.declarations))).toBe(true);
+
+      const controlTooltip = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes('.rj-control-tooltip') &&
+          /pointer-events\s*:/i.test(rule.declarations),
+      );
+      expect(controlTooltip).toBeDefined();
+      expect(controlTooltip?.declarations).toMatch(/pointer-events\s*:\s*none/);
+      expect(controlTooltip?.declarations).not.toMatch(/pointer-events\s*:\s*auto/);
+
+      const controlTooltipBridge = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes('.rj-control-tooltip::before'),
+      );
+      expect(controlTooltipBridge).toBeDefined();
+      expect(controlTooltipBridge?.declarations).toMatch(/pointer-events\s*:\s*none/);
+    });
+
+    it('F8 regression: enforces >= 44px (2.75rem) nav-item target height at <= 1023px and coarse pointers (covering 768px collapsed sidebar)', () => {
+      const rules = parseCssLeafRules(readFrontendSrcFile('features/identity/styles/identity.css'));
+
+      const tabletDenseNavRule = rules.find(
+        (rule) =>
+          rule.atContext.some(
+            (ctx) => /max-width\s*:\s*1023px/.test(ctx) && /pointer\s*:\s*coarse/.test(ctx),
+          ) &&
+          selectorParts(rule.selector).includes(".rj-dashboard[data-density='dense']") &&
+          /--rj-density-nav-item-min-h\s*:\s*2\.75rem/.test(rule.declarations),
+      );
+      expect(tabletDenseNavRule).toBeDefined();
+
+      // Defect #1: Dense desktop sidebar nav links must compute to 34px (2.428571rem at 14px root), never 31.5px (2.25rem)
+      const desktopDenseNavRule = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes(".rj-dashboard[data-density='dense']") &&
+          /--rj-density-nav-item-min-h\s*:/.test(rule.declarations),
+      );
+      expect(desktopDenseNavRule).toBeDefined();
+      expect(desktopDenseNavRule?.declarations).toMatch(
+        /--rj-density-nav-item-min-h\s*:\s*2\.428571rem/,
+      );
+
+      // Defect #2: TopNav links/buttons must reach >= 44px (2.75rem) on <= 1023px & coarse pointers, and 34px on 14px desktop
+      const desktopTopnavLinkRule = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes('.rj-topnav-link') &&
+          /min-height\s*:/.test(rule.declarations),
+      );
+      expect(desktopTopnavLinkRule?.declarations).toMatch(/min-height\s*:\s*2\.428571rem/);
+
+      const mobileTopnavTargetRule = rules.find(
+        (rule) =>
+          rule.atContext.some(
+            (ctx) => /max-width\s*:\s*1023px/.test(ctx) && /pointer\s*:\s*coarse/.test(ctx),
+          ) &&
+          selectorParts(rule.selector).includes('.rj-topnav-link') &&
+          selectorParts(rule.selector).includes('.rj-topnav-more-btn') &&
+          selectorParts(rule.selector).includes('.rj-topnav-more-link'),
+      );
+      expect(mobileTopnavTargetRule).toBeDefined();
+      expect(mobileTopnavTargetRule?.declarations).toMatch(/min-height\s*:\s*2\.75rem/);
+
+      const toggleRule = rules.find(
+        (rule) =>
+          rule.atContext.length === 0 &&
+          selectorParts(rule.selector).includes('.rj-sidebar-toggle'),
+      );
+      expect(toggleRule).toBeDefined();
+      expect(toggleRule?.declarations).toMatch(/width\s*:\s*2\.75rem/);
+      expect(toggleRule?.declarations).toMatch(/height\s*:\s*2\.75rem/);
+    });
   });
 });

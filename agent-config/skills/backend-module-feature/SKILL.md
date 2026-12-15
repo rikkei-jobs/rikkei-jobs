@@ -7,7 +7,7 @@ description: Use when implementing or modifying a backend domain feature, REST c
 
 ## 1. Overview
 
-This skill defines the engineering discipline and standards for implementing or modifying backend domain features in the Rikkei Jobs platform. The architecture follows a Modular Monolith paradigm built on Java 25 LTS and Spring Boot 4.1.2.
+This skill defines the engineering discipline and standards for implementing or modifying backend domain features in the Rikkei Jobs platform. The architecture follows a Modular Monolith paradigm built on Java 25 LTS and Spring Boot 4.2.0.
 
 Features are structured using a strict layered architecture:
 
@@ -136,7 +136,7 @@ All layer communications enforce immutable Java Records for DTOs and complete is
 
 ## 8. Rikkei Jobs Specifics
 
-- Runtime and Framework: Java 25 LTS, Spring Boot 4.1.2.
+- Runtime and Framework: Java 25 LTS, Spring Boot 4.2.0.
 - Base Package: `com.rikkei.jobs`.
 - Database: PostgreSQL 18.6-alpine accessed via HikariCP.
 - Base Exception Class: `com.rikkei.jobs.common.exception.ApiException`.

@@ -17,7 +17,7 @@ export const ForbiddenPage: React.FC = () => {
   const homePath = getRoleHomePath(user?.role);
   const { badgeClass, icon } = getRoleShellVisuals(user?.role);
 
-  const handleBackHome = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleNavigate = (event: React.MouseEvent<HTMLAnchorElement>, targetPath: string) => {
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -30,32 +30,72 @@ export const ForbiddenPage: React.FC = () => {
     }
     event.preventDefault();
     void navigateWithTransition(
-      () => navigate(homePath),
-      () => preloadRouteForPath(homePath),
+      () => navigate(targetPath),
+      () => preloadRouteForPath(targetPath),
     );
   };
 
   const content = (
-    <div className="rj-forbidden-page">
-      <div className="rj-surface-card rj-forbidden-card">
-        <div className="rj-forbidden-status">
-          <span className="rj-forbidden-icon-wrap" aria-hidden="true">
-            <Icon name="shield" size={28} />
+    <section className="rj-diagnostic-strip" aria-labelledby="forbidden-title">
+      <div className="rj-diagnostic-head">
+        <span className="rj-diagnostic-code" aria-label="Mã lỗi 403">
+          403
+        </span>
+        <div className="rj-stack-xs rj-flex-1">
+          <span className="rj-cmd-kicker">
+            <Icon name="shield" size={15} />
+            <span>Truy cập bị từ chối</span>
           </span>
-          <span className="rj-forbidden-code rj-tabular-nums">403</span>
+          <h1 id="forbidden-title" className="rj-cmd-title">
+            Bạn không có quyền truy cập trang này
+          </h1>
+          <p className="rj-cmd-sub">Tài khoản của bạn không được cấp quyền truy cập khu vực này.</p>
+        </div>
+      </div>
+
+      <div className="rj-diagnostic-grid">
+        <div className="rj-diagnostic-cell">
+          <span className="rj-kpi-label">Vai trò hiện tại</span>
+          <div>
+            <span className={`rj-role-badge ${badgeClass}`}>{roleLabel}</span>
+          </div>
         </div>
 
-        <h1 className="rj-auth-title">Bạn không có quyền truy cập trang này</h1>
-        <p className="rj-auth-subtitle">
-          Tài khoản của bạn không được cấp quyền truy cập khu vực này.
-        </p>
-
-        <div className="rj-forbidden-role-box">
-          <span className="rj-forbidden-role-label">Vai trò hiện tại:</span>
-          <span className={`rj-role-badge ${badgeClass}`}>{roleLabel}</span>
+        <div className="rj-diagnostic-cell">
+          <span className="rj-kpi-label">Không gian được cấp phép</span>
+          <span className="rj-cmd-sub">
+            Điều hướng qua thanh bên theo đúng vai trò tài khoản đang đăng nhập.
+          </span>
         </div>
 
-        <div className="rj-forbidden-actions">
+        <div className="rj-diagnostic-cell">
+          <span className="rj-kpi-label">Nguyên nhân từ chối</span>
+          <span className="rj-cmd-sub">
+            Đường dẫn yêu cầu quyền truy cập thuộc nhóm vai trò khác trong hệ thống.
+          </span>
+        </div>
+      </div>
+
+      <div className="rj-diagnostic-foot">
+        <span className="rj-cmd-sub">
+          Nếu cần cấp quyền bổ sung, vui lòng liên hệ Quản trị viên hệ thống.
+        </span>
+        <div className="rj-row">
+          <Link
+            to="/jobs"
+            className="rj-btn rj-btn-quiet"
+            onMouseEnter={() => {
+              void preloadRouteForPath('/jobs');
+            }}
+            onFocus={() => {
+              void preloadRouteForPath('/jobs');
+            }}
+            onClick={(event) => handleNavigate(event, '/jobs')}
+          >
+            <Icon name="briefcase" size={18} />
+            <span>Tìm việc công khai</span>
+          </Link>
+
           <Link
             to={homePath}
             className="rj-btn rj-btn-primary"
@@ -65,14 +105,14 @@ export const ForbiddenPage: React.FC = () => {
             onFocus={() => {
               void preloadRouteForPath(homePath);
             }}
-            onClick={handleBackHome}
+            onClick={(event) => handleNavigate(event, homePath)}
           >
             <Icon name="arrow-left" size={18} />
             <span>Quay lại trang chủ</span>
           </Link>
         </div>
       </div>
-    </div>
+    </section>
   );
 
   if (insidePersistentShell) {

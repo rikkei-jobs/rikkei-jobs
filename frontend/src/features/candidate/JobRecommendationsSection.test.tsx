@@ -250,4 +250,26 @@ describe('JobRecommendationsSection Component', () => {
       expect(screen.getByRole('status')).toHaveTextContent(disabledNotice);
     });
   });
+
+  it('always displays missingSkills prominently even when rounded score is 100', async () => {
+    vi.spyOn(api, 'fetchJobRecommendations').mockResolvedValueOnce({
+      ...mockResponse,
+      items: [
+        {
+          ...mockResponse.items[0],
+          score: 100,
+          missingSkills: ['Docker (40/60)'],
+        },
+      ],
+      total: 1,
+    });
+
+    renderSection();
+
+    await waitFor(() => {
+      expect(screen.getByText('100% khớp')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Kỹ năng còn thiếu:')).toBeInTheDocument();
+    expect(screen.getByText('Docker (40/60)')).toBeInTheDocument();
+  });
 });

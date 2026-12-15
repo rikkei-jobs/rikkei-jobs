@@ -175,11 +175,12 @@ public class V27UpgradeMigrationIntegrationTest {
                         Flyway.configure()
                                 .dataSource(dataSource)
                                 .locations("classpath:db/migration", "classpath:db/migration-dev")
+                                .target("27")
                                 .validateOnMigrate(true)
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(3, executed);
+                assertEquals(1, executed);
 
                 // 1. Zero external_records rows deleted
                 Integer postV27TotalExternal =

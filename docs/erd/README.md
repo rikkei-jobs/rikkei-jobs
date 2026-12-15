@@ -670,6 +670,41 @@ Round `NT-05` (`T022C02`) brings `candidate` to **`11` production tables** and t
 
 ---
 
+### 10. UT-07 Offers & Employment Records Addendum (`V63` & Dev `V64`)
+
+Round `UT-07` (`T02364F`) adds `1` production migration and `1` development seed (`25` total odd prod migrations through `V63`, `21` total even dev seeds through `V64`, `46` combined in `dev`) without altering any pre-existing immutable migration (`V1..V62`):
+
+- **Module Ownership (`recruitment`)**: `offers` and `employment_records` are exclusively owned by `recruitment`. Physical foreign keys target `applications(id)` inside `recruitment` only (`fk_offers_application` `ON DELETE CASCADE`, `fk_employment_records_application` `ON DELETE SET NULL`).
+- **Zero Cross-Module FKs (Rule 14)**: Cross-module references on `employment_records` (`user_id` -> `users.id`, `company_id` -> `companies.id`, `job_id` -> `jobs.id`) are stored strictly as plain scalar `BIGINT` values.
+- **Exact Schema & Indexes (`V63__offers_and_employment_records.sql`)**:
+  - `offers`: `id BIGSERIAL PK`, `application_id BIGINT NOT NULL UNIQUE`, `position VARCHAR(200) NOT NULL`, `salary VARCHAR(150) NOT NULL`, `start_date DATE NOT NULL`, `work_location VARCHAR(255) NOT NULL`, `note TEXT`, `response_deadline TIMESTAMPTZ NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'SENT'` (`chk_offers_status CHECK (status IN ('SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED'))`), `responded_at TIMESTAMPTZ`, `decline_reason TEXT`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; index `idx_offers_status_response_deadline (status, response_deadline)` (unique constraint `uq_offers_application_id` provides the lookup index on `application_id`).
+  - `employment_records`: `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `company_id BIGINT NOT NULL`, `job_id BIGINT NOT NULL`, `application_id BIGINT UNIQUE`, `position VARCHAR(200) NOT NULL`, `start_date DATE NOT NULL`, `confirmed_at TIMESTAMPTZ`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; index `idx_employment_records_user_id_start_date (user_id, start_date DESC, created_at DESC)`.
+- **Dev Seed (`V64__dev_offers_and_employment_seed.sql`)**: Preserves `V22` (`7` `applications`) and `V24` (`6` `interview_rounds`) unchanged; seeds `offers` `1..2` (`application_id = 4` `SENT`, `application_id = 5` `ACCEPTED`) and `employment_records` `1` (`user_id = 1`, `company_id = 4`, `job_id = 4`, `application_id = 5`, `confirmed_at = NULL`), and advances `offers_id_seq` and `employment_records_id_seq` idempotently.
+
+---
+
+### 11. UT-06 Interview Slots & Schedules Addendum (`V65` & Dev `V66`)
+
+Round `UT-06` (`T0236BB`) adds `1` production migration and `1` development seed (`26` total odd prod migrations through `V65`, `22` total even dev seeds through `V66`, `48` combined in `dev`) without altering any pre-existing immutable migration (`V1..V64`):
+
+- **Module Ownership (`recruitment`)**: `interview_slots` and `interview_schedules` are exclusively owned by `recruitment`. Physical foreign keys target `interview_rounds(id)` and `interview_slots(id)` inside `recruitment` only (`fk_interview_slots_round`, `fk_interview_schedules_round`, `fk_interview_schedules_slot`, all `ON DELETE CASCADE`).
+- **Zero Cross-Module FKs (Rule 14)**: Zero cross-module foreign keys or SQL joins exist in `V65` (verified by `InterviewScheduleMigrationIntegrationTest`).
+- **Exact Schema, Partial Unique Indexes & Constraints (`V65__interview_slots_and_schedules.sql`)**:
+  - `interview_slots`: `id BIGSERIAL PK`, `round_id BIGINT NOT NULL`, `start_at TIMESTAMPTZ NOT NULL`, `end_at TIMESTAMPTZ NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'OPEN'` (`chk_interview_slots_status CHECK (status IN ('OPEN', 'PICKED', 'CANCELLED'))`), `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; constraint `chk_interview_slots_range CHECK (end_at > start_at)`; index `idx_interview_slots_round_id_start_at (round_id, start_at ASC)`; partial unique index `uq_interview_slots_one_picked ON interview_slots (round_id) WHERE status = 'PICKED'`.
+  - `interview_schedules`: `id BIGSERIAL PK`, `round_id BIGINT NOT NULL`, `slot_id BIGINT NOT NULL`, `meet_url VARCHAR(500) NOT NULL`, `reminded_24h_at TIMESTAMPTZ`, `reminded_1h_at TIMESTAMPTZ`, `status VARCHAR(20) NOT NULL DEFAULT 'SCHEDULED'` (`chk_interview_schedules_status CHECK (status IN ('SCHEDULED', 'DONE', 'CANCELLED'))`), `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; indexes `idx_interview_schedules_round_id (round_id)`, `idx_interview_schedules_status_created (status, created_at DESC)`, `idx_interview_schedules_slot_id (slot_id)`; partial unique index `uq_interview_schedules_one_scheduled ON interview_schedules (round_id) WHERE status = 'SCHEDULED'`.
+- **Dev Seed (`V66__dev_interview_schedules_seed.sql`)**: Preserves `V22` (`7` `applications`) and `V24` (`6` `interview_rounds`) unchanged; seeds `interview_slots` `1..3` (`OPEN`, `round_id = 2` for `candidate1` application `#3`) and `4` (`PICKED`, `round_id = 1`), plus `interview_schedules` `1` (`DONE`, `round_id = 1`, `slot_id = 4`, `https://meet.rikkei.edu.vn/room-seed0001`), and advances `interview_slots_id_seq` and `interview_schedules_id_seq` idempotently.
+
+---
+
+### 12. UT-04 Kanban Board Index Addendum (`V67` & Dev `V68`)
+
+Round `UT-04` (`T023784`) adds `1` production migration and `1` development seed (`27` total odd prod migrations through `V67`, `23` total even dev seeds through `V68`, `50` combined in `dev`) without modifying any pre-existing immutable migration (`V1..V66`):
+
+- **Production Index (`V67__applications_job_status_index.sql`, `recruitment` module)**: Executes `CREATE INDEX IF NOT EXISTS idx_applications_job_status ON applications (job_id, status, created_at DESC);` to optimize single-query Kanban grouping and card sorting on `applications(job_id, status)` without adding cross-module foreign keys or new tables (Rule 14).
+- **Dev Seed (`V68__dev_kanban_board_seed.sql`)**: Executes `ANALYZE applications;` and `SELECT setval('applications_id_seq', COALESCE((SELECT MAX(id) FROM applications), 1));` only, preserving the `7` `V22` applications spanning all 6 Kanban columns (`SUBMITTED`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` + `WITHDRAWN`) and preserving `candidate2 = 0` applications.
+
+---
+
 ## Part 2: Vietnamese Section / Bản dịch Tiếng Việt
 
 ### 1. Nguyên tắc Kiến trúc và Cô lập Dữ liệu
@@ -914,3 +949,38 @@ Vòng `NT-05` (`T022C02`) nâng module `candidate` lên **`11` bảng production
 - `skill_evidences` (`V3`, mở rộng tại `V27`): bổ sung `external_record_id BIGINT REFERENCES external_records (id) ON DELETE SET NULL` và chỉ mục duy nhất bán phần `uq_skill_evidences_external_record_skill (external_record_id, skill_id) WHERE external_record_id IS NOT NULL` làm lưới an toàn CSDL cho lỗi H1 (không ràng buộc các dòng `MENTOR` hay `SELF`).
 - `manual_overrides` (`V27`, module `candidate`): bảng kiểm toán chỉ nối tiếp (append-only) lưu các lần cán bộ sửa tay với khóa ngoại nội bộ `record_id -> external_records(id)` (không cascade delete, `staff_id` vô hướng).
 - `sync_runs` (`V27`, module `candidate`): nhật ký chạy đồng bộ cho `NIGHTLY`, `ON_OPEN` và `MANUAL` (`SUCCESS`/`FAILED`, `user_id` vô hướng cho phép `NULL`, `error` đã làm sạch tối đa `500` ký tự và `counts` JSONB theo nguồn).
+
+---
+
+### 10. Phụ lục Offer và Nhận việc UT-07 (`V63` & Dev `V64`)
+
+Vòng `UT-07` (`T02364F`) bổ sung `1` migration production và `1` seed dev (nâng tổng lên `25` migration prod lẻ đến `V63`, `21` seed dev chẵn đến `V64`, `46` migration kết hợp ở `dev`) mà không chạm tới bất kỳ migration bất biến nào trước đó (`V1..V62`):
+
+- **Quyền sở hữu module (`recruitment`)**: Hai bảng `offers` và `employment_records` thuộc quyền sở hữu độc quyền của `recruitment`. Khóa ngoại vật lý chỉ trỏ nội bộ tới `applications(id)` (`fk_offers_application` `ON DELETE CASCADE`, `fk_employment_records_application` `ON DELETE SET NULL`).
+- **Không có Khóa ngoại Chéo Module (Rule 14)**: Mọi tham chiếu liên module trên `employment_records` (`user_id` -> `users.id`, `company_id` -> `companies.id`, `job_id` -> `jobs.id`) được lưu thuần dạng cột vô hướng `BIGINT`.
+- **Đặc tả Bảng & Chỉ mục (`V63__offers_and_employment_records.sql`)**:
+  - `offers`: `id BIGSERIAL PK`, `application_id BIGINT NOT NULL UNIQUE`, `position VARCHAR(200) NOT NULL`, `salary VARCHAR(150) NOT NULL`, `start_date DATE NOT NULL`, `work_location VARCHAR(255) NOT NULL`, `note TEXT`, `response_deadline TIMESTAMPTZ NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'SENT'` (`chk_offers_status CHECK (status IN ('SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED'))`), `responded_at TIMESTAMPTZ`, `decline_reason TEXT`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; chỉ mục `idx_offers_status_response_deadline (status, response_deadline)` (`uq_offers_application_id` đã tự tạo chỉ mục duy nhất trên `application_id`).
+  - `employment_records`: `id BIGSERIAL PK`, `user_id BIGINT NOT NULL`, `company_id BIGINT NOT NULL`, `job_id BIGINT NOT NULL`, `application_id BIGINT UNIQUE`, `position VARCHAR(200) NOT NULL`, `start_date DATE NOT NULL`, `confirmed_at TIMESTAMPTZ`, `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; chỉ mục `idx_employment_records_user_id_start_date (user_id, start_date DESC, created_at DESC)`.
+- **Dữ liệu Mẫu Dev (`V64__dev_offers_and_employment_seed.sql`)**: Giữ nguyên `7` đơn `V22` và `6` vòng `V24`; tạo sẵn `offers` `1..2` (gắn đơn `4` `SENT` và đơn `5` `ACCEPTED`) cùng `employment_records` `1` (`user_id = 1`, `company_id = 4`, `job_id = 4`, `application_id = 5`, `confirmed_at = NULL`), đồng thời cập nhật `offers_id_seq` và `employment_records_id_seq`.
+
+---
+
+### 11. Phụ lục Khung giờ và Lịch phỏng vấn UT-06 (`V65` & Dev `V66`)
+
+Vòng `UT-06` (`T0236BB`) bổ sung `1` migration production và `1` seed dev (nâng tổng lên `26` migration prod lẻ đến `V65`, `22` seed dev chẵn đến `V66`, `48` migration kết hợp ở `dev`) mà không chạm tới bất kỳ migration bất biến nào trước đó (`V1..V64`):
+
+- **Quyền sở hữu module (`recruitment`)**: Hai bảng `interview_slots` và `interview_schedules` thuộc quyền sở hữu độc quyền của `recruitment`. Khóa ngoại vật lý chỉ trỏ nội bộ tới `interview_rounds(id)` và `interview_slots(id)` (`fk_interview_slots_round`, `fk_interview_schedules_round`, `fk_interview_schedules_slot`, đều `ON DELETE CASCADE`).
+- **Không có Khóa ngoại Chéo Module (Rule 14)**: Không tồn tại bất kỳ khóa ngoại vật lý hay `JOIN` SQL chéo module nào trong `V65` (được kiểm chứng bởi `InterviewScheduleMigrationIntegrationTest`).
+- **Đặc tả Bảng, Chỉ mục Duy nhất Bán phần & Ràng buộc (`V65__interview_slots_and_schedules.sql`)**:
+  - `interview_slots`: `id BIGSERIAL PK`, `round_id BIGINT NOT NULL`, `start_at TIMESTAMPTZ NOT NULL`, `end_at TIMESTAMPTZ NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'OPEN'` (`chk_interview_slots_status CHECK (status IN ('OPEN', 'PICKED', 'CANCELLED'))`), `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; ràng buộc `chk_interview_slots_range CHECK (end_at > start_at)`; chỉ mục `idx_interview_slots_round_id_start_at (round_id, start_at ASC)`; chỉ mục duy nhất bán phần `uq_interview_slots_one_picked ON interview_slots (round_id) WHERE status = 'PICKED'`.
+  - `interview_schedules`: `id BIGSERIAL PK`, `round_id BIGINT NOT NULL`, `slot_id BIGINT NOT NULL`, `meet_url VARCHAR(500) NOT NULL`, `reminded_24h_at TIMESTAMPTZ`, `reminded_1h_at TIMESTAMPTZ`, `status VARCHAR(20) NOT NULL DEFAULT 'SCHEDULED'` (`chk_interview_schedules_status CHECK (status IN ('SCHEDULED', 'DONE', 'CANCELLED'))`), `version BIGINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; các chỉ mục `idx_interview_schedules_round_id (round_id)`, `idx_interview_schedules_status_created (status, created_at DESC)`, `idx_interview_schedules_slot_id (slot_id)`; chỉ mục duy nhất bán phần `uq_interview_schedules_one_scheduled ON interview_schedules (round_id) WHERE status = 'SCHEDULED'`.
+- **Dữ liệu Mẫu Dev (`V66__dev_interview_schedules_seed.sql`)**: Giữ nguyên `7` đơn `V22` và `6` vòng `V24`; tạo sẵn `interview_slots` `1..3` (`OPEN`, gắn `round_id = 2` của đơn `#3` thuộc `candidate1`) và `4` (`PICKED`, `round_id = 1`), kèm `interview_schedules` `1` (`DONE`, `round_id = 1`, `slot_id = 4`, `https://meet.rikkei.edu.vn/room-seed0001`), đồng thời cập nhật `interview_slots_id_seq` và `interview_schedules_id_seq`.
+
+---
+
+### 12. Phụ lục Chỉ mục Bảng Kanban UT-04 (`V67` & Dev `V68`)
+
+Vòng `UT-04` (`T023784`) bổ sung `1` migration production và `1` seed dev (nâng tổng lên `27` migration prod lẻ đến `V67`, `23` seed dev chẵn đến `V68`, `50` migration kết hợp ở `dev`) mà không sửa bất kỳ migration bất biến nào trước đó (`V1..V66`):
+
+- **Chỉ mục Production (`V67__applications_job_status_index.sql`, module `recruitment`)**: Thực thi `CREATE INDEX IF NOT EXISTS idx_applications_job_status ON applications (job_id, status, created_at DESC);` để tối ưu truy vấn gom nhóm 6 cột Kanban theo `job_id, status`, không tạo khóa ngoại hay bảng chéo module (Rule 14).
+- **Dữ liệu Mẫu Dev (`V68__dev_kanban_board_seed.sql`)**: Chỉ thực thi `ANALYZE applications;` và `SELECT setval('applications_id_seq', COALESCE((SELECT MAX(id) FROM applications), 1));`, bảo toàn nguyên vẹn `7` đơn `V22` phủ đủ 6 cột Kanban (`SUBMITTED`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` cùng `WITHDRAWN`) và giữ `candidate2 = 0` đơn.

@@ -40,7 +40,7 @@ $$x(t) = 1 - e^{-\zeta \omega_0 t} \left( \cos(\omega_d t) + \frac{\zeta \omega_
 | Preset Name | Regime | Settling Feel | Primary UI Roles |
 |---|---|---|---|
 | **`snappy`** | Lightly Underdamped (~1% overshoot) | Crisp, immediate | Toggle switches, active buttons, tab indicators, Select chevron |
-| **`gentle`** | Critically Damped (0% overshoot) | Smooth settle | Modal dialogs, slide-over drawers, sidebar expanders |
+| **`gentle`** | Critically Damped (0% overshoot) | Smooth settle | Modal dialogs, `MobileDrawer`, `ConsoleSidebar` expanders |
 | **`stiff`** | Sub-critical (<0.5% overshoot) | Fast, firm | Tooltips, badge counters, focus indicators |
 
 ---

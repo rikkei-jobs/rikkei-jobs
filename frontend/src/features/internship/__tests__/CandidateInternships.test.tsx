@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
@@ -9,6 +9,7 @@ import {
   setAuthToken,
 } from '../../../shared/api/httpClient';
 import { resetMotionRegistry } from '../../../shared/utils/motion';
+import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { AppRoutes } from '../../../App';
 import * as internshipApi from '../api/candidateInternships';
 import { fetchCandidateInternships, fetchMyInternships } from '../api/candidateInternships';
@@ -113,6 +114,10 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
   const originalMatchMedia = window.matchMedia;
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
+  beforeAll(async () => {
+    await preloadRouteForPath('/candidate/internships');
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
     resetMotionRegistry();
@@ -207,7 +212,7 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       expect(status).toHaveAttribute('aria-live', 'polite');
       expect(status).toHaveTextContent(/Đang tải thông tin thực tập/i);
       expect(status.querySelectorAll('.rj-skeleton').length).toBeGreaterThan(0);
-      expect(status.querySelector('.rj-skeleton-card')).not.toBeNull();
+      expect(status.querySelector('.rj-list-skeleton-card')).not.toBeNull();
       expect(capturedSignal?.aborted).toBe(false);
 
       unmount();
@@ -218,7 +223,7 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       });
     });
 
-    it('renders no-user alert with 1 h1 and rj-alert-danger when userId and auth user are absent', () => {
+    it('renders no-user alert with 1 h1 and rj-error-state when userId and auth user are absent', () => {
       render(<CandidateInternships />);
 
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -227,10 +232,13 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       );
 
       const alert = screen.getByRole('alert');
-      expect(alert).toHaveClass('rj-alert', 'rj-alert-danger');
+      expect(alert).toHaveClass('rj-error-state');
       expect(
-        screen.getByRole('heading', { level: 2, name: /Không tìm thấy tài khoản/i }),
+        within(alert).getByRole('heading', { level: 2, name: /Không tìm thấy tài khoản/i }),
       ).toBeInTheDocument();
+      expect(alert).toHaveTextContent(
+        /Lỗi:\s*Không tìm thấy thông tin tài khoản ứng viên\. Vui lòng đăng nhập lại\./i,
+      );
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
@@ -262,7 +270,7 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
 
       const card = container.querySelector('article.rj-surface-card');
       expect(card).not.toBeNull();
-      expect(card).toHaveClass('rj-interactive-card');
+      expect(card).toHaveClass('rj-surface-card--interactive');
 
       const dlList = card!.querySelectorAll('dl');
       expect(dlList.length).toBeGreaterThanOrEqual(1);
@@ -283,6 +291,12 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       const tasksBox = screen.getByText('hạng mục').closest('.ci-stat-value');
       expect(tasksBox).not.toBeNull();
       expect(tasksBox).toHaveTextContent('3 hạng mục');
+
+      // Structured acceptance items list
+      expect(screen.getByText('Chi tiết hạng mục nghiệm thu')).toBeInTheDocument();
+      expect(screen.getByText('Phân tích nghiệp vụ & thiết kế CSDL')).toBeInTheDocument();
+      expect(screen.getByText('8.5/10')).toBeInTheDocument();
+      expect(screen.getByText('Nghiệm thu: 25/09/2026')).toBeInTheDocument();
 
       const overview = screen.getByLabelText('Thống kê thực tập');
       expect(overview).toHaveTextContent('Đợt thực tập');
@@ -357,9 +371,11 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       expect(screen.getByText('Chưa cập nhật đề tài')).toBeInTheDocument();
       expect(screen.getByText('Chưa phân nhóm')).toBeInTheDocument();
       expect(screen.getByText('Chưa có mentor')).toBeInTheDocument();
+      expect(screen.getByText('Khởi tạo dự án React')).toBeInTheDocument();
+      expect(screen.getByText('Chưa nghiệm thu')).toBeInTheDocument();
     });
 
-    it('renders rj-empty-state with 1 h1 and authentic Vietnamese copy without status/alert role', async () => {
+    it('renders shared EmptyState with 1 h1 and authentic Vietnamese copy without alert role', async () => {
       globalThis.fetch = vi.fn().mockResolvedValueOnce(jsonOk([]));
 
       const { container } = render(
@@ -368,12 +384,14 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
         </AuthProvider>,
       );
 
-      expect(
-        await screen.findByRole('heading', { level: 2, name: 'Chưa có thông tin thực tập IOC' }),
-      ).toBeInTheDocument();
+      const emptyHeading = await screen.findByRole('heading', {
+        level: 2,
+        name: 'Chưa có thông tin thực tập IOC',
+      });
+      const emptyStatus = screen.getByRole('status');
+      expect(emptyStatus).toHaveClass('rj-empty-state');
+      expect(emptyStatus).toContainElement(emptyHeading);
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(container.querySelector('.rj-empty-state')).not.toBeNull();
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
       const textContent = container.textContent ?? '';
@@ -382,7 +400,7 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       expect(textContent).not.toMatch(/\btask\b/i);
     });
 
-    it('renders retryable rj-alert-danger on 503 EXTERNAL_UNAVAILABLE and recovers on retry click', async () => {
+    it('renders retryable ErrorState on 503 EXTERNAL_UNAVAILABLE and recovers on retry click', async () => {
       const fetchMock = vi
         .fn()
         .mockResolvedValueOnce(
@@ -402,12 +420,12 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       );
 
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveClass('rj-alert', 'rj-alert-danger');
+      expect(alert).toHaveClass('rj-error-state');
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(alert).not.toHaveTextContent(/\bPM\b/);
 
       const retryBtn = screen.getByRole('button', { name: /Thử lại/i });
-      expect(retryBtn).toHaveClass('rj-btn', 'rj-btn-primary');
+      expect(retryBtn).toHaveClass('rj-btn', 'rj-btn-secondary');
       fireEvent.click(retryBtn);
 
       expect(await screen.findByText(SAMPLE_INTERNSHIP.batchName!)).toBeInTheDocument();
@@ -428,8 +446,8 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       );
 
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveClass('rj-alert-danger');
-      expect(alert).toHaveTextContent(/Không thể kết nối đến máy chủ/i);
+      expect(alert).toHaveClass('rj-error-state');
+      expect(alert).toHaveTextContent(/Lỗi:\s*Không thể kết nối đến máy chủ/i);
       fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
 
       expect(await screen.findByText(SAMPLE_INTERNSHIP.batchName!)).toBeInTheDocument();
@@ -445,7 +463,7 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
 
       const alert403 = await screen.findByRole('alert');
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(alert403).toHaveClass('rj-alert-danger');
+      expect(alert403).toHaveClass('rj-error-state');
       expect(alert403).toHaveTextContent(/Không có quyền truy cập/i);
       expect(screen.queryByRole('button', { name: /Thử lại/i })).not.toBeInTheDocument();
       unmount();
@@ -458,7 +476,7 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
 
       const alert404 = await screen.findByRole('alert');
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(alert404).toHaveClass('rj-alert-danger');
+      expect(alert404).toHaveClass('rj-error-state');
       expect(alert404).toHaveTextContent(/Không tìm thấy thông tin thực tập/i);
       expect(screen.queryByRole('button', { name: /Thử lại/i })).not.toBeInTheDocument();
     });

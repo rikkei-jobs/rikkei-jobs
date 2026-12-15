@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { navigateWithTransition } from '../../../shared/utils/motion';
 import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
@@ -258,23 +260,19 @@ export const MentorEvaluationFormPage: React.FC = () => {
       hideAccountCard
     >
       {resolving && (
-        <section className="me-form-page" aria-busy="true" aria-label="Đang tải phiếu đánh giá">
-          <div className="me-state-panel me-state-panel--loading" role="status">
-            <div className="rj-skeleton rj-skeleton-title" />
-            <div className="rj-skeleton rj-skeleton-text" />
-            <div className="rj-skeleton rj-skeleton-card" />
-          </div>
+        <section className="me-page" aria-busy="true" aria-label="Đang tải phiếu đánh giá">
+          <ListSkeleton variant="card" count={2} label="Đang tải phiếu đánh giá" />
         </section>
       )}
 
       {!resolving && resolveError && (
-        <section className="me-form-page">
-          <div
-            className="rj-alert rj-alert-danger me-state-panel me-state-panel--error"
-            role="alert"
-          >
-            <Icon name="alert-circle" size={24} />
-            <p className="me-state-description">{resolveError}</p>
+        <section className="me-page rj-stack-md">
+          <ErrorState
+            headingLevel={1}
+            title="Không thể tải phiếu đánh giá"
+            message={resolveError}
+          />
+          <div>
             <button type="button" className="rj-btn rj-btn-secondary" onClick={navigateBack}>
               <Icon name="arrow-left" size={16} />
               <span>Quay lại danh sách</span>

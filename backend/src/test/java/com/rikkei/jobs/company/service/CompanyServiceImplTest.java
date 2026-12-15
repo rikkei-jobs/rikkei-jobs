@@ -27,7 +27,6 @@ import com.rikkei.jobs.company.model.Company;
 import com.rikkei.jobs.company.model.CompanyStatus;
 import com.rikkei.jobs.company.repository.CompanyRepository;
 import com.rikkei.jobs.company.service.CompanyLogoValidator.ValidatedLogo;
-import com.rikkei.jobs.company.service.LogoStorage.StoredLogo;
 import com.rikkei.jobs.company.service.impl.CompanyServiceImpl;
 import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.dto.CreateHrUserCommand;
@@ -48,6 +47,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -391,6 +394,35 @@ class CompanyServiceImplTest {
         assertEquals(crossCompanyEx.getMessage(), nullCompanyEx.getMessage());
         assertEquals(crossCompanyEx.getMessage(), missingCompanyEx.getMessage());
         verify(companyRepository, never()).findById(2L);
+    }
+
+    @Test
+    @DisplayName(
+            "listCompaniesForStaff enforces 1-based pagination bounds and queries Pageable sorted by name ASC, id ASC")
+    void shouldPaginateAndValidateListCompaniesForStaff() {
+        assertThrows(ValidationException.class, () -> service.listCompaniesForStaff(0, 20));
+        assertThrows(ValidationException.class, () -> service.listCompaniesForStaff(1, 0));
+        assertThrows(ValidationException.class, () -> service.listCompaniesForStaff(1, 101));
+
+        Company c1 = new Company();
+        c1.setId(2L);
+        c1.setName("FPT Software");
+        c1.setTaxCode("0101234567");
+        c1.setStatus(CompanyStatus.ACTIVE);
+        c1.setVersion(0L);
+
+        Pageable expectedPageable =
+                PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        when(companyRepository.findAll(expectedPageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(c1), expectedPageable, 1));
+
+        var pageResponse = service.listCompaniesForStaff(1, 20);
+        assertEquals(1, pageResponse.page());
+        assertEquals(20, pageResponse.size());
+        assertEquals(1L, pageResponse.totalItems());
+        assertEquals(1, pageResponse.totalPages());
+        assertEquals("FPT Software", pageResponse.items().get(0).name());
+        verify(companyRepository).findAll(expectedPageable);
     }
 
     private static final class FakeLogoStorage implements LogoStorage {
