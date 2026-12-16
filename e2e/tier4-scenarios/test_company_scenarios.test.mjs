@@ -444,7 +444,8 @@ describe('Tier 4: DN-01 Enterprise Scenarios & Security Audit', () => {
     assert.ok(docsRes.body.paths?.['/api/v1/companies/me/logo']?.post?.responses?.['502'], 'OpenAPI POST /me/logo must document 502');
     const httpMethods = ['get', 'post', 'put', 'patch', 'delete'];
     const dn01OpCount =
-      Object.keys(docsRes.body.paths?.['/api/v1/staff/companies'] || {}).filter((m) => httpMethods.includes(m)).length +
+      // Exclude UT-04 GET /api/v1/staff/companies
+      Object.keys(docsRes.body.paths?.['/api/v1/staff/companies'] || {}).filter((m) => httpMethods.includes(m) && m !== 'get').length +
       Object.keys(docsRes.body.paths?.['/api/v1/staff/companies/{id}/hr-accounts'] || {}).filter((m) => httpMethods.includes(m)).length +
       Object.keys(docsRes.body.paths?.['/api/v1/companies/me'] || {}).filter((m) => httpMethods.includes(m)).length +
       Object.keys(docsRes.body.paths?.['/api/v1/companies/me/logo'] || {}).filter((m) => httpMethods.includes(m)).length;

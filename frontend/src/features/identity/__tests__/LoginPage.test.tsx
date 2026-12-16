@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  normalizeCssWhitespace,
+  parseCssLeafRules,
+  readFrontendSrcFile,
+  selectorParts,
+} from '../../../shared/styles/__tests__/cssRuleParser';
 import * as routeLazy from '../../../shared/utils/routeLazy';
 import * as mockLmsApi from '../api/mockLmsApi';
 import { AuthProvider } from '../context/AuthContext';
@@ -149,14 +155,22 @@ describe('LoginPage', () => {
     const enterpriseTab = screen.getByRole('tab', { name: /Tài khoản doanh nghiệp/i });
 
     lmsTab.focus();
-    const arrowDownEvent = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    const arrowDownEvent = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    });
     lmsTab.dispatchEvent(arrowDownEvent);
     expect(arrowDownEvent.defaultPrevented).toBe(false);
     expect(lmsTab).toHaveFocus();
     expect(lmsTab).toHaveAttribute('aria-selected', 'true');
     expect(enterpriseTab).toHaveAttribute('aria-selected', 'false');
 
-    const arrowUpEvent = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+    const arrowUpEvent = new KeyboardEvent('keydown', {
+      key: 'ArrowUp',
+      bubbles: true,
+      cancelable: true,
+    });
     lmsTab.dispatchEvent(arrowUpEvent);
     expect(arrowUpEvent.defaultPrevented).toBe(false);
     expect(lmsTab).toHaveFocus();
@@ -429,5 +443,181 @@ describe('LoginPage', () => {
         '/sso-callback?ticket=dev-ticket-001',
       );
     });
+  });
+
+  it('keeps LMS submit button enabled and shows inline "Lỗi:" alert when submitted empty', async () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/sso-callback" element={<SsoTargetProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const submitBtn = screen.getByRole('button', { name: /Đăng nhập qua LMS/i });
+    expect(submitBtn).toBeEnabled();
+
+    fireEvent.click(submitBtn);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Lỗi:');
+    expect(alert).toHaveTextContent(/Vui lòng nhập mã vé đăng nhập từ LMS/i);
+    expect(screen.queryByTestId('sso-route-hit')).not.toBeInTheDocument();
+  });
+
+  it('forwards ?redirect query param into /sso-callback location state', async () => {
+    const SsoStateProbe: React.FC = () => {
+      const location = useLocation();
+      const state = location.state as { from?: string } | null;
+      return <output data-testid="sso-state-from">{state?.from ?? ''}</output>;
+    };
+
+    vi.spyOn(routeLazy, 'preloadRouteForPath').mockImplementation(() => Promise.resolve());
+
+    render(
+      <AuthProvider>
+        <MemoryRouter
+          initialEntries={[`/login?redirect=${encodeURIComponent('/candidate/jobs/10')}`]}
+        >
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/sso-callback" element={<SsoStateProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Mã vé đăng nhập từ LMS/i), {
+      target: { value: 'ticket-redirect-10' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Đăng nhập qua LMS/i }));
+
+    expect(await screen.findByTestId('sso-state-from')).toHaveTextContent('/candidate/jobs/10');
+  });
+
+  it('keeps login tabs responsive without inline clamp styles, renders immediate visible alerts on empty submit for both tabs, and enforces touch/contrast CSS rules', async () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <LoginPage />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const lmsTab = screen.getByRole('tab', { name: /Đăng nhập qua LMS/i });
+    const enterpriseTab = screen.getByRole('tab', { name: /Tài khoản doanh nghiệp/i });
+    expect(lmsTab.getAttribute('style')).toBeNull();
+    expect(enterpriseTab.getAttribute('style')).toBeNull();
+
+    // Empty submit on LMS tab renders [role="alert"] with "Lỗi:" and SVG icon
+    fireEvent.click(screen.getByRole('button', { name: /Đăng nhập qua LMS/i }));
+    const lmsAlert = await screen.findByRole('alert');
+    expect(lmsAlert).toHaveTextContent(/^Lỗi:/);
+    expect(lmsAlert.querySelector('svg')).toBeInTheDocument();
+
+    // Switch to Enterprise tab and submit empty -> renders [role="alert"] with "Lỗi:" and SVG icon
+    fireEvent.click(enterpriseTab);
+    fireEvent.click(screen.getByRole('button', { name: /Đăng nhập/i }));
+    const entAlert = await screen.findByRole('alert');
+    expect(entAlert).toHaveTextContent(/^Lỗi:/);
+    expect(entAlert.querySelector('svg')).toBeInTheDocument();
+
+    const identityCss = readFrontendSrcFile('features/identity/styles/identity.css');
+    const rules = parseCssLeafRules(identityCss);
+
+    const narrowTabRule = rules.find(
+      (rule) =>
+        rule.atContext.some((c) => normalizeCssWhitespace(c) === '@media (max-width: 539px)') &&
+        selectorParts(rule.selector).includes('.rj-tab-btn'),
+    );
+    expect(narrowTabRule).toBeDefined();
+    expect(narrowTabRule?.declarations).toMatch(/white-space\s*:\s*nowrap/);
+    expect(narrowTabRule?.declarations).toMatch(/font-size\s*:\s*var\(--rj-text-xs\)/);
+
+    const xsIconRule = rules.find(
+      (rule) =>
+        rule.atContext.some((c) => normalizeCssWhitespace(c) === '@media (max-width: 479px)') &&
+        selectorParts(rule.selector).includes('.rj-tab-btn .rj-icon'),
+    );
+    expect(xsIconRule).toBeDefined();
+    expect(xsIconRule?.declarations).toMatch(/display\s*:\s*none/);
+
+    // Alerts and field errors must not animate from opacity: 0
+    const alertRule = rules.find(
+      (rule) => rule.atContext.length === 0 && selectorParts(rule.selector).includes('.rj-alert'),
+    );
+    expect(alertRule).toBeDefined();
+    expect(alertRule?.declarations).toMatch(/animation\s*:\s*rj-enter-y-visible\b/);
+    expect(alertRule?.declarations).not.toMatch(/animation\s*:\s*rj-enter-y(?:\s|$)/);
+
+    const alertSvgFade = rules.find(
+      (rule) =>
+        selectorParts(rule.selector).includes('.rj-alert-danger svg') &&
+        /rj-fade-in/i.test(rule.declarations),
+    );
+    expect(alertSvgFade).toBeUndefined();
+
+    // Mobile/coarse touch target >= 44px for "Quên mật khẩu?"
+    const touchLinkRule = rules.find(
+      (rule) =>
+        rule.atContext.some((c) => /max-width\s*:\s*1023px/.test(normalizeCssWhitespace(c))) &&
+        selectorParts(rule.selector).includes('.rj-label .rj-link') &&
+        selectorParts(rule.selector).includes('.rj-form > div > .rj-link'),
+    );
+    expect(touchLinkRule).toBeDefined();
+    expect(touchLinkRule?.declarations).toMatch(/min-height\s*:\s*2\.75rem/);
+
+    // Primary button must not lag background-color behind instant color transition on :disabled exit
+    const primaryBtnRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 &&
+        selectorParts(rule.selector).includes('.rj-btn-primary') &&
+        /transition\s*:/i.test(rule.declarations),
+    );
+    expect(primaryBtnRule).toBeDefined();
+    expect(primaryBtnRule?.declarations).not.toMatch(/background-color/);
+
+    // Segmented tabs: 31rem desktop login band, generous desktop padding, 320px/375px wrap without overlap
+    const loginBandRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 && selectorParts(rule.selector).includes('.rj-auth-login-band'),
+    );
+    expect(loginBandRule?.declarations).toMatch(/minmax\(\s*0\s*,\s*31rem\s*\)/);
+
+    const desktopTabRule = rules.find(
+      (rule) =>
+        rule.atContext.some((c) => normalizeCssWhitespace(c) === '@media (min-width: 540px)') &&
+        selectorParts(rule.selector).includes('.rj-tab-btn'),
+    );
+    expect(desktopTabRule?.declarations).toMatch(
+      /padding-inline\s*:\s*var\(--rj-primitive-space-3\)/,
+    );
+
+    const xsWrapTabRule = rules.find(
+      (rule) =>
+        rule.atContext.some((c) => normalizeCssWhitespace(c) === '@media (max-width: 380px)') &&
+        selectorParts(rule.selector).includes('.rj-tab-btn'),
+    );
+    expect(xsWrapTabRule).toBeDefined();
+    expect(xsWrapTabRule?.declarations).toMatch(/white-space\s*:\s*normal/);
+    expect(xsWrapTabRule?.declarations).toMatch(/line-height\s*:\s*1\.25/);
+
+    // 200-char unbroken input/alert containment
+    const inputRule = rules.find(
+      (rule) => rule.atContext.length === 0 && selectorParts(rule.selector).includes('.rj-input'),
+    );
+    expect(inputRule?.declarations).toMatch(/min-width\s*:\s*0/);
+    expect(inputRule?.declarations).toMatch(/max-width\s*:\s*100%/);
+
+    const alertOverflowRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 &&
+        selectorParts(rule.selector).includes('.rj-alert') &&
+        /overflow-wrap\s*:\s*anywhere/i.test(rule.declarations),
+    );
+    expect(alertOverflowRule).toBeDefined();
   });
 });

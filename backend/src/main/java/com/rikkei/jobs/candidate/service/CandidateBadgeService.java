@@ -1,7 +1,9 @@
 package com.rikkei.jobs.candidate.service;
 
-import com.rikkei.jobs.candidate.dto.BadgeResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rikkei.jobs.candidate.dto.response.BadgeResponse;
 import com.rikkei.jobs.candidate.model.Badge;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.model.UserBadge;
 import com.rikkei.jobs.candidate.repository.BadgeRepository;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional(readOnly = true)
 public class CandidateBadgeService {
 
     private static final String NOT_FOUND_MESSAGE = "Không tìm thấy hồ sơ năng lực";
@@ -24,25 +27,24 @@ public class CandidateBadgeService {
     private final BadgeRepository badgeRepository;
     private final UserBadgeRepository userBadgeRepository;
     private final CandidateProfileRepository candidateProfileRepository;
+    private final ObjectMapper objectMapper;
 
     public CandidateBadgeService(
             BadgeRepository badgeRepository,
             UserBadgeRepository userBadgeRepository,
-            CandidateProfileRepository candidateProfileRepository) {
+            CandidateProfileRepository candidateProfileRepository,
+            ObjectMapper objectMapper) {
         this.badgeRepository = badgeRepository;
         this.userBadgeRepository = userBadgeRepository;
         this.candidateProfileRepository = candidateProfileRepository;
+        this.objectMapper = objectMapper;
     }
 
     /**
-     * Returns badges of a candidate according to D6 ownership and profile visibility rules.
-     *
-     * <p>CANDIDATE: can only view their own badges. HR: can only view badges of candidates with
-     * public profiles.
+     * Returns badges of a candidate according to D6 ownership and HS-05 two-key profile visibility
+     * rules.
      */
-    @Transactional(readOnly = true)
     public List<BadgeResponse> getBadges(Long viewerUserId, String viewerRole, Long targetUserId) {
-
         boolean isSelf =
                 OwnershipGuard.requireSelfOrRoles(
                         viewerUserId,
@@ -53,7 +55,8 @@ public class CandidateBadgeService {
                         NOT_FOUND_MESSAGE);
 
         if (!isSelf
-                && !candidateProfileRepository.existsByUserIdAndPublicProfileTrue(targetUserId)) {
+                && !candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                        targetUserId, ProfileVisibility.PUBLIC)) {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
 
@@ -62,14 +65,13 @@ public class CandidateBadgeService {
                         .collect(Collectors.toMap(Badge::getId, Function.identity()));
 
         List<UserBadge> userBadges =
-                userBadgeRepository.findByUserIdOrderByGrantedAtDesc(targetUserId);
+                userBadgeRepository.findByUserIdOrderByGrantedAtDescIdDesc(targetUserId);
 
         return userBadges.stream()
                 .filter(userBadge -> badgesById.containsKey(userBadge.getBadgeId()))
                 .map(
                         userBadge -> {
                             Badge badge = badgesById.get(userBadge.getBadgeId());
-
                             return new BadgeResponse(
                                     badge.getId(),
                                     badge.getCode(),
@@ -77,7 +79,8 @@ public class CandidateBadgeService {
                                     badge.getIcon(),
                                     userBadge.getGrantedAt(),
                                     userBadge.getRevokedAt(),
-                                    badge.getRule());
+                                    userBadge.isActive(),
+                                    BadgeRuleParser.parse(objectMapper, badge.getRule()));
                         })
                 .toList();
     }

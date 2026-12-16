@@ -1,6 +1,7 @@
 package com.rikkei.jobs.internship.controller;
 
 import com.rikkei.jobs.common.dto.ErrorResponse;
+import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.internship.dto.InternshipDetailResponse;
 import com.rikkei.jobs.internship.dto.InternshipResponse;
@@ -80,7 +81,7 @@ public class InternshipProfileController {
             description =
                     "Ứng viên (CANDIDATE) chỉ xem được dữ liệu thực tập đã lưu của chính mình; nhà"
                             + " tuyển dụng (HR) xem được dữ liệu đã lưu của hồ sơ công khai"
-                            + " (is_public = true).",
+                            + " (is_public = true và visibility = PUBLIC).",
             security = @SecurityRequirement(name = "bearerAuth"),
             responses = {
                 @ApiResponse(
@@ -125,15 +126,51 @@ public class InternshipProfileController {
     @Operation(
             summary = "Lấy chi tiết một đợt thực tập",
             description =
-                    "Candidate chỉ xem được dữ liệu của bản thân; HR chỉ xem được hồ sơ đã công khai. "
-                            + "Chỉ trả về task đã nghiệm thu và nhận xét DG-01 đã gửi (nếu có).",
-            security = @SecurityRequirement(name = "bearerAuth"))
+                    "Ứng viên (CANDIDATE) chỉ xem được đợt thực tập của bản thân; nhà tuyển dụng"
+                            + " (HR) chỉ xem được hồ sơ công khai (is_public = true và visibility"
+                            + " = PUBLIC). Trả về danh sách task đã nghiệm thu, điểm trung bình,"
+                            + " thống kê theo tuần và nhận xét mentor DG-01 đã nộp (nếu có).",
+            security = @SecurityRequirement(name = "bearerAuth"),
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Lấy chi tiết đợt thực tập thành công",
+                        content =
+                                @Content(
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                InternshipDetailResponse.class))),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "User ID hoặc Internship ID không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE/HR hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description =
+                                "Hồ sơ không tồn tại, chưa công khai hoặc không tìm thấy đợt thực"
+                                        + " tập: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @GetMapping("/{userId}/internships/{id}")
-    @PreAuthorize("hasAnyRole('HR', 'CANDIDATE')")
+    @PreAuthorize("hasAnyRole('CANDIDATE', 'HR')")
     public ResponseEntity<InternshipDetailResponse> getUserInternshipDetail(
             @PathVariable Long userId,
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal user) {
+        if (userId == null || userId <= 0 || id == null || id <= 0) {
+            throw new ValidationException("User ID hoặc Internship ID không hợp lệ");
+        }
         return ResponseEntity.ok(
                 internshipService.getUserInternshipDetail(
                         userId, id, user.getId(), user.getRoleName()));

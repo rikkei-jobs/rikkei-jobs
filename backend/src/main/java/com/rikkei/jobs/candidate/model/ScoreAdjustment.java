@@ -6,6 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 
 @Entity
@@ -20,13 +22,13 @@ public class ScoreAdjustment {
     private Long userId;
 
     @Column(name = "skill_id", nullable = false)
-    private Long skillId;
+    private Integer skillId;
 
-    @Column(name = "old_score")
-    private Double oldScore;
+    @Column(name = "old_score", precision = 5, scale = 2)
+    private BigDecimal oldScore;
 
-    @Column(name = "new_score", nullable = false)
-    private Double newScore;
+    @Column(name = "new_score", nullable = false, precision = 5, scale = 2)
+    private BigDecimal newScore;
 
     @Column(name = "reason", nullable = false, columnDefinition = "TEXT")
     private String reason;
@@ -44,16 +46,16 @@ public class ScoreAdjustment {
 
     public ScoreAdjustment(
             Long userId,
-            Long skillId,
-            Double oldScore,
-            Double newScore,
+            Integer skillId,
+            BigDecimal oldScore,
+            BigDecimal newScore,
             String reason,
             Long adminId,
             OffsetDateTime createdAt) {
         this.userId = userId;
         this.skillId = skillId;
-        this.oldScore = oldScore;
-        this.newScore = newScore;
+        this.oldScore = oldScore == null ? null : oldScore.setScale(2, RoundingMode.HALF_UP);
+        this.newScore = newScore == null ? null : newScore.setScale(2, RoundingMode.HALF_UP);
         this.reason = reason;
         this.adminId = adminId;
         this.createdAt = createdAt;
@@ -67,15 +69,15 @@ public class ScoreAdjustment {
         return userId;
     }
 
-    public Long getSkillId() {
+    public Integer getSkillId() {
         return skillId;
     }
 
-    public Double getOldScore() {
+    public BigDecimal getOldScore() {
         return oldScore;
     }
 
-    public Double getNewScore() {
+    public BigDecimal getNewScore() {
         return newScore;
     }
 

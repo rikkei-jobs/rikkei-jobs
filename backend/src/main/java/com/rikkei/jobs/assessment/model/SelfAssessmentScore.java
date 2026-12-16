@@ -3,15 +3,10 @@ package com.rikkei.jobs.assessment.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 
 @Entity
-@Table(
-        name = "self_assessment_scores",
-        uniqueConstraints = {
-            @UniqueConstraint(
-                    name = "uk_self_assessment_skill",
-                    columnNames = {"assessment_id", "skill_id"})
-        })
+@Table(name = "self_assessment_scores")
 public class SelfAssessmentScore {
 
     @Id
@@ -23,13 +18,14 @@ public class SelfAssessmentScore {
     private SelfAssessment selfAssessment;
 
     @Column(name = "skill_id", nullable = false)
-    private Long skillId;
+    private Integer skillId;
 
-    @Min(value = 0, message = "Score must be at least 0")
-    @Max(value = 100, message = "Score must not exceed 100")
+    @Min(value = 0, message = "Điểm tự đánh giá phải từ 0 đến 100")
+    @Max(value = 100, message = "Điểm tự đánh giá phải từ 0 đến 100")
     @Column(name = "score", nullable = false)
     private Integer score;
 
+    @Size(max = 500, message = "Ghi chú không được vượt quá 500 ký tự")
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 
@@ -51,11 +47,11 @@ public class SelfAssessmentScore {
         this.selfAssessment = selfAssessment;
     }
 
-    public Long getSkillId() {
+    public Integer getSkillId() {
         return skillId;
     }
 
-    public void setSkillId(Long skillId) {
+    public void setSkillId(Integer skillId) {
         this.skillId = skillId;
     }
 

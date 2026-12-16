@@ -64,7 +64,7 @@ public class JobVerificationClient {
             return Map.of();
         }
         return jobQueryService.findJobSummariesByIds(jobIds).entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, e -> toSummary(e.getValue())));
+                .collect(Collectors.toMap(entry -> entry.getKey(), e -> toSummary(e.getValue())));
     }
 
     public boolean isOwnedByCompany(Long jobId, Long companyId) {

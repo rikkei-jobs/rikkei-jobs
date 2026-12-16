@@ -1,6 +1,11 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { CompanyAvatar, UserAvatar } from '../../../shared/components/Avatar';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { Pagination } from '../../../shared/components/Pagination';
 import { Select } from '../../../shared/components/Select';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
@@ -12,10 +17,23 @@ import {
   recruitmentApi,
 } from '../api/recruitmentApi';
 import { ApplicationStatusBadge } from '../components/ApplicationStatusBadge';
+import { TruncatedCellText } from '../components/TruncatedCellText';
 import type { ApplicationStatus, PageResponse, StaffApplicationSummaryResponse } from '../types';
 import '../styles/recruitment.css';
 
 const PAGE_SIZE = 20;
+const MAX_POSTGRES_INT32 = 2147483647;
+
+const STAFF_STATUS_TABS: readonly {
+  readonly value: ApplicationStatus | '';
+  readonly label: string;
+}[] = [
+  { value: '', label: 'Tất cả' },
+  ...APPLICATION_STATUS_ORDER.map((status) => ({
+    value: status,
+    label: APPLICATION_STATUS_META[status].label,
+  })),
+];
 
 interface AppliedStaffFilters {
   readonly companyId?: number;
@@ -31,11 +49,33 @@ function parseOptionalPositiveInt(
   if (!trimmed) {
     return { value: undefined, error: null };
   }
-  const parsed = Number(trimmed);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
+  if (!/^\d+$/.test(trimmed)) {
     return { value: undefined, error: `${fieldLabel} phải là số nguyên dương.` };
   }
+  if (trimmed.length > 10) {
+    return {
+      value: undefined,
+      error: `${fieldLabel} phải là số nguyên dương (tối đa 10 chữ số).`,
+    };
+  }
+  const parsed = Number(trimmed);
+  if (parsed <= 0) {
+    return { value: undefined, error: `${fieldLabel} phải là số nguyên dương.` };
+  }
+  if (parsed > MAX_POSTGRES_INT32) {
+    return { value: undefined, error: `${fieldLabel} không được vượt quá ${MAX_POSTGRES_INT32}.` };
+  }
   return { value: parsed, error: null };
+}
+
+function getMatchBadgeTierClass(score: number): string {
+  if (score >= 80) {
+    return 'rj-match-badge--high';
+  }
+  if (score >= 60) {
+    return 'rj-match-badge--medium';
+  }
+  return 'rj-match-badge--low';
 }
 
 export const StaffApplicationsPage: React.FC = () => {
@@ -46,6 +86,7 @@ export const StaffApplicationsPage: React.FC = () => {
   const jobInputId = useId();
   const jobErrorId = useId();
   const statusSelectId = useId();
+  const tablistId = useId();
 
   const [companyIdInput, setCompanyIdInput] = useState<string>('');
   const [jobIdInput, setJobIdInput] = useState<string>('');
@@ -140,6 +181,15 @@ export const StaffApplicationsPage: React.FC = () => {
     setPage(1);
   };
 
+  const handleQuickTabSelect = (nextStatus: ApplicationStatus | '') => {
+    setStatusInput(nextStatus);
+    setAppliedFilters((prev) => ({
+      ...prev,
+      status: nextStatus,
+    }));
+    setPage(1);
+  };
+
   const items = pageData?.items ?? [];
   const totalItems = pageData?.totalItems ?? 0;
   const totalPages = Math.max(pageData?.totalPages ?? 1, 1);
@@ -156,175 +206,236 @@ export const StaffApplicationsPage: React.FC = () => {
       density="dense"
       hideAccountCard
     >
-      <section className="rj-stack-lg rec-page" aria-labelledby="rec-staff-heading">
-        <header className="rj-page-header">
-          <div className="rj-row-between">
-            <div className="rj-stack-xs">
-              <h1 id="rec-staff-heading" className="rj-page-title">
-                Theo dõi hồ sơ ứng tuyển
-              </h1>
-              <p className="rj-page-subtitle">
-                Tra cứu toàn bộ hồ sơ ứng tuyển theo doanh nghiệp, vị trí tuyển dụng và trạng thái
-                xử lý trên toàn hệ thống.
-              </p>
-            </div>
+      <section className="rj-stack-md rj-page" aria-labelledby="rec-staff-heading">
+        <header className="rj-cmd-header">
+          <div className="rj-cmd-header-main">
+            <div className="rj-cmd-kicker">Điều phối tuyển dụng</div>
+            <h1 id="rec-staff-heading" className="rj-cmd-title">
+              Theo dõi hồ sơ ứng tuyển
+            </h1>
+            <p className="rj-cmd-sub">
+              Tra cứu toàn bộ hồ sơ ứng tuyển theo doanh nghiệp, vị trí tuyển dụng và trạng thái xử
+              lý trên toàn hệ thống.
+            </p>
+          </div>
+          <div className="rj-cmd-actions">
             <span className="rj-role-badge rj-role-staff">
               <Icon name="briefcase" size={14} />
               <span>Nhân viên • Chỉ đọc</span>
             </span>
+            {pageData && (
+              <span className="rj-badge rj-badge-neutral rj-tabular-nums">
+                Tổng thực từ API: {totalItems} hồ sơ
+              </span>
+            )}
           </div>
         </header>
 
-        <form className="rj-surface-card rj-stack-md" onSubmit={handleFilterSubmit} noValidate>
-          <div className="rec-filter-grid">
-            <div className="rj-stack-xs">
-              <label htmlFor={companyInputId} className="rj-label">
-                Mã doanh nghiệp
-              </label>
-              <input
-                id={companyInputId}
-                type="number"
-                min={1}
-                className="rj-input rj-tabular-nums"
-                value={companyIdInput}
-                onChange={(event) => {
-                  setCompanyIdInput(event.target.value);
-                  if (companyIdError) {
-                    setCompanyIdError(null);
-                  }
-                }}
-                placeholder="Ví dụ: 1"
-                aria-invalid={companyIdError ? 'true' : undefined}
-                aria-describedby={companyIdError ? companyErrorId : undefined}
-              />
-              {companyIdError && (
-                <p id={companyErrorId} className="rj-field-error" aria-live="polite">
-                  <Icon name="alert-circle" size={14} />
-                  <span>{companyIdError}</span>
-                </p>
-              )}
-            </div>
-
-            <div className="rj-stack-xs">
-              <label htmlFor={jobInputId} className="rj-label">
-                Mã vị trí
-              </label>
-              <input
-                id={jobInputId}
-                type="number"
-                min={1}
-                className="rj-input rj-tabular-nums"
-                value={jobIdInput}
-                onChange={(event) => {
-                  setJobIdInput(event.target.value);
-                  if (jobIdError) {
-                    setJobIdError(null);
-                  }
-                }}
-                placeholder="Ví dụ: 101"
-                aria-invalid={jobIdError ? 'true' : undefined}
-                aria-describedby={jobIdError ? jobErrorId : undefined}
-              />
-              {jobIdError && (
-                <p id={jobErrorId} className="rj-field-error" aria-live="polite">
-                  <Icon name="alert-circle" size={14} />
-                  <span>{jobIdError}</span>
-                </p>
-              )}
-            </div>
-
-            <div>
-              <Select
-                id={statusSelectId}
-                label="Trạng thái xử lý"
-                value={statusInput}
-                onChange={(event) => setStatusInput(event.target.value as ApplicationStatus | '')}
-              >
-                <option value="">Tất cả trạng thái</option>
-                {APPLICATION_STATUS_ORDER.map((status) => (
-                  <option key={status} value={status}>
-                    {APPLICATION_STATUS_META[status].label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="rec-filter-actions">
-              <button type="submit" className="rj-btn rj-btn-primary">
-                <span>Lọc</span>
-              </button>
-              <button
-                type="button"
-                className="rj-btn rj-btn-secondary"
-                onClick={handleResetFilters}
-              >
-                <span>Đặt lại</span>
-              </button>
-            </div>
-          </div>
-        </form>
-
-        <div className="rj-surface-card rj-stack-md">
-          {loading ? (
-            <div
-              className="rj-stack-sm"
-              role="status"
-              aria-live="polite"
-              aria-label="Đang tải danh sách hồ sơ ứng tuyển"
-            >
-              <span className="rj-sr-only">Đang tải danh sách hồ sơ ứng tuyển...</span>
-              <div className="rj-skeleton rj-skeleton-title" aria-hidden="true" />
-              <div className="rj-skeleton rj-skeleton-card" aria-hidden="true" />
-              <div className="rj-skeleton rj-skeleton-card" aria-hidden="true" />
-            </div>
-          ) : error ? (
-            <div className="rj-alert rj-alert-danger" role="alert">
-              <Icon name="alert-circle" size={20} />
-              <div className="rj-stack-xs">
-                <strong>Không thể tải danh sách hồ sơ ứng tuyển</strong>
-                <p>{error}</p>
+        <section
+          className="rj-docked-panel rec-table-card"
+          aria-label="Bảng theo dõi hồ sơ ứng tuyển"
+        >
+          <div
+            id={tablistId}
+            role="tablist"
+            aria-label="Lọc nhanh theo trạng thái hồ sơ"
+            className="rj-tabs rj-docked-tabs"
+          >
+            {STAFF_STATUS_TABS.map((tab, tabIndex) => {
+              const selected = appliedFilters.status === tab.value;
+              return (
                 <button
+                  key={tab.value || 'ALL'}
                   type="button"
-                  className="rj-btn rj-btn-primary"
-                  onClick={() => setReloadCount((c) => c + 1)}
+                  role="tab"
+                  id={`${tablistId}-tab-${tab.value || 'all'}`}
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  className="rj-tab rj-docked-tab"
+                  onClick={() => handleQuickTabSelect(tab.value)}
+                  onKeyDown={(event) => {
+                    let nextIndex: number;
+                    if (event.key === 'ArrowRight') {
+                      nextIndex = (tabIndex + 1) % STAFF_STATUS_TABS.length;
+                    } else if (event.key === 'ArrowLeft') {
+                      nextIndex =
+                        (tabIndex - 1 + STAFF_STATUS_TABS.length) % STAFF_STATUS_TABS.length;
+                    } else if (event.key === 'Home') {
+                      nextIndex = 0;
+                    } else if (event.key === 'End') {
+                      nextIndex = STAFF_STATUS_TABS.length - 1;
+                    } else {
+                      return;
+                    }
+                    event.preventDefault();
+                    const nextTab = STAFF_STATUS_TABS[nextIndex];
+                    handleQuickTabSelect(nextTab.value);
+                    document.getElementById(`${tablistId}-tab-${nextTab.value || 'all'}`)?.focus();
+                  }}
                 >
-                  <Icon name="refresh" size={16} />
-                  <span>Thử lại</span>
+                  {tab.label}
                 </button>
+              );
+            })}
+          </div>
+
+          <form
+            className="rj-docked-toolbar rec-filter-card"
+            onSubmit={handleFilterSubmit}
+            noValidate
+          >
+            <div className="rec-filter-grid">
+              <div className="rj-stack-xs rec-filter-field">
+                <label htmlFor={companyInputId} className="rj-label">
+                  Mã doanh nghiệp
+                </label>
+                <input
+                  id={companyInputId}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  className="rj-input rj-tabular-nums"
+                  value={companyIdInput}
+                  onChange={(event) => {
+                    setCompanyIdInput(event.target.value);
+                    if (companyIdError) {
+                      setCompanyIdError(null);
+                    }
+                  }}
+                  placeholder="Ví dụ: 1"
+                  aria-invalid={companyIdError ? 'true' : undefined}
+                  aria-describedby={companyIdError ? companyErrorId : undefined}
+                />
+                <div className="rec-error-slot" aria-live="polite">
+                  {companyIdError && (
+                    <p id={companyErrorId} className="rj-field-error" role="alert">
+                      <Icon name="alert-circle" size={14} />
+                      <span className="rj-error-state-prefix">Lỗi:</span>{' '}
+                      <span>{companyIdError}</span>
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : items.length === 0 ? (
-            <div className="rj-empty-state">
-              <Icon name="file-text" size={24} />
-              {hasActiveFilters ? (
-                <>
-                  <h2 className="rj-role-card-title">Không có hồ sơ phù hợp bộ lọc</h2>
-                  <p>Thử thay đổi điều kiện hoặc đặt lại bộ lọc để xem toàn bộ danh sách.</p>
+
+              <div className="rj-stack-xs rec-filter-field">
+                <label htmlFor={jobInputId} className="rj-label">
+                  Mã vị trí
+                </label>
+                <input
+                  id={jobInputId}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  className="rj-input rj-tabular-nums"
+                  value={jobIdInput}
+                  onChange={(event) => {
+                    setJobIdInput(event.target.value);
+                    if (jobIdError) {
+                      setJobIdError(null);
+                    }
+                  }}
+                  placeholder="Ví dụ: 101"
+                  aria-invalid={jobIdError ? 'true' : undefined}
+                  aria-describedby={jobIdError ? jobErrorId : undefined}
+                />
+                <div className="rec-error-slot" aria-live="polite">
+                  {jobIdError && (
+                    <p id={jobErrorId} className="rj-field-error" role="alert">
+                      <Icon name="alert-circle" size={14} />
+                      <span className="rj-error-state-prefix">Lỗi:</span> <span>{jobIdError}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="rec-filter-field">
+                <Select
+                  id={statusSelectId}
+                  label="Trạng thái xử lý"
+                  value={statusInput}
+                  onChange={(event) => setStatusInput(event.target.value as ApplicationStatus | '')}
+                >
+                  <option value="">Tất cả trạng thái</option>
+                  {APPLICATION_STATUS_ORDER.map((status) => (
+                    <option key={status} value={status}>
+                      {APPLICATION_STATUS_META[status].label}
+                    </option>
+                  ))}
+                </Select>
+                <div className="rec-error-slot" aria-hidden="true" />
+              </div>
+
+              <div className="rj-stack-xs rec-filter-actions-col">
+                <div className="rj-row rec-filter-actions">
+                  <button type="submit" className="rj-btn rj-btn-primary">
+                    <Icon name="sliders" size={16} />
+                    <span>Lọc</span>
+                  </button>
                   <button
                     type="button"
                     className="rj-btn rj-btn-secondary"
                     onClick={handleResetFilters}
                   >
-                    Đặt lại bộ lọc
+                    <span>Đặt lại</span>
                   </button>
-                </>
-              ) : (
-                <>
-                  <h2 className="rj-role-card-title">Chưa có hồ sơ ứng tuyển nào</h2>
-                  <p>Các hồ sơ ứng tuyển mới trên hệ thống sẽ được cập nhật tại đây.</p>
-                </>
-              )}
+                </div>
+                <div className="rec-error-slot" aria-hidden="true" />
+              </div>
+            </div>
+          </form>
+
+          {loading ? (
+            <div className="rj-docked-panel-body">
+              <ListSkeleton
+                variant="table-row"
+                count={6}
+                columns={8}
+                label="Đang tải danh sách hồ sơ ứng tuyển"
+              />
+            </div>
+          ) : error ? (
+            <div className="rj-docked-panel-body">
+              <ErrorState
+                title="Không thể tải danh sách hồ sơ ứng tuyển"
+                message={error}
+                onRetry={() => setReloadCount((c) => c + 1)}
+              />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="rj-docked-panel-body">
+              <EmptyState
+                icon="file-text"
+                title={
+                  hasActiveFilters ? 'Không có hồ sơ phù hợp bộ lọc' : 'Chưa có hồ sơ ứng tuyển nào'
+                }
+                description={
+                  hasActiveFilters
+                    ? 'Thử thay đổi điều kiện hoặc đặt lại bộ lọc để xem toàn bộ danh sách.'
+                    : 'Các hồ sơ ứng tuyển mới trên hệ thống sẽ được cập nhật tại đây.'
+                }
+                action={
+                  hasActiveFilters ? (
+                    <button
+                      type="button"
+                      className="rj-btn rj-btn-secondary"
+                      onClick={handleResetFilters}
+                    >
+                      Đặt lại bộ lọc
+                    </button>
+                  ) : undefined
+                }
+              />
             </div>
           ) : (
             <>
-              <div className="rj-row-between">
+              <div className="rec-staff-table-summary">
                 <p className="rec-total-summary rj-tabular-nums">
                   Hiển thị {items.length} / {totalItems} hồ sơ
                 </p>
               </div>
 
               <div className="rec-table-scroll">
-                <table className="rec-dense-table">
+                <table className="rec-dense-table rec-staff-apps-table">
                   <thead>
                     <tr>
                       <th scope="col">Mã đơn</th>
@@ -333,14 +444,15 @@ export const StaffApplicationsPage: React.FC = () => {
                       <th scope="col">Doanh nghiệp</th>
                       <th scope="col">Độ phù hợp</th>
                       <th scope="col">Trạng thái</th>
-                      <th scope="col">Vòng phỏng vấn</th>
-                      <th scope="col">Ngày nộp</th>
+                      <th scope="col">Tiến độ / Ngày nộp</th>
                       <th scope="col">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
                     {items.map((app) => {
                       const detailUrl = `/staff/applications/${app.id}`;
+                      const candidateDisplay =
+                        app.candidateName || `Ứng viên #${app.candidateUserId}`;
                       return (
                         <tr
                           key={app.id}
@@ -362,51 +474,65 @@ export const StaffApplicationsPage: React.FC = () => {
                               #{app.id}
                             </Link>
                           </td>
-                          <td>
-                            <div className="rj-stack-2xs">
-                              <span
-                                className="rec-cell-ellipsis"
-                                title={app.candidateName || `Ứng viên #${app.candidateUserId}`}
-                              >
-                                {app.candidateName || `Ứng viên #${app.candidateUserId}`}
-                              </span>
-                              {app.candidateEmail && (
-                                <span
-                                  className="rec-cell-subtext rec-cell-ellipsis"
-                                  title={app.candidateEmail}
-                                >
-                                  {app.candidateEmail}
-                                </span>
-                              )}
+                          <td className="rec-cell-two-line">
+                            <div className="rj-row">
+                              <UserAvatar name={candidateDisplay} size="sm" />
+                              <div className="rj-stack-2xs rj-min-w-0 rj-flex-1">
+                                <TruncatedCellText
+                                  text={candidateDisplay}
+                                  className="rec-cell-ellipsis"
+                                />
+                                {app.candidateEmail && (
+                                  <TruncatedCellText
+                                    text={app.candidateEmail}
+                                    className="rec-cell-subtext rec-cell-ellipsis"
+                                  />
+                                )}
+                              </div>
                             </div>
                           </td>
-                          <td>
-                            <span className="rec-cell-ellipsis" title={app.jobTitle}>
-                              {app.jobTitle}
-                            </span>
+                          <td className="rec-cell-two-line">
+                            <TruncatedCellText
+                              text={app.jobTitle}
+                              className="rec-cell-ellipsis rec-cell-clamp-2"
+                            />
                           </td>
-                          <td>
-                            <span className="rec-cell-ellipsis" title={app.companyName}>
-                              {app.companyName}
-                            </span>
+                          <td className="rec-cell-two-line">
+                            <div className="rj-row rec-company-cell">
+                              <CompanyAvatar name={app.companyName} size="sm" />
+                              <TruncatedCellText
+                                text={app.companyName}
+                                className="rec-cell-ellipsis rec-cell-clamp-2"
+                              />
+                            </div>
                           </td>
                           <td className="rj-tabular-nums">
-                            <span className="rec-match-pill">{app.matchScore}%</span>
+                            <span
+                              className={`rj-match-badge ${getMatchBadgeTierClass(app.matchScore)}`}
+                            >
+                              <Icon name="award" size={14} />
+                              <span>{app.matchScore}%</span>
+                            </span>
                           </td>
                           <td>
                             <ApplicationStatusBadge status={app.status} />
                           </td>
-                          <td className="rj-tabular-nums">{app.roundCount} vòng</td>
-                          <td className="rj-tabular-nums">
-                            {formatApplicationDate(app.createdAt)}
+                          <td className="rec-cell-two-line rj-tabular-nums">
+                            <div className="rj-stack-2xs">
+                              <span>{app.roundCount} vòng</span>
+                              <span className="rec-cell-subtext">
+                                {formatApplicationDate(app.createdAt)}
+                              </span>
+                            </div>
                           </td>
                           <td>
                             <Link
                               to={detailUrl}
                               state={{ backTo: '/staff/applications' }}
                               className="rj-btn rj-btn-secondary rec-table-action-btn"
+                              aria-label={`Chi tiết hồ sơ #${app.id}`}
                             >
-                              Xem chi tiết
+                              Chi tiết
                             </Link>
                           </td>
                         </tr>
@@ -417,35 +543,18 @@ export const StaffApplicationsPage: React.FC = () => {
               </div>
 
               {totalPages > 1 && (
-                <nav className="rec-pagination" aria-label="Phân trang hồ sơ ứng tuyển">
-                  <span className="rec-page-indicator rj-tabular-nums">
-                    Trang {page} / {totalPages}
-                  </span>
-                  <div className="rec-pagination-controls">
-                    <button
-                      type="button"
-                      className="rj-btn rj-btn-secondary"
-                      disabled={page <= 1}
-                      onClick={() => setPage((current) => Math.max(1, current - 1))}
-                    >
-                      <Icon name="arrow-left" size={16} />
-                      <span>Trang trước</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="rj-btn rj-btn-secondary"
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                    >
-                      <span>Trang sau</span>
-                      <Icon name="arrow-right" size={16} />
-                    </button>
-                  </div>
-                </nav>
+                <div className="rj-docked-panel-body rec-table-pagination-wrap">
+                  <Pagination
+                    currentPage={page}
+                    totalPages={totalPages}
+                    onPageChange={setPage}
+                    ariaLabel="Phân trang hồ sơ ứng tuyển"
+                  />
+                </div>
               )}
             </>
           )}
-        </div>
+        </section>
       </section>
     </RoleHomeLayout>
   );

@@ -145,7 +145,7 @@ public class ApplicationIntegrationTest {
     void tearDown() {
         ((MutableClock) clock).setInstant(BASE_INSTANT);
         cvPortDouble.clear();
-        jdbcTemplate.update("DELETE FROM applications WHERE id > 7");
+        jdbcTemplate.update("DELETE FROM applications WHERE id > 9");
     }
 
     private RequestPostProcessor asEmail(String email) {

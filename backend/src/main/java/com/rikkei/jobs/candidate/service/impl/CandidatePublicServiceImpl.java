@@ -1,33 +1,50 @@
 package com.rikkei.jobs.candidate.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
+import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
+import com.rikkei.jobs.candidate.dto.CandidateTargetEvaluationDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
+import com.rikkei.jobs.candidate.dto.SourceSyncCounts;
+import com.rikkei.jobs.candidate.dto.TargetKey;
+import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
+import com.rikkei.jobs.candidate.repository.CandidateTargetRepository;
 import com.rikkei.jobs.candidate.repository.SkillEvidenceRepository;
 import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
+import com.rikkei.jobs.candidate.repository.TargetPositionRepository;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.candidate.service.CandidateSkillLockService;
 import com.rikkei.jobs.candidate.service.ExternalRecordNormalizer;
+import com.rikkei.jobs.candidate.service.GapAnalysisService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.common.exception.ValidationException;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +54,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CandidatePublicServiceImpl implements CandidatePublicService {
 
     private static final Logger log = LoggerFactory.getLogger(CandidatePublicServiceImpl.class);
+    private static final String SELF_ASSESSMENT_EVIDENCE_TITLE = "Tự đánh giá";
 
     private final SkillEvidenceRepository skillEvidenceRepository;
     private final SkillRecomputeService skillRecomputeService;
@@ -46,7 +64,12 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     private final Clock clock;
     private final CandidateSkillLockService candidateSkillLockService;
     private final ExternalRecordNormalizer externalRecordNormalizer;
+    private final CandidateTargetRepository candidateTargetRepository;
+    private final TargetPositionRepository targetPositionRepository;
+    private final GapAnalysisService gapAnalysisService;
+    private final ObjectMapper objectMapper;
 
+    // Preserved for unit tests that only exercise PM internship recording.
     public CandidatePublicServiceImpl(
             SkillEvidenceRepository skillEvidenceRepository,
             SkillRecomputeService skillRecomputeService,
@@ -56,6 +79,62 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             Clock clock,
             CandidateSkillLockService candidateSkillLockService,
             ExternalRecordNormalizer externalRecordNormalizer) {
+        this(
+                skillEvidenceRepository,
+                skillRecomputeService,
+                candidateProfileRepository,
+                skillScoreRepository,
+                skillCatalogService,
+                clock,
+                candidateSkillLockService,
+                externalRecordNormalizer,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    // Preserved for unit tests that exercise DT-02 without target position repositories.
+    public CandidatePublicServiceImpl(
+            SkillEvidenceRepository skillEvidenceRepository,
+            SkillRecomputeService skillRecomputeService,
+            CandidateProfileRepository candidateProfileRepository,
+            SkillScoreRepository skillScoreRepository,
+            SkillCatalogService skillCatalogService,
+            Clock clock,
+            CandidateSkillLockService candidateSkillLockService,
+            ExternalRecordNormalizer externalRecordNormalizer,
+            GapAnalysisService gapAnalysisService,
+            ObjectMapper objectMapper) {
+        this(
+                skillEvidenceRepository,
+                skillRecomputeService,
+                candidateProfileRepository,
+                skillScoreRepository,
+                skillCatalogService,
+                clock,
+                candidateSkillLockService,
+                externalRecordNormalizer,
+                null,
+                null,
+                gapAnalysisService,
+                objectMapper);
+    }
+
+    @Autowired
+    public CandidatePublicServiceImpl(
+            SkillEvidenceRepository skillEvidenceRepository,
+            SkillRecomputeService skillRecomputeService,
+            CandidateProfileRepository candidateProfileRepository,
+            SkillScoreRepository skillScoreRepository,
+            SkillCatalogService skillCatalogService,
+            Clock clock,
+            CandidateSkillLockService candidateSkillLockService,
+            ExternalRecordNormalizer externalRecordNormalizer,
+            CandidateTargetRepository candidateTargetRepository,
+            TargetPositionRepository targetPositionRepository,
+            GapAnalysisService gapAnalysisService,
+            ObjectMapper objectMapper) {
         this.skillEvidenceRepository = skillEvidenceRepository;
         this.skillRecomputeService = skillRecomputeService;
         this.candidateProfileRepository = candidateProfileRepository;
@@ -64,6 +143,10 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         this.clock = clock;
         this.candidateSkillLockService = candidateSkillLockService;
         this.externalRecordNormalizer = externalRecordNormalizer;
+        this.candidateTargetRepository = candidateTargetRepository;
+        this.targetPositionRepository = targetPositionRepository;
+        this.gapAnalysisService = gapAnalysisService;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -149,7 +232,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     @Override
     @Transactional(readOnly = true)
     public boolean isProfilePublic(Long candidateUserId) {
-        return candidateProfileRepository.existsByUserIdAndPublicProfileTrue(candidateUserId);
+        return candidateProfileRepository.existsByUserIdAndPublicProfileTrueAndVisibility(
+                candidateUserId, com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC);
     }
 
     @Override
@@ -164,7 +248,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         }
 
         Map<Integer, SkillDto> catalogue =
-                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+                skillCatalogService.findByIds(
+                        scores.stream().map(score -> score.getSkillId()).toList());
 
         return scores.stream()
                 .map(score -> toCandidateSkillScoreDto(score, catalogue))
@@ -189,12 +274,12 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
 
         Map<Integer, SkillDto> catalogue =
                 skillCatalogService.findByIds(
-                        scores.stream().map(SkillScore::getSkillId).distinct().toList());
+                        scores.stream().map(score -> score.getSkillId()).distinct().toList());
 
         return scores.stream()
                 .collect(
                         Collectors.groupingBy(
-                                SkillScore::getUserId,
+                                score -> score.getUserId(),
                                 Collectors.collectingAndThen(
                                         Collectors.toList(),
                                         userScores ->
@@ -221,7 +306,7 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     @Transactional(readOnly = true)
     public OffsetDateTime getSkillsUpdatedAt(Long candidateUserId) {
         return skillScoreRepository.findByUserId(candidateUserId).stream()
-                .map(SkillScore::getUpdatedAt)
+                .map(score -> score.getUpdatedAt())
                 .filter(updatedAt -> updatedAt != null)
                 .max(Comparator.naturalOrder())
                 .orElse(null);
@@ -238,7 +323,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             return List.of();
         }
         Map<Integer, SkillDto> catalogue =
-                skillCatalogService.findByIds(scores.stream().map(SkillScore::getSkillId).toList());
+                skillCatalogService.findByIds(
+                        scores.stream().map(score -> score.getSkillId()).toList());
 
         return scores.stream()
                 .filter(score -> catalogue.containsKey(score.getSkillId()))
@@ -246,7 +332,7 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                         Comparator.comparing(
                                         (SkillScore s) -> catalogue.get(s.getSkillId()).group())
                                 .thenComparing(
-                                        SkillScore::getVerifiedScore,
+                                        (SkillScore score) -> score.getVerifiedScore(),
                                         Comparator.nullsLast(Comparator.reverseOrder()))
                                 .thenComparing(s -> catalogue.get(s.getSkillId()).code()))
                 .map(
@@ -261,5 +347,198 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                                     score.getLevel() == null ? null : score.getLevel().name());
                         })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> getTargetPositionName(Long candidateUserId) {
+        if (candidateUserId == null
+                || candidateUserId <= 0
+                || candidateTargetRepository == null
+                || targetPositionRepository == null) {
+            return Optional.empty();
+        }
+        return candidateTargetRepository
+                .findById(candidateUserId)
+                .map(target -> target.getPositionId())
+                .flatMap(targetPositionRepository::findById)
+                .map(position -> position.getName());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CandidateSelfVerifiedScoreDto> getSelfAndVerifiedScores(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            return List.of();
+        }
+        List<SkillScore> scores =
+                skillScoreRepository.findByUserId(candidateUserId).stream()
+                        .filter(
+                                score ->
+                                        score.getVerifiedScore() != null
+                                                || score.getSelfScore() != null)
+                        .toList();
+        if (scores.isEmpty()) {
+            return List.of();
+        }
+        Map<Integer, SkillDto> catalogue =
+                skillCatalogService.findByIds(
+                        scores.stream().map(score -> score.getSkillId()).toList());
+
+        return scores.stream()
+                .filter(score -> catalogue.containsKey(score.getSkillId()))
+                .map(
+                        score -> {
+                            SkillDto skill = catalogue.get(score.getSkillId());
+                            return new CandidateSelfVerifiedScoreDto(
+                                    skill.id(),
+                                    skill.code(),
+                                    skill.name(),
+                                    score.getVerifiedScore(),
+                                    score.getSelfScore());
+                        })
+                .toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void recordSelfAssessmentScores(
+            Long candidateUserId, List<SelfSkillScoreCommand> scores) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            throw new ValidationException("User ID không hợp lệ");
+        }
+        if (scores == null || scores.isEmpty()) {
+            throw new ValidationException("Danh sách điểm tự đánh giá không được để trống");
+        }
+
+        Set<Integer> skillIds = new HashSet<>();
+        for (SelfSkillScoreCommand cmd : scores) {
+            if (cmd == null || cmd.skillId() == null) {
+                throw new ValidationException("Mã kỹ năng không được để trống");
+            }
+            if (cmd.score() < 0 || cmd.score() > 100) {
+                throw new ValidationException("Điểm tự đánh giá phải từ 0 đến 100");
+            }
+            if (!skillIds.add(cmd.skillId())) {
+                throw new ValidationException("Kỹ năng đánh giá bị trùng lặp");
+            }
+        }
+
+        candidateSkillLockService.acquireUserLock(candidateUserId);
+
+        // Only replace SELF evidences for submitted skills so unrelated HS-01 SELF skills survive.
+        skillEvidenceRepository.deleteByUserIdAndSourceAndSkillIdIn(
+                candidateUserId, EvidenceSource.SELF, skillIds);
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        List<SkillEvidence> evidences =
+                scores.stream()
+                        .map(
+                                cmd ->
+                                        new SkillEvidence(
+                                                candidateUserId,
+                                                cmd.skillId(),
+                                                EvidenceSource.SELF,
+                                                null,
+                                                SELF_ASSESSMENT_EVIDENCE_TITLE,
+                                                BigDecimal.valueOf(cmd.score())
+                                                        .setScale(2, RoundingMode.HALF_UP),
+                                                BigDecimal.ONE,
+                                                now,
+                                                false))
+                        .toList();
+        skillEvidenceRepository.saveAll(evidences);
+
+        skillRecomputeService.recomputeSkills(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CandidateMissingSkillDto> getMissingSkills(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0 || gapAnalysisService == null) {
+            return List.of();
+        }
+        return gapAnalysisService.missingSkills(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto getGapSnapshot(
+            Long candidateUserId) {
+        return gapAnalysisService.gapSnapshot(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int getReadinessForTarget(Long candidateUserId, String targetType, Long targetId) {
+        return gapAnalysisService.readinessForTarget(candidateUserId, targetType, targetId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CandidateTargetEvaluationDto> getTargetEvaluation(
+            Long candidateUserId, String targetType, Long targetId) {
+        if (gapAnalysisService == null) {
+            return Optional.empty();
+        }
+        return gapAnalysisService.targetEvaluation(candidateUserId, targetType, targetId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<TargetKey, TargetSummaryDto> getTargetSummaries(Collection<TargetKey> targets) {
+        if (gapAnalysisService == null) {
+            return Map.of();
+        }
+        return gapAnalysisService.targetSummaries(targets);
+    }
+
+    /**
+     * DT-02 completion evidence uses the unified D3 normalizer: the LMS course becomes one {@code
+     * external_records} row ({@code source=LMS}, {@code source_code=lmsCourseId}) whose payload
+     * carries the 0-10 raw score, which V58 {@code skill_mappings} rows then fan out to the mapped
+     * skills during recomputation. An unscored completion records no evidence.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void recordLmsCourseCompletion(
+            Long candidateUserId,
+            String lmsCourseId,
+            String courseName,
+            BigDecimal rawScore,
+            OffsetDateTime recordedAt) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            throw new ValidationException("User ID không hợp lệ");
+        }
+        if (lmsCourseId == null || lmsCourseId.isBlank()) {
+            throw new ValidationException("Mã khoá học LMS không được để trống");
+        }
+        if (rawScore == null) {
+            return;
+        }
+
+        candidateSkillLockService.acquireUserLock(candidateUserId);
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime effectiveRecordedAt = recordedAt != null ? recordedAt : now;
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("subjectCode", lmsCourseId);
+        if (courseName != null && !courseName.isBlank()) {
+            payload.put("subjectName", courseName);
+        }
+        payload.put("score", rawScore);
+
+        SourceSyncCounts counts =
+                externalRecordNormalizer.upsertLmsItems(
+                        candidateUserId,
+                        1,
+                        List.of(
+                                new ExternalRecordNormalizer.ParsedLmsItem(
+                                        lmsCourseId, courseName, rawScore, payload)),
+                        effectiveRecordedAt);
+
+        if (counts.inserted() + counts.updated() > 0) {
+            skillRecomputeService.recomputeSkills(candidateUserId);
+        }
     }
 }

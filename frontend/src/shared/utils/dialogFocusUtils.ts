@@ -44,3 +44,62 @@ export function handleDialogTabTrap(
     first.focus();
   }
 }
+
+function isElementDisabled(el: HTMLElement): boolean {
+  return (
+    ('disabled' in el && Boolean((el as HTMLButtonElement).disabled)) ||
+    el.getAttribute('aria-disabled') === 'true'
+  );
+}
+
+function focusFallback(resolveFallback?: () => HTMLElement | null): void {
+  const fallback = resolveFallback?.() ?? null;
+  if (fallback && document.contains(fallback) && !isElementDisabled(fallback)) {
+    fallback.focus();
+  }
+}
+
+function isFocusLostToPageRoot(triggerEl: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  return (
+    active === null ||
+    active === document.body ||
+    active === document.documentElement ||
+    (triggerEl !== null && active === triggerEl)
+  );
+}
+
+export function restoreDialogFocus(
+  triggerEl: HTMLElement | null,
+  resolveFallback?: () => HTMLElement | null,
+): void {
+  if (document.querySelector('[role="dialog"]') || !isFocusLostToPageRoot(triggerEl)) {
+    return;
+  }
+
+  if (triggerEl && document.contains(triggerEl) && !isElementDisabled(triggerEl)) {
+    triggerEl.focus();
+    return;
+  }
+
+  if (triggerEl && document.contains(triggerEl)) {
+    // Re-check on the next tick in case the trigger was transiently disabled during save/submit,
+    // without stealing focus if another dialog or interactive control has already claimed focus.
+    window.setTimeout(() => {
+      if (document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      if (!isFocusLostToPageRoot(triggerEl)) {
+        return;
+      }
+      if (document.contains(triggerEl) && !isElementDisabled(triggerEl)) {
+        triggerEl.focus();
+        return;
+      }
+      focusFallback(resolveFallback);
+    }, 0);
+    return;
+  }
+
+  focusFallback(resolveFallback);
+}

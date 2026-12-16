@@ -22,7 +22,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -35,7 +34,6 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -71,7 +69,7 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException ex) {
         String detail =
                 ex.getBindingResult().getFieldErrors().stream()
-                        .map(FieldError::getDefaultMessage)
+                        .map(fieldError -> fieldError.getDefaultMessage())
                         .filter(msg -> msg != null && !msg.isBlank())
                         .collect(Collectors.joining("; "));
         if (detail.isBlank()) {
@@ -88,22 +86,6 @@ public class GlobalExceptionHandler {
         log.warn("Method validation error: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse("VALIDATION_ERROR", "Dữ liệu yêu cầu không hợp lệ"));
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex) {
-
-        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
-
-        String message = ex.getReason() != null ? ex.getReason() : "Yêu cầu không hợp lệ";
-
-        log.warn("Response status exception [{}]: {}", status.value(), message);
-
-        return ResponseEntity.status(status)
-                .body(
-                        new ErrorResponse(
-                                status == HttpStatus.BAD_REQUEST ? "BAD_REQUEST" : status.name(),
-                                message));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -211,7 +193,7 @@ public class GlobalExceptionHandler {
                 .body(
                         new ErrorResponse(
                                 "PAYLOAD_TOO_LARGE",
-                                "Dung lượng tệp tải lên vượt quá giới hạn tối đa 2 MB"));
+                                "Dung lượng tệp tải lên vượt quá giới hạn tối đa 5 MB"));
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)

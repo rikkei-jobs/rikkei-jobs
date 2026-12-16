@@ -40,6 +40,14 @@ export interface OverallCompetency {
   readonly level: SkillLevel | null;
 }
 
+export interface BadgeRule {
+  readonly type?: string | null;
+  readonly skillCode?: string | null;
+  readonly minScore?: number | null;
+  readonly minSources?: number | null;
+  readonly sourceCodePrefix?: string | null;
+}
+
 export interface CandidateBadge {
   readonly id: number;
   readonly code: string;
@@ -48,7 +56,7 @@ export interface CandidateBadge {
   readonly grantedAt: string;
   readonly revokedAt: string | null;
   readonly active: boolean;
-  readonly rule: Readonly<Record<string, unknown>> | null;
+  readonly rule: BadgeRule | null;
 }
 
 export const fetchMySkills = (signal?: AbortSignal): Promise<SkillProfileItem[]> =>
@@ -57,7 +65,10 @@ export const fetchMySkills = (signal?: AbortSignal): Promise<SkillProfileItem[]>
     signal,
   });
 
-export const fetchUserSkills = (userId: number, signal?: AbortSignal): Promise<SkillProfileItem[]> =>
+export const fetchUserSkills = (
+  userId: number,
+  signal?: AbortSignal,
+): Promise<SkillProfileItem[]> =>
   request<SkillProfileItem[]>(`/api/v1/profiles/${userId}/skills`, {
     method: 'GET',
     signal,
@@ -68,7 +79,6 @@ export const recomputeMySkills = (signal?: AbortSignal): Promise<SkillProfileIte
     method: 'POST',
     signal,
   });
-
 
 export const fetchMyCompetency = (signal?: AbortSignal): Promise<OverallCompetency> =>
   request<OverallCompetency>('/api/v1/profiles/me/competency', {
@@ -85,10 +95,7 @@ export const fetchUserCompetency = (
     signal,
   });
 
-export const fetchUserBadges = (
-  userId: number,
-  signal?: AbortSignal,
-): Promise<CandidateBadge[]> =>
+export const fetchUserBadges = (userId: number, signal?: AbortSignal): Promise<CandidateBadge[]> =>
   request<CandidateBadge[]>(`/api/v1/profiles/${userId}/badges`, {
     method: 'GET',
     signal,

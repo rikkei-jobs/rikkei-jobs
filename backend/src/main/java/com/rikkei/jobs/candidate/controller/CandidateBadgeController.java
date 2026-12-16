@@ -1,10 +1,11 @@
 package com.rikkei.jobs.candidate.controller;
 
-import com.rikkei.jobs.candidate.dto.BadgeResponse;
+import com.rikkei.jobs.candidate.dto.response.BadgeResponse;
 import com.rikkei.jobs.candidate.service.CandidateBadgeService;
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.identity.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -36,26 +37,46 @@ public class CandidateBadgeController {
     @Operation(
             summary = "Lấy danh sách huy hiệu của ứng viên",
             description =
-                    "Ứng viên xem huy hiệu của chính mình hoặc HR xem huy hiệu của ứng viên khi hồ sơ công khai",
-            security = @SecurityRequirement(name = "bearerAuth"))
-    @ApiResponse(responseCode = "200", description = "Lấy danh sách huy hiệu thành công")
-    @ApiResponse(
-            responseCode = "401",
-            description = "Chưa xác thực: UNAUTHORIZED",
-            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    @ApiResponse(
-            responseCode = "403",
-            description = "Không có quyền truy cập: FORBIDDEN",
-            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    @ApiResponse(
-            responseCode = "404",
-            description = "Hồ sơ ứng viên không tồn tại hoặc không ở chế độ công khai: NOT_FOUND",
-            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    "Ứng viên (CANDIDATE) xem huy hiệu của chính mình hoặc nhà tuyển dụng (HR)"
+                            + " xem huy hiệu của ứng viên khi hồ sơ công khai (is_public = true"
+                            + " và visibility = PUBLIC). Trường hợp khác trả về 404 NOT_FOUND.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Lấy danh sách huy hiệu thành công",
+                        content =
+                                @Content(
+                                        array =
+                                                @ArraySchema(
+                                                        schema =
+                                                                @Schema(
+                                                                        implementation =
+                                                                                BadgeResponse
+                                                                                        .class)))),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "Tham số userId không hợp lệ: VALIDATION_ERROR",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "401",
+                        description = "Chưa xác thực tài khoản: UNAUTHORIZED",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Không có quyền CANDIDATE/HR hoặc yêu cầu đổi mật khẩu: FORBIDDEN,"
+                                        + " MUST_CHANGE_PASSWORD",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "Hồ sơ ứng viên không tồn tại hoặc chưa công khai: NOT_FOUND",
+                        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/{userId}/badges")
     @PreAuthorize("hasAnyRole('HR', 'CANDIDATE')")
     public ResponseEntity<List<BadgeResponse>> getProfileBadges(
             @PathVariable Long userId, @AuthenticationPrincipal UserPrincipal user) {
-
         return ResponseEntity.ok(
                 candidateBadgeService.getBadges(user.getId(), user.getRoleName(), userId));
     }

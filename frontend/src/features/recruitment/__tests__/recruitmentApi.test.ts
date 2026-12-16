@@ -11,9 +11,15 @@ import {
   downloadApplicationProcessCvSnapshot,
   downloadMyApplicationCvSnapshot,
   fetchCandidateCvs,
+  formatApplicationDate,
+  formatApplicationDateTime,
+  formatApplicationTime,
   getApplicationProcessDetail,
   getInterviewResultMeta,
+  getJobBoard,
   getMyApplicationDetail,
+  getStaffCompanies,
+  getStaffCompanyJobs,
   isRecruitmentConflictError,
   listHrJobApplications,
   listHrJobs,
@@ -89,7 +95,9 @@ describe('recruitmentApi', () => {
     expect(url).toBe('/api/v1/jobs/7/apply');
     expect(init.method).toBe('POST');
     expect(init.signal).toBe(controller.signal);
-    expect(init.body).toBe(JSON.stringify({ cvId: 12, coverLetter: 'Tôi có 2 năm kinh nghiệm Java.' }));
+    expect(init.body).toBe(
+      JSON.stringify({ cvId: 12, coverLetter: 'Tôi có 2 năm kinh nghiệm Java.' }),
+    );
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer cand-jwt-token');
   });
 
@@ -116,7 +124,9 @@ describe('recruitmentApi', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonOk({ id: 5, status: 'SCREENING', histories: [] }))
-      .mockResolvedValueOnce(jsonOk({ id: 5, status: 'WITHDRAWN', canWithdraw: false, histories: [] }));
+      .mockResolvedValueOnce(
+        jsonOk({ id: 5, status: 'WITHDRAWN', canWithdraw: false, histories: [] }),
+      );
     globalThis.fetch = fetchMock;
 
     const detail = await getMyApplicationDetail(5);
@@ -153,7 +163,9 @@ describe('recruitmentApi', () => {
       .fn()
       .mockResolvedValueOnce(jsonOk([{ id: 1, title: 'CV React' }]))
       .mockResolvedValueOnce(jsonOk([]))
-      .mockResolvedValueOnce(jsonError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này.'))
+      .mockResolvedValueOnce(
+        jsonError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này.'),
+      )
       .mockResolvedValueOnce(jsonError(503, 'CV_SERVICE_UNAVAILABLE', 'Unavailable'))
       .mockResolvedValueOnce(jsonError(404, 'NOT_FOUND', 'Not found'))
       .mockResolvedValueOnce(jsonError(502, 'BAD_GATEWAY', 'Bad gateway'))
@@ -194,7 +206,10 @@ describe('recruitmentApi', () => {
   });
 
   it('mapRecruitmentError returns clean Vietnamese copy without technical jargon', () => {
-    const conflictWithdraw = mapRecruitmentError(new ApiError(409, 'Conflict', 'CONFLICT'), 'withdraw');
+    const conflictWithdraw = mapRecruitmentError(
+      new ApiError(409, 'Conflict', 'CONFLICT'),
+      'withdraw',
+    );
     expect(conflictWithdraw).toBe(
       'Trạng thái hồ sơ vừa được cập nhật. Vui lòng tải lại trang và thử lại.',
     );
@@ -223,7 +238,15 @@ describe('recruitmentApi', () => {
       .fn()
       .mockResolvedValueOnce(jsonOk({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }))
       .mockResolvedValueOnce(jsonOk({ items: [], page: 2, size: 20, totalItems: 0, totalPages: 0 }))
-      .mockResolvedValueOnce(jsonOk({ id: 10, status: 'SCREENING', allowedTransitions: ['INTERVIEW', 'REJECTED'], rounds: [], histories: [] }))
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: 10,
+          status: 'SCREENING',
+          allowedTransitions: ['INTERVIEW', 'REJECTED'],
+          rounds: [],
+          histories: [],
+        }),
+      )
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -233,10 +256,35 @@ describe('recruitmentApi', () => {
         }),
         blob: () => Promise.resolve(pdfBlob),
       } as unknown as Response)
-      .mockResolvedValueOnce(jsonOk({ id: 10, status: 'INTERVIEW', allowedTransitions: ['REJECTED'], rounds: [], histories: [] }))
-      .mockResolvedValueOnce(jsonOk({ id: 1, applicationId: 10, roundNo: 1, name: 'Vòng 1', result: 'PENDING', version: 0 }, 201))
-      .mockResolvedValueOnce(jsonOk({ id: 1, applicationId: 10, roundNo: 1, name: 'Vòng 1', result: 'PASS', score: 90, version: 1 }))
-      .mockResolvedValueOnce(jsonOk({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }));
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: 10,
+          status: 'INTERVIEW',
+          allowedTransitions: ['REJECTED'],
+          rounds: [],
+          histories: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk(
+          { id: 1, applicationId: 10, roundNo: 1, name: 'Vòng 1', result: 'PENDING', version: 0 },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: 1,
+          applicationId: 10,
+          roundNo: 1,
+          name: 'Vòng 1',
+          result: 'PASS',
+          score: 90,
+          version: 1,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({ items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 }),
+      );
     globalThis.fetch = fetchMock;
 
     await listHrJobs();
@@ -314,14 +362,19 @@ describe('recruitmentApi', () => {
 
   it('detects 409 conflicts via isRecruitmentConflictError and avoids page-reload wording for HR 409 flows while preserving UT-01 withdraw', () => {
     expect(isRecruitmentConflictError(new ApiError(409, 'Conflict', 'CONFLICT'))).toBe(true);
-    expect(isRecruitmentConflictError(new ApiError(409, 'Invalid', 'INVALID_TRANSITION'))).toBe(true);
+    expect(isRecruitmentConflictError(new ApiError(409, 'Invalid', 'INVALID_TRANSITION'))).toBe(
+      true,
+    );
     expect(isRecruitmentConflictError(new ApiError(400, 'Bad', 'VALIDATION_ERROR'))).toBe(false);
     expect(isRecruitmentConflictError(new Error('Network'))).toBe(false);
 
     const hr409Messages = [
       mapRecruitmentError(new ApiError(409, 'stale', 'CONFLICT'), 'transition'),
       mapRecruitmentError(new ApiError(409, 'bad', 'INVALID_TRANSITION'), 'transition'),
-      mapRecruitmentError(new ApiError(409, 'bad state', 'INVALID_APPLICATION_STATE'), 'transition'),
+      mapRecruitmentError(
+        new ApiError(409, 'bad state', 'INVALID_APPLICATION_STATE'),
+        'transition',
+      ),
       mapRecruitmentError(new ApiError(409, 'fallback'), 'transition'),
       mapRecruitmentError(new ApiError(409, 'stale', 'CONFLICT'), 'round'),
       mapRecruitmentError(new ApiError(409, 'bad', 'INVALID_APPLICATION_STATE'), 'round'),
@@ -342,6 +395,92 @@ describe('recruitmentApi', () => {
 
     expect(mapRecruitmentError(new ApiError(409, 'Conflict', 'CONFLICT'), 'withdraw')).toBe(
       'Trạng thái hồ sơ vừa được cập nhật. Vui lòng tải lại trang và thử lại.',
+    );
+  });
+
+  it('formatApplicationDate and formatApplicationTime split ISO timestamps cleanly in Asia/Ho_Chi_Minh matching formatApplicationDateTime order', () => {
+    expect(formatApplicationDate('2026-11-10T09:00:00Z')).toBe('10/11/2026');
+    expect(formatApplicationTime('2026-11-10T09:00:00Z')).toBe('16:00');
+    expect(
+      `${formatApplicationTime('2026-11-10T09:00:00Z')} ${formatApplicationDate('2026-11-10T09:00:00Z')}`,
+    ).toBe(formatApplicationDateTime('2026-11-10T09:00:00Z'));
+    expect(formatApplicationDateTime('2026-11-10T09:00:00Z')).toBe('16:00 10/11/2026');
+    expect(formatApplicationDate(null)).toBe('Chưa cập nhật');
+    expect(formatApplicationTime(null)).toBe('');
+    expect(formatApplicationTime(undefined)).toBe('');
+    expect(formatApplicationTime('not-a-date')).toBe('');
+  });
+
+  it('getJobBoard, getStaffCompanies, and getStaffCompanyJobs unwrap paginated responses cleanly', async () => {
+    const boardPayload = {
+      jobId: 2,
+      jobTitle: 'Fresher Java Developer',
+      companyId: 2,
+      companyName: 'FPT Software',
+      readOnly: true,
+      columns: [],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonOk(boardPayload))
+      .mockResolvedValueOnce(
+        jsonOk({
+          items: [{ id: 1, name: 'Rikkeisoft', taxCode: '010', status: 'ACTIVE' }],
+          page: 1,
+          size: 100,
+          totalItems: 2,
+          totalPages: 2,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          items: [{ id: 2, name: 'FPT Software', taxCode: '020', status: 'ACTIVE' }],
+          page: 2,
+          size: 100,
+          totalItems: 2,
+          totalPages: 2,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          items: [
+            {
+              id: 2,
+              title: 'Fresher Java Developer',
+              companyId: 2,
+              companyName: 'FPT Software',
+              status: 'APPROVED',
+              expired: false,
+              deadline: '2027-12-31T23:59:59Z',
+              createdAt: '2026-11-01T00:00:00Z',
+              updatedAt: '2026-11-01T00:00:00Z',
+            },
+          ],
+          page: 1,
+          size: 100,
+          totalItems: 1,
+          totalPages: 1,
+        }),
+      );
+    globalThis.fetch = fetchMock;
+
+    const board = await getJobBoard(2);
+    expect(board).toEqual(boardPayload);
+    expect((fetchMock.mock.calls[0] as [string])[0]).toBe('/api/v1/jobs/2/board');
+
+    const companies = await getStaffCompanies();
+    expect(companies).toHaveLength(2);
+    expect((fetchMock.mock.calls[1] as [string])[0]).toBe(
+      '/api/v1/staff/companies?page=1&size=100',
+    );
+    expect((fetchMock.mock.calls[2] as [string])[0]).toBe(
+      '/api/v1/staff/companies?page=2&size=100',
+    );
+
+    const jobs = await getStaffCompanyJobs(2);
+    expect(jobs).toHaveLength(1);
+    expect((fetchMock.mock.calls[3] as [string])[0]).toBe(
+      '/api/v1/staff/companies/2/jobs?page=1&size=100',
     );
   });
 });

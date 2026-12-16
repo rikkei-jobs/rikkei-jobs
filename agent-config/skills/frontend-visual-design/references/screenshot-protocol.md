@@ -1,19 +1,20 @@
-# Multi-Breakpoint Screenshot Review Protocol
+# Multi-Breakpoint Screenshot Review Protocol (Direction A)
 
-This protocol defines the verification procedure for inspecting visual fidelity and responsive integrity across 4 standardized viewports:
+This protocol defines the verification procedure for inspecting visual fidelity, role-based shell geometry, and responsive integrity across all standardized viewports in both Light and Dark themes:
 
-- 375 x 667 px (Mobile Portrait)
-- 768 x 1024 px (Tablet Portrait)
-- 1024 x 768 px (Desktop)
-- 1440 x 900 px (Wide Screen)
+- `375 x 812 px` (Mobile Portrait — baseline before/after & touch target check)
+- `768 x 1024 px` (Tablet Portrait)
+- `1024 x 768 px` (Compact Desktop — `87.5%` scale engages; `ConsoleSidebar` collapsed by default, also test expanded)
+- `1280 x 800 px` (Standard Desktop — `ConsoleSidebar` expanded by default)
+- `1440 x 900 px` (Wide Screen)
+- `1536 x 730 px` (Owner Primary Desktop Viewport — baseline before/after)
+- `1920 x 1080 px` (Full HD Wide Desktop)
 
 ---
 
 ## 1. Mechanical Horizontal Overflow Invalidation Check
 
-A view FAILS immediately if horizontal scrolling is detected at any breakpoint.
-
-Verification script assertion:
+A view FAILS immediately if horizontal scrolling is detected at any breakpoint (`scrollWidth > clientWidth`).
 
 ```javascript
 const scrollWidth = document.documentElement.scrollWidth;
@@ -25,76 +26,18 @@ if (scrollWidth > clientWidth) {
 
 ---
 
-## 2. Automated Inspection via Playwright Script
+## 2. Role-Specific Shell & Regression Checks
 
-Create and execute `scripts/verify-screenshots.mjs`:
-
-```javascript
-import { chromium } from 'playwright';
-import fs from 'node:fs';
-import path from 'node:path';
-
-const VIEWPORTS = [
-  { name: 'mobile', width: 375, height: 667 },
-  { name: 'tablet', width: 768, height: 1024 },
-  { name: 'desktop', width: 1024, height: 768 },
-  { name: 'widescreen', width: 1440, height: 900 }
-];
-
-const TARGET_URL = process.env.TEST_URL || 'http://localhost:5173';
-const OUTPUT_DIR = path.resolve('docs/visual-proofs');
-
-if (!fs.existsSync(OUTPUT_DIR)) {
-  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-}
-
-(async () => {
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-
-  for (const vp of VIEWPORTS) {
-    console.log(`Auditing viewport: ${vp.name} (${vp.width}x${vp.height})...`);
-    await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto(TARGET_URL, { waitUntil: 'networkidle' });
-
-    // Assert zero horizontal overflow
-    const overflow = await page.evaluate(() => {
-      return {
-        scrollWidth: document.documentElement.scrollWidth,
-        clientWidth: document.documentElement.clientWidth,
-        hasSpill: document.documentElement.scrollWidth > document.documentElement.clientWidth
-      };
-    });
-
-    if (overflow.hasSpill) {
-      console.error(`[FAIL] ${vp.name}: Horizontal spill detected (${overflow.scrollWidth} > ${overflow.clientWidth})`);
-      process.exitCode = 1;
-    } else {
-      console.log(`[PASS] ${vp.name}: Clean layout with 0 horizontal spill.`);
-    }
-
-    // Capture visual proof
-    const screenshotPath = path.join(OUTPUT_DIR, `${vp.name}-${vp.width}x${vp.height}.png`);
-    await page.screenshot({ path: screenshotPath, fullPage: true });
-  }
-
-  await browser.close();
-})();
-```
+1. **Public & `CANDIDATE` Views**:
+   - `>= 1024px`: Verify horizontal sticky `TopNav` renders cleanly in one row with zero `aside.rj-sidebar`, and `/login` tab `"Tài khoản doanh nghiệp"` fits on one line at `1536x730`.
+   - `< 1024px` (`375x812`, `768x1024`): Verify `MobileBottomNav` (`56px`, 4 core tabs + `"Thêm"`) does not obscure focused elements (`scroll-padding-bottom`), `MobileDrawer` traps and restores focus, and all buttons/inputs are `>= 44px`.
+2. **`HR`, `STAFF`, `MENTOR`, `ADMIN` Views**:
+   - `1024px` (expanded & collapsed), `1280px`, `1440px`, `1536x730`, `1920px`: Verify `ConsoleSidebar` (`17.5rem` expanded) renders `"Ghép thực tập"` + `"Sắp ra mắt"` without ellipsis truncation, dense rows stay `36-38px` (`<= 44px` 2-line) with 0px inner table scroll at `1440px`/`1536px`, and `.rj-filter-bar` inputs remain horizontally aligned even when inline field validation errors are visible.
 
 ---
 
-## 3. Manual Inspection via Chrome DevTools
+## 3. Manual / `/browser` Inspection Checklist
 
-1. Open target view in Google Chrome.
-2. Press `Ctrl + Shift + I` (or `F12`), then press `Ctrl + Shift + M` to toggle Device Toolbar.
-3. In the dimension dropdown, test sequentially:
-   - **375px**: Verify mobile navigation collapses into hamburger menu; verify touch target padding >= 44x44px; verify `window.scrollX === 0`.
-   - **768px**: Verify 2-column card wrapping; verify tablet header adapts cleanly.
-   - **1024px**: Verify 12-column asymmetric layout engages (65/35 ratio).
-   - **1440px**: Verify max-width container centers content with balanced margins (`max-width: 1360px`).
-4. In DevTools Console, paste:
-
-   ```javascript
-   console.log('Horizontal Spill:', document.documentElement.scrollWidth > document.documentElement.clientWidth ? 'FAIL' : 'PASS');
-   ```
+1. Inspect every routed screen and state (loading, empty, error, dialogs, drawers, select dropdowns, mobile menus) across Light and Dark modes at `375`, `768`, `1024` (sidebar expanded & collapsed), `1280`, `1440`, `1536x730`, and `1920px`.
+2. Test real interactions: left click, right click, double click, full-page scroll, keyboard-only Tab/Shift+Tab/Enter/Space/Escape, hover states, form input (valid, invalid, empty, very long, pasted), back/forward/reload, and expired session.
+3. Verify visual proofs in the designated evidence directory (`%TEMP%\uiux-redesign-evidence` or `docs/uiux-redesign/pr-screenshots/` when capturing PR proofs); report any unverified metric or uncaptured screenshot honestly as `NOT VERIFIED` / `NOT CAPTURED`.

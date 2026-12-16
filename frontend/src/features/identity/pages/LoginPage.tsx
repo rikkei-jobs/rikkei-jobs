@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../../shared/components/Icon';
 import { hasPlayedMotionOnce, markMotionPlayed } from '../../../shared/utils/motion';
 import { AuthEditorialLayout } from '../components/AuthEditorialLayout';
@@ -53,7 +53,10 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentTab: LoginTab) => {
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    currentTab: LoginTab,
+  ) => {
     const currentIndex = LOGIN_TABS.indexOf(currentTab);
     let nextTab: LoginTab;
 
@@ -81,6 +84,13 @@ export const LoginPage: React.FC = () => {
 
   return (
     <AuthEditorialLayout
+      layoutVariant="showcase"
+      topBarAction={
+        <Link to="/jobs" className="rj-btn rj-btn-secondary rj-btn-sm">
+          <Icon name="briefcase" size={16} />
+          <span>Khám phá việc làm công khai</span>
+        </Link>
+      }
       badgeLabel="Kết nối việc làm theo năng lực thực"
       badgeIcon="shield-check"
       storyHeading="Tuyển dụng dựa trên năng lực đã xác thực"
@@ -114,7 +124,7 @@ export const LoginPage: React.FC = () => {
             onClick={() => handleTabChange('lms')}
             onKeyDown={(e) => handleTabKeyDown(e, 'lms')}
           >
-            <Icon name="graduation-cap" size={18} />
+            <Icon name="graduation-cap" size={16} />
             <span>Đăng nhập qua LMS</span>
           </button>
           <button
@@ -129,19 +139,16 @@ export const LoginPage: React.FC = () => {
             onClick={() => handleTabChange('enterprise')}
             onKeyDown={(e) => handleTabKeyDown(e, 'enterprise')}
           >
-            <Icon name="building" size={18} />
+            <Icon name="building" size={16} />
             <span>Tài khoản doanh nghiệp</span>
           </button>
         </div>
 
         {/* Tab Panels */}
-        <div
-          id="panel-lms"
-          role="tabpanel"
-          aria-labelledby="tab-lms"
-          hidden={activeTab !== 'lms'}
-        >
-          {activeTab === 'lms' && <LmsLoginForm skipEntrance={!playCardEntrance || hasSwitchedTab} />}
+        <div id="panel-lms" role="tabpanel" aria-labelledby="tab-lms" hidden={activeTab !== 'lms'}>
+          {activeTab === 'lms' && (
+            <LmsLoginForm skipEntrance={!playCardEntrance || hasSwitchedTab} />
+          )}
         </div>
 
         <div

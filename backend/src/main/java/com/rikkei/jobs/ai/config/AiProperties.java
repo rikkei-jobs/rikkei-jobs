@@ -66,12 +66,25 @@ public class AiProperties {
         private String explanation =
                 "Hồ sơ của bạn phù hợp với vị trí này nhờ năng lực tốt về các kỹ năng trọng tâm. Bạn cần trau dồi thêm về các công cụ liên quan để gia tăng lợi thế cạnh tranh.";
 
+        private String cvDraft =
+                "Lập trình viên Backend với nền tảng Java, Spring Boot và SQL vững chắc, đã xây"
+                        + " dựng REST API và phối hợp tốt trong nhóm phát triển. Thành thạo triển"
+                        + " khai Kubernetes cho hệ thống lớn, giúp rút ngắn 30% thời gian phản hồi.";
+
         public String getExplanation() {
             return explanation;
         }
 
         public void setExplanation(String explanation) {
             this.explanation = explanation;
+        }
+
+        public String getCvDraft() {
+            return cvDraft;
+        }
+
+        public void setCvDraft(String cvDraft) {
+            this.cvDraft = cvDraft;
         }
     }
 

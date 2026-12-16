@@ -5,9 +5,7 @@ import { request } from '../../../shared/api/httpClient';
  * Lấy và đồng bộ danh sách thực tập của ứng viên đang đăng nhập.
  * GET /api/v1/profiles/me/internships
  */
-export const fetchMyInternships = (
-  signal?: AbortSignal,
-): Promise<CandidateInternshipsData> =>
+export const fetchMyInternships = (signal?: AbortSignal): Promise<CandidateInternshipsData> =>
   request<CandidateInternshipsData>('/api/v1/profiles/me/internships', {
     method: 'GET',
     signal,
@@ -36,10 +34,7 @@ export const fetchCandidateInternshipDetail = (
   internshipId: number,
   signal?: AbortSignal,
 ): Promise<InternshipDetail> =>
-  request<InternshipDetail>(
-    `/api/v1/profiles/${userId}/internships/${internshipId}`,
-    {
-      method: 'GET',
-      signal,
-    },
-  );
+  request<InternshipDetail>(`/api/v1/profiles/${userId}/internships/${internshipId}`, {
+    method: 'GET',
+    signal,
+  });

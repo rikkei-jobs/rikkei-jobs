@@ -1,5 +1,7 @@
 package com.rikkei.jobs.internship.service.impl;
 
+import com.rikkei.jobs.assessment.dto.ProfileEvaluationDto;
+import com.rikkei.jobs.assessment.service.EvaluationPublicService;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ExternalUnavailableException;
@@ -7,18 +9,25 @@ import com.rikkei.jobs.common.exception.InvalidServiceKeyException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.common.security.OwnershipGuard;
+import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import com.rikkei.jobs.internship.dto.InternshipDetailResponse;
+import com.rikkei.jobs.internship.dto.InternshipMentorCommentResponse;
 import com.rikkei.jobs.internship.dto.InternshipResponse;
 import com.rikkei.jobs.internship.service.InternshipPersistenceService;
 import com.rikkei.jobs.internship.service.InternshipService;
 import com.rikkei.jobs.internship.service.InternshipSyncService;
+import com.rikkei.jobs.internship.service.impl.InternshipDetailAssembler.TaskMetrics;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Implements candidate self-service internship sync-on-read and HR/candidate stored-only profile
@@ -34,16 +43,22 @@ public class InternshipServiceImpl implements InternshipService {
     private final CandidatePublicService candidatePublicService;
     private final InternshipSyncService internshipSyncService;
     private final InternshipPersistenceService internshipPersistenceService;
+    private final EvaluationPublicService evaluationPublicService;
+    private final Clock clock;
 
     public InternshipServiceImpl(
             IdentityPublicService identityPublicService,
             CandidatePublicService candidatePublicService,
             InternshipSyncService internshipSyncService,
-            InternshipPersistenceService internshipPersistenceService) {
+            InternshipPersistenceService internshipPersistenceService,
+            EvaluationPublicService evaluationPublicService,
+            Clock clock) {
         this.identityPublicService = identityPublicService;
         this.candidatePublicService = candidatePublicService;
         this.internshipSyncService = internshipSyncService;
         this.internshipPersistenceService = internshipPersistenceService;
+        this.evaluationPublicService = evaluationPublicService;
+        this.clock = clock;
     }
 
     @Override
@@ -109,11 +124,14 @@ public class InternshipServiceImpl implements InternshipService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public InternshipDetailResponse getUserInternshipDetail(
             Long userId, Long internshipId, Long currentUserId, String currentUserRole) {
-
         if (userId == null || userId <= 0) {
             throw new ValidationException("User ID không hợp lệ");
+        }
+        if (internshipId == null || internshipId <= 0) {
+            throw new ValidationException("Internship ID không hợp lệ");
         }
 
         boolean isSelf =
@@ -133,8 +151,49 @@ public class InternshipServiceImpl implements InternshipService {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
 
-        return internshipPersistenceService
-                .getStoredInternship(userId, internshipId)
-                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
+        InternshipResponse stored =
+                internshipPersistenceService
+                        .getStoredInternship(userId, internshipId)
+                        .orElseThrow(
+                                () -> new ResourceNotFoundException("Không tìm thấy đợt thực tập"));
+
+        List<ProfileEvaluationDto> submittedEvaluations =
+                evaluationPublicService.getSubmittedEvaluationsForProfile(userId);
+        Set<Long> mentorIds =
+                InternshipDetailAssembler.extractInternshipMentorIds(submittedEvaluations);
+        Map<Long, UserSummaryDto> usersById =
+                mentorIds.isEmpty() ? Map.of() : identityPublicService.getUsersByIds(mentorIds);
+        boolean hasInternshipEvaluation =
+                submittedEvaluations.stream()
+                        .anyMatch(eval -> "INTERNSHIP".equalsIgnoreCase(eval.context()));
+        Set<String> allUserBatchIds =
+                hasInternshipEvaluation
+                        ? internshipPersistenceService.getStoredBatchIds(userId)
+                        : Set.of();
+
+        ZoneId zoneId = clock.withZone(InternshipDetailAssembler.HO_CHI_MINH_ZONE).getZone();
+        TaskMetrics metrics = InternshipDetailAssembler.computeTaskMetrics(stored.tasks(), zoneId);
+        List<InternshipMentorCommentResponse> mentorComments =
+                InternshipDetailAssembler.matchMentorComments(
+                        stored.batchId(), allUserBatchIds, submittedEvaluations, usersById);
+
+        return new InternshipDetailResponse(
+                stored.id(),
+                userId,
+                stored.batchId(),
+                stored.batchName(),
+                stored.topicName(),
+                stored.groupName(),
+                stored.mentorEmail(),
+                stored.startDate(),
+                stored.endDate(),
+                stored.finalScore(),
+                metrics.averageAcceptedScore(),
+                metrics.acceptedTaskCount(),
+                stored.finalScore() == null,
+                stored.syncedAt(),
+                metrics.weeklyAcceptedTasks(),
+                metrics.acceptedTasks(),
+                mentorComments);
     }
 }

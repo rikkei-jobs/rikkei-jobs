@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile for Rikkei Jobs Backend (Java 25 LTS + Spring Boot 4.1.2)
+# Multi-stage Dockerfile for Rikkei Jobs Backend (Java 25 LTS + Spring Boot 4.2.0)
 
 # Stage 1: Build stage
 FROM eclipse-temurin:25.0.5_8-jdk-alpine-3.21 AS builder

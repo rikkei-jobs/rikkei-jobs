@@ -1,157 +1,204 @@
 package com.rikkei.jobs.candidate.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.rikkei.jobs.assessment.model.Skill;
-import com.rikkei.jobs.assessment.repository.SkillRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rikkei.jobs.assessment.dto.SkillDto;
+import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateInternshipView;
+import com.rikkei.jobs.candidate.dto.response.BadgeRuleDto;
 import com.rikkei.jobs.candidate.model.Badge;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
-import com.rikkei.jobs.candidate.model.ExternalRecord;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
 import com.rikkei.jobs.candidate.model.UserBadge;
 import com.rikkei.jobs.candidate.repository.BadgeRepository;
-import com.rikkei.jobs.candidate.repository.ExternalRecordRepository;
 import com.rikkei.jobs.candidate.repository.SkillEvidenceRepository;
 import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.candidate.repository.UserBadgeRepository;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional(readOnly = true)
 public class BadgeEvaluationService {
+
+    private static final String RULE_TYPE_SKILL_SCORE = "SKILL_SCORE";
+    private static final String RULE_TYPE_INTERNSHIP_FINAL_SCORE = "INTERNSHIP_FINAL_SCORE";
 
     private final BadgeRepository badgeRepository;
     private final UserBadgeRepository userBadgeRepository;
-    private final SkillRepository skillRepository;
+    private final SkillCatalogService skillCatalogService;
     private final SkillScoreRepository skillScoreRepository;
     private final SkillEvidenceRepository skillEvidenceRepository;
-    private final ExternalRecordRepository externalRecordRepository;
+    private final CandidateInternshipProvider candidateInternshipProvider;
+    private final ObjectMapper objectMapper;
     private final Clock clock;
 
     public BadgeEvaluationService(
             BadgeRepository badgeRepository,
             UserBadgeRepository userBadgeRepository,
-            SkillRepository skillRepository,
+            SkillCatalogService skillCatalogService,
             SkillScoreRepository skillScoreRepository,
             SkillEvidenceRepository skillEvidenceRepository,
-            ExternalRecordRepository externalRecordRepository,
+            CandidateInternshipProvider candidateInternshipProvider,
+            ObjectMapper objectMapper,
             Clock clock) {
         this.badgeRepository = badgeRepository;
         this.userBadgeRepository = userBadgeRepository;
-        this.skillRepository = skillRepository;
+        this.skillCatalogService = skillCatalogService;
         this.skillScoreRepository = skillScoreRepository;
         this.skillEvidenceRepository = skillEvidenceRepository;
-        this.externalRecordRepository = externalRecordRepository;
+        this.candidateInternshipProvider = candidateInternshipProvider;
+        this.objectMapper = objectMapper;
         this.clock = clock;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void evaluateUserBadges(Long userId) {
         OffsetDateTime now = OffsetDateTime.now(clock);
 
-        Map<Long, UserBadge> activeBadges = new HashMap<>();
+        List<Badge> badges = badgeRepository.findAll();
+        if (badges.isEmpty()) {
+            return;
+        }
 
+        // Pre-parse rules and batch-load all cross-table data before looping to avoid N+1 queries.
+        Map<Long, BadgeRuleDto> rulesByBadgeId = new HashMap<>();
+        Set<String> requiredSkillCodes = new HashSet<>();
+        for (Badge badge : badges) {
+            BadgeRuleDto rule = BadgeRuleParser.parse(objectMapper, badge.getRule());
+            rulesByBadgeId.put(badge.getId(), rule);
+            if (rule != null && rule.skillCode() != null && !rule.skillCode().isBlank()) {
+                requiredSkillCodes.add(rule.skillCode());
+            }
+        }
+
+        Map<String, SkillDto> skillsByCode =
+                requiredSkillCodes.isEmpty()
+                        ? Map.of()
+                        : skillCatalogService.findByCodes(requiredSkillCodes);
+
+        Map<Integer, SkillScore> scoresBySkillId =
+                skillScoreRepository.findByUserId(userId).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        SkillScore::getSkillId,
+                                        Function.identity(),
+                                        (first, second) -> first));
+
+        Map<Integer, Set<EvidenceSource>> verifiedSourcesBySkillId = new HashMap<>();
+        for (SkillEvidence evidence :
+                skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId)) {
+            if (evidence.isVerified() && evidence.getSource() != EvidenceSource.SELF) {
+                verifiedSourcesBySkillId
+                        .computeIfAbsent(evidence.getSkillId(), ignored -> new HashSet<>())
+                        .add(evidence.getSource());
+            }
+        }
+
+        List<CandidateInternshipView> internships =
+                candidateInternshipProvider.findInternships(userId);
+
+        Map<Long, UserBadge> activeBadges = new HashMap<>();
         for (UserBadge userBadge : userBadgeRepository.findByUserIdAndRevokedAtIsNull(userId)) {
             activeBadges.put(userBadge.getBadgeId(), userBadge);
         }
 
-        for (Badge badge : badgeRepository.findAll()) {
-            boolean eligible = isEligible(userId, badge.getRule());
-
+        List<UserBadge> toSave = new ArrayList<>();
+        for (Badge badge : badges) {
+            BadgeRuleDto rule = rulesByBadgeId.get(badge.getId());
+            boolean eligible =
+                    isEligible(
+                            rule,
+                            skillsByCode,
+                            scoresBySkillId,
+                            verifiedSourcesBySkillId,
+                            internships);
             UserBadge active = activeBadges.get(badge.getId());
 
             if (eligible && active == null) {
-                userBadgeRepository.save(new UserBadge(userId, badge.getId(), now));
+                toSave.add(new UserBadge(userId, badge.getId(), now));
             } else if (!eligible && active != null) {
                 active.revoke(now);
-                userBadgeRepository.save(active);
+                toSave.add(active);
             }
+        }
+
+        if (!toSave.isEmpty()) {
+            userBadgeRepository.saveAll(toSave);
         }
     }
 
-    private boolean isEligible(Long userId, JsonNode rule) {
-        String type = rule.path("type").asText();
-
-        return switch (type) {
-            case "SKILL_SCORE" -> isSkillScoreEligible(userId, rule);
-            case "INTERNSHIP_FINAL_SCORE" -> isInternshipEligible(userId, rule);
-            default ->
-                    throw new IllegalArgumentException(
-                            "Badge rule type không được hỗ trợ: " + type);
+    private boolean isEligible(
+            BadgeRuleDto rule,
+            Map<String, SkillDto> skillsByCode,
+            Map<Integer, SkillScore> scoresBySkillId,
+            Map<Integer, Set<EvidenceSource>> verifiedSourcesBySkillId,
+            List<CandidateInternshipView> internships) {
+        if (rule == null || rule.type() == null || rule.type().isBlank()) {
+            return false;
+        }
+        return switch (rule.type()) {
+            case RULE_TYPE_SKILL_SCORE ->
+                    isSkillScoreEligible(
+                            rule, skillsByCode, scoresBySkillId, verifiedSourcesBySkillId);
+            case RULE_TYPE_INTERNSHIP_FINAL_SCORE -> isInternshipEligible(rule, internships);
+            default -> false;
         };
     }
 
-    private boolean isSkillScoreEligible(Long userId, JsonNode rule) {
-        String skillCode = rule.path("skillCode").asText();
-        BigDecimal minScore = BigDecimal.valueOf(rule.path("minScore").asDouble());
-        int minSources = rule.path("minSources").asInt(1);
-
-        Skill skill = skillRepository.findByCode(skillCode).orElse(null);
-
+    private boolean isSkillScoreEligible(
+            BadgeRuleDto rule,
+            Map<String, SkillDto> skillsByCode,
+            Map<Integer, SkillScore> scoresBySkillId,
+            Map<Integer, Set<EvidenceSource>> verifiedSourcesBySkillId) {
+        if (rule.skillCode() == null
+                || rule.skillCode().isBlank()
+                || rule.minScore() == null
+                || rule.minSources() == null
+                || rule.minSources() < 0) {
+            return false;
+        }
+        SkillDto skill = skillsByCode.get(rule.skillCode());
         if (skill == null) {
             return false;
         }
-
-        SkillScore score =
-                skillScoreRepository.findByUserId(userId).stream()
-                        .filter(item -> item.getSkillId().equals(skill.getId()))
-                        .findFirst()
-                        .orElse(null);
-
+        SkillScore score = scoresBySkillId.get(skill.id());
         if (score == null
                 || score.getVerifiedScore() == null
-                || score.getVerifiedScore().compareTo(minScore) < 0) {
+                || score.getVerifiedScore().compareTo(rule.minScore()) < 0) {
             return false;
         }
-
-        Set<EvidenceSource> sources = new HashSet<>();
-
-        List<SkillEvidence> evidences =
-                skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId);
-
-        for (SkillEvidence evidence : evidences) {
-            if (evidence.getSkillId().equals(skill.getId())
-                    && evidence.isVerified()
-                    && evidence.getSource() != EvidenceSource.SELF) {
-                sources.add(evidence.getSource());
-            }
-        }
-
-        return sources.size() >= minSources;
+        Set<EvidenceSource> sources = verifiedSourcesBySkillId.getOrDefault(skill.id(), Set.of());
+        return sources.size() >= rule.minSources();
     }
 
-    private boolean isInternshipEligible(Long userId, JsonNode rule) {
-        BigDecimal minScore = BigDecimal.valueOf(rule.path("minScore").asDouble());
-
-        String sourceCodePrefix = rule.path("sourceCodePrefix").asText("");
-
-        BigDecimal minExternalScore = minScore.multiply(BigDecimal.TEN);
-
-        List<ExternalRecord> records = externalRecordRepository.findByUserId(userId);
-
-        for (ExternalRecord record : records) {
-            if (!"INTERNSHIP".equals(record.getSource().name())) {
+    private boolean isInternshipEligible(
+            BadgeRuleDto rule, List<CandidateInternshipView> internships) {
+        if (rule.minScore() == null || internships == null || internships.isEmpty()) {
+            return false;
+        }
+        String prefix = rule.sourceCodePrefix();
+        boolean hasPrefix = prefix != null && !prefix.isBlank();
+        for (CandidateInternshipView internship : internships) {
+            if (hasPrefix
+                    && (internship.batchId() == null || !internship.batchId().startsWith(prefix))) {
                 continue;
             }
-
-            if (record.getSourceCode() == null
-                    || !record.getSourceCode().startsWith(sourceCodePrefix)) {
-                continue;
-            }
-
-            if (record.getScore() != null && record.getScore().compareTo(minExternalScore) >= 0) {
+            if (internship.finalScore() != null
+                    && internship.finalScore().compareTo(rule.minScore()) >= 0) {
                 return true;
             }
         }
-
         return false;
     }
 }

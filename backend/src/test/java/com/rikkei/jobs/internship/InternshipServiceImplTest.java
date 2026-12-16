@@ -17,13 +17,17 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.rikkei.jobs.assessment.dto.ProfileEvaluationDto;
+import com.rikkei.jobs.assessment.service.EvaluationPublicService;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.exception.ExternalResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ExternalUnavailableException;
 import com.rikkei.jobs.common.exception.InvalidServiceKeyException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
+import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.internship.dto.InternshipDetailResponse;
 import com.rikkei.jobs.internship.dto.InternshipResponse;
 import com.rikkei.jobs.internship.dto.InternshipTaskResponse;
 import com.rikkei.jobs.internship.service.InternshipPersistenceService;
@@ -36,6 +40,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -61,6 +66,7 @@ class InternshipServiceImplTest {
     @Mock private CandidatePublicService candidatePublicService;
     @Mock private InternshipSyncService internshipSyncService;
     @Mock private InternshipPersistenceService internshipPersistenceService;
+    @Mock private EvaluationPublicService evaluationPublicService;
 
     private InternshipServiceImpl service;
     private Logger serviceLogger;
@@ -73,7 +79,9 @@ class InternshipServiceImplTest {
                         identityPublicService,
                         candidatePublicService,
                         internshipSyncService,
-                        internshipPersistenceService);
+                        internshipPersistenceService,
+                        evaluationPublicService,
+                        FIXED_CLOCK);
         serviceLogger = (Logger) LoggerFactory.getLogger(InternshipServiceImpl.class);
         logAppender = new ListAppender<>();
         logAppender.start();
@@ -334,5 +342,185 @@ class InternshipServiceImplTest {
                 internshipPersistenceService);
         verify(identityPublicService, never()).findLmsUserIdByUserId(anyLong());
         verify(internshipSyncService, never()).syncInternships(anyLong(), anyString());
+    }
+
+    @Test
+    @DisplayName("getUserInternshipDetail validates userId <= 0 and internshipId <= 0 with 400")
+    void getUserInternshipDetailRejectsInvalidIds() {
+        assertThrows(
+                ValidationException.class,
+                () -> service.getUserInternshipDetail(0L, 1L, 1L, "CANDIDATE"));
+        assertThrows(
+                ValidationException.class,
+                () -> service.getUserInternshipDetail(1L, 0L, 1L, "CANDIDATE"));
+        assertThrows(
+                ValidationException.class,
+                () -> service.getUserInternshipDetail(1L, null, 1L, "CANDIDATE"));
+
+        verifyNoInteractions(
+                identityPublicService,
+                candidatePublicService,
+                internshipPersistenceService,
+                evaluationPublicService);
+    }
+
+    @Test
+    @DisplayName(
+            "getUserInternshipDetail enforces IDOR 404 and aggregates Asia/Ho_Chi_Minh weeks + legacy mentor comment")
+    void getUserInternshipDetailEnforcesIdorAndAggregatesWeeklyAndMentorComments() {
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> service.getUserInternshipDetail(2L, 1L, 1L, "CANDIDATE"));
+
+        when(candidatePublicService.isProfilePublic(1L)).thenReturn(false);
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> service.getUserInternshipDetail(1L, 1L, 5L, "HR"));
+
+        OffsetDateTime vnMondayEarly = OffsetDateTime.parse("2026-09-28T01:00:00+07:00");
+        OffsetDateTime vnSundayNight = OffsetDateTime.parse("2026-09-27T23:30:00+07:00");
+        OffsetDateTime syncedAt = OffsetDateTime.now(FIXED_CLOCK);
+        InternshipResponse stored =
+                new InternshipResponse(
+                        10L,
+                        "IOC-JB-2026-09",
+                        "IOC Java Backend 09/2026",
+                        "Nhóm 2",
+                        "Đặt lịch phòng họp",
+                        "mentor1@rikkeijobs.test",
+                        LocalDate.of(2026, 9, 7),
+                        LocalDate.of(2026, 12, 30),
+                        null,
+                        syncedAt,
+                        List.of(
+                                new InternshipTaskResponse(
+                                        102L, "Task Tuần 2", new BigDecimal("8.00"), vnMondayEarly),
+                                new InternshipTaskResponse(
+                                        101L, "Task Tuần 1", new BigDecimal("9.05"), vnSundayNight),
+                                new InternshipTaskResponse(
+                                        103L, "Task Chưa Duyệt", new BigDecimal("10.00"), null)));
+
+        when(identityPublicService.existsById(1L)).thenReturn(true);
+        when(internshipPersistenceService.getStoredInternship(1L, 10L))
+                .thenReturn(Optional.of(stored));
+        when(evaluationPublicService.getSubmittedEvaluationsForProfile(1L))
+                .thenReturn(
+                        List.of(
+                                new ProfileEvaluationDto(
+                                        1L,
+                                        6L,
+                                        1L,
+                                        "INTERNSHIP",
+                                        "Làm tốt",
+                                        syncedAt.minusDays(2),
+                                        List.of(),
+                                        "1"),
+                                new ProfileEvaluationDto(
+                                        2L,
+                                        6L,
+                                        2L,
+                                        "INTERVIEW",
+                                        "Phỏng vấn tốt",
+                                        syncedAt.minusDays(1),
+                                        List.of(),
+                                        null)));
+        when(identityPublicService.getUsersByIds(java.util.Set.of(6L)))
+                .thenReturn(
+                        Map.of(
+                                6L,
+                                new UserSummaryDto(
+                                        6L, "Phạm Quốc Dũng", "mentor1@rikkeijobs.test")));
+
+        InternshipDetailResponse detail = service.getUserInternshipDetail(1L, 10L, 1L, "CANDIDATE");
+
+        assertTrue(detail.inProgress());
+        assertEquals(2, detail.acceptedTaskCount());
+        assertEquals(new BigDecimal("8.53"), detail.averageAcceptedScore());
+        assertEquals(2, detail.tasks().size());
+        assertEquals(101L, detail.tasks().get(0).id());
+        assertEquals(102L, detail.tasks().get(1).id());
+
+        assertEquals(2, detail.weeklyAcceptedTasks().size());
+        assertEquals("2026-09-21", detail.weeklyAcceptedTasks().get(0).weekStart());
+        assertEquals("21/09", detail.weeklyAcceptedTasks().get(0).weekLabel());
+        assertEquals(1, detail.weeklyAcceptedTasks().get(0).acceptedCount());
+        assertEquals("2026-09-28", detail.weeklyAcceptedTasks().get(1).weekStart());
+        assertEquals("28/09", detail.weeklyAcceptedTasks().get(1).weekLabel());
+        assertEquals(1, detail.weeklyAcceptedTasks().get(1).acceptedCount());
+
+        assertEquals(1, detail.mentorComments().size());
+        assertEquals(1L, detail.mentorComments().get(0).evaluationId());
+        assertEquals("Phạm Quốc Dũng", detail.mentorComments().get(0).mentorName());
+        assertEquals("Làm tốt", detail.mentorComments().get(0).overallComment());
+    }
+
+    @Test
+    @DisplayName(
+            "DEFECT-01 regression: multi-batch user with batchId='1' and 'IOC-JB-2026-09' does not leak batch '1' comment into 'IOC-JB-2026-09'")
+    void getUserInternshipDetailDoesNotLeakNumericBatchCommentAcrossDistinctBatches() {
+        OffsetDateTime syncedAt = OffsetDateTime.now(FIXED_CLOCK);
+        InternshipResponse batchOne =
+                new InternshipResponse(
+                        11L,
+                        "1",
+                        "IOC Batch 1",
+                        "Nhóm 1",
+                        "Đề tài 1",
+                        "mentor1@rikkeijobs.test",
+                        LocalDate.of(2026, 7, 1),
+                        LocalDate.of(2026, 8, 30),
+                        new BigDecimal("8.00"),
+                        syncedAt,
+                        List.of());
+        InternshipResponse batchIoc =
+                new InternshipResponse(
+                        12L,
+                        "IOC-JB-2026-09",
+                        "IOC Java Backend 09/2026",
+                        "Nhóm 2",
+                        "Đề tài 2",
+                        "mentor1@rikkeijobs.test",
+                        LocalDate.of(2026, 9, 7),
+                        LocalDate.of(2026, 12, 30),
+                        null,
+                        syncedAt,
+                        List.of());
+
+        when(identityPublicService.existsById(1L)).thenReturn(true);
+        when(internshipPersistenceService.getStoredInternship(1L, 11L))
+                .thenReturn(Optional.of(batchOne));
+        when(internshipPersistenceService.getStoredInternship(1L, 12L))
+                .thenReturn(Optional.of(batchIoc));
+        when(internshipPersistenceService.getStoredBatchIds(1L))
+                .thenReturn(java.util.Set.of("1", "IOC-JB-2026-09"));
+        when(evaluationPublicService.getSubmittedEvaluationsForProfile(1L))
+                .thenReturn(
+                        List.of(
+                                new ProfileEvaluationDto(
+                                        1L,
+                                        6L,
+                                        1L,
+                                        "INTERNSHIP",
+                                        "Nhận xét riêng batch 1",
+                                        syncedAt.minusDays(2),
+                                        List.of(),
+                                        "1")));
+        when(identityPublicService.getUsersByIds(java.util.Set.of(6L)))
+                .thenReturn(
+                        Map.of(
+                                6L,
+                                new UserSummaryDto(
+                                        6L, "Phạm Quốc Dũng", "mentor1@rikkeijobs.test")));
+
+        InternshipDetailResponse detailIoc =
+                service.getUserInternshipDetail(1L, 12L, 1L, "CANDIDATE");
+        assertTrue(
+                detailIoc.mentorComments().isEmpty(),
+                "Batch IOC-JB-2026-09 must NOT receive evaluation bound to distinct batch '1'");
+
+        InternshipDetailResponse detailOne =
+                service.getUserInternshipDetail(1L, 11L, 1L, "CANDIDATE");
+        assertEquals(1, detailOne.mentorComments().size());
+        assertEquals("Nhận xét riêng batch 1", detailOne.mentorComments().get(0).overallComment());
     }
 }
