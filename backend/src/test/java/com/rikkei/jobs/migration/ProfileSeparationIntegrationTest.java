@@ -517,17 +517,17 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev profile must apply 50 migrations (V1..V15, V17, V19, V21..V27, V31..V34, V47..V68) in flyway_schema_history")
+                "Dev profile must apply 53 migrations (V1..V15, V17, V19, V21..V27, V31..V34, V47..V70, V72) in flyway_schema_history")
         void testDevProfileAppliesV1AndV2() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    52,
+                    53,
                     migrationCount,
-                    "Dev environment must execute 52 migrations (V1..V15, V17, V19, V21..V27,"
-                            + " V31..V34, V47..V70), migration count must be 52");
+                    "Dev environment must execute 53 migrations (V1..V15, V17, V19, V21..V27,"
+                            + " V31..V34, V47..V70, V72), migration count must be 53");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(

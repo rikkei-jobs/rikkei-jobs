@@ -207,12 +207,20 @@ describe('CompanyInternsPage (Direction A, States, Table & Route Guard)', () => 
     expect(screen.getAllByText('8.50/10')).toHaveLength(2);
     expect(screen.getByText('01/09/2026')).toBeInTheDocument();
 
-    // Nullable fallbacks
-    expect(screen.getByText('Ứng viên #3')).toBeInTheDocument();
+    // Nullable fallbacks & in-progress badge + detail links
+    expect(screen.getByRole('link', { name: 'Nguyễn Văn An' })).toHaveAttribute(
+      'href',
+      '/hr/interns/1',
+    );
+    expect(screen.getByRole('link', { name: 'Ứng viên #3' })).toHaveAttribute(
+      'href',
+      '/hr/interns/3',
+    );
     expect(screen.getByText('Chưa có email')).toBeInTheDocument();
     expect(screen.getByText('IOC-JB-2026-12')).toBeInTheDocument();
     expect(screen.getByText('Chưa phân công')).toBeInTheDocument();
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText('Đang thực tập')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('01/12/2026')).toBeInTheDocument();
   });
 

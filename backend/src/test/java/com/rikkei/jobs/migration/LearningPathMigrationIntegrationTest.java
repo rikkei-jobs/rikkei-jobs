@@ -103,7 +103,7 @@ public class LearningPathMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(52, flyway.migrate().migrationsExecuted);
+            assertEquals(53, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -357,11 +357,11 @@ public class LearningPathMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(12, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(13, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             assertEquals(
-                    52,
+                    53,
                     jdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));

@@ -8,6 +8,10 @@ import static org.mockito.Mockito.when;
 
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateInternshipView;
+import com.rikkei.jobs.candidate.dto.CandidateInternshipView.AcceptedTaskView;
+import com.rikkei.jobs.candidate.dto.CandidateInternshipView.MentorCommentView;
+import com.rikkei.jobs.candidate.dto.CandidateInternshipView.WeeklyAcceptedTaskView;
 import com.rikkei.jobs.candidate.model.CandidateProfile;
 import com.rikkei.jobs.candidate.model.SkillLevel;
 import com.rikkei.jobs.candidate.model.SkillScore;
@@ -18,6 +22,7 @@ import com.rikkei.jobs.candidate.service.CandidateInternshipProvider;
 import com.rikkei.jobs.candidate.service.PublicProfileService;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -80,5 +85,56 @@ class PublicProfileServiceTest {
             assertThrows(ResourceNotFoundException.class, () -> service.byToken(badToken));
         }
         verifyNoInteractions(cvs, profiles, scores, catalog, internships);
+    }
+
+    @Test
+    void sanitizesMentorDisplayToNeverLeakEmailInPublicProfile() {
+        OffsetDateTime now = OffsetDateTime.now();
+        CandidateProfile profile = new CandidateProfile(1L);
+        profile.submitForReview(now);
+        profile.approve(now);
+        when(cvs.findUserIdByPublicToken("token")).thenReturn(Optional.of(1L));
+        when(profiles.findById(1L)).thenReturn(Optional.of(profile));
+        when(scores.findByUserId(1L)).thenReturn(List.of());
+        when(catalog.findByIds(List.of())).thenReturn(Map.of());
+        when(internships.findInternships(1L))
+                .thenReturn(
+                        List.of(
+                                new CandidateInternshipView(
+                                        2L,
+                                        "IOC-JB-2026-09",
+                                        "IOC Java Backend 09/2026",
+                                        "Nhóm 2",
+                                        "Hệ thống đặt lịch phòng họp",
+                                        LocalDate.of(2026, 9, 7),
+                                        LocalDate.of(2026, 12, 30),
+                                        null,
+                                        "mentor-ioc@rikkei.edu.vn",
+                                        new BigDecimal("8.50"),
+                                        1,
+                                        true,
+                                        List.of(
+                                                new WeeklyAcceptedTaskView(
+                                                        "2026-10-12", "12/10", 1)),
+                                        List.of(
+                                                new AcceptedTaskView(
+                                                        1L, "Task 1", new BigDecimal("8.50"), now)),
+                                        List.of(
+                                                new MentorCommentView(
+                                                        99L,
+                                                        6L,
+                                                        "bad@email.test",
+                                                        "IOC-JB-2026-09",
+                                                        "Nhận xét",
+                                                        now)))));
+
+        var result = service.byToken("token");
+        assertEquals(1, result.internships().size());
+        var item = result.internships().get(0);
+        assertEquals("Mentor IOC", item.mentorDisplay());
+        assertEquals("Mentor IOC", item.mentorComments().get(0).mentorName());
+        assertEquals(true, item.inProgress());
+        assertEquals(1, item.acceptedTaskCount());
+        assertEquals(1, item.weeklyAcceptedTasks().size());
     }
 }

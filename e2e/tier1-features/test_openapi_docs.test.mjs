@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 115-path / 133-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 117-path / 135-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -34,6 +34,7 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/companies/{id}/hr-accounts", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
   ["/api/v1/companies/me/interns", ["get"]],
+  ["/api/v1/companies/me/interns/{userId}", ["get"]],
   ["/api/v1/companies/me/logo", ["post"]],
   ["/api/v1/companies/me/interviews", ["get"]],
   ["/api/v1/companies/{id}", ["get"]],
@@ -80,6 +81,7 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/learning-path", ["get", "post"]],
   ["/api/v1/profiles/me/internships", ["get"]],
   ["/api/v1/profiles/{userId}/internships", ["get"]],
+  ["/api/v1/profiles/{userId}/internships/{id}", ["get"]],
   ["/api/v1/staff/internship-demands", ["get"]],
   ["/api/v1/staff/internship-placements", ["post"]],
   ["/api/v1/staff/internship-placements/{id}/cancel", ["post"]],
@@ -394,7 +396,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 115 paths / 133 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 117 paths / 135 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -505,13 +507,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      115,
-      `Expected 115 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      117,
+      `Expected 117 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      133,
-      `Expected 133 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      135,
+      `Expected 135 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1990,6 +1992,71 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[tt02SchemaName],
         `OpenAPI components.schemas must include ${tt02SchemaName}`,
+      );
+    }
+
+    // Spot-check TT-03 Internship Detail & HR Intern Detail endpoints & schemas
+    const userInternshipDetailGet =
+      paths["/api/v1/profiles/{userId}/internships/{id}"]?.get;
+    assertErrorResponsesAnd403(
+      userInternshipDetailGet,
+      "GET /api/v1/profiles/{userId}/internships/{id}",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (userInternshipDetailGet.responses?.["403"]?.description || "").includes(
+        "HR",
+      ),
+      "GET /api/v1/profiles/{userId}/internships/{id} 403 description must mention HR",
+    );
+    const userInternshipDetail200 =
+      userInternshipDetailGet.responses?.["200"]?.content?.[
+        "application/json"
+      ] ?? userInternshipDetailGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      userInternshipDetail200?.schema?.$ref,
+      "#/components/schemas/InternshipDetailResponse",
+    );
+
+    const companyInternDetailGet =
+      paths["/api/v1/companies/me/interns/{userId}"]?.get;
+    assertErrorResponsesAnd403(
+      companyInternDetailGet,
+      "GET /api/v1/companies/me/interns/{userId}",
+      "HR",
+      ["400", "401", "403", "404"],
+    );
+    const companyInternDetail200 =
+      companyInternDetailGet.responses?.["200"]?.content?.["application/json"] ??
+      companyInternDetailGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      companyInternDetail200?.schema?.$ref,
+      "#/components/schemas/CompanyInternDetailResponse",
+    );
+
+    for (const tt03SchemaName of [
+      "InternshipDetailResponse",
+      "WeeklyAcceptedTaskResponse",
+      "InternshipMentorCommentResponse",
+      "CompanyInternDetailResponse",
+      "CompanyInternBatchDetailResponse",
+    ]) {
+      assert.ok(
+        schemas[tt03SchemaName],
+        `OpenAPI components.schemas must include ${tt03SchemaName}`,
+      );
+    }
+    for (const publicOnlySchemaName of [
+      "InternshipItem",
+      "WeeklyAcceptedTaskView",
+      "AcceptedTaskView",
+      "MentorCommentView",
+    ]) {
+      assert.strictEqual(
+        schemas[publicOnlySchemaName],
+        undefined,
+        `Default /api/api-docs must not leak public-jobs schema ${publicOnlySchemaName}`,
       );
     }
 

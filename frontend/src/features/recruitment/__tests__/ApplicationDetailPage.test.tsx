@@ -9,7 +9,16 @@ import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
 import { portfolioApi } from '../../candidate/api/portfolioApi';
 import type { PortfolioProject } from '../../candidate/api/portfolioTypes';
+import { fetchCandidateInternships } from '../../internship/api/candidateInternships';
 import { recruitmentApi } from '../api/recruitmentApi';
+
+vi.mock('../../internship/api/candidateInternships', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../internship/api/candidateInternships')>();
+  return {
+    ...actual,
+    fetchCandidateInternships: vi.fn(),
+  };
+});
 import { ApplicationDetailPage } from '../pages/ApplicationDetailPage';
 import type {
   ApplicationProcessDetailResponse,
@@ -106,6 +115,16 @@ describe('ApplicationDetailPage', () => {
     vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockImplementation(
       (_userId, signal) =>
         new Promise<PortfolioProject[]>((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          resolve([]);
+        }),
+    );
+    vi.mocked(fetchCandidateInternships).mockImplementation(
+      (_userId, signal) =>
+        new Promise((resolve, reject) => {
           if (signal?.aborted) {
             reject(new DOMException('Aborted', 'AbortError'));
             return;
@@ -3352,5 +3371,80 @@ describe('ApplicationDetailPage', () => {
     expect(screen.getByText('Đang mở')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Đổi lịch/i })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\b(OPEN|PICKED|CANCELLED|SCHEDULED|DONE)\b/);
+  });
+
+  it('shows verified CandidateInternships section for HR across SCREENING, INTERVIEW, and HIRED statuses', async () => {
+    vi.mocked(fetchCandidateInternships).mockResolvedValue([
+      {
+        id: 21,
+        batchId: 'IOC-FE-2026-09',
+        batchName: 'Thực tập Frontend IOC 09/2026',
+        topicName: 'Cổng tuyển dụng nội bộ',
+        groupName: 'Nhóm FE 02',
+        mentorEmail: 'mentor.fe@rikkeijobs.test',
+        startDate: '2026-09-01',
+        endDate: '2026-11-30',
+        finalScore: null,
+        syncedAt: '2026-10-01T00:00:00Z',
+        tasks: [],
+      },
+    ]);
+
+    for (const status of ['SCREENING', 'INTERVIEW', 'HIRED'] as const) {
+      vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(
+        makeDetail({ status, candidateUserId: 77 }),
+      );
+      const { unmount } = render(
+        <AuthProvider initialToken="jwt" initialUser={hrUser}>
+          <MemoryRouter>
+            <ApplicationDetailPage applicationId={10} userRole="HR" />
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      expect(await screen.findByText('Thực tập Frontend IOC 09/2026')).toBeInTheDocument();
+      expect(screen.getByText('Đã xác thực từ lms-pm')).toBeInTheDocument();
+      expect(screen.getByText('Đang thực tập')).toBeInTheDocument();
+      unmount();
+    }
+
+    expect(fetchCandidateInternships).toHaveBeenCalledWith(77, expect.any(AbortSignal));
+  });
+
+  it('shows calm 404 message without alert banner on HR application detail and hides internships for STAFF', async () => {
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(
+      makeDetail({ status: 'SCREENING', candidateUserId: 88 }),
+    );
+    vi.mocked(fetchCandidateInternships).mockRejectedValueOnce(
+      new ApiError(404, 'Not found', 'NOT_FOUND'),
+    );
+
+    const { unmount } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Ứng viên chưa công khai hồ sơ')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(fetchCandidateInternships).mockClear();
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(
+      makeDetail({ status: 'SCREENING', candidateUserId: 88 }),
+    );
+
+    render(
+      <AuthProvider initialToken="jwt" initialUser={staffUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="STAFF" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('Chế độ theo dõi chỉ đọc')).toBeInTheDocument();
+    expect(fetchCandidateInternships).not.toHaveBeenCalled();
   });
 });

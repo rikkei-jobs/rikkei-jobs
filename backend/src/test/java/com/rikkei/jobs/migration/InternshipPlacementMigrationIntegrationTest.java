@@ -124,7 +124,7 @@ class InternshipPlacementMigrationIntegrationTest {
 
     @Test
     @DisplayName(
-            "Dev clean DB applies 52 migrations, preserves baseline invariants, seeds job 13/14, app 8/9 (candidate3), placement 1, and enforces partial unique indexes")
+            "Dev clean DB applies 53 migrations, preserves baseline invariants, seeds job 13/14, app 8/9 (candidate3), placement 1, V72 tasks, and enforces partial unique indexes")
     void devCleanDbAppliesV69AndV70PreservingAllInvariants() {
         try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
             db.start();
@@ -138,7 +138,7 @@ class InternshipPlacementMigrationIntegrationTest {
                             .load()
                             .migrate()
                             .migrationsExecuted;
-            assertEquals(52, executed);
+            assertEquals(53, executed);
 
             JdbcTemplate jdbc = new JdbcTemplate(ds);
             assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -154,9 +154,9 @@ class InternshipPlacementMigrationIntegrationTest {
                     7,
                     jdbc.queryForObject(
                             "SELECT count(*) FROM application_cv_snapshots", Integer.class));
-            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM internships", Integer.class));
+            assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM internships", Integer.class));
             assertEquals(
-                    0, jdbc.queryForObject("SELECT count(*) FROM internship_tasks", Integer.class));
+                    6, jdbc.queryForObject("SELECT count(*) FROM internship_tasks", Integer.class));
             assertEquals(
                     Boolean.TRUE,
                     jdbc.queryForObject(
@@ -270,7 +270,7 @@ class InternshipPlacementMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(2, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(3, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             executeMigrationScriptDirectly(devDs, "db/migration/V69__internship_placements.sql");

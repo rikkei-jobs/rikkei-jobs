@@ -3,6 +3,7 @@ package com.rikkei.jobs.internship;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.doThrow;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rikkei.jobs.assessment.service.EvaluationPublicService;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.client.ExternalApiProperties;
 import com.rikkei.jobs.common.exception.ConflictException;
@@ -25,6 +27,7 @@ import com.rikkei.jobs.company.dto.InternshipJobSummaryDto;
 import com.rikkei.jobs.company.service.JobQueryService;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.internship.dto.CompanyInternDetailResponse;
 import com.rikkei.jobs.internship.dto.CompanyInternResponse;
 import com.rikkei.jobs.internship.dto.CreateInternshipPlacementRequest;
 import com.rikkei.jobs.internship.dto.InternshipDemandResponse;
@@ -77,6 +80,7 @@ class InternshipPlacementServiceTest {
     private IdentityPublicService identityPublicService;
     private ExternalApiClient externalApiClient;
     private InternshipPlacementTxService txServiceMock;
+    private EvaluationPublicService evaluationPublicService;
     private InternshipPlacementServiceImpl service;
     private InternshipPlacementTxService realTxService;
 
@@ -89,6 +93,7 @@ class InternshipPlacementServiceTest {
         identityPublicService = mock(IdentityPublicService.class);
         externalApiClient = mock(ExternalApiClient.class);
         txServiceMock = mock(InternshipPlacementTxService.class);
+        evaluationPublicService = mock(EvaluationPublicService.class);
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
 
         service =
@@ -99,7 +104,9 @@ class InternshipPlacementServiceTest {
                         internshipRepository,
                         identityPublicService,
                         externalApiClient,
-                        txServiceMock);
+                        txServiceMock,
+                        evaluationPublicService,
+                        fixedClock);
 
         realTxService =
                 new InternshipPlacementTxService(
@@ -553,5 +560,96 @@ class InternshipPlacementServiceTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    @DisplayName(
+            "getCompanyInternDetail enforces company/user guards, excludes foreign company, and aggregates batches")
+    void getCompanyInternDetailGuardsAndAggregation() {
+        assertThrows(
+                ResourceNotFoundException.class, () -> service.getCompanyInternDetail(null, 3L));
+        assertThrows(ValidationException.class, () -> service.getCompanyInternDetail(1L, 0L));
+
+        InternshipPlacement otherCompanyPlacement = new InternshipPlacement();
+        ReflectionTestUtils.setField(otherCompanyPlacement, "id", 1L);
+        otherCompanyPlacement.setJobId(14L);
+        otherCompanyPlacement.setUserId(3L);
+        otherCompanyPlacement.setApplicationId(9L);
+        otherCompanyPlacement.setBatchId("IOC-JB-2026-09");
+        otherCompanyPlacement.setStatus(InternshipPlacementStatus.PLACED);
+        otherCompanyPlacement.setPlacedAt(NOW_UTC);
+
+        when(placementRepository.findAllByUserIdAndStatusOrderByPlacedAtDescIdDesc(
+                        3L, InternshipPlacementStatus.PLACED))
+                .thenReturn(List.of(otherCompanyPlacement));
+        when(jobQueryService.findInternshipJobsByIds(Set.of(14L)))
+                .thenReturn(
+                        Map.of(
+                                14L,
+                                new InternshipJobSummaryDto(
+                                        14L,
+                                        "Backend IOC",
+                                        1L,
+                                        "Nam Phuong",
+                                        "INTERNSHIP",
+                                        "APPROVED",
+                                        "IOC-JB-2026-09",
+                                        12,
+                                        NOW_UTC.plusDays(10),
+                                        NOW_UTC)));
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getCompanyInternDetail(2L, 3L));
+
+        Internship internship = new Internship();
+        ReflectionTestUtils.setField(internship, "id", 2L);
+        internship.setUserId(3L);
+        internship.setBatchId("IOC-JB-2026-09");
+        internship.setBatchName("IOC Java Backend 09/2026");
+        internship.setTopicName("Đặt lịch phòng họp");
+        internship.setGroupName("Nhóm 2");
+        internship.setMentorEmail("mentor-ioc@rikkei.edu.vn");
+        internship.setFinalScore(null);
+
+        InternshipTask t1 = new InternshipTask();
+        ReflectionTestUtils.setField(t1, "id", 10L);
+        t1.setTitle("Task 1");
+        t1.setAcceptedScore(new BigDecimal("8.50"));
+        t1.setAcceptedAt(OffsetDateTime.parse("2026-10-13T10:00:00+07:00"));
+        InternshipTask t2 = new InternshipTask();
+        ReflectionTestUtils.setField(t2, "id", 11L);
+        t2.setTitle("Task 2");
+        t2.setAcceptedScore(new BigDecimal("9.00"));
+        t2.setAcceptedAt(OffsetDateTime.parse("2026-10-15T16:30:00+07:00"));
+        internship.setTasks(List.of(t1, t2));
+
+        when(internshipRepository.findAllByUserIdInAndBatchIdIn(
+                        Set.of(3L), Set.of("IOC-JB-2026-09")))
+                .thenReturn(List.of(internship));
+        when(evaluationPublicService.getSubmittedEvaluationsForProfile(3L)).thenReturn(List.of());
+        when(identityPublicService.getUsersByIds(Set.of(3L)))
+                .thenReturn(
+                        Map.of(
+                                3L,
+                                new UserSummaryDto(
+                                        3L, "Lê Minh Châu", "candidate3@rikkeijobs.test")));
+        when(identityPublicService.findLmsUserIdByUserId(3L)).thenReturn(Optional.of("lms-sv-003"));
+
+        CompanyInternDetailResponse detail = service.getCompanyInternDetail(1L, 3L);
+        assertEquals(3L, detail.userId());
+        assertEquals("Lê Minh Châu", detail.fullName());
+        assertEquals("lms-sv-003", detail.lmsUserId());
+        assertEquals(1L, detail.companyId());
+        assertEquals(1, detail.batches().size());
+
+        var batch = detail.batches().get(0);
+        assertTrue(batch.inProgress());
+        assertNull(batch.finalScore());
+        assertEquals(2, batch.acceptedTaskCount());
+        assertEquals(new BigDecimal("8.75"), batch.averageAcceptedScore());
+        assertEquals(1, batch.weeklyAcceptedTasks().size());
+        assertEquals("2026-10-12", batch.weeklyAcceptedTasks().get(0).weekStart());
+        assertEquals("12/10", batch.weeklyAcceptedTasks().get(0).weekLabel());
+        assertEquals(2, batch.weeklyAcceptedTasks().get(0).acceptedCount());
+        assertEquals(0, batch.mentorComments().size());
     }
 }

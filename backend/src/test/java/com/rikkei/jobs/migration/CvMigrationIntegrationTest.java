@@ -116,7 +116,7 @@ public class CvMigrationIntegrationTest {
                                 .validateOnMigrate(true)
                                 .load();
                 int executed = flyway.migrate().migrationsExecuted;
-                assertEquals(52, executed);
+                assertEquals(53, executed);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM cvs", Integer.class));
@@ -187,12 +187,12 @@ public class CvMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(20, devUpgrade.migrate().migrationsExecuted);
+                assertEquals(21, devUpgrade.migrate().migrationsExecuted);
                 devUpgrade.validate();
 
                 JdbcTemplate devJdbc = new JdbcTemplate(devDataSource);
                 assertEquals(
-                        52,
+                        53,
                         devJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));

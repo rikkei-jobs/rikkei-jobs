@@ -292,11 +292,12 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       expect(tasksBox).not.toBeNull();
       expect(tasksBox).toHaveTextContent('3 hạng mục');
 
-      // Structured acceptance items list
-      expect(screen.getByText('Chi tiết hạng mục nghiệm thu')).toBeInTheDocument();
-      expect(screen.getByText('Phân tích nghiệp vụ & thiết kế CSDL')).toBeInTheDocument();
-      expect(screen.getByText('8.5/10')).toBeInTheDocument();
-      expect(screen.getByText('Nghiệm thu: 25/09/2026')).toBeInTheDocument();
+      // Verified badge and detail toggle trigger (TT-03 moves tasks & chart into InternshipDetailPanel)
+      expect(screen.getByText('Đã xác thực từ lms-pm')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Xem danh sách task' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
 
       const overview = screen.getByLabelText('Thống kê thực tập');
       expect(overview).toHaveTextContent('Đợt thực tập');
@@ -363,7 +364,7 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
         </AuthProvider>,
       );
 
-      expect(await screen.findByText('Chưa có điểm')).toBeInTheDocument();
+      expect(await screen.findByText('Đang thực tập')).toBeInTheDocument();
       expect(screen.queryByText(/\/10/)).not.toBeInTheDocument();
       expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
       expect(screen.queryByText(/--\/10/)).not.toBeInTheDocument();
@@ -371,8 +372,74 @@ describe('CandidateInternships (API, UI States, Semantics & Route Guard)', () =>
       expect(screen.getByText('Chưa cập nhật đề tài')).toBeInTheDocument();
       expect(screen.getByText('Chưa phân nhóm')).toBeInTheDocument();
       expect(screen.getByText('Chưa có mentor')).toBeInTheDocument();
-      expect(screen.getByText('Khởi tạo dự án React')).toBeInTheDocument();
-      expect(screen.getByText('Chưa nghiệm thu')).toBeInTheDocument();
+    });
+
+    it('opens and collapses InternshipDetailPanel on button click', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(jsonOk([SAMPLE_INTERNSHIP]))
+        .mockResolvedValueOnce(
+          jsonOk({
+            id: 10,
+            userId: 1,
+            batchId: 'IOC-JB-2026-09',
+            batchName: 'Thực tập Java Backend Tháng 09/2026',
+            topicName: 'Hệ thống quản lý tuyển dụng nội bộ',
+            groupName: 'Nhóm Java Backend 01',
+            mentorEmail: 'mentor@rikkeijobs.test',
+            startDate: '2026-09-01',
+            endDate: '2026-11-30',
+            finalScore: 8.5,
+            averageAcceptedScore: 8.75,
+            acceptedTaskCount: 2,
+            inProgress: false,
+            syncedAt: '2026-11-30T10:00:00Z',
+            weeklyAcceptedTasks: [
+              { weekStart: '2026-09-21', weekLabel: '21/09', acceptedCount: 2 },
+            ],
+            tasks: [
+              {
+                id: 101,
+                title: 'Phân tích nghiệp vụ & thiết kế CSDL',
+                acceptedScore: 8.5,
+                acceptedAt: '2026-09-25T10:00:00Z',
+              },
+            ],
+            mentorComments: [
+              {
+                evaluationId: 7,
+                mentorId: 99,
+                mentorName: 'Trần Mentor',
+                batchId: 'IOC-JB-2026-09',
+                overallComment: 'Code sạch, đúng hạn và phối hợp tốt.',
+                submittedAt: '2026-11-29T08:00:00Z',
+              },
+            ],
+          }),
+        );
+      globalThis.fetch = fetchMock;
+
+      render(
+        <AuthProvider initialToken="cand-jwt" initialUser={CANDIDATE_USER}>
+          <MemoryRouter>
+            <CandidateInternships userId={1} />
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+
+      const toggleBtn = await screen.findByRole('button', { name: 'Xem danh sách task' });
+      fireEvent.click(toggleBtn);
+
+      expect(await screen.findByText('Phân tích nghiệp vụ & thiết kế CSDL')).toBeInTheDocument();
+      expect(screen.getByText('Code sạch, đúng hạn và phối hợp tốt.')).toBeInTheDocument();
+      expect(screen.getByText('8.75/10')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        '/api/v1/profiles/1/internships/10',
+        expect.objectContaining({ method: 'GET' }),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ẩn danh sách task' }));
+      expect(screen.queryByText('Code sạch, đúng hạn và phối hợp tốt.')).not.toBeInTheDocument();
     });
 
     it('renders shared EmptyState with 1 h1 and authentic Vietnamese copy without alert role', async () => {

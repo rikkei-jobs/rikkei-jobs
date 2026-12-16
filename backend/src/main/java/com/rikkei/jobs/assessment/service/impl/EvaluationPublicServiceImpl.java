@@ -66,6 +66,7 @@ public class EvaluationPublicServiceImpl implements EvaluationPublicService {
                 evaluation.getContext() != null ? evaluation.getContext().name() : null,
                 evaluation.getOverallComment(),
                 evaluation.getSubmittedAt(),
-                scores);
+                scores,
+                evaluation.getBatchId());
     }
 }

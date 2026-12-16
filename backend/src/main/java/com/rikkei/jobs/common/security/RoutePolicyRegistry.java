@@ -517,6 +517,13 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_CANDIDATE,
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/{userId}/internships/{id}",
+                            true,
+                            "CANDIDATE (own only -> else 404) and HR (public only -> else 404): view one internship batch",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
                             HttpMethod.PUT,
                             "/api/v1/me/target",
                             true,
@@ -693,6 +700,12 @@ public class RoutePolicyRegistry {
                             "/api/v1/companies/me/interns",
                             true,
                             "HR retrieves interns and progress belonging to own company (TT-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/companies/me/interns/{userId}",
+                            true,
+                            "HR retrieves detailed internship progress only for interns belonging to own company (TT-03)",
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,

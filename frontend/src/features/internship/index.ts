@@ -20,24 +20,49 @@ export const internshipModuleConfig = {
   badge: 'Module 3',
 };
 
-export type { InternshipTask, CandidateInternship, CandidateInternshipsData } from './types';
-export { fetchMyInternships, fetchCandidateInternships } from './api/candidateInternships';
+export type {
+  InternshipTask,
+  WeeklyAcceptedTask,
+  InternshipMentorComment,
+  CandidateInternship,
+  InternshipDetail,
+  CandidateInternshipsData,
+} from './types';
+
+export {
+  fetchMyInternships,
+  fetchCandidateInternships,
+  fetchCandidateInternshipDetail,
+} from './api/candidateInternships';
+
 export {
   CandidateInternships,
   type CandidateInternshipsProps,
 } from './components/CandidateInternships';
 export { InternshipCard, type InternshipCardProps } from './components/InternshipCard';
+export {
+  InternshipDetailPanel,
+  InternshipDetailContent,
+  type InternshipDetailPanelProps,
+  type InternshipDetailContentProps,
+  type InternshipDetailContentData,
+} from './components/InternshipDetailPanel';
+export { WeeklyTasksChart, type WeeklyTasksChartProps } from './components/WeeklyTasksChart';
 export { CandidateInternshipsPage } from './pages/CandidateInternshipsPage';
 export { CompanyInternsPage } from './pages/CompanyInternsPage';
+export { CompanyInternDetailPage } from './pages/CompanyInternDetailPage';
 export { StaffInternshipPlacementsPage } from './pages/StaffInternshipPlacementsPage';
 export {
   fetchInternshipDemands,
   createInternshipPlacement,
   cancelInternshipPlacement,
   fetchCompanyInterns,
+  fetchCompanyInternDetail,
   type ActivePlacementSummary,
   type InternshipDemand,
   type InternshipPlacement,
   type CompanyIntern,
+  type CompanyInternBatchDetail,
+  type CompanyInternDetail,
   type CreateInternshipPlacementRequest,
 } from './api/internshipPlacementApi';

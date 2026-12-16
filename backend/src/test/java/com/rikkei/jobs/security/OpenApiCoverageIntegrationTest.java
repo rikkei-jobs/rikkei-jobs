@@ -800,20 +800,42 @@ class OpenApiCoverageIntegrationTest {
             assertErrorResponsesAnd403(companyInternsGet, "HR", "401", "403", "404");
             assertTrue(companyInternsGet.path("responses").has("200"));
 
+            // Spot-check TT-03 Internship Detail endpoints and schemas
+            JsonNode userInternshipDetailGet =
+                    paths.path("/api/v1/profiles/{userId}/internships/{id}").path("get");
+            assertErrorResponsesAnd403(
+                    userInternshipDetailGet, "CANDIDATE", "400", "401", "403", "404");
+            assertErrorResponsesAnd403(userInternshipDetailGet, "HR", "400", "401", "403", "404");
+            assertTrue(userInternshipDetailGet.path("responses").has("200"));
+
+            JsonNode companyInternDetailGet =
+                    paths.path("/api/v1/companies/me/interns/{userId}").path("get");
+            assertErrorResponsesAnd403(companyInternDetailGet, "HR", "400", "401", "403", "404");
+            assertTrue(companyInternDetailGet.path("responses").has("200"));
+
             assertTrue(schemas.has("InternshipDemandResponse"));
             assertTrue(schemas.has("ActivePlacementSummaryDto"));
             assertTrue(schemas.has("CreateInternshipPlacementRequest"));
             assertTrue(schemas.has("InternshipPlacementResponse"));
             assertTrue(schemas.has("CompanyInternResponse"));
+            assertTrue(schemas.has("InternshipDetailResponse"));
+            assertTrue(schemas.has("WeeklyAcceptedTaskResponse"));
+            assertTrue(schemas.has("InternshipMentorCommentResponse"));
+            assertTrue(schemas.has("CompanyInternDetailResponse"));
+            assertTrue(schemas.has("CompanyInternBatchDetailResponse"));
+            assertFalse(schemas.has("InternshipItem"));
+            assertFalse(schemas.has("WeeklyAcceptedTaskView"));
+            assertFalse(schemas.has("AcceptedTaskView"));
+            assertFalse(schemas.has("MentorCommentView"));
 
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 111 paths / 129 operations before TT-02; TT-02 adds 4 new paths and 4 operations.
-            assertEquals(115, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(133, operationCount, "Default /api/api-docs operation count mismatch");
+            // 115 paths / 133 operations before TT-03; TT-03 adds 2 new paths and 2 operations.
+            assertEquals(117, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(135, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

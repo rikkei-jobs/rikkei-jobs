@@ -141,8 +141,8 @@ export const CandidateSkillComparison: React.FC<CandidateSkillComparisonProps> =
             {state.items.map((item) => {
               const { measured, self, gap, flag } = item;
               return (
-                <li key={item.skillId} className="rj-surface-card--inset sp-cmp-card">
-                  <div className="sp-cmp-row-head">
+                <li key={item.skillId} className="rj-surface-card--inset rj-stack-2 sp-cmp-card">
+                  <div className="rj-row-between rj-items-start">
                     <span className="sp-skill-name">
                       <span className="sp-skill-title">
                         {item.skill ?? `Kỹ năng ${item.skillId}`}
@@ -195,7 +195,10 @@ export const CandidateSkillComparison: React.FC<CandidateSkillComparisonProps> =
                         )}
                       </div>
 
-                      <div className="sp-cmp-scale" aria-hidden="true">
+                      <div
+                        className="rj-row-between rj-mono rj-tabular-nums sp-cmp-scale"
+                        aria-hidden="true"
+                      >
                         <span>0</span>
                         <span>50</span>
                         <span>100</span>

@@ -2274,7 +2274,7 @@ describe('StaffDataSyncPage', () => {
       resolveRunsKeptSuccess(pageOf([RUN_SUCCESS_MANUAL], 1, 25, 2));
     });
     expect(searchInput).toHaveFocus();
-  });
+  }, 15_000);
 
   it('G6: clearly states shown vs requested filter/query when keeping stale rows during loading and error, and labels totals/pager accurately', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

@@ -502,7 +502,7 @@ class AiGovernanceIntegrationTest {
                         "15", "17", "19", "21", "22", "23", "24", "25", "26", "27", "31", "32",
                         "33", "34", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56",
                         "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68",
-                        "69", "70"),
+                        "69", "70", "72"),
                 jdbc.queryForList(
                         "SELECT version FROM public.flyway_schema_history WHERE success = true AND version IS NOT NULL ORDER BY installed_rank",
                         String.class));
@@ -555,7 +555,7 @@ class AiGovernanceIntegrationTest {
                 // HS-02/HS-03/HS-05/DG-02/HS-04/HS-06/AI-02/DT-02/DT-03/DG-03/UT-07/UT-06 paths;
                 // Round A2 public endpoints and HS-04 public profile live in
                 // /api/api-docs/public-jobs.
-                .andExpect(jsonPath("$.paths.length()").value(115))
+                .andExpect(jsonPath("$.paths.length()").value(117))
                 .andExpect(jsonPath("$.paths['/api/v1/profiles/me/competency'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/profiles/{userId}/competency'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/profiles/{userId}/badges'].get").exists())

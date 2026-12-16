@@ -1824,6 +1824,8 @@ class RbacPermissionMatrixIntegrationTest {
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/me/competency"),
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/competency"),
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/badges"),
+                Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/internships/1"),
+                Arguments.of(HttpMethod.GET, "/api/v1/companies/me/interns/3"),
                 Arguments.of(HttpMethod.PUT, "/api/v1/admin/users/1/skills/1/score"),
                 Arguments.of(HttpMethod.DELETE, "/api/v1/admin/users/1/skills/1/score"),
                 Arguments.of(HttpMethod.PUT, "/api/v1/me/target"),

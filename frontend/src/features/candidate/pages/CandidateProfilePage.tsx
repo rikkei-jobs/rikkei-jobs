@@ -38,6 +38,7 @@ import { ProfileInfoSection } from '../components/profile/ProfileInfoSection';
 import { ProfileVisibilitySection } from '../components/profile/ProfileVisibilitySection';
 import { SelfSkillsSection } from '../components/profile/SelfSkillsSection';
 import { CandidateWorkExperienceSection } from '../../recruitment';
+import { CandidateInternships } from '../../internship';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -379,6 +380,8 @@ export const CandidateProfilePage: React.FC = () => {
           />
 
           <CandidateWorkExperienceSection />
+
+          <CandidateInternships useMe selfUserId={profile.userId} headingLevel={2} quietNotFound />
         </div>
       </div>
     </section>

@@ -1,5 +1,7 @@
 package com.rikkei.jobs.internship.service.impl;
 
+import com.rikkei.jobs.assessment.dto.ProfileEvaluationDto;
+import com.rikkei.jobs.assessment.service.EvaluationPublicService;
 import com.rikkei.jobs.common.client.ExternalApiClient;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
@@ -9,9 +11,12 @@ import com.rikkei.jobs.company.service.JobQueryService;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import com.rikkei.jobs.internship.dto.ActivePlacementSummaryDto;
+import com.rikkei.jobs.internship.dto.CompanyInternBatchDetailResponse;
+import com.rikkei.jobs.internship.dto.CompanyInternDetailResponse;
 import com.rikkei.jobs.internship.dto.CompanyInternResponse;
 import com.rikkei.jobs.internship.dto.CreateInternshipPlacementRequest;
 import com.rikkei.jobs.internship.dto.InternshipDemandResponse;
+import com.rikkei.jobs.internship.dto.InternshipMentorCommentResponse;
 import com.rikkei.jobs.internship.dto.InternshipPlacementResponse;
 import com.rikkei.jobs.internship.model.Internship;
 import com.rikkei.jobs.internship.model.InternshipPlacement;
@@ -20,11 +25,14 @@ import com.rikkei.jobs.internship.model.InternshipTask;
 import com.rikkei.jobs.internship.repository.InternshipPlacementRepository;
 import com.rikkei.jobs.internship.repository.InternshipRepository;
 import com.rikkei.jobs.internship.service.InternshipPlacementService;
+import com.rikkei.jobs.internship.service.impl.InternshipDetailAssembler.TaskMetrics;
 import com.rikkei.jobs.internship.service.impl.InternshipPlacementTxService.PlacementPrep;
 import com.rikkei.jobs.recruitment.dto.HiredApplicationDto;
 import com.rikkei.jobs.recruitment.service.RecruitmentPublicService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -58,6 +66,8 @@ public class InternshipPlacementServiceImpl implements InternshipPlacementServic
     private final IdentityPublicService identityPublicService;
     private final ExternalApiClient externalApiClient;
     private final InternshipPlacementTxService txService;
+    private final EvaluationPublicService evaluationPublicService;
+    private final Clock clock;
     private final ReentrantLock[] applicationLocks;
 
     public InternshipPlacementServiceImpl(
@@ -67,7 +77,9 @@ public class InternshipPlacementServiceImpl implements InternshipPlacementServic
             InternshipRepository internshipRepository,
             IdentityPublicService identityPublicService,
             ExternalApiClient externalApiClient,
-            InternshipPlacementTxService txService) {
+            InternshipPlacementTxService txService,
+            EvaluationPublicService evaluationPublicService,
+            Clock clock) {
         this.jobQueryService = jobQueryService;
         this.recruitmentPublicService = recruitmentPublicService;
         this.placementRepository = placementRepository;
@@ -75,6 +87,8 @@ public class InternshipPlacementServiceImpl implements InternshipPlacementServic
         this.identityPublicService = identityPublicService;
         this.externalApiClient = externalApiClient;
         this.txService = txService;
+        this.evaluationPublicService = evaluationPublicService;
+        this.clock = clock;
         this.applicationLocks = new ReentrantLock[LOCK_STRIPES];
         for (int i = 0; i < LOCK_STRIPES; i++) {
             this.applicationLocks[i] = new ReentrantLock();
@@ -315,6 +329,119 @@ public class InternshipPlacementServiceImpl implements InternshipPlacementServic
         }
 
         return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CompanyInternDetailResponse getCompanyInternDetail(Long companyId, Long userId) {
+        if (companyId == null || companyId <= 0) {
+            throw new ResourceNotFoundException("Tài khoản chưa được gán doanh nghiệp");
+        }
+        if (userId == null || userId <= 0) {
+            throw new ValidationException("User ID không hợp lệ");
+        }
+
+        List<InternshipPlacement> placements =
+                placementRepository.findAllByUserIdAndStatusOrderByPlacedAtDescIdDesc(
+                        userId, InternshipPlacementStatus.PLACED);
+        if (placements.isEmpty()) {
+            throw new ResourceNotFoundException("Không tìm thấy thực tập sinh thuộc doanh nghiệp");
+        }
+
+        Set<Long> placedJobIds =
+                placements.stream().map(InternshipPlacement::getJobId).collect(Collectors.toSet());
+        Map<Long, InternshipJobSummaryDto> jobsById =
+                jobQueryService.findInternshipJobsByIds(placedJobIds);
+
+        List<InternshipPlacement> ownedPlacements =
+                placements.stream()
+                        .filter(
+                                placement -> {
+                                    InternshipJobSummaryDto job =
+                                            jobsById.get(placement.getJobId());
+                                    return job != null && companyId.equals(job.companyId());
+                                })
+                        .toList();
+        if (ownedPlacements.isEmpty()) {
+            throw new ResourceNotFoundException("Không tìm thấy thực tập sinh thuộc doanh nghiệp");
+        }
+
+        Set<String> batchIds =
+                ownedPlacements.stream()
+                        .map(InternshipPlacement::getBatchId)
+                        .collect(Collectors.toSet());
+        Map<String, Internship> internshipsByBatchId =
+                internshipRepository
+                        .findAllByUserIdInAndBatchIdIn(Set.of(userId), batchIds)
+                        .stream()
+                        .collect(
+                                Collectors.toMap(
+                                        Internship::getBatchId,
+                                        internship -> internship,
+                                        (first, second) -> first));
+
+        List<ProfileEvaluationDto> submittedEvaluations =
+                evaluationPublicService.getSubmittedEvaluationsForProfile(userId);
+        Set<Long> allUserAndMentorIds =
+                new HashSet<>(
+                        InternshipDetailAssembler.extractInternshipMentorIds(submittedEvaluations));
+        allUserAndMentorIds.add(userId);
+
+        Map<Long, UserSummaryDto> usersById =
+                identityPublicService.getUsersByIds(allUserAndMentorIds);
+        String lmsUserId = identityPublicService.findLmsUserIdByUserId(userId).orElse(null);
+
+        ZoneId zoneId = clock.withZone(InternshipDetailAssembler.HO_CHI_MINH_ZONE).getZone();
+        List<CompanyInternBatchDetailResponse> batches = new ArrayList<>(ownedPlacements.size());
+
+        for (InternshipPlacement placement : ownedPlacements) {
+            InternshipJobSummaryDto job = jobsById.get(placement.getJobId());
+            Internship internship = internshipsByBatchId.get(placement.getBatchId());
+
+            TaskMetrics metrics =
+                    internship == null
+                            ? TaskMetrics.EMPTY
+                            : InternshipDetailAssembler.computeTaskMetricsFromEntities(
+                                    internship.getTasks(), zoneId);
+            List<InternshipMentorCommentResponse> mentorComments =
+                    InternshipDetailAssembler.matchMentorComments(
+                            placement.getBatchId(), batchIds, submittedEvaluations, usersById);
+
+            boolean inProgress = internship == null || internship.getFinalScore() == null;
+
+            batches.add(
+                    new CompanyInternBatchDetailResponse(
+                            placement.getId(),
+                            job != null ? job.id() : placement.getJobId(),
+                            job != null ? job.title() : null,
+                            placement.getApplicationId(),
+                            placement.getBatchId(),
+                            internship != null ? internship.getBatchName() : null,
+                            placement.getStatus(),
+                            placement.getPlacedAt(),
+                            internship != null ? internship.getId() : null,
+                            internship != null ? internship.getTopicName() : null,
+                            internship != null ? internship.getGroupName() : null,
+                            internship != null ? internship.getMentorEmail() : null,
+                            internship != null ? internship.getStartDate() : null,
+                            internship != null ? internship.getEndDate() : null,
+                            internship != null ? internship.getFinalScore() : null,
+                            metrics.averageAcceptedScore(),
+                            metrics.acceptedTaskCount(),
+                            inProgress,
+                            metrics.weeklyAcceptedTasks(),
+                            metrics.acceptedTasks(),
+                            mentorComments));
+        }
+
+        UserSummaryDto internUser = usersById.get(userId);
+        return new CompanyInternDetailResponse(
+                userId,
+                internUser != null ? internUser.fullName() : null,
+                internUser != null ? internUser.email() : null,
+                lmsUserId,
+                companyId,
+                batches);
     }
 
     private ReentrantLock lockForApplication(Long applicationId) {

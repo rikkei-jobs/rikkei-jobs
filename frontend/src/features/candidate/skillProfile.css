@@ -5,11 +5,7 @@
 }
 
 .rj-sp-identity-banner {
-  padding: var(--rj-primitive-space-6);
   margin-bottom: var(--rj-primitive-space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--rj-primitive-space-4);
 }
 
 .rj-sp-summary-bar {
@@ -49,9 +45,6 @@
 .rj-sp-scale-bar {
   padding: var(--rj-primitive-space-4) var(--rj-primitive-space-5);
   margin-bottom: var(--rj-primitive-space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--rj-primitive-space-3);
 }
 
 .rj-sp-scale-legend {
@@ -349,19 +342,6 @@
   border-radius: var(--rj-radius-sm);
 }
 
-.sp-cmp-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rj-primitive-space-2);
-}
-
-.sp-cmp-row-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--rj-primitive-space-3);
-}
-
 .sp-cmp-metrics {
   display: flex;
   flex-wrap: wrap;
@@ -417,10 +397,6 @@
 }
 
 .sp-cmp-scale {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--rj-font-mono);
-  font-variant-numeric: tabular-nums;
   font-size: var(--rj-text-xs);
   color: var(--rj-color-text-muted);
 }

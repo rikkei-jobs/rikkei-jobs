@@ -86,6 +86,32 @@ class RoutePolicyRegistryTest {
         assertEquals(Set.of("CANDIDATE", "HR"), internshipsOf.allowedRoles());
         assertTrue(internshipsOf.methodScoped());
         assertTrue(!internshipsOf.devOnly());
+
+        int internshipsOfIdx =
+                indexOf(
+                        registry.policies(),
+                        HttpMethod.GET,
+                        "/api/v1/profiles/{userId}/internships");
+        int internshipDetailIdx =
+                indexOf(
+                        registry.policies(),
+                        HttpMethod.GET,
+                        "/api/v1/profiles/{userId}/internships/{id}");
+        assertTrue(internshipDetailIdx > internshipsOfIdx);
+
+        RoutePolicy internshipDetail =
+                registry.findExactPolicy(
+                                HttpMethod.GET, "/api/v1/profiles/{userId}/internships/{id}")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, internshipDetail.accessType());
+        assertEquals(Set.of("CANDIDATE", "HR"), internshipDetail.allowedRoles());
+        assertTrue(internshipDetail.methodScoped());
+        assertTrue(!internshipDetail.devOnly());
+        assertEquals(
+                "/api/v1/profiles/{userId}/internships/{id}",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/profiles/1/internships/2")
+                        .orElseThrow()
+                        .pattern());
     }
 
     @Test
@@ -443,14 +469,24 @@ class RoutePolicyRegistryTest {
         List<RoutePolicy> policies = registry.policies();
 
         int meInternsIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/me/interns");
+        int meInternDetailIdx =
+                indexOf(policies, HttpMethod.GET, "/api/v1/companies/me/interns/{userId}");
         int companiesByIdIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/{id}");
-        assertTrue(meInternsIdx >= 0 && companiesByIdIdx >= 0);
+        assertTrue(meInternsIdx >= 0 && meInternDetailIdx >= 0 && companiesByIdIdx >= 0);
         assertTrue(
-                meInternsIdx < companiesByIdIdx,
-                "/api/v1/companies/me/interns MUST precede /api/v1/companies/{id}");
+                meInternsIdx < meInternDetailIdx,
+                "/api/v1/companies/me/interns MUST precede /api/v1/companies/me/interns/{userId}");
+        assertTrue(
+                meInternDetailIdx < companiesByIdIdx,
+                "/api/v1/companies/me/interns/{userId} MUST precede /api/v1/companies/{id}");
         assertEquals(
                 "/api/v1/companies/me/interns",
                 registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/companies/me/interns")
+                        .orElseThrow()
+                        .pattern());
+        assertEquals(
+                "/api/v1/companies/me/interns/{userId}",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/companies/me/interns/3")
                         .orElseThrow()
                         .pattern());
 
@@ -460,6 +496,13 @@ class RoutePolicyRegistryTest {
         assertEquals(PolicyAccessType.ROLES, internsPolicy.accessType());
         assertEquals(Set.of("HR"), internsPolicy.allowedRoles());
         assertTrue(internsPolicy.methodScoped());
+
+        RoutePolicy internDetailPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/companies/me/interns/{userId}")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, internDetailPolicy.accessType());
+        assertEquals(Set.of("HR"), internDetailPolicy.allowedRoles());
+        assertTrue(internDetailPolicy.methodScoped());
 
         for (String staffRoute :
                 List.of(

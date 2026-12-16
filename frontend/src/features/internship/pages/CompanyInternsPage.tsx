@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
@@ -141,7 +142,9 @@ export const CompanyInternsPage: React.FC = () => {
                     {interns.map((intern) => (
                       <tr key={intern.placementId}>
                         <td>
-                          <strong>{intern.fullName || `Ứng viên #${intern.userId}`}</strong>
+                          <Link to={`/hr/interns/${intern.userId}`} className="rj-link">
+                            <strong>{intern.fullName || `Ứng viên #${intern.userId}`}</strong>
+                          </Link>
                           <div className="rj-fact-label">{intern.email || 'Chưa có email'}</div>
                         </td>
 
@@ -163,7 +166,13 @@ export const CompanyInternsPage: React.FC = () => {
                         </td>
 
                         <td className="is-numeric">{formatScore(intern.progressScore)}</td>
-                        <td className="is-numeric">{formatScore(intern.finalScore)}</td>
+                        <td className="is-numeric">
+                          {intern.finalScore == null ? (
+                            <span className="rj-badge rj-badge-info">Đang thực tập</span>
+                          ) : (
+                            formatScore(intern.finalScore)
+                          )}
+                        </td>
                         <td className="rj-tabular-nums">
                           {formatDisplayDate(intern.placedAt, 'Chưa cập nhật')}
                         </td>

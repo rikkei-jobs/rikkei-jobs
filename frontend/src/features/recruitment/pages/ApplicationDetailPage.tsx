@@ -42,6 +42,7 @@ import { SendOfferModal } from '../components/SendOfferModal';
 import { StatusTransitionModal } from '../components/StatusTransitionModal';
 import { UpdateRoundModal } from '../components/UpdateRoundModal';
 import type { ApplicationProcessDetailResponse, InterviewRoundResponse } from '../types';
+import { CandidateInternships } from '../../internship';
 import '../styles/recruitment.css';
 
 export interface ApplicationDetailPageProps {
@@ -1160,6 +1161,15 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
                   )}
                 </div>
               </article>
+            )}
+
+            {canManage && (
+              <CandidateInternships
+                userId={detail.candidateUserId}
+                candidateName={candidateDisplayName}
+                headingLevel={2}
+                quietNotFound
+              />
             )}
 
             <ApplicationTimeline

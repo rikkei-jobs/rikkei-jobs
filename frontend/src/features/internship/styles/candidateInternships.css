@@ -1,4 +1,4 @@
-/* Candidate Internships — Batch Summary Banner & acceptance list reusing components.css */
+/* Candidate Internships — Batch Summary Banner & Weekly SVG Chart reusing components.css */
 
 .ci-list > .rj-stagger-item:nth-child(2) {
   animation-delay: var(--rj-motion-stagger-normal);
@@ -23,19 +23,21 @@
   margin-top: var(--rj-primitive-space-1);
 }
 
-.ci-batch-dates {
+.ci-batch-dates,
+.ci-score-banner-label,
+.ci-dl-label {
   display: inline-flex;
   align-items: center;
   gap: var(--rj-primitive-space-1);
-  font-size: var(--rj-text-code);
   color: var(--rj-color-text-secondary);
 }
 
+.ci-batch-dates {
+  font-size: var(--rj-text-code);
+}
+
 .ci-score-banner {
-  display: flex;
-  flex-direction: column;
   align-items: flex-end;
-  gap: var(--rj-primitive-space-1);
   padding: var(--rj-primitive-space-2) var(--rj-primitive-space-4);
   border-radius: var(--rj-radius-lg);
   background: var(--rj-color-surface-subtle);
@@ -49,12 +51,8 @@
 }
 
 .ci-score-banner-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rj-primitive-space-1);
   font-size: var(--rj-text-xs);
   font-weight: 700;
-  color: var(--rj-color-text-secondary);
 }
 
 .ci-score-banner--positive .ci-score-banner-label,
@@ -62,8 +60,13 @@
   color: var(--rj-color-positive-text);
 }
 
-.ci-dl {
+.ci-dl,
+.ci-dl-value,
+.ci-stat-value {
   margin: 0;
+}
+
+.ci-dl {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--rj-primitive-space-4);
@@ -74,13 +77,10 @@
 }
 
 .ci-dl-label {
-  display: inline-flex;
-  align-items: center;
   gap: var(--rj-primitive-space-2);
   margin-bottom: var(--rj-primitive-space-1);
   font-size: var(--rj-text-code);
   font-weight: 500;
-  color: var(--rj-color-text-secondary);
 }
 
 .ci-dl-label > svg {
@@ -88,7 +88,6 @@
 }
 
 .ci-dl-value {
-  margin: 0;
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--rj-color-text-primary);
@@ -96,7 +95,6 @@
 }
 
 .ci-stat-value {
-  margin: 0;
   font-family: var(--rj-font-mono);
   font-size: 1.5rem;
   font-weight: 700;
@@ -113,10 +111,6 @@
   font-size: var(--rj-text-code);
   font-weight: 400;
   color: var(--rj-color-text-secondary);
-}
-
-.ci-item-row {
-  padding: var(--rj-primitive-space-3);
 }
 
 @media (max-width: 767px) {

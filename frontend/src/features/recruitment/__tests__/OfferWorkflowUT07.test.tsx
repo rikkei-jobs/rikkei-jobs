@@ -12,7 +12,16 @@ import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
 import { portfolioApi } from '../../candidate/api/portfolioApi';
+import { fetchCandidateInternships } from '../../internship/api/candidateInternships';
 import { recruitmentApi } from '../api/recruitmentApi';
+
+vi.mock('../../internship/api/candidateInternships', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../internship/api/candidateInternships')>();
+  return {
+    ...actual,
+    fetchCandidateInternships: vi.fn(),
+  };
+});
 import { CandidateWorkExperienceSection } from '../components/CandidateWorkExperienceSection';
 import { OfferCountdown } from '../components/OfferCountdown';
 import { ApplicationDetailPage } from '../pages/ApplicationDetailPage';
@@ -108,6 +117,7 @@ describe('UT-07 Offer Workflow, Direction A & Accessibility Tests', () => {
     setAuthToken('test-jwt');
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockResolvedValue([]);
+    vi.mocked(fetchCandidateInternships).mockResolvedValue([]);
   });
 
   afterEach(() => {

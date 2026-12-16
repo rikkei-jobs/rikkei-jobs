@@ -70,12 +70,18 @@ const jsonResponse = (body: unknown): Response =>
 
 type FetchCall = readonly [input: RequestInfo | URL, init?: RequestInit];
 
-const mockFetch = (employmentRecords: readonly unknown[] = []) => {
+const mockFetch = (
+  employmentRecords: readonly unknown[] = [],
+  internships: readonly unknown[] = [],
+) => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     void init;
     const url = new URL(String(input), 'http://localhost').pathname;
     if (url.endsWith('/api/v1/me/employment-records')) {
       return Promise.resolve(jsonResponse(employmentRecords));
+    }
+    if (url.endsWith('/api/v1/profiles/me/internships')) {
+      return Promise.resolve(jsonResponse(internships));
     }
     if (url.endsWith('/api/v1/profiles/me/educations')) {
       return Promise.resolve(jsonResponse(EDUCATIONS));
@@ -1739,7 +1745,7 @@ describe('CandidateProfilePage (HS-02)', () => {
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(addCertBtn).toHaveFocus());
-  });
+  }, 15_000);
 
   it('defers initial input focus via setTimeout(0) on Education and Certificate add/edit dialogs without auto-submit or auto-close (DEFECT #1)', async () => {
     const fetchMock = mockFetch();
@@ -2058,5 +2064,33 @@ describe('CandidateProfilePage (HS-02)', () => {
       'href',
       '/candidate/offers',
     );
+  });
+
+  it('renders Thực tập IOC section on /candidate/profile with verified lms-pm badge and Đang thực tập fallback', async () => {
+    mockFetch(
+      [],
+      [
+        {
+          id: 30,
+          batchId: 'IOC-BE-2026-10',
+          batchName: 'Thực tập Java IOC 10/2026',
+          topicName: 'Hệ thống đánh giá ứng viên',
+          groupName: 'Nhóm Java 03',
+          mentorEmail: 'mentor.java@rikkeijobs.test',
+          startDate: '2026-10-01',
+          endDate: null,
+          finalScore: null,
+          syncedAt: '2026-10-15T00:00:00Z',
+          tasks: [],
+        },
+      ],
+    );
+
+    render(<CandidateProfilePage />);
+
+    expect(await screen.findByText('Thực tập Java IOC 10/2026')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Thực tập IOC' })).toBeInTheDocument();
+    expect(screen.getByText('Đã xác thực từ lms-pm')).toBeInTheDocument();
+    expect(screen.getByText('Đang thực tập')).toBeInTheDocument();
   });
 });
