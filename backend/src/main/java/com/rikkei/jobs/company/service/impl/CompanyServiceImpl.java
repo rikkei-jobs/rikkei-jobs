@@ -8,6 +8,7 @@ import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.request.CreateCompanyRequest;
 import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
 import com.rikkei.jobs.company.dto.request.UpdateCompanyRequest;
+import com.rikkei.jobs.company.dto.response.CompanyPublicSummaryDto;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
 import com.rikkei.jobs.company.mapper.CompanyMapper;
@@ -28,7 +29,10 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -90,6 +94,24 @@ public class CompanyServiceImpl implements CompanyService {
                 companies.getContent().stream().map(companyMapper::toResponse).toList();
         return new PageResponse<>(
                 items, page, size, companies.getTotalElements(), companies.getTotalPages());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, CompanyPublicSummaryDto> findCompanySummariesByIds(Set<Long> companyIds) {
+        if (companyIds == null || companyIds.isEmpty()) {
+            return Map.of();
+        }
+        return companyRepository.findAllById(companyIds).stream()
+                .collect(
+                        Collectors.toMap(
+                                Company::getId,
+                                company ->
+                                        new CompanyPublicSummaryDto(
+                                                company.getId(),
+                                                company.getName(),
+                                                company.getCity()),
+                                (first, second) -> first));
     }
 
     @Override

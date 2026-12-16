@@ -1027,6 +1027,62 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/internship-placements/{id}/cancel",
                             true,
                             "STAFF cancels an internship placement (TT-02)",
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 16. Candidate Contact Protection & Unlock Oversight (UT-03)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/contact-access-logs",
+                            true,
+                            "Candidate lists companies that revealed their contact details (UT-03)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/candidates",
+                            true,
+                            "HR searches public candidate directory with masked contact (UT-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/candidates/{userId}",
+                            true,
+                            "HR reads candidate summary detail with UT-03 contact lock status",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/candidates/{userId}/contact-requests",
+                            true,
+                            "HR submits a contact unlock request for a company JD (UT-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/candidates/{userId}/contact",
+                            true,
+                            "HR reveals candidate email/phone if eligible and writes access log (UT-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/contact-requests",
+                            true,
+                            "STAFF lists contact unlock requests with optional status filter (UT-03)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/contact-requests/{id}/approve",
+                            true,
+                            "STAFF approves a pending contact unlock request (UT-03)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/contact-requests/{id}/reject",
+                            true,
+                            "STAFF rejects a pending contact unlock request with mandatory reason (UT-03)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/contact-access-logs",
+                            true,
+                            "STAFF filters and audits candidate contact access logs (UT-03)",
                             OwnershipGuard.ROLE_STAFF));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

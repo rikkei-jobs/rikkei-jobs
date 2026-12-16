@@ -79,6 +79,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'graduation-cap',
     },
     {
+      id: 'candidate-contact-logs',
+      label: 'Ai đã xem liên hệ',
+      path: '/candidate/contact-logs',
+      icon: 'eye',
+    },
+    {
       id: 'candidate-ai',
       label: 'Trợ lý AI',
       icon: 'network',
@@ -123,6 +129,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       label: 'Thực tập sinh',
       icon: 'graduation-cap',
       path: '/hr/interns',
+    },
+    {
+      id: 'hr-candidates',
+      label: 'Ứng viên',
+      icon: 'search',
+      path: '/hr/candidates',
     },
   ],
   MENTOR: [
@@ -177,6 +189,18 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       label: 'Ghép thực tập',
       path: '/staff/internship-placements',
       icon: 'network',
+    },
+    {
+      id: 'staff-contact-requests',
+      label: 'Mở liên hệ',
+      path: '/staff/contact-requests',
+      icon: 'mail',
+    },
+    {
+      id: 'staff-contact-logs',
+      label: 'Nhật ký liên hệ',
+      path: '/staff/contact-logs',
+      icon: 'clock',
     },
     {
       id: 'staff-reports',

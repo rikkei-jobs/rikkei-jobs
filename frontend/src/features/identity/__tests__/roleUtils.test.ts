@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 38 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 42 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(38);
+      expect(policies).toHaveLength(42);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -121,6 +121,7 @@ describe('roleUtils', () => {
         ['/candidate/applications', ['CANDIDATE']],
         ['/candidate/interviews', ['CANDIDATE']],
         ['/candidate/offers', ['CANDIDATE']],
+        ['/candidate/contact-logs', ['CANDIDATE']],
         ['/candidate/cvs', ['CANDIDATE']],
         ['/candidate/applications/:id', ['CANDIDATE']],
         ['/hr', ['HR']],
@@ -131,6 +132,7 @@ describe('roleUtils', () => {
         ['/hr/jobs/:jobId/applications', ['HR']],
         ['/hr/applications/:id', ['HR']],
         ['/hr/interns', ['HR']],
+        ['/hr/candidates', ['HR']],
         ['/mentor', ['MENTOR']],
         ['/mentor/evaluations', ['MENTOR']],
         ['/mentor/evaluations/new', ['MENTOR']],
@@ -142,6 +144,8 @@ describe('roleUtils', () => {
         ['/staff/data-sync', ['STAFF']],
         ['/staff/profile-reviews', ['STAFF']],
         ['/staff/internship-placements', ['STAFF']],
+        ['/staff/contact-requests', ['STAFF']],
+        ['/staff/contact-logs', ['STAFF']],
         ['/admin', ['ADMIN']],
         ['/admin/ai-config', ['ADMIN']],
         ['/admin/ai-logs', ['ADMIN']],

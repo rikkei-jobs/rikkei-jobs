@@ -114,6 +114,7 @@ class RecruitmentProcessServiceTest {
                         eventPublisher,
                         clock,
                         null,
+                        null,
                         null);
 
         hrCompany1 = new UserPrincipal(4L, "hr1@rikkeijobs.test", "HR", 1L, false);
@@ -548,7 +549,8 @@ class RecruitmentProcessServiceTest {
                         eventPublisher,
                         clock,
                         offerRepo,
-                        employmentRepo);
+                        employmentRepo,
+                        null);
 
         app.setStatus(ApplicationStatus.INTERVIEW);
         OffsetDateTime pastDeadline = OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC).minusHours(1);

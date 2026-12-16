@@ -100,4 +100,14 @@ public interface ApplicationRepository
             nativeQuery = true)
     List<BoardApplicationProjection> findBoardRowsByJobId(
             @Param("jobId") Long jobId, @Param("now") OffsetDateTime now);
+
+    /** UT-03: checks whether candidate has applied to any JD owned by HR's company. */
+    boolean existsByUserIdAndJobIdIn(Long userId, Collection<Long> jobIds);
+
+    /** UT-03: batch lookup of candidates who applied to at least one JD in {@code jobIds}. */
+    @Query(
+            "SELECT DISTINCT a.userId FROM Application a"
+                    + " WHERE a.userId IN :userIds AND a.jobId IN :jobIds")
+    List<Long> findDistinctUserIdsByUserIdInAndJobIdIn(
+            @Param("userIds") Collection<Long> userIds, @Param("jobIds") Collection<Long> jobIds);
 }

@@ -44,6 +44,7 @@ import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewSlotRepository;
 import com.rikkei.jobs.recruitment.repository.OfferRepository;
+import com.rikkei.jobs.recruitment.service.ContactAccessService;
 import com.rikkei.jobs.recruitment.service.RecruitmentProcessService;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
@@ -99,6 +100,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
     private final Clock clock;
     private final OfferRepository offerRepository;
     private final EmploymentRecordRepository employmentRecordRepository;
+    private final ContactAccessService contactAccessService;
 
     public RecruitmentProcessServiceImpl(
             ApplicationRepository applicationRepository,
@@ -114,7 +116,8 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
             ApplicationEventPublisher eventPublisher,
             Clock clock,
             OfferRepository offerRepository,
-            EmploymentRecordRepository employmentRecordRepository) {
+            EmploymentRecordRepository employmentRecordRepository,
+            ContactAccessService contactAccessService) {
         this.applicationRepository = applicationRepository;
         this.interviewRoundRepository = interviewRoundRepository;
         this.interviewSlotRepository = interviewSlotRepository;
@@ -129,6 +132,7 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
         this.clock = clock;
         this.offerRepository = offerRepository;
         this.employmentRecordRepository = employmentRecordRepository;
+        this.contactAccessService = contactAccessService;
     }
 
     @Override
@@ -496,8 +500,13 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
         UserSummaryDto candidate = identityPublicService.getUserById(app.getUserId());
         String candidateName =
                 candidate != null && candidate.fullName() != null ? candidate.fullName() : "";
+        boolean allowContact =
+                contactAccessService == null
+                        || contactAccessService.canSeeContact(job.companyId(), app.getUserId());
         String candidateEmail =
-                candidate != null && candidate.email() != null ? candidate.email() : "";
+                allowContact && candidate != null && candidate.email() != null
+                        ? candidate.email()
+                        : null;
 
         List<InterviewRound> roundEntities =
                 interviewRoundRepository.findByApplicationIdOrderByRoundNoAsc(app.getId());
