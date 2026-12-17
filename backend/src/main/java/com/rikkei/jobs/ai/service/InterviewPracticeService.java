@@ -95,7 +95,8 @@ public class InterviewPracticeService {
         if (request == null || request.jobId() == null || request.jobId() <= 0) {
             throw new ValidationException("Cần chọn JD để luyện phỏng vấn");
         }
-        JobDetailDto job = jobQueryService.getOpenJob(request.jobId());
+        // Use public visibility check so JDs belonging to LOCKED companies return 404 NOT_FOUND.
+        JobDetailDto job = jobQueryService.getOpenPublicJob(request.jobId());
         List<CandidateSkillSummaryDto> candidateSkills =
                 candidatePublicService.getCandidateSkillSummaries(userId);
         String prompt = promptBuilder.buildQuestionPrompt(job, candidateSkills);

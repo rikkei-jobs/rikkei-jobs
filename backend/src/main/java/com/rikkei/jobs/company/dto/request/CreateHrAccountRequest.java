@@ -1,6 +1,6 @@
 package com.rikkei.jobs.company.dto.request;
 
-import com.rikkei.jobs.company.validation.NoControlCharacters;
+import com.rikkei.jobs.common.validation.NoControlCharacters;
 import com.rikkei.jobs.company.validation.ValidHrEmail;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;

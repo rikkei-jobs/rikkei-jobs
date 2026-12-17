@@ -10,6 +10,7 @@ import com.rikkei.jobs.identity.dto.HrRecipientDto;
 import com.rikkei.jobs.identity.dto.MentorLinkSessionDto;
 import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -56,4 +57,8 @@ public interface IdentityPublicService {
     HrAccountSummaryDto lockHrAccount(Long userId, String reason);
 
     HrAccountSummaryDto unlockHrAccount(Long userId);
+
+    Set<Long> getActiveCandidateIds(Collection<Long> userIds);
+
+    Optional<UserSummaryDto> findActiveUserSummary(Long userId);
 }

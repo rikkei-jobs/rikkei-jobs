@@ -990,15 +990,60 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("JobMatchResponse"));
             assertTrue(schemas.has("JobMatchSkillItemDto"));
 
+            // Spot-check DN-03 HR Sourcing, Shortlist, Job Invitation & Candidate Invitation
+            // endpoints
+            JsonNode jobsSummaryGet = paths.path("/api/v1/companies/me/jobs/summary").path("get");
+            assertErrorResponsesAnd403(jobsSummaryGet, "HR", "400", "401", "403", "404");
+            assertTrue(jobsSummaryGet.path("responses").has("200"));
+
+            JsonNode jobCandidatesGet = paths.path("/api/v1/jobs/{id}/candidates").path("get");
+            assertErrorResponsesAnd403(jobCandidatesGet, "HR", "400", "401", "403", "404");
+            assertTrue(jobCandidatesGet.path("responses").has("200"));
+
+            JsonNode shortlistGet = paths.path("/api/v1/jobs/{id}/shortlist").path("get");
+            assertErrorResponsesAnd403(shortlistGet, "HR", "400", "401", "403", "404");
+            assertTrue(shortlistGet.path("responses").has("200"));
+
+            JsonNode shortlistPost =
+                    paths.path("/api/v1/jobs/{id}/shortlist/{userId}").path("post");
+            assertErrorResponsesAnd403(shortlistPost, "HR", "400", "401", "403", "404");
+            assertTrue(shortlistPost.path("responses").has("201"));
+
+            JsonNode shortlistDelete =
+                    paths.path("/api/v1/jobs/{id}/shortlist/{userId}").path("delete");
+            assertErrorResponsesAnd403(shortlistDelete, "HR", "400", "401", "403", "404");
+            assertTrue(shortlistDelete.path("responses").has("204"));
+
+            JsonNode invitePost = paths.path("/api/v1/jobs/{id}/invite/{userId}").path("post");
+            assertErrorResponsesAnd403(invitePost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(invitePost.path("responses").has("201"));
+
+            JsonNode myInvitationsGet = paths.path("/api/v1/me/invitations").path("get");
+            assertErrorResponsesAnd403(myInvitationsGet, "CANDIDATE", "401", "403");
+            assertTrue(myInvitationsGet.path("responses").has("200"));
+
+            JsonNode declineInvitationPost =
+                    paths.path("/api/v1/me/invitations/{id}/decline").path("post");
+            assertErrorResponsesAnd403(
+                    declineInvitationPost, "CANDIDATE", "400", "401", "403", "404", "409");
+            assertTrue(declineInvitationPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("HrJobApplicationSummaryDto"));
+            assertTrue(schemas.has("JobApplicationStatusCountsDto"));
+            assertTrue(schemas.has("SourcedCandidateDto"));
+            assertTrue(schemas.has("ShortlistCandidateDto"));
+            assertTrue(schemas.has("JobInvitationDto"));
+            assertTrue(schemas.has("CandidateInvitationDto"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 128 paths / 147 operations before DN-06 and AI-03; DN-06 adds 2 paths/2 ops and AI-03
-            // adds 4 paths/5 ops.
-            assertEquals(134, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(154, operationCount, "Default /api/api-docs operation count mismatch");
+            // 137 paths / 157 operations on origin/develop (incl. DN-03); AI-03 adds 4 paths and
+            // 5 operations.
+            assertEquals(141, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(162, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

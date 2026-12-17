@@ -24,7 +24,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @DisplayName(
-        "V79 & V80 AI-03 Interview Practice Migration, Upgrade, Boundaries & Constraints Tests")
+        "V80 & V81 AI-03 Interview Practice Migration, Upgrade, Boundaries & Constraints Tests")
 public class InterviewPracticeMigrationIntegrationTest {
 
     private static final String POSTGRES_IMAGE = "postgres:18.6-alpine";
@@ -52,8 +52,8 @@ public class InterviewPracticeMigrationIntegrationTest {
 
     @Test
     @DisplayName(
-            "Prod clean DB applies 33 migrations including V79 with 0 practice rows and no V80")
-    void testProdCleanDbAppliesV79WithZeroRows() {
+            "Prod clean DB applies 34 migrations including V80 with 0 practice rows and no V81")
+    void testProdCleanDbAppliesV80WithZeroRows() {
         try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
             db.start();
             DataSource dataSource = createDataSource(db);
@@ -64,7 +64,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(33, flyway.migrate().migrationsExecuted);
+            assertEquals(34, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(
@@ -76,20 +76,20 @@ public class InterviewPracticeMigrationIntegrationTest {
             assertTrue(
                     Boolean.TRUE.equals(
                             jdbc.queryForObject(
-                                    "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '79' AND success = true)",
+                                    "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '80' AND success = true)",
                                     Boolean.class)));
             assertFalse(
                     Boolean.TRUE.equals(
                             jdbc.queryForObject(
-                                    "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '80')",
+                                    "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '81')",
                                     Boolean.class)));
         }
     }
 
     @Test
     @DisplayName(
-            "Dev clean DB applies 60 migrations, seeds 1 practice and 5 questions, advances sequences, and enforces boundaries/CHECKs")
-    void testDevCleanDbAppliesV79AndV80AndEnforcesConstraints() {
+            "Dev clean DB applies 61 migrations, seeds 1 practice and 5 questions, advances sequences, and enforces boundaries/CHECKs")
+    void testDevCleanDbAppliesV80AndV81AndEnforcesConstraints() {
         try (PostgreSQLContainer db = new PostgreSQLContainer(POSTGRES_IMAGE)) {
             db.start();
             DataSource dataSource = createDataSource(db);
@@ -100,7 +100,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(60, flyway.migrate().migrationsExecuted);
+            assertEquals(61, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(
@@ -218,7 +218,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(2, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(3, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
             JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
             assertEquals(
@@ -245,7 +245,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(3, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(4, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             JdbcTemplate jdbc = new JdbcTemplate(devDataSource);
@@ -257,9 +257,9 @@ public class InterviewPracticeMigrationIntegrationTest {
             assertEquals(Long.valueOf(2L), insertedBeforeRerun);
 
             executeMigrationScriptDirectly(
-                    devDataSource, "db/migration/V79__ai_interview_practice.sql");
+                    devDataSource, "db/migration/V80__ai_interview_practice.sql");
             executeMigrationScriptDirectly(
-                    devDataSource, "db/migration-dev/V80__dev_ai_interview_practice_seed.sql");
+                    devDataSource, "db/migration-dev/V81__dev_ai_interview_practice_seed.sql");
 
             devUpgrade.validate();
             assertEquals(0, devUpgrade.migrate().migrationsExecuted);

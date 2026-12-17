@@ -592,14 +592,25 @@ export async function downloadMyApplicationCvSnapshot(
 
 export async function fetchCandidateCvs(signal?: AbortSignal): Promise<CandidateCvListResult> {
   try {
+    // CvController exposes candidate CVs at /api/v1/cvs returning CvResponse (name, targetPosition).
+    type RawCandidateCvItem = {
+      readonly id: number;
+      readonly title?: string | null;
+      readonly name?: string | null;
+      readonly fileName?: string | null;
+      readonly targetPosition?: string | null;
+      readonly updatedAt?: string | null;
+      readonly createdAt?: string | null;
+      readonly isDefault?: boolean;
+    };
     const response = await httpClient.request<
-      readonly CandidateCvItem[] | { readonly items?: readonly CandidateCvItem[] }
-    >('/api/v1/me/cvs', {
+      readonly RawCandidateCvItem[] | { readonly items?: readonly RawCandidateCvItem[] }
+    >('/api/v1/cvs', {
       method: 'GET',
       signal,
     });
 
-    const items: readonly CandidateCvItem[] = Array.isArray(response)
+    const rawItems: readonly RawCandidateCvItem[] = Array.isArray(response)
       ? response
       : response &&
           typeof response === 'object' &&
@@ -607,6 +618,18 @@ export async function fetchCandidateCvs(signal?: AbortSignal): Promise<Candidate
           Array.isArray(response.items)
         ? response.items
         : [];
+
+    const items: readonly CandidateCvItem[] = rawItems.map((item) => {
+      const fileName = item.fileName ?? item.targetPosition;
+      const updatedAt = item.updatedAt ?? item.createdAt;
+      return {
+        id: item.id,
+        title: item.title ?? item.name ?? 'CV không tiêu đề',
+        ...(fileName !== undefined ? { fileName } : {}),
+        ...(updatedAt !== undefined ? { updatedAt } : {}),
+        ...(item.isDefault !== undefined ? { isDefault: item.isDefault } : {}),
+      };
+    });
 
     return {
       availability: 'ready',

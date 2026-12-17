@@ -1,4 +1,4 @@
--- Migration V78: Dev seed for AI-03 interview practice (T023DDB).
+-- Migration V81: Dev seed for AI-03 interview practice (T023DDB).
 -- Seeds one completed practice for candidate1 (user_id = 1) on open JD id = 1.
 -- Idempotent DML only; loaded exclusively in the dev profile.
 

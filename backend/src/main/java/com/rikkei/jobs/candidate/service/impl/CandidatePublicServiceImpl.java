@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateCvSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
@@ -11,6 +12,7 @@ import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.CandidateTargetEvaluationDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto;
 import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import com.rikkei.jobs.candidate.dto.SourceSyncCounts;
 import com.rikkei.jobs.candidate.dto.TargetKey;
@@ -25,10 +27,12 @@ import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.candidate.repository.TargetPositionRepository;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.candidate.service.CandidateSkillLockService;
+import com.rikkei.jobs.candidate.service.CvService;
 import com.rikkei.jobs.candidate.service.ExternalRecordNormalizer;
 import com.rikkei.jobs.candidate.service.GapAnalysisService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.common.exception.ValidationException;
+import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -68,6 +72,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     private final TargetPositionRepository targetPositionRepository;
     private final GapAnalysisService gapAnalysisService;
     private final ObjectMapper objectMapper;
+    private final CvService cvService;
+    private final IdentityPublicService identityPublicService;
 
     // Preserved for unit tests that only exercise PM internship recording.
     public CandidatePublicServiceImpl(
@@ -88,6 +94,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                 clock,
                 candidateSkillLockService,
                 externalRecordNormalizer,
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -118,7 +126,70 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                 null,
                 null,
                 gapAnalysisService,
-                objectMapper);
+                objectMapper,
+                null,
+                null);
+    }
+
+    public CandidatePublicServiceImpl(
+            SkillEvidenceRepository skillEvidenceRepository,
+            SkillRecomputeService skillRecomputeService,
+            CandidateProfileRepository candidateProfileRepository,
+            SkillScoreRepository skillScoreRepository,
+            SkillCatalogService skillCatalogService,
+            Clock clock,
+            CandidateSkillLockService candidateSkillLockService,
+            ExternalRecordNormalizer externalRecordNormalizer,
+            CandidateTargetRepository candidateTargetRepository,
+            TargetPositionRepository targetPositionRepository,
+            GapAnalysisService gapAnalysisService,
+            ObjectMapper objectMapper) {
+        this(
+                skillEvidenceRepository,
+                skillRecomputeService,
+                candidateProfileRepository,
+                skillScoreRepository,
+                skillCatalogService,
+                clock,
+                candidateSkillLockService,
+                externalRecordNormalizer,
+                candidateTargetRepository,
+                targetPositionRepository,
+                gapAnalysisService,
+                objectMapper,
+                null,
+                null);
+    }
+
+    public CandidatePublicServiceImpl(
+            SkillEvidenceRepository skillEvidenceRepository,
+            SkillRecomputeService skillRecomputeService,
+            CandidateProfileRepository candidateProfileRepository,
+            SkillScoreRepository skillScoreRepository,
+            SkillCatalogService skillCatalogService,
+            Clock clock,
+            CandidateSkillLockService candidateSkillLockService,
+            ExternalRecordNormalizer externalRecordNormalizer,
+            CandidateTargetRepository candidateTargetRepository,
+            TargetPositionRepository targetPositionRepository,
+            GapAnalysisService gapAnalysisService,
+            ObjectMapper objectMapper,
+            CvService cvService) {
+        this(
+                skillEvidenceRepository,
+                skillRecomputeService,
+                candidateProfileRepository,
+                skillScoreRepository,
+                skillCatalogService,
+                clock,
+                candidateSkillLockService,
+                externalRecordNormalizer,
+                candidateTargetRepository,
+                targetPositionRepository,
+                gapAnalysisService,
+                objectMapper,
+                cvService,
+                null);
     }
 
     @Autowired
@@ -134,7 +205,9 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
             CandidateTargetRepository candidateTargetRepository,
             TargetPositionRepository targetPositionRepository,
             GapAnalysisService gapAnalysisService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            CvService cvService,
+            IdentityPublicService identityPublicService) {
         this.skillEvidenceRepository = skillEvidenceRepository;
         this.skillRecomputeService = skillRecomputeService;
         this.candidateProfileRepository = candidateProfileRepository;
@@ -147,6 +220,8 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         this.targetPositionRepository = targetPositionRepository;
         this.gapAnalysisService = gapAnalysisService;
         this.objectMapper = objectMapper;
+        this.cvService = cvService;
+        this.identityPublicService = identityPublicService;
     }
 
     @Override
@@ -540,5 +615,59 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         if (counts.inserted() + counts.updated() > 0) {
             skillRecomputeService.recomputeSkills(candidateUserId);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CandidateCvSnapshotDto> getOwnedCvSnapshot(Long cvId, Long candidateUserId) {
+        if (cvService == null) {
+            return Optional.empty();
+        }
+        return cvService.exportOwnedPdfForApplication(candidateUserId, cvId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PublicCandidateSummaryDto> findAllPublicCandidates() {
+        List<PublicCandidateSummaryDto> publicProfiles =
+                candidateProfileRepository.findAllPublicCandidateSummaries();
+        if (publicProfiles.isEmpty() || identityPublicService == null) {
+            return publicProfiles;
+        }
+        Set<Long> activeCandidateIds =
+                identityPublicService.getActiveCandidateIds(
+                        publicProfiles.stream().map(PublicCandidateSummaryDto::userId).toList());
+        return publicProfiles.stream()
+                .filter(profile -> activeCandidateIds.contains(profile.userId()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, PublicCandidateSummaryDto> findPublicCandidatesByUserIds(Set<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        List<PublicCandidateSummaryDto> publicProfiles =
+                candidateProfileRepository.findPublicCandidateSummariesByUserIds(userIds);
+        if (publicProfiles.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> activeCandidateIds =
+                identityPublicService == null
+                        ? publicProfiles.stream()
+                                .map(PublicCandidateSummaryDto::userId)
+                                .collect(Collectors.toSet())
+                        : identityPublicService.getActiveCandidateIds(
+                                publicProfiles.stream()
+                                        .map(PublicCandidateSummaryDto::userId)
+                                        .toList());
+        return publicProfiles.stream()
+                .filter(profile -> activeCandidateIds.contains(profile.userId()))
+                .collect(
+                        Collectors.toMap(
+                                PublicCandidateSummaryDto::userId,
+                                dto -> dto,
+                                (first, second) -> first));
     }
 }

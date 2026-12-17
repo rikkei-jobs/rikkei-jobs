@@ -120,11 +120,11 @@ public class ProfileSeparationIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    33,
+                    34,
                     migrationCount,
                     "Prod environment must only execute schema migrations V1, V3, V5, V7, V9, V11,"
                             + " V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51,"
-                            + " V53, V55, V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77 and V79, count must be 33");
+                            + " V53, V55, V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77, V79 and V80, count must be 34");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -564,10 +564,10 @@ public class ProfileSeparationIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    60,
+                    61,
                     migrationCount,
-                    "Dev environment must execute 60 migrations (V1..V15, V17, V19, V21..V27,"
-                            + " V31..V34, V47..V75, V77, V79, V80), migration count must be 60");
+                    "Dev environment must execute 61 migrations (V1..V15, V17, V19, V21..V27,"
+                            + " V31..V34, V47..V75, V77, V79, V80, V81), migration count must be 61");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(

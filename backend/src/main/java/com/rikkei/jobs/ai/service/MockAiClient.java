@@ -37,11 +37,14 @@ public class MockAiClient implements AiClient {
 
     @Override
     public AiGenerationResult generate(String prompt, AiConfigDto config) {
+        // Match task markers only at prompt prefix so candidate answers quoting markers cannot
+        // hijack mock task routing.
         if (prompt != null
-                && prompt.contains(InterviewPracticePromptBuilder.QUESTION_TASK_MARKER)) {
+                && prompt.startsWith(InterviewPracticePromptBuilder.QUESTION_TASK_MARKER)) {
             return new AiGenerationResult(MOCK_INTERVIEW_QUESTIONS, 0, 0);
         }
-        if (prompt != null && prompt.contains(InterviewPracticePromptBuilder.ANSWER_TASK_MARKER)) {
+        if (prompt != null
+                && prompt.startsWith(InterviewPracticePromptBuilder.ANSWER_TASK_MARKER)) {
             return new AiGenerationResult(MOCK_INTERVIEW_ANSWER, 0, 0);
         }
         // AI-02 acceptance path: under AI_PROVIDER=mock the CV draft carries one fabricated skill

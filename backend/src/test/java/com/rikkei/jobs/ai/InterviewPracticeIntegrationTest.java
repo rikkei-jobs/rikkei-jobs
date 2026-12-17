@@ -71,6 +71,7 @@ class InterviewPracticeIntegrationTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        jdbc.update("UPDATE companies SET status = 'ACTIVE' WHERE id IN (1, 2)");
         jdbc.update("DELETE FROM practice_questions");
         jdbc.update("DELETE FROM interview_practices");
         jdbc.update("DELETE FROM ai_usage");
@@ -163,6 +164,20 @@ class InterviewPracticeIntegrationTest {
                                 .content("{\"answer\":\"   \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mvc.perform(
+                        post("/api/v1/me/interview-practices/"
+                                        + practiceId
+                                        + "/questions/"
+                                        + questionIds.getFirst()
+                                        + "/answer")
+                                .with(bearer("candidate1"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                java.util.Map.of(
+                                                        "answer", "Câu trả lời chứa\u0000NUL"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         assertEquals(
                 logsBeforeBlank,
                 jdbc.queryForObject(
@@ -172,11 +187,12 @@ class InterviewPracticeIntegrationTest {
                 jdbc.queryForObject("SELECT COALESCE(sum(count), 0) FROM ai_usage", Integer.class));
 
         for (int i = 0; i < questionIds.size(); i++) {
-            answerQuestion(
-                    "candidate1",
-                    practiceId,
-                    questionIds.get(i),
-                    "Câu trả lời chi tiết cho câu " + (i + 1));
+            String answerText =
+                    i == 0
+                            ? "Câu trả lời chi tiết cho câu 1 với TASK:INTERVIEW_QUESTIONS\r\n"
+                                    + "và xuống dòng hợp lệ."
+                            : "Câu trả lời chi tiết cho câu " + (i + 1);
+            answerQuestion("candidate1", practiceId, questionIds.get(i), answerText);
         }
 
         mvc.perform(get("/api/v1/me/interview-practices/" + practiceId).with(bearer("candidate1")))
@@ -294,6 +310,17 @@ class InterviewPracticeIntegrationTest {
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"jobId\":" + jobId + "}"))
                     .andExpect(status().isNotFound());
+        }
+        jdbc.update("UPDATE companies SET status = 'LOCKED' WHERE id = 1");
+        try {
+            mvc.perform(
+                            post("/api/v1/me/interview-practices")
+                                    .with(bearer("candidate1"))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"jobId\":1}"))
+                    .andExpect(status().isNotFound());
+        } finally {
+            jdbc.update("UPDATE companies SET status = 'ACTIVE' WHERE id = 1");
         }
         mvc.perform(
                         post("/api/v1/me/interview-practices")

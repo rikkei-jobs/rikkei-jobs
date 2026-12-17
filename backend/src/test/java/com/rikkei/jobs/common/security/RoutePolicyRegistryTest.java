@@ -673,6 +673,52 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName(
+            "DN-03 HR sourcing, shortlist, invitation, and candidate invitation policies enforce order and RBAC")
+    void dn03SourcingAndInvitationPoliciesDeclaredInOrder() {
+        List<RoutePolicy> policies = registry.policies();
+        int jobsSummaryIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/me/jobs/summary");
+        int companyByIdIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/{id}");
+        assertTrue(jobsSummaryIdx >= 0 && companyByIdIdx >= 0);
+        assertTrue(
+                jobsSummaryIdx < companyByIdIdx,
+                "/api/v1/companies/me/jobs/summary MUST precede /api/v1/companies/{id}");
+        assertEquals(
+                "/api/v1/companies/me/jobs/summary",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/companies/me/jobs/summary")
+                        .orElseThrow()
+                        .pattern());
+
+        for (String hrRoute :
+                List.of(
+                        "GET /api/v1/companies/me/jobs/summary",
+                        "GET /api/v1/jobs/{id}/candidates",
+                        "GET /api/v1/jobs/{id}/shortlist",
+                        "POST /api/v1/jobs/{id}/shortlist/{userId}",
+                        "DELETE /api/v1/jobs/{id}/shortlist/{userId}",
+                        "POST /api/v1/jobs/{id}/invite/{userId}")) {
+            String[] parts = hrRoute.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("HR"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+
+        for (String candRoute :
+                List.of("GET /api/v1/me/invitations", "POST /api/v1/me/invitations/{id}/decline")) {
+            String[] parts = candRoute.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

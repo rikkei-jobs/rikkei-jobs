@@ -93,6 +93,9 @@ const CandidateInterviewsPage = lazyRoute(
 const CandidateOffersPage = lazyRoute(
   () => import('./features/recruitment/pages/CandidateOffersPage'),
 );
+const CandidateInvitationsPage = lazyRoute(
+  () => import('./features/recruitment/pages/CandidateInvitationsPage'),
+);
 const MyCvsPage = lazyRoute(async () => {
   const m = await import('./features/candidate/pages/MyCvsPage');
   return { default: m.MyCvsPage };
@@ -116,6 +119,9 @@ const CompanyProfilePage = lazyRoute(async () => {
 });
 const HrJobsPage = lazyRoute(() => import('./features/company/pages/HrJobsPage'));
 const HrJobWizardPage = lazyRoute(() => import('./features/company/pages/HrJobWizardPage'));
+const HrJobCandidateSearchPage = lazyRoute(
+  () => import('./features/company/pages/HrJobCandidateSearchPage'),
+);
 const HrRecruitmentPage = lazyRoute(() => import('./features/recruitment/pages/HrRecruitmentPage'));
 const RecruitmentBoardPage = lazyRoute(
   () => import('./features/recruitment/pages/RecruitmentBoardPage'),
@@ -251,6 +257,11 @@ registerRoutePreloader(
   MyCvsPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateInvitations.path,
+  CandidateInvitationsPage.preload,
+  CandidateInvitationsPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateInterviewPractice.path,
   InterviewPracticePage.preload,
   InterviewPracticePage.isLoaded,
@@ -295,7 +306,24 @@ registerRoutePreloader(
   RecruitmentBoardPage.preload,
   RecruitmentBoardPage.isLoaded,
 );
-registerPrefixRoutePreloader('/hr/jobs/', HrRecruitmentPage.preload, HrRecruitmentPage.isLoaded);
+registerPrefixRoutePreloader(
+  '/hr/jobs/',
+  HrRecruitmentPage.preload,
+  HrRecruitmentPage.isLoaded,
+  (pathname) => /^\/hr\/jobs\/[^/]+\/applications$/.test(pathname),
+);
+registerPrefixRoutePreloader(
+  '/hr/jobs/',
+  HrJobCandidateSearchPage.preload,
+  HrJobCandidateSearchPage.isLoaded,
+  (pathname) => /^\/hr\/jobs\/[^/]+\/candidates$/.test(pathname),
+);
+registerPrefixRoutePreloader(
+  '/hr/jobs/',
+  HrJobWizardPage.preload,
+  HrJobWizardPage.isLoaded,
+  (pathname) => /^\/hr\/jobs\/[^/]+\/edit$/.test(pathname),
+);
 registerPrefixRoutePreloader(
   '/hr/applications/',
   ApplicationDetailPage.preload,
@@ -682,6 +710,16 @@ export const AppRoutes: React.FC = () => {
                 </RequireRole>
               }
             />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInvitations.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInvitations.allowedRoles}
+                >
+                  <CandidateInvitationsPage />
+                </RequireRole>
+              }
+            />
 
             {/* Protected role homes */}
             <Route
@@ -761,6 +799,14 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobApplications.allowedRoles}>
                   <HrRecruitmentPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobCandidates.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobCandidates.allowedRoles}>
+                  <HrJobCandidateSearchPage />
                 </RequireRole>
               }
             />

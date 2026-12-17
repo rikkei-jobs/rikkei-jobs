@@ -15,6 +15,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rikkei.jobs.ai.config.AiProperties;
+import com.rikkei.jobs.ai.dto.AiConfigDto;
+import com.rikkei.jobs.ai.dto.AiGenerationResult;
 import com.rikkei.jobs.ai.dto.CreateInterviewPracticeRequest;
 import com.rikkei.jobs.ai.dto.InterviewPracticeQuestionResponse;
 import com.rikkei.jobs.ai.dto.InterviewPracticeResponse;
@@ -26,10 +29,12 @@ import com.rikkei.jobs.ai.model.PracticeQuestionType;
 import com.rikkei.jobs.ai.model.PracticeStatus;
 import com.rikkei.jobs.ai.repository.InterviewPracticeRepository;
 import com.rikkei.jobs.ai.repository.PracticeQuestionRepository;
+import com.rikkei.jobs.ai.service.AiProvider;
 import com.rikkei.jobs.ai.service.AiService;
 import com.rikkei.jobs.ai.service.InterviewPracticePromptBuilder;
 import com.rikkei.jobs.ai.service.InterviewPracticeService;
 import com.rikkei.jobs.ai.service.InterviewPracticeTxService;
+import com.rikkei.jobs.ai.service.MockAiClient;
 import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.exception.AiInvalidResponseException;
 import com.rikkei.jobs.common.exception.ConflictException;
@@ -114,7 +119,7 @@ class InterviewPracticeServiceTest {
         when(job.companyId()).thenReturn(1L);
         when(job.status()).thenReturn("APPROVED");
         when(job.requiredSkills()).thenReturn(List.of());
-        when(jobQueryService.getOpenJob(1L)).thenReturn(job);
+        when(jobQueryService.getOpenPublicJob(1L)).thenReturn(job);
         when(candidatePublicService.getCandidateSkillSummaries(1L)).thenReturn(List.of());
         when(aiService.generate(eq(1L), eq(AiFeature.PRACTICE), anyString(), eq("")))
                 .thenReturn(new AiService.AiExplanation("không phải json", true))
@@ -167,7 +172,7 @@ class InterviewPracticeServiceTest {
             "Question generation throws friendly AI_INVALID_RESPONSE after two invalid replies")
     void createFailsAfterTwoInvalidReplies() {
         JobDetailDto job = mock(JobDetailDto.class);
-        when(jobQueryService.getOpenJob(1L)).thenReturn(job);
+        when(jobQueryService.getOpenPublicJob(1L)).thenReturn(job);
         when(candidatePublicService.getCandidateSkillSummaries(1L)).thenReturn(List.of());
         when(aiService.generate(eq(1L), eq(AiFeature.PRACTICE), anyString(), eq("")))
                 .thenReturn(new AiService.AiExplanation("bad", true))
@@ -191,7 +196,7 @@ class InterviewPracticeServiceTest {
     @DisplayName("AI disabled returns 409 AI_DISABLED without retrying")
     void createThrowsAiDisabledWithoutRetry() {
         JobDetailDto job = mock(JobDetailDto.class);
-        when(jobQueryService.getOpenJob(1L)).thenReturn(job);
+        when(jobQueryService.getOpenPublicJob(1L)).thenReturn(job);
         when(candidatePublicService.getCandidateSkillSummaries(1L)).thenReturn(List.of());
         when(aiService.generate(eq(1L), eq(AiFeature.PRACTICE), anyString(), eq("")))
                 .thenReturn(new AiService.AiExplanation(AiService.DISABLED_MESSAGE, false));
@@ -339,5 +344,37 @@ class InterviewPracticeServiceTest {
                         any(),
                         anyString(),
                         anyString());
+    }
+
+    @Test
+    @DisplayName(
+            "MockAiClient routes by startsWith marker even when candidate answer contains QUESTION_TASK_MARKER")
+    void mockAiClientIgnoresQuestionMarkerInsideCandidateAnswer() {
+        MockAiClient client = new MockAiClient(new AiProperties());
+        AiConfigDto cfg =
+                new AiConfigDto(
+                        1L,
+                        AiProvider.MOCK,
+                        "mock",
+                        BigDecimal.valueOf(0.3),
+                        300,
+                        100,
+                        true,
+                        null,
+                        null,
+                        0L);
+        String prompt =
+                new InterviewPracticePromptBuilder()
+                        .buildAnswerPrompt(
+                                "Java Backend",
+                                "TECH",
+                                "Giải thích REST API?",
+                                "Tôi đã thử gõ "
+                                        + InterviewPracticePromptBuilder.QUESTION_TASK_MARKER
+                                        + " trong phần trả lời.");
+
+        AiGenerationResult result = client.generate(prompt, cfg);
+
+        assertTrue(result.text().contains("\"correctness\""));
     }
 }
