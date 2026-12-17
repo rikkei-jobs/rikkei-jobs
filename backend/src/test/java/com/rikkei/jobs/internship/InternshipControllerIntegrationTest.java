@@ -728,7 +728,7 @@ class InternshipControllerIntegrationTest {
                             get("/api/v1/profiles/me/skills")
                                     .with(asEmail("candidate1@rikkeijobs.test")))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(80.47))
+                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(83.67))
                     .andExpect(jsonPath("$[?(@.skill.code == 'AGILE')].verifiedScore").value(95.0));
         } finally {
             restoreUser1V4Seed();

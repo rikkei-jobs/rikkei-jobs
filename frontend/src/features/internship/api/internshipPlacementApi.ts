@@ -1,5 +1,15 @@
 import { request } from '../../../shared/api/httpClient';
-import type { InternshipDetail } from '../types';
+import type { InternshipMentorComment, InternshipTask, WeeklyAcceptedTask } from '../types';
+
+export interface ActivePlacementSummary {
+  readonly placementId: number;
+  readonly userId: number;
+  readonly fullName: string | null;
+  readonly email: string | null;
+  readonly applicationId: number;
+  readonly batchId: string;
+  readonly placedAt: string;
+}
 
 export interface InternshipDemand {
   readonly jobId: number;
@@ -10,6 +20,7 @@ export interface InternshipDemand {
   readonly durationWeeks: number | null;
   readonly deadline: string | null;
   readonly hiredWaitingPlacement: number;
+  readonly activePlacements: readonly ActivePlacementSummary[];
 }
 
 export interface CreateInternshipPlacementRequest {
@@ -29,19 +40,37 @@ export interface InternshipPlacement {
   readonly placedAt: string;
 }
 
-export interface CompanyInternshipDetail {
+export interface CompanyInternBatchDetail {
   readonly placementId: number;
   readonly jobId: number;
-  readonly jobTitle: string;
+  readonly jobTitle: string | null;
+  readonly applicationId: number;
   readonly batchId: string;
-  readonly internship: InternshipDetail | null;
+  readonly batchName: string | null;
+  readonly placementStatus: string;
+  readonly placedAt: string;
+  readonly internshipId: number | null;
+  readonly topicName: string | null;
+  readonly groupName: string | null;
+  readonly mentorEmail: string | null;
+  readonly startDate: string | null;
+  readonly endDate: string | null;
+  readonly finalScore: number | null;
+  readonly averageAcceptedScore: number | null;
+  readonly acceptedTaskCount: number;
+  readonly inProgress: boolean;
+  readonly weeklyAcceptedTasks: readonly WeeklyAcceptedTask[];
+  readonly tasks: readonly InternshipTask[];
+  readonly mentorComments: readonly InternshipMentorComment[];
 }
 
 export interface CompanyInternDetail {
   readonly userId: number;
   readonly fullName: string | null;
   readonly email: string | null;
-  readonly internships: readonly CompanyInternshipDetail[];
+  readonly lmsUserId: string | null;
+  readonly companyId: number;
+  readonly batches: readonly CompanyInternBatchDetail[];
 }
 
 export interface CompanyIntern {
@@ -64,9 +93,7 @@ export interface CompanyIntern {
   readonly placedAt: string;
 }
 
-export const fetchInternshipDemands = (
-  signal?: AbortSignal,
-): Promise<InternshipDemand[]> =>
+export const fetchInternshipDemands = (signal?: AbortSignal): Promise<InternshipDemand[]> =>
   request<InternshipDemand[]>('/api/v1/staff/internship-demands', {
     method: 'GET',
     signal,
@@ -80,9 +107,12 @@ export const createInternshipPlacement = (
     body: JSON.stringify(payload),
   });
 
-export const fetchCompanyInterns = (
-  signal?: AbortSignal,
-): Promise<CompanyIntern[]> =>
+export const cancelInternshipPlacement = (id: number): Promise<InternshipPlacement> =>
+  request<InternshipPlacement>(`/api/v1/staff/internship-placements/${id}/cancel`, {
+    method: 'POST',
+  });
+
+export const fetchCompanyInterns = (signal?: AbortSignal): Promise<CompanyIntern[]> =>
   request<CompanyIntern[]>('/api/v1/companies/me/interns', {
     method: 'GET',
     signal,

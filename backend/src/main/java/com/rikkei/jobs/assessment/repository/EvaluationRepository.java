@@ -10,9 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
-@Repository
 public interface EvaluationRepository extends JpaRepository<Evaluation, Long> {
     List<Evaluation> findAllByMentorIdAndContext(Long mentorId, EvaluationContext context);
 
@@ -60,7 +58,4 @@ public interface EvaluationRepository extends JpaRepository<Evaluation, Long> {
             WHERE e.id = :evaluationId
             """)
     Optional<Evaluation> findByIdWithDetails(@Param("evaluationId") Long evaluationId);
-
-    Optional<Evaluation> findFirstByUserIdAndBatchIdAndContextAndStatusOrderBySubmittedAtDesc(
-            Long userId, String batchId, EvaluationContext context, EvaluationStatus status);
 }

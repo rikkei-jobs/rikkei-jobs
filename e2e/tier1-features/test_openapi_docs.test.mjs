@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 52-path / 62-operation contract, @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 119-path / 137-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -29,31 +29,64 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/auth/reset-password", ["post"]],
   ["/api/v1/auth/me", ["get"]],
   ["/api/v1/health", ["get"]],
-  ["/api/v1/staff/companies", ["post"]],
+  ["/api/v1/staff/companies", ["get", "post"]],
+  ["/api/v1/staff/companies/{id}/jobs", ["get"]],
   ["/api/v1/staff/companies/{id}/hr-accounts", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
+  ["/api/v1/companies/me/interns", ["get"]],
+  ["/api/v1/companies/me/interns/{userId}", ["get"]],
   ["/api/v1/companies/me/logo", ["post"]],
+  ["/api/v1/companies/me/interviews", ["get"]],
   ["/api/v1/companies/{id}", ["get"]],
   ["/api/v1/jobs/{jobId}", ["get"]],
   ["/api/v1/evaluations", ["post"]],
   ["/api/v1/evaluations/{id}", ["get", "put"]],
   ["/api/v1/evaluations/{id}/submit", ["post"]],
   ["/api/v1/evaluation-templates", ["get"]],
+  ["/api/v1/integrations/pm/evaluation-links", ["post"]],
+  ["/api/v1/evaluate/{token}", ["get"]],
   ["/api/v1/profiles/{userId}/evaluations", ["get"]],
-  ["/api/v1/mentor/evaluation-tasks", ["get"]],
-  ["/api/v1/mentor/evaluation-tasks/candidate-summary", ["get"]],
   ["/api/v1/profiles/me/skills", ["get"]],
   ["/api/v1/profiles/me/skills/recompute", ["post"]],
+  ["/api/v1/profiles/me", ["get", "put"]],
+  ["/api/v1/profiles/me/educations", ["get", "post"]],
+  ["/api/v1/profiles/me/educations/{id}", ["delete", "put"]],
+  ["/api/v1/profiles/me/certificates", ["get", "post"]],
+  ["/api/v1/profiles/me/certificates/{id}", ["delete", "put"]],
+  ["/api/v1/profiles/me/self-skills", ["put"]],
+  ["/api/v1/profiles/me/visibility", ["get"]],
+  ["/api/v1/profiles/me/publish", ["post"]],
+  ["/api/v1/profiles/me/withdraw", ["post"]],
+  ["/api/v1/profiles/me/review-history", ["get"]],
+  ["/api/v1/staff/profile-reviews", ["get"]],
+  ["/api/v1/staff/profiles/{userId}/approve", ["post"]],
+  ["/api/v1/staff/profiles/{userId}/reject", ["post"]],
+  ["/api/v1/staff/profiles/{userId}/preview", ["get"]],
+  ["/api/v1/staff/profiles/{userId}/self-declared", ["put"]],
+  ["/api/v1/files", ["post"]],
+  ["/api/v1/files/{id}", ["get"]],
+  ["/api/v1/profiles/me/portfolio", ["get", "post"]],
+  ["/api/v1/profiles/me/portfolio/order", ["put"]],
+  ["/api/v1/profiles/me/portfolio/{id}", ["delete", "put"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media", ["post"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media/order", ["put"]],
+  ["/api/v1/profiles/me/portfolio/{id}/media/{mediaId}", ["delete"]],
+  ["/api/v1/profiles/{userId}/portfolio", ["get"]],
   ["/api/v1/profiles/{userId}/skills", ["get"]],
   ["/api/v1/target-positions", ["get"]],
   ["/api/v1/me/target", ["get", "put"]],
   ["/api/v1/me/gap-analysis", ["get"]],
-  ["/api/v1/me/self-assessment/template", ["get"]],
-  ["/api/v1/me/self-assessments", ["post"]],
-  ["/api/v1/me/skill-comparison", ["get"]],
   ["/api/v1/me/job-recommendations", ["get"]],
+  ["/api/v1/me/course-suggestions", ["get"]],
+  ["/api/v1/me/enrollments", ["get", "post"]],
+  ["/api/v1/me/enrollments/refresh", ["post"]],
+  ["/api/v1/me/learning-path", ["get", "post"]],
   ["/api/v1/profiles/me/internships", ["get"]],
   ["/api/v1/profiles/{userId}/internships", ["get"]],
+  ["/api/v1/profiles/{userId}/internships/{id}", ["get"]],
+  ["/api/v1/staff/internship-demands", ["get"]],
+  ["/api/v1/staff/internship-placements", ["post"]],
+  ["/api/v1/staff/internship-placements/{id}/cancel", ["post"]],
   ["/api/v1/jobs/{id}/apply", ["post"]],
   ["/api/v1/me/applications", ["get"]],
   ["/api/v1/me/applications/{id}", ["get"]],
@@ -63,20 +96,48 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/hr/jobs/{jobId}/applications/{applicationId}", ["get"]],
   ["/api/v1/hr/jobs/{jobId}/applications/{applicationId}/cv-snapshot", ["get"]],
   ["/api/v1/hr/jobs", ["get"]],
+  ["/api/v1/jobs/{id}/board", ["get"]],
   ["/api/v1/applications/{id}", ["get"]],
   ["/api/v1/applications/{id}/cv-snapshot", ["get"]],
   ["/api/v1/applications/{id}/transition", ["post"]],
   ["/api/v1/applications/{id}/rounds", ["post"]],
   ["/api/v1/applications/{id}/rounds/{roundId}", ["put"]],
+  ["/api/v1/applications/{id}/offer", ["post"]],
+  ["/api/v1/applications/{id}/offer/confirm-onboard", ["post"]],
+  ["/api/v1/me/offers", ["get"]],
+  ["/api/v1/me/offers/{id}", ["get"]],
+  ["/api/v1/me/offers/{id}/accept", ["post"]],
+  ["/api/v1/me/offers/{id}/decline", ["post"]],
+  ["/api/v1/me/employment-records", ["get"]],
+  ["/api/v1/me/interviews", ["get"]],
+  ["/api/v1/me/interviews/{roundId}/pick", ["post"]],
+  ["/api/v1/rounds/{roundId}/slots", ["post"]],
+  ["/api/v1/rounds/{roundId}/reschedule", ["post"]],
   ["/api/v1/staff/applications", ["get"]],
+  ["/api/v1/mentor/evaluation-tasks", ["get"]],
+  ["/api/v1/mentor/evaluation-tasks/candidate-summary", ["get"]],
   ["/api/v1/staff/sync/{userId}", ["post"]],
   ["/api/v1/staff/sync-runs", ["get"]],
   ["/api/v1/staff/external-records/{id}/override", ["put"]],
   ["/api/v1/staff/external-records", ["get"]],
   ["/api/v1/staff/sync/candidates", ["get"]],
+  ["/api/v1/me/self-assessment/template", ["get"]],
+  ["/api/v1/me/self-assessments", ["post"]],
+  ["/api/v1/me/skill-comparison", ["get"]],
+  ["/api/v1/cvs", ["get", "post"]],
+  ["/api/v1/cvs/{id}", ["get", "put", "delete"]],
+  ["/api/v1/cvs/{id}/sections", ["put"]],
+  ["/api/v1/cvs/{id}/preview", ["get"]],
+  ["/api/v1/cvs/{id}/catalog", ["get"]],
+  ["/api/v1/cvs/{id}/pdf", ["get"]],
+  ["/api/v1/cvs/{id}/ai-write", ["post"]],
+  ["/api/v1/cvs/{id}/ai-drafts", ["get"]],
+  ["/api/v1/ai-drafts/{id}/accept", ["post"]],
+  ["/api/v1/ai-drafts/{id}/discard", ["post"]],
   ["/api/v1/profiles/me/competency", ["get"]],
+  ["/api/v1/profiles/{userId}/competency", ["get"]],
   ["/api/v1/profiles/{userId}/badges", ["get"]],
-  ["/api/v1/admin/users/{id}/skills/{skillId}/score", ["put"]],
+  ["/api/v1/admin/users/{id}/skills/{skillId}/score", ["put", "delete"]],
 ]);
 
 const PUBLIC_OPERATIONS = new Set([
@@ -85,6 +146,11 @@ const PUBLIC_OPERATIONS = new Set([
   "post /api/v1/auth/forgot-password",
   "post /api/v1/auth/reset-password",
   "get /api/v1/health",
+  "get /api/v1/evaluate/{token}",
+]);
+
+const SERVICE_KEY_OPERATIONS = new Set([
+  "post /api/v1/integrations/pm/evaluation-links",
 ]);
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"];
@@ -337,7 +403,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 52 paths / 62 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 119 paths / 137 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -393,7 +459,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.deepStrictEqual(
       actualPathKeys,
       expectedPathKeys,
-      "OpenAPI paths must match all 52 merged module endpoints",
+      `OpenAPI paths must match all ${EXPECTED_OPERATIONS.size} merged module endpoints`,
     );
 
     let totalOperations = 0;
@@ -418,16 +484,18 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
         const op = pathItem[method];
         const opKey = `${method} ${pathKey}`;
         if (!PUBLIC_OPERATIONS.has(opKey)) {
-          const opSecurity = op.security || [];
-          const hasOpBearer =
-            hasRootBearer ||
-            opSecurity.some((item) =>
-              Object.prototype.hasOwnProperty.call(item, "bearerAuth"),
+          if (!SERVICE_KEY_OPERATIONS.has(opKey)) {
+            const opSecurity = op.security || [];
+            const hasOpBearer =
+              hasRootBearer ||
+              opSecurity.some((item) =>
+                Object.prototype.hasOwnProperty.call(item, "bearerAuth"),
+              );
+            assert.ok(
+              hasOpBearer,
+              `Protected operation ${opKey} must declare bearerAuth security`,
             );
-          assert.ok(
-            hasOpBearer,
-            `Protected operation ${opKey} must declare bearerAuth security`,
-          );
+          }
           assert.ok(
             op.responses?.["401"],
             `Protected operation ${opKey} must document 401 response`,
@@ -442,10 +510,24 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       }
     }
 
+    const expectedOperationCount = [...EXPECTED_OPERATIONS.values()].reduce(
+      (total, methods) => total + methods.length,
+      0,
+    );
+    assert.strictEqual(
+      EXPECTED_OPERATIONS.size,
+      119,
+      `Expected 119 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+    );
+    assert.strictEqual(
+      expectedOperationCount,
+      137,
+      `Expected 137 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+    );
     assert.strictEqual(
       totalOperations,
-      62,
-      `Expected 62 OpenAPI operations, got ${totalOperations}`,
+      expectedOperationCount,
+      `Expected ${expectedOperationCount} OpenAPI operations, got ${totalOperations}`,
     );
 
     const getCompanyByIdOp = paths["/api/v1/companies/{id}"]?.get;
@@ -970,7 +1052,1149 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       );
     }
 
-    // Legacy UT-02 PATCH status, unprefixed/stray routes, and out-of-scope HS-04 paths must stay absent
+    // Spot-check HS-05 Profile Visibility & Staff Review endpoints & schemas
+    const visibilityGet = paths["/api/v1/profiles/me/visibility"]?.get;
+    assertErrorResponsesAnd403(
+      visibilityGet,
+      "GET /api/v1/profiles/me/visibility",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const visibility200 =
+      visibilityGet.responses?.["200"]?.content?.["application/json"] ??
+      visibilityGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      visibility200?.schema?.$ref,
+      "#/components/schemas/ProfileVisibilityResponse",
+    );
+
+    const publishPost = paths["/api/v1/profiles/me/publish"]?.post;
+    assertErrorResponsesAnd403(
+      publishPost,
+      "POST /api/v1/profiles/me/publish",
+      "CANDIDATE",
+      ["400", "401", "403", "409"],
+    );
+    const publish200 =
+      publishPost.responses?.["200"]?.content?.["application/json"] ??
+      publishPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      publish200?.schema?.$ref,
+      "#/components/schemas/ProfileVisibilityResponse",
+    );
+
+    const profileWithdrawPost = paths["/api/v1/profiles/me/withdraw"]?.post;
+    assertErrorResponsesAnd403(
+      profileWithdrawPost,
+      "POST /api/v1/profiles/me/withdraw",
+      "CANDIDATE",
+      ["401", "403", "409"],
+    );
+    const profileWithdraw200 =
+      profileWithdrawPost.responses?.["200"]?.content?.["application/json"] ??
+      profileWithdrawPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      profileWithdraw200?.schema?.$ref,
+      "#/components/schemas/ProfileVisibilityResponse",
+    );
+
+    const reviewHistoryGet = paths["/api/v1/profiles/me/review-history"]?.get;
+    assertErrorResponsesAnd403(
+      reviewHistoryGet,
+      "GET /api/v1/profiles/me/review-history",
+      "CANDIDATE",
+      ["400", "401", "403"],
+    );
+    assert.ok(
+      reviewHistoryGet.responses?.["200"],
+      "GET /api/v1/profiles/me/review-history must document 200",
+    );
+
+    const staffReviewsGet = paths["/api/v1/staff/profile-reviews"]?.get;
+    assertErrorResponsesAnd403(
+      staffReviewsGet,
+      "GET /api/v1/staff/profile-reviews",
+      "STAFF",
+      ["400", "401", "403"],
+    );
+    assert.ok(
+      staffReviewsGet.responses?.["200"],
+      "GET /api/v1/staff/profile-reviews must document 200",
+    );
+
+    const staffApprovePost =
+      paths["/api/v1/staff/profiles/{userId}/approve"]?.post;
+    assertErrorResponsesAnd403(
+      staffApprovePost,
+      "POST /api/v1/staff/profiles/{userId}/approve",
+      "STAFF",
+      ["400", "401", "403", "404", "409"],
+    );
+    const staffApprove200 =
+      staffApprovePost.responses?.["200"]?.content?.["application/json"] ??
+      staffApprovePost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffApprove200?.schema?.$ref,
+      "#/components/schemas/ProfileVisibilityResponse",
+    );
+
+    const staffRejectPost =
+      paths["/api/v1/staff/profiles/{userId}/reject"]?.post;
+    assertErrorResponsesAnd403(
+      staffRejectPost,
+      "POST /api/v1/staff/profiles/{userId}/reject",
+      "STAFF",
+      ["400", "401", "403", "404", "409"],
+    );
+    const staffReject200 =
+      staffRejectPost.responses?.["200"]?.content?.["application/json"] ??
+      staffRejectPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffReject200?.schema?.$ref,
+      "#/components/schemas/ProfileVisibilityResponse",
+    );
+
+    for (const hs05SchemaName of [
+      "ProfileVisibilityResponse",
+      "ProfileReviewResponse",
+      "PendingProfileReviewResponse",
+      "PublishProfileRequest",
+      "RejectProfileRequest",
+    ]) {
+      assert.ok(
+        schemas[hs05SchemaName],
+        `OpenAPI components.schemas must include ${hs05SchemaName}`,
+      );
+    }
+
+    // Spot-check HS-06 Staff Profile Review endpoints & UT-03 masked schemas
+    const reviewParamNames = (staffReviewsGet.parameters || []).map((p) => p.name);
+    for (const expectedParam of ["q", "classCode", "courseName"]) {
+      assert.ok(
+        reviewParamNames.includes(expectedParam),
+        `GET /api/v1/staff/profile-reviews must document ${expectedParam} parameter`,
+      );
+    }
+
+    const staffPreviewGet =
+      paths["/api/v1/staff/profiles/{userId}/preview"]?.get;
+    assertErrorResponsesAnd403(
+      staffPreviewGet,
+      "GET /api/v1/staff/profiles/{userId}/preview",
+      "STAFF",
+      ["400", "401", "403", "404"],
+    );
+    const staffPreview200 =
+      staffPreviewGet.responses?.["200"]?.content?.["application/json"] ??
+      staffPreviewGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffPreview200?.schema?.$ref,
+      "#/components/schemas/StaffProfilePreviewResponse",
+    );
+
+    const staffSelfDeclaredPut =
+      paths["/api/v1/staff/profiles/{userId}/self-declared"]?.put;
+    assertErrorResponsesAnd403(
+      staffSelfDeclaredPut,
+      "PUT /api/v1/staff/profiles/{userId}/self-declared",
+      "STAFF",
+      ["400", "401", "403", "404", "409"],
+    );
+    const staffSelfDeclared200 =
+      staffSelfDeclaredPut.responses?.["200"]?.content?.["application/json"] ??
+      staffSelfDeclaredPut.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffSelfDeclared200?.schema?.$ref,
+      "#/components/schemas/StaffProfilePreviewResponse",
+    );
+
+    for (const hs06SchemaName of [
+      "StaffProfilePreviewResponse",
+      "StaffSelfDeclaredEditRequest",
+      "ProfileEditResponse",
+    ]) {
+      assert.ok(
+        schemas[hs06SchemaName],
+        `OpenAPI components.schemas must include ${hs06SchemaName}`,
+      );
+    }
+    const previewProps = schemas.StaffProfilePreviewResponse?.properties || {};
+    const queueProps = schemas.PendingProfileReviewResponse?.properties || {};
+    for (const forbiddenContactField of ["email", "phone", "address"]) {
+      assert.strictEqual(
+        previewProps[forbiddenContactField],
+        undefined,
+        `StaffProfilePreviewResponse must mask/omit ${forbiddenContactField}`,
+      );
+      assert.strictEqual(
+        queueProps[forbiddenContactField],
+        undefined,
+        `PendingProfileReviewResponse must mask/omit ${forbiddenContactField}`,
+      );
+    }
+
+    // Spot-check HS-04 Candidate CV Builder endpoints & schemas
+    const cvsGet = paths["/api/v1/cvs"]?.get;
+    assertErrorResponsesAnd403(cvsGet, "GET /api/v1/cvs", "CANDIDATE", [
+      "401",
+      "403",
+    ]);
+    assert.ok(cvsGet.responses?.["200"], "GET /api/v1/cvs must document 200");
+
+    const cvsPost = paths["/api/v1/cvs"]?.post;
+    assertErrorResponsesAnd403(cvsPost, "POST /api/v1/cvs", "CANDIDATE", [
+      "400",
+      "401",
+      "403",
+      "409",
+    ]);
+    assert.ok(
+      cvsPost.responses?.["201"],
+      "POST /api/v1/cvs must document 201",
+    );
+
+    const cvGet = paths["/api/v1/cvs/{id}"]?.get;
+    assertErrorResponsesAnd403(cvGet, "GET /api/v1/cvs/{id}", "CANDIDATE", [
+      "401",
+      "403",
+      "404",
+    ]);
+    assert.ok(
+      cvGet.responses?.["200"],
+      "GET /api/v1/cvs/{id} must document 200",
+    );
+
+    const cvPut = paths["/api/v1/cvs/{id}"]?.put;
+    assertErrorResponsesAnd403(cvPut, "PUT /api/v1/cvs/{id}", "CANDIDATE", [
+      "400",
+      "401",
+      "403",
+      "404",
+    ]);
+    assert.ok(
+      cvPut.responses?.["200"],
+      "PUT /api/v1/cvs/{id} must document 200",
+    );
+
+    const cvDelete = paths["/api/v1/cvs/{id}"]?.delete;
+    assertErrorResponsesAnd403(
+      cvDelete,
+      "DELETE /api/v1/cvs/{id}",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    assert.ok(
+      cvDelete.responses?.["204"],
+      "DELETE /api/v1/cvs/{id} must document 204",
+    );
+
+    const cvSectionsPut = paths["/api/v1/cvs/{id}/sections"]?.put;
+    assertErrorResponsesAnd403(
+      cvSectionsPut,
+      "PUT /api/v1/cvs/{id}/sections",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      cvSectionsPut.responses?.["200"],
+      "PUT /api/v1/cvs/{id}/sections must document 200",
+    );
+
+    const cvPreviewGet = paths["/api/v1/cvs/{id}/preview"]?.get;
+    assertErrorResponsesAnd403(
+      cvPreviewGet,
+      "GET /api/v1/cvs/{id}/preview",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    assert.ok(
+      cvPreviewGet.responses?.["200"],
+      "GET /api/v1/cvs/{id}/preview must document 200",
+    );
+
+    const cvCatalogGet = paths["/api/v1/cvs/{id}/catalog"]?.get;
+    assertErrorResponsesAnd403(
+      cvCatalogGet,
+      "GET /api/v1/cvs/{id}/catalog",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    assert.ok(
+      cvCatalogGet.responses?.["200"],
+      "GET /api/v1/cvs/{id}/catalog must document 200",
+    );
+
+    const cvPdfGet = paths["/api/v1/cvs/{id}/pdf"]?.get;
+    assertErrorResponsesAnd403(cvPdfGet, "GET /api/v1/cvs/{id}/pdf", "CANDIDATE", [
+      "401",
+      "403",
+      "404",
+    ]);
+    assert.ok(
+      cvPdfGet.responses?.["200"]?.content?.["application/pdf"],
+      "GET /api/v1/cvs/{id}/pdf must document application/pdf",
+    );
+
+    for (const hs04SchemaName of [
+      "CvResponse",
+      "CvContentResponse",
+      "CreateCvRequest",
+      "UpdateCvRequest",
+      "UpdateCvSectionsRequest",
+    ]) {
+      assert.ok(
+        schemas[hs04SchemaName],
+        `OpenAPI components.schemas must include ${hs04SchemaName}`,
+      );
+    }
+
+    // Spot-check AI-02 AI CV Drafts endpoints & schemas
+    const aiWritePost = paths["/api/v1/cvs/{id}/ai-write"]?.post;
+    assertErrorResponsesAnd403(
+      aiWritePost,
+      "POST /api/v1/cvs/{id}/ai-write",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409", "429"],
+    );
+    const aiWrite201 =
+      aiWritePost.responses?.["201"]?.content?.["application/json"] ??
+      aiWritePost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiWrite201?.schema?.$ref,
+      "#/components/schemas/AiDraftResponse",
+    );
+
+    const aiDraftsGet = paths["/api/v1/cvs/{id}/ai-drafts"]?.get;
+    assertErrorResponsesAnd403(
+      aiDraftsGet,
+      "GET /api/v1/cvs/{id}/ai-drafts",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    const aiDrafts200 =
+      aiDraftsGet.responses?.["200"]?.content?.["application/json"] ??
+      aiDraftsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiDrafts200?.schema?.$ref,
+      "#/components/schemas/PageResponseAiDraftResponse",
+    );
+
+    const aiAcceptPost = paths["/api/v1/ai-drafts/{id}/accept"]?.post;
+    assertErrorResponsesAnd403(
+      aiAcceptPost,
+      "POST /api/v1/ai-drafts/{id}/accept",
+      "CANDIDATE",
+      ["401", "403", "404", "409"],
+    );
+    const aiAccept200 =
+      aiAcceptPost.responses?.["200"]?.content?.["application/json"] ??
+      aiAcceptPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiAccept200?.schema?.$ref,
+      "#/components/schemas/AiDraftResponse",
+    );
+
+    const aiDiscardPost = paths["/api/v1/ai-drafts/{id}/discard"]?.post;
+    assertErrorResponsesAnd403(
+      aiDiscardPost,
+      "POST /api/v1/ai-drafts/{id}/discard",
+      "CANDIDATE",
+      ["401", "403", "404", "409"],
+    );
+    const aiDiscard200 =
+      aiDiscardPost.responses?.["200"]?.content?.["application/json"] ??
+      aiDiscardPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      aiDiscard200?.schema?.$ref,
+      "#/components/schemas/AiDraftResponse",
+    );
+
+    for (const ai02SchemaName of [
+      "AiDraftResponse",
+      "AiDraftWarning",
+      "CreateAiDraftRequest",
+      "PageResponseAiDraftResponse",
+    ]) {
+      assert.ok(
+        schemas[ai02SchemaName],
+        `OpenAPI components.schemas must include ${ai02SchemaName}`,
+      );
+    }
+
+    // Spot-check DT-02 Learning Course Suggestions & Enrollment endpoints & schemas
+    const courseSuggestionsGet = paths["/api/v1/me/course-suggestions"]?.get;
+    assertErrorResponsesAnd403(
+      courseSuggestionsGet,
+      "GET /api/v1/me/course-suggestions",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const courseSuggestions200 =
+      courseSuggestionsGet.responses?.["200"]?.content?.["application/json"] ??
+      courseSuggestionsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      courseSuggestions200?.schema?.$ref,
+      "#/components/schemas/CourseSuggestionsResponse",
+    );
+
+    const enrollmentsGet = paths["/api/v1/me/enrollments"]?.get;
+    assertErrorResponsesAnd403(
+      enrollmentsGet,
+      "GET /api/v1/me/enrollments",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const enrollments200 =
+      enrollmentsGet.responses?.["200"]?.content?.["application/json"] ??
+      enrollmentsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      enrollments200?.schema?.type,
+      "array",
+      "GET /api/v1/me/enrollments 200 must return an array",
+    );
+    assert.strictEqual(
+      enrollments200?.schema?.items?.$ref,
+      "#/components/schemas/EnrollmentDto",
+    );
+
+    const enrollmentsPost = paths["/api/v1/me/enrollments"]?.post;
+    assertErrorResponsesAnd403(
+      enrollmentsPost,
+      "POST /api/v1/me/enrollments",
+      "CANDIDATE",
+      ["400", "401", "403", "409", "503"],
+    );
+    const enrollments201 =
+      enrollmentsPost.responses?.["201"]?.content?.["application/json"] ??
+      enrollmentsPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      enrollments201?.schema?.$ref,
+      "#/components/schemas/EnrollmentDto",
+    );
+
+    const enrollmentsRefreshPost =
+      paths["/api/v1/me/enrollments/refresh"]?.post;
+    assertErrorResponsesAnd403(
+      enrollmentsRefreshPost,
+      "POST /api/v1/me/enrollments/refresh",
+      "CANDIDATE",
+      ["401", "403", "503"],
+    );
+    const enrollmentsRefresh200 =
+      enrollmentsRefreshPost.responses?.["200"]?.content?.["application/json"] ??
+      enrollmentsRefreshPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      enrollmentsRefresh200?.schema?.$ref,
+      "#/components/schemas/EnrollmentRefreshResponse",
+    );
+
+    for (const dt02SchemaName of [
+      "CourseSuggestionsResponse",
+      "SkillCourseSuggestionDto",
+      "SuggestedCourseDto",
+      "EnrollCourseRequest",
+      "EnrollmentDto",
+      "EnrollmentRefreshResponse",
+      "SkillScoreDeltaDto",
+    ]) {
+      assert.ok(
+        schemas[dt02SchemaName],
+        `OpenAPI components.schemas must include ${dt02SchemaName}`,
+      );
+    }
+
+    // Spot-check DT-03 Supplementary Learning Path endpoints & schemas
+    const learningPathGet = paths["/api/v1/me/learning-path"]?.get;
+    assertErrorResponsesAnd403(
+      learningPathGet,
+      "GET /api/v1/me/learning-path",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    const learningPathGet200 =
+      learningPathGet.responses?.["200"]?.content?.["application/json"] ??
+      learningPathGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      learningPathGet200?.schema?.$ref,
+      "#/components/schemas/LearningPathResponse",
+    );
+
+    const learningPathPost = paths["/api/v1/me/learning-path"]?.post;
+    assertErrorResponsesAnd403(
+      learningPathPost,
+      "POST /api/v1/me/learning-path",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    const learningPathPost201 =
+      learningPathPost.responses?.["201"]?.content?.["application/json"] ??
+      learningPathPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      learningPathPost201?.schema?.$ref,
+      "#/components/schemas/LearningPathResponse",
+    );
+
+    for (const dt03SchemaName of [
+      "LearningPathResponse",
+      "LearningPathStepDto",
+      "LearningPathRadarSkillDto",
+      "LearningPathHistoryDto",
+    ]) {
+      assert.ok(
+        schemas[dt03SchemaName],
+        `OpenAPI components.schemas must include ${dt03SchemaName}`,
+      );
+    }
+
+    // Spot-check DG-03 Composite Competency, Badges & Admin Score Adjustment endpoints & schemas
+    const myCompetencyGet = paths["/api/v1/profiles/me/competency"]?.get;
+    assertErrorResponsesAnd403(
+      myCompetencyGet,
+      "GET /api/v1/profiles/me/competency",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const myCompetency200 =
+      myCompetencyGet.responses?.["200"]?.content?.["application/json"] ??
+      myCompetencyGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      myCompetency200?.schema?.$ref,
+      "#/components/schemas/OverallCompetencyDto",
+    );
+
+    const userCompetencyGet = paths["/api/v1/profiles/{userId}/competency"]?.get;
+    assertErrorResponsesAnd403(
+      userCompetencyGet,
+      "GET /api/v1/profiles/{userId}/competency",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (userCompetencyGet.responses?.["403"]?.description || "").includes("HR"),
+      "GET /api/v1/profiles/{userId}/competency 403 description must mention HR",
+    );
+    const userCompetency200 =
+      userCompetencyGet.responses?.["200"]?.content?.["application/json"] ??
+      userCompetencyGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      userCompetency200?.schema?.$ref,
+      "#/components/schemas/OverallCompetencyDto",
+    );
+
+    const userBadgesGet = paths["/api/v1/profiles/{userId}/badges"]?.get;
+    assertErrorResponsesAnd403(
+      userBadgesGet,
+      "GET /api/v1/profiles/{userId}/badges",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (userBadgesGet.responses?.["403"]?.description || "").includes("HR"),
+      "GET /api/v1/profiles/{userId}/badges 403 description must mention HR",
+    );
+    const userBadges200 =
+      userBadgesGet.responses?.["200"]?.content?.["application/json"] ??
+      userBadgesGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      userBadges200?.schema?.type,
+      "array",
+      "GET /api/v1/profiles/{userId}/badges 200 must return an array",
+    );
+    assert.strictEqual(
+      userBadges200?.schema?.items?.$ref,
+      "#/components/schemas/BadgeResponse",
+    );
+
+    const adminScorePut =
+      paths["/api/v1/admin/users/{id}/skills/{skillId}/score"]?.put;
+    assertErrorResponsesAnd403(
+      adminScorePut,
+      "PUT /api/v1/admin/users/{id}/skills/{skillId}/score",
+      "ADMIN",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      adminScorePut.responses?.["204"],
+      "PUT /api/v1/admin/users/{id}/skills/{skillId}/score must document 204",
+    );
+
+    const adminScoreDelete =
+      paths["/api/v1/admin/users/{id}/skills/{skillId}/score"]?.delete;
+    assertErrorResponsesAnd403(
+      adminScoreDelete,
+      "DELETE /api/v1/admin/users/{id}/skills/{skillId}/score",
+      "ADMIN",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      adminScoreDelete.responses?.["204"],
+      "DELETE /api/v1/admin/users/{id}/skills/{skillId}/score must document 204",
+    );
+
+    for (const dg03SchemaName of [
+      "OverallCompetencyDto",
+      "BadgeResponse",
+      "BadgeRuleDto",
+      "ScoreAdjustmentRequest",
+      "SkillSourceContributionDto",
+    ]) {
+      assert.ok(
+        schemas[dg03SchemaName],
+        `OpenAPI components.schemas must include ${dg03SchemaName}`,
+      );
+    }
+
+    // Spot-check UT-07 Offer & Onboarding endpoints & schemas
+    const offerPost = paths["/api/v1/applications/{id}/offer"]?.post;
+    assertErrorResponsesAnd403(
+      offerPost,
+      "POST /api/v1/applications/{id}/offer",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const offerPost201 =
+      offerPost.responses?.["201"]?.content?.["application/json"] ??
+      offerPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      offerPost201?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const confirmOnboardPost =
+      paths["/api/v1/applications/{id}/offer/confirm-onboard"]?.post;
+    assertErrorResponsesAnd403(
+      confirmOnboardPost,
+      "POST /api/v1/applications/{id}/offer/confirm-onboard",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const confirmOnboard200 =
+      confirmOnboardPost.responses?.["200"]?.content?.["application/json"] ??
+      confirmOnboardPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      confirmOnboard200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const myOffersGet = paths["/api/v1/me/offers"]?.get;
+    assertErrorResponsesAnd403(myOffersGet, "GET /api/v1/me/offers", "CANDIDATE", [
+      "401",
+      "403",
+    ]);
+    assert.ok(
+      myOffersGet.responses?.["200"],
+      "GET /api/v1/me/offers must document 200",
+    );
+
+    const myOfferDetailGet = paths["/api/v1/me/offers/{id}"]?.get;
+    assertErrorResponsesAnd403(
+      myOfferDetailGet,
+      "GET /api/v1/me/offers/{id}",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    const myOfferDetail200 =
+      myOfferDetailGet.responses?.["200"]?.content?.["application/json"] ??
+      myOfferDetailGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      myOfferDetail200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const acceptOfferPost = paths["/api/v1/me/offers/{id}/accept"]?.post;
+    assertErrorResponsesAnd403(
+      acceptOfferPost,
+      "POST /api/v1/me/offers/{id}/accept",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409"],
+    );
+    const acceptOffer200 =
+      acceptOfferPost.responses?.["200"]?.content?.["application/json"] ??
+      acceptOfferPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      acceptOffer200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const declineOfferPost = paths["/api/v1/me/offers/{id}/decline"]?.post;
+    assertErrorResponsesAnd403(
+      declineOfferPost,
+      "POST /api/v1/me/offers/{id}/decline",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409"],
+    );
+    const declineOffer200 =
+      declineOfferPost.responses?.["200"]?.content?.["application/json"] ??
+      declineOfferPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      declineOffer200?.schema?.$ref,
+      "#/components/schemas/OfferResponse",
+    );
+
+    const employmentRecordsGet = paths["/api/v1/me/employment-records"]?.get;
+    assertErrorResponsesAnd403(
+      employmentRecordsGet,
+      "GET /api/v1/me/employment-records",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    assert.ok(
+      employmentRecordsGet.responses?.["200"],
+      "GET /api/v1/me/employment-records must document 200",
+    );
+
+    for (const ut07SchemaName of [
+      "OfferResponse",
+      "EmploymentRecordResponse",
+      "CreateOfferRequest",
+      "DeclineOfferRequest",
+    ]) {
+      assert.ok(
+        schemas[ut07SchemaName],
+        `OpenAPI components.schemas must include ${ut07SchemaName}`,
+      );
+    }
+    assert.ok(
+      schemas.ApplicationProcessDetailResponse?.properties?.offer,
+      "OpenAPI ApplicationProcessDetailResponse schema must expose offer",
+    );
+
+    // Spot-check UT-06 Interview Scheduling endpoints & schemas
+    const proposeSlotsPost = paths["/api/v1/rounds/{roundId}/slots"]?.post;
+    assertErrorResponsesAnd403(
+      proposeSlotsPost,
+      "POST /api/v1/rounds/{roundId}/slots",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const proposeSlots201 =
+      proposeSlotsPost.responses?.["201"]?.content?.["application/json"] ??
+      proposeSlotsPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(proposeSlots201?.schema?.type, "array");
+    assert.strictEqual(
+      proposeSlots201?.schema?.items?.$ref,
+      "#/components/schemas/InterviewSlotResponse",
+    );
+
+    const rescheduleRoundPost =
+      paths["/api/v1/rounds/{roundId}/reschedule"]?.post;
+    assertErrorResponsesAnd403(
+      rescheduleRoundPost,
+      "POST /api/v1/rounds/{roundId}/reschedule",
+      "HR",
+      ["400", "401", "403", "404", "409"],
+    );
+    const rescheduleRound201 =
+      rescheduleRoundPost.responses?.["201"]?.content?.["application/json"] ??
+      rescheduleRoundPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(rescheduleRound201?.schema?.type, "array");
+    assert.strictEqual(
+      rescheduleRound201?.schema?.items?.$ref,
+      "#/components/schemas/InterviewSlotResponse",
+    );
+
+    const hrCalendarGet = paths["/api/v1/companies/me/interviews"]?.get;
+    assertErrorResponsesAnd403(
+      hrCalendarGet,
+      "GET /api/v1/companies/me/interviews",
+      "HR",
+      ["400", "401", "403"],
+    );
+    const hrCalendar200 =
+      hrCalendarGet.responses?.["200"]?.content?.["application/json"] ??
+      hrCalendarGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(hrCalendar200?.schema?.type, "array");
+    assert.strictEqual(
+      hrCalendar200?.schema?.items?.$ref,
+      "#/components/schemas/HrInterviewCalendarItemResponse",
+    );
+
+    const myInterviewsGet = paths["/api/v1/me/interviews"]?.get;
+    assertErrorResponsesAnd403(
+      myInterviewsGet,
+      "GET /api/v1/me/interviews",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    const myInterviews200 =
+      myInterviewsGet.responses?.["200"]?.content?.["application/json"] ??
+      myInterviewsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(myInterviews200?.schema?.type, "array");
+    assert.strictEqual(
+      myInterviews200?.schema?.items?.$ref,
+      "#/components/schemas/CandidateInterviewInvitationResponse",
+    );
+
+    const pickSlotPost = paths["/api/v1/me/interviews/{roundId}/pick"]?.post;
+    assertErrorResponsesAnd403(
+      pickSlotPost,
+      "POST /api/v1/me/interviews/{roundId}/pick",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409", "503"],
+    );
+    const pickSlot200 =
+      pickSlotPost.responses?.["200"]?.content?.["application/json"] ??
+      pickSlotPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      pickSlot200?.schema?.$ref,
+      "#/components/schemas/InterviewScheduleResponse",
+    );
+
+    for (const ut06SchemaName of [
+      "InterviewSlotResponse",
+      "InterviewScheduleResponse",
+      "CandidateInterviewInvitationResponse",
+      "HrInterviewCalendarItemResponse",
+      "ProposeInterviewSlotsRequest",
+      "PickInterviewSlotRequest",
+    ]) {
+      assert.ok(
+        schemas[ut06SchemaName],
+        `OpenAPI components.schemas must include ${ut06SchemaName}`,
+      );
+    }
+    for (const roundField of ["slots", "activeSchedule", "schedules"]) {
+      assert.ok(
+        schemas.InterviewRoundResponse?.properties?.[roundField],
+        `OpenAPI InterviewRoundResponse schema must expose ${roundField}`,
+      );
+    }
+
+    // Spot-check UT-04 Kanban Board & Staff Selector endpoints & schemas
+    const jobBoardGet = paths["/api/v1/jobs/{id}/board"]?.get;
+    assertErrorResponsesAnd403(
+      jobBoardGet,
+      "GET /api/v1/jobs/{id}/board",
+      "HR",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (jobBoardGet.responses?.["403"]?.description || "").includes("STAFF"),
+      "GET /api/v1/jobs/{id}/board 403 description must mention STAFF",
+    );
+    const jobBoard200 =
+      jobBoardGet.responses?.["200"]?.content?.["application/json"] ??
+      jobBoardGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      jobBoard200?.schema?.$ref,
+      "#/components/schemas/JobBoardResponse",
+    );
+
+    const staffCompaniesGet = paths["/api/v1/staff/companies"]?.get;
+    assertErrorResponsesAnd403(
+      staffCompaniesGet,
+      "GET /api/v1/staff/companies",
+      "STAFF",
+      ["400", "401", "403"],
+    );
+    assert.ok(
+      staffCompaniesGet.responses?.["200"],
+      "GET /api/v1/staff/companies must document 200",
+    );
+
+    const staffCompanyJobsGet =
+      paths["/api/v1/staff/companies/{id}/jobs"]?.get;
+    assertErrorResponsesAnd403(
+      staffCompanyJobsGet,
+      "GET /api/v1/staff/companies/{id}/jobs",
+      "STAFF",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      staffCompanyJobsGet.responses?.["200"],
+      "GET /api/v1/staff/companies/{id}/jobs must document 200",
+    );
+
+    for (const ut04SchemaName of [
+      "JobBoardResponse",
+      "BoardColumnResponse",
+      "BoardCardItemResponse",
+      "PageResponseCompanyResponse",
+      "PageResponseHrJobSummaryDto",
+    ]) {
+      assert.ok(
+        schemas[ut04SchemaName],
+        `OpenAPI components.schemas must include ${ut04SchemaName}`,
+      );
+    }
+
+    // Spot-check TT-02 Internship Placement & HR Company Interns endpoints & schemas
+    const staffDemandsGet = paths["/api/v1/staff/internship-demands"]?.get;
+    assertErrorResponsesAnd403(
+      staffDemandsGet,
+      "GET /api/v1/staff/internship-demands",
+      "STAFF",
+      ["401", "403", "500"],
+    );
+    const staffDemands200 =
+      staffDemandsGet.responses?.["200"]?.content?.["application/json"] ??
+      staffDemandsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffDemands200?.schema?.type,
+      "array",
+      "GET /api/v1/staff/internship-demands 200 must return an array",
+    );
+    assert.strictEqual(
+      staffDemands200?.schema?.items?.$ref,
+      "#/components/schemas/InternshipDemandResponse",
+    );
+
+    const createPlacementPost =
+      paths["/api/v1/staff/internship-placements"]?.post;
+    assertErrorResponsesAnd403(
+      createPlacementPost,
+      "POST /api/v1/staff/internship-placements",
+      "STAFF",
+      ["400", "401", "403", "404", "409", "503"],
+    );
+    const createPlacement201 =
+      createPlacementPost.responses?.["201"]?.content?.["application/json"] ??
+      createPlacementPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      createPlacement201?.schema?.$ref,
+      "#/components/schemas/InternshipPlacementResponse",
+    );
+
+    const cancelPlacementPost =
+      paths["/api/v1/staff/internship-placements/{id}/cancel"]?.post;
+    assertErrorResponsesAnd403(
+      cancelPlacementPost,
+      "POST /api/v1/staff/internship-placements/{id}/cancel",
+      "STAFF",
+      ["401", "403", "404", "409"],
+    );
+    const cancelPlacement200 =
+      cancelPlacementPost.responses?.["200"]?.content?.["application/json"] ??
+      cancelPlacementPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      cancelPlacement200?.schema?.$ref,
+      "#/components/schemas/InternshipPlacementResponse",
+    );
+
+    const companyInternsGet = paths["/api/v1/companies/me/interns"]?.get;
+    assertErrorResponsesAnd403(
+      companyInternsGet,
+      "GET /api/v1/companies/me/interns",
+      "HR",
+      ["401", "403", "404"],
+    );
+    const companyInterns200 =
+      companyInternsGet.responses?.["200"]?.content?.["application/json"] ??
+      companyInternsGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      companyInterns200?.schema?.type,
+      "array",
+      "GET /api/v1/companies/me/interns 200 must return an array",
+    );
+    assert.strictEqual(
+      companyInterns200?.schema?.items?.$ref,
+      "#/components/schemas/CompanyInternResponse",
+    );
+
+    for (const tt02SchemaName of [
+      "InternshipDemandResponse",
+      "ActivePlacementSummaryDto",
+      "CreateInternshipPlacementRequest",
+      "InternshipPlacementResponse",
+      "CompanyInternResponse",
+    ]) {
+      assert.ok(
+        schemas[tt02SchemaName],
+        `OpenAPI components.schemas must include ${tt02SchemaName}`,
+      );
+    }
+
+    // Spot-check TT-03 Internship Detail & HR Intern Detail endpoints & schemas
+    const userInternshipDetailGet =
+      paths["/api/v1/profiles/{userId}/internships/{id}"]?.get;
+    assertErrorResponsesAnd403(
+      userInternshipDetailGet,
+      "GET /api/v1/profiles/{userId}/internships/{id}",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      (userInternshipDetailGet.responses?.["403"]?.description || "").includes(
+        "HR",
+      ),
+      "GET /api/v1/profiles/{userId}/internships/{id} 403 description must mention HR",
+    );
+    const userInternshipDetail200 =
+      userInternshipDetailGet.responses?.["200"]?.content?.[
+        "application/json"
+      ] ?? userInternshipDetailGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      userInternshipDetail200?.schema?.$ref,
+      "#/components/schemas/InternshipDetailResponse",
+    );
+
+    const companyInternDetailGet =
+      paths["/api/v1/companies/me/interns/{userId}"]?.get;
+    assertErrorResponsesAnd403(
+      companyInternDetailGet,
+      "GET /api/v1/companies/me/interns/{userId}",
+      "HR",
+      ["400", "401", "403", "404"],
+    );
+    const companyInternDetail200 =
+      companyInternDetailGet.responses?.["200"]?.content?.["application/json"] ??
+      companyInternDetailGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      companyInternDetail200?.schema?.$ref,
+      "#/components/schemas/CompanyInternDetailResponse",
+    );
+
+    for (const tt03SchemaName of [
+      "InternshipDetailResponse",
+      "WeeklyAcceptedTaskResponse",
+      "InternshipMentorCommentResponse",
+      "CompanyInternDetailResponse",
+      "CompanyInternBatchDetailResponse",
+    ]) {
+      assert.ok(
+        schemas[tt03SchemaName],
+        `OpenAPI components.schemas must include ${tt03SchemaName}`,
+      );
+    }
+    for (const publicOnlySchemaName of [
+      "InternshipItem",
+      "WeeklyAcceptedTaskView",
+      "AcceptedTaskView",
+      "MentorCommentView",
+    ]) {
+      assert.strictEqual(
+        schemas[publicOnlySchemaName],
+        undefined,
+        `Default /api/api-docs must not leak public-jobs schema ${publicOnlySchemaName}`,
+      );
+    }
+
+    // Spot-check TT-04 PM Mentor Evaluation Link endpoints & schemas
+    const createEvalLinkPost =
+      paths["/api/v1/integrations/pm/evaluation-links"]?.post;
+    assert.ok(
+      createEvalLinkPost,
+      "POST /api/v1/integrations/pm/evaluation-links must exist in OpenAPI",
+    );
+    for (const statusCode of ["201", "400", "401", "404"]) {
+      assert.ok(
+        createEvalLinkPost.responses?.[statusCode],
+        `POST /api/v1/integrations/pm/evaluation-links must document ${statusCode}`,
+      );
+    }
+    const createEvalLink201 =
+      createEvalLinkPost.responses?.["201"]?.content?.["application/json"] ??
+      createEvalLinkPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      createEvalLink201?.schema?.$ref,
+      "#/components/schemas/CreateEvaluationLinkResponse",
+    );
+
+    const resolveEvalLinkGet = paths["/api/v1/evaluate/{token}"]?.get;
+    assert.ok(
+      resolveEvalLinkGet,
+      "GET /api/v1/evaluate/{token} must exist in OpenAPI",
+    );
+    for (const statusCode of ["200", "400", "404", "409", "410"]) {
+      assert.ok(
+        resolveEvalLinkGet.responses?.[statusCode],
+        `GET /api/v1/evaluate/{token} must document ${statusCode}`,
+      );
+    }
+    const resolveEvalLink200 =
+      resolveEvalLinkGet.responses?.["200"]?.content?.["application/json"] ??
+      resolveEvalLinkGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      resolveEvalLink200?.schema?.$ref,
+      "#/components/schemas/ResolveEvaluationLinkResponse",
+    );
+
+    for (const tt04SchemaName of [
+      "CreateEvaluationLinkRequest",
+      "CreateEvaluationLinkResponse",
+      "ResolveEvaluationLinkResponse",
+      "EvaluationLinkUserResponse",
+    ]) {
+      assert.ok(
+        schemas[tt04SchemaName],
+        `OpenAPI components.schemas must include ${tt04SchemaName}`,
+      );
+    }
+    assert.ok(
+      schemas.ResolveEvaluationLinkResponse?.properties?.readOnly,
+      "ResolveEvaluationLinkResponse schema must expose readOnly boolean",
+    );
+
+    // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
+    const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([
+      http.get(`${BACKEND_BASE_URL}/api/api-docs/public-jobs`, {
+        timeoutMs: 8000,
+      }),
+      http.get(`${FRONTEND_BASE_URL}/api/api-docs/public-jobs`, {
+        timeoutMs: 8000,
+      }),
+    ]);
+    for (const [label, res] of [
+      [":8080/api/api-docs/public-jobs", publicJobsBackendRes],
+      [":3000/api/api-docs/public-jobs", publicJobsProxyRes],
+    ]) {
+      assert.strictEqual(
+        res.status,
+        200,
+        `${label} must return 200, got ${res.status}`,
+      );
+      assert.strictEqual(
+        res.body?.servers?.[0]?.url,
+        "/",
+        `${label} servers[0].url must be '/'`,
+      );
+    }
+    assert.deepStrictEqual(
+      publicJobsBackendRes.body.paths,
+      publicJobsProxyRes.body.paths,
+      ":8080 and :3000 public-jobs OpenAPI paths must match",
+    );
+    const publicPaths = publicJobsBackendRes.body.paths || {};
+    assert.deepStrictEqual(
+      Object.keys(publicPaths).sort(),
+      [
+        "/api/v1/public/jobs",
+        "/api/v1/public/jobs/facets",
+        "/api/v1/public/jobs/{jobId}",
+        "/api/v1/public/profiles/{publicToken}",
+      ].sort(),
+      "public-jobs OpenAPI must expose exactly 4 paths",
+    );
+    const publicOpsCount = Object.values(publicPaths).reduce(
+      (sum, item) =>
+        sum + Object.keys(item).filter((m) => HTTP_METHODS.includes(m)).length,
+      0,
+    );
+    assert.strictEqual(
+      publicOpsCount,
+      4,
+      `Expected 4 operations in /api/api-docs/public-jobs, got ${publicOpsCount}`,
+    );
+
+    const publicProfileGet =
+      publicPaths["/api/v1/public/profiles/{publicToken}"]?.get;
+    assert.ok(
+      publicProfileGet,
+      "GET /api/v1/public/profiles/{publicToken} must exist in public-jobs OpenAPI",
+    );
+    for (const code of ["200", "404", "429"]) {
+      assert.ok(
+        publicProfileGet.responses?.[code],
+        `GET /api/v1/public/profiles/{publicToken} must document ${code}`,
+      );
+    }
+    const publicSchemas = publicJobsBackendRes.body?.components?.schemas || {};
+    assert.ok(
+      publicSchemas.PublicProfileResponse,
+      "public-jobs OpenAPI components.schemas must include PublicProfileResponse",
+    );
+
+    // Legacy UT-02 PATCH status, unprefixed/stray routes, and out-of-scope UT-01/HS-04 /me/cvs routes must stay absent
     assert.strictEqual(
       paths["/api/v1/hr/jobs/{jobId}/applications/{applicationId}/status"],
       undefined,

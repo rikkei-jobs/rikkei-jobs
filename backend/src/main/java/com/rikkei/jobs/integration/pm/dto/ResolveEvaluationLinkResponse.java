@@ -6,4 +6,6 @@ public record ResolveEvaluationLinkResponse(
         String accessToken,
         EvaluationLinkUserResponse user,
         Long evaluationId,
-        EvaluationStatus status) {}
+        String batchId,
+        EvaluationStatus status,
+        boolean readOnly) {}

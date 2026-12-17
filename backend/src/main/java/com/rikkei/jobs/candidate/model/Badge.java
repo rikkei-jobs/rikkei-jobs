@@ -1,6 +1,5 @@
 package com.rikkei.jobs.candidate.model;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -24,13 +23,21 @@ public class Badge {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "icon")
     private String icon;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "rule", nullable = false, columnDefinition = "jsonb")
-    private JsonNode rule;
+    private String rule;
 
     public Badge() {}
+
+    public Badge(String code, String name, String icon, String rule) {
+        this.code = code;
+        this.name = name;
+        this.icon = icon;
+        this.rule = rule;
+    }
 
     public Long getId() {
         return id;
@@ -48,7 +55,7 @@ public class Badge {
         return icon;
     }
 
-    public JsonNode getRule() {
+    public String getRule() {
         return rule;
     }
 }

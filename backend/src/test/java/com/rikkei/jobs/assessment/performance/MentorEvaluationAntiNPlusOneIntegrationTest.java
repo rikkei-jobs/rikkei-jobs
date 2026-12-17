@@ -213,6 +213,41 @@ class MentorEvaluationAntiNPlusOneIntegrationTest {
                 });
     }
 
+    @Test
+    @DisplayName(
+            "Option B Decision 1: getEvaluationTasks(INTERNSHIP) resolves legacy numeric batchId in O(1) statements (<= 4)")
+    void testGetInternshipTasksWithLegacyBatchIdRunsInConstantStatements() {
+        String mentorEmail = "n1-legacy-mentor@rikkeijobs.test";
+        Long mentorId = insertTempUser(mentorEmail, "N1 Legacy Mentor", 3);
+        insertInternshipWithTasks(2L, "N1-LEGACY-BATCH", mentorEmail, 2);
+
+        Long templateId =
+                jdbcTemplate.queryForObject(
+                        "SELECT id FROM evaluation_templates WHERE context = 'INTERNSHIP' LIMIT 1",
+                        Long.class);
+        jdbcTemplate.update(
+                """
+                INSERT INTO evaluations (template_id, user_id, mentor_id, context, batch_id, status, overall_comment, submitted_at, version)
+                VALUES (?, 2, ?, 'INTERNSHIP', '1', 'SUBMITTED', 'Legacy', NOW(), 0)
+                """,
+                templateId,
+                mentorId);
+
+        statistics.clear();
+        long before = statistics.getPrepareStatementCount();
+        MentorEvaluationTasksResponse res =
+                mentorEvaluationService.getEvaluationTasks(
+                        mentorId, mentorEmail, EvaluationContext.INTERNSHIP, null);
+        long statements = statistics.getPrepareStatementCount() - before;
+
+        assertEquals(1, res.total());
+        assertEquals(0L, res.remainingCount());
+        assertEquals("SUBMITTED", res.items().getFirst().status());
+        assertTrue(
+                statements <= 4,
+                "Expected <= 4 statements for legacy batch resolution, got " + statements);
+    }
+
     private Long insertTempUser(String email, String fullName, int roleId) {
         return jdbcTemplate.queryForObject(
                 """

@@ -32,6 +32,9 @@ public class EvaluationLink {
     @Column(name = "used_at")
     private OffsetDateTime usedAt;
 
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
     public Long getId() {
         return id;
     }
@@ -90,5 +93,13 @@ public class EvaluationLink {
 
     public void setUsedAt(OffsetDateTime usedAt) {
         this.usedAt = usedAt;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(OffsetDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 }

@@ -7,6 +7,53 @@ import { PasswordField } from '../components/PasswordField';
 import { PasswordValidationList } from '../components/PasswordValidationList';
 import { AuthEditorialLayout } from '../components/AuthEditorialLayout';
 
+const resetPasswordStoryGuide = (
+  <div
+    className="rj-surface-card rj-stack-md rj-auth-story-guide"
+    aria-label="Tiêu chuẩn mật khẩu mới"
+  >
+    <h3 className="rj-auth-story-guide-title">
+      <Icon name="lock" size={18} />
+      <span>Tiêu chuẩn mật khẩu mới</span>
+    </h3>
+    <ol className="rj-stack-sm rj-list-reset">
+      <li className="rj-row-start">
+        <span className="rj-auth-guide-step-num" aria-hidden="true">
+          1
+        </span>
+        <div className="rj-stack-xs rj-min-w-0">
+          <span className="rj-auth-guide-step-title">Độ dài tối thiểu 8 ký tự</span>
+          <span className="rj-auth-guide-step-desc">
+            Tránh dùng mật khẩu quá ngắn hoặc trùng với tên đăng nhập công ty.
+          </span>
+        </div>
+      </li>
+      <li className="rj-row-start">
+        <span className="rj-auth-guide-step-num" aria-hidden="true">
+          2
+        </span>
+        <div className="rj-stack-xs rj-min-w-0">
+          <span className="rj-auth-guide-step-title">Kết hợp chữ cái và chữ số</span>
+          <span className="rj-auth-guide-step-desc">
+            Mật khẩu bắt buộc chứa ít nhất 1 chữ cái và 1 chữ số để đạt chuẩn bảo mật.
+          </span>
+        </div>
+      </li>
+      <li className="rj-row-start">
+        <span className="rj-auth-guide-step-num" aria-hidden="true">
+          3
+        </span>
+        <div className="rj-stack-xs rj-min-w-0">
+          <span className="rj-auth-guide-step-title">Xác nhận khớp trước khi lưu</span>
+          <span className="rj-auth-guide-step-desc">
+            Kiểm tra dấu tích xanh ở danh sách điều kiện trước khi bấm lưu mật khẩu mới.
+          </span>
+        </div>
+      </li>
+    </ol>
+  </div>
+);
+
 export const ResetPasswordPage: React.FC = () => {
   const params = useParams<{ token?: string }>();
   const [searchParams] = useSearchParams();
@@ -24,11 +71,16 @@ export const ResetPasswordPage: React.FC = () => {
   const isLetterValid = /[A-Za-z]/.test(newPassword);
   const isDigitValid = /\d/.test(newPassword);
   const isMatchValid = Boolean(newPassword && newPassword === confirmPassword);
-  const isFormValid = Boolean(token) && isLengthValid && isLetterValid && isDigitValid && isMatchValid;
+  const isFormValid =
+    Boolean(token) && isLengthValid && isLetterValid && isDigitValid && isMatchValid;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || !isFormValid) {
+    if (isLoading) {
+      return;
+    }
+    if (!isFormValid) {
+      setErrorMsg('Mật khẩu mới chưa đáp ứng đủ điều kiện bảo mật hoặc chưa khớp.');
       return;
     }
 
@@ -46,10 +98,17 @@ export const ResetPasswordPage: React.FC = () => {
 
   return (
     <AuthEditorialLayout
+      layoutVariant="workflow"
+      workflowSteps={[
+        { label: 'Xác nhận yêu cầu', state: 'done' },
+        { label: 'Xác thực / Cập nhật', state: isSuccess ? 'done' : 'current' },
+        { label: 'Hoàn tất phiên', state: isSuccess ? 'current' : 'upcoming' },
+      ]}
       badgeLabel="Tài khoản doanh nghiệp"
       badgeIcon="key"
       storyHeading="Thiết lập mật khẩu mới"
       storyLead="Tạo mật khẩu mới có ít nhất 8 ký tự, gồm chữ cái và chữ số để bảo vệ tài khoản doanh nghiệp của bạn."
+      storyPanelContent={resetPasswordStoryGuide}
     >
       <div className="rj-auth-card">
         <header className="rj-auth-header">
@@ -66,8 +125,9 @@ export const ResetPasswordPage: React.FC = () => {
             <div className="rj-alert rj-alert-danger" role="alert" aria-live="assertive">
               <Icon name="alert-circle" size={20} />
               <span>
-                Không tìm thấy mã đặt lại mật khẩu trên đường dẫn. Vui lòng kiểm tra lại liên kết
-                trong email hoặc yêu cầu liên kết mới.
+                <span className="rj-error-state-prefix">Lỗi:</span> Không tìm thấy mã đặt lại mật
+                khẩu trên đường dẫn. Vui lòng kiểm tra lại liên kết trong email hoặc yêu cầu liên
+                kết mới.
               </span>
             </div>
 
@@ -76,16 +136,10 @@ export const ResetPasswordPage: React.FC = () => {
               <span>Yêu cầu liên kết mới</span>
             </Link>
 
-            <div style={{ textAlign: 'center' }}>
-              <Link
-                to="/login"
-                className="rj-link"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              >
-                <Icon name="arrow-left" size={16} />
-                <span>Quay lại trang đăng nhập</span>
-              </Link>
-            </div>
+            <Link to="/login" className="rj-btn rj-btn-quiet rj-btn-block">
+              <Icon name="arrow-left" size={16} />
+              <span>Quay lại trang đăng nhập</span>
+            </Link>
           </div>
         )}
 
@@ -97,64 +151,53 @@ export const ResetPasswordPage: React.FC = () => {
             aria-live="assertive"
           >
             <Icon name="alert-circle" size={20} />
-            <span>{errorMsg}</span>
+            <span>
+              <span className="rj-error-state-prefix">Lỗi:</span> {errorMsg}
+            </span>
           </div>
         )}
 
         {token && isSuccess && (
-          <div role="status" aria-live="polite" className="rj-stagger-item" style={{ textAlign: 'center' }}>
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: 'var(--rj-color-status-success-bg)',
-                color: 'var(--rj-color-status-success-text)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 16px',
-              }}
-            >
+          <div
+            role="status"
+            aria-live="polite"
+            className="rj-stagger-item rj-auth-status-panel rj-stack-md"
+          >
+            <div className="rj-auth-status-circle rj-auth-status-circle--success">
               <Icon name="check-circle" size={32} />
             </div>
-            <h2 className="rj-auth-title" style={{ color: 'var(--rj-color-status-success-text)' }}>
-              Đã cập nhật mật khẩu
-            </h2>
+            <h2 className="rj-auth-title rj-auth-title--success rj-mb-0">Đã cập nhật mật khẩu</h2>
             <p className="rj-auth-subtitle">
               Mật khẩu đã được cập nhật thành công. Bạn có thể đăng nhập ngay bằng mật khẩu mới.
             </p>
-            <div style={{ marginTop: '24px' }}>
-              <button
-                type="button"
-                className="rj-btn rj-btn-primary rj-btn-block"
-                onClick={() => void navigateWithTransition(() => navigate('/login'))}
-              >
-                <Icon name="arrow-right" size={18} />
-                <span>Đi đến trang đăng nhập</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              className="rj-btn rj-btn-primary rj-btn-block"
+              onClick={() => void navigateWithTransition(() => navigate('/login'))}
+            >
+              <Icon name="arrow-right" size={18} />
+              <span>Đi đến trang đăng nhập</span>
+            </button>
           </div>
         )}
 
         {token && !isSuccess && (
-          <form onSubmit={handleSubmit} className="rj-form">
-            <div className="rj-form-group rj-form-seq" style={{ '--stagger-index': 0 } as React.CSSProperties}>
+          <form onSubmit={handleSubmit} className="rj-form" noValidate>
+            <div
+              className="rj-form-group rj-form-seq"
+              style={{ '--stagger-index': 0 } as React.CSSProperties}
+            >
               <label htmlFor="reset-token" className="rj-label">
                 Mã đặt lại mật khẩu
               </label>
-              <div className="rj-input-wrapper">
-                <span className="rj-input-icon">
-                  <Icon name="shield" size={20} />
-                </span>
-                <input
+              <div className="rj-row">
+                <output
                   id="reset-token"
-                  type="text"
-                  className="rj-input has-left-icon rj-tabular-nums"
-                  value={token}
-                  readOnly
-                  disabled
-                />
+                  className="rj-badge rj-badge-neutral rj-mono-token rj-tabular-nums"
+                >
+                  <Icon name="shield" size={16} />
+                  {token}
+                </output>
               </div>
             </div>
 
@@ -211,16 +254,10 @@ export const ResetPasswordPage: React.FC = () => {
               )}
             </button>
 
-            <div style={{ textAlign: 'center', marginTop: '8px' }}>
-              <Link
-                to="/login"
-                className="rj-link"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              >
-                <Icon name="arrow-left" size={16} />
-                <span>Quay lại trang đăng nhập</span>
-              </Link>
-            </div>
+            <Link to="/login" className="rj-btn rj-btn-quiet rj-btn-block">
+              <Icon name="arrow-left" size={16} />
+              <span>Quay lại trang đăng nhập</span>
+            </Link>
           </form>
         )}
       </div>

@@ -1,20 +1,24 @@
 import { request } from '../../../shared/api/httpClient';
 
+export type EvaluationLinkStatus = 'DRAFT' | 'SUBMITTED';
+
+export interface MentorLinkUser {
+  readonly id: number;
+  readonly email: string;
+  readonly fullName: string;
+  readonly role: string;
+  readonly companyId: number | null;
+  readonly lmsUserId?: string | null;
+  readonly status: string;
+  readonly mustChangePassword?: boolean;
+}
+
 export interface EvaluationLinkResolution {
-  accessToken: string;
-
-  user: {
-    id: number;
-    email: string;
-    fullName: string;
-    role: string;
-    companyId: number | null;
-    status: string;
-    mustChangePassword: boolean;
-  };
-
-  evaluationId: number;
-  status: 'DRAFT' | 'SUBMITTED';
+  readonly accessToken: string;
+  readonly user: MentorLinkUser;
+  readonly evaluationId: number;
+  readonly status: EvaluationLinkStatus;
+  readonly readOnly: boolean;
 }
 
 export const resolveMentorEvaluationLink = (

@@ -21,7 +21,7 @@ if (!batchId) {
   process.exit(1);
 }
 
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
+const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:8080").replace(/\/+$/, "");
 
 const SERVICE_KEY = process.env.SERVICE_KEY || "dev-key";
 
@@ -102,7 +102,7 @@ async function main() {
       const result = await response.json();
 
       console.log(
-        `[Thành công] Link đánh giá cho ${intern.lmsUserId}: ${result.url || JSON.stringify(result)}`,
+        `[Thành công] Link đánh giá cho ${intern.lmsUserId}: ${result.url || result.evaluationLink || result.link || JSON.stringify(result)}`,
       );
     } catch (err) {
       console.warn(`[Cảnh báo kết nối] Không thể kết nối tới Backend tại ${endpoint}.`);

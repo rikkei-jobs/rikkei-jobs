@@ -37,6 +37,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -100,7 +101,7 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
         return userRepository.findAllById(userIds).stream()
                 .collect(
                         Collectors.toMap(
-                                User::getId,
+                                user -> user.getId(),
                                 u -> new UserSummaryDto(u.getId(), u.getFullName(), u.getEmail())));
     }
 
@@ -133,8 +134,8 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
         }
         return userRepository
                 .findById(userId)
-                .map(User::getLmsUserId)
-                .map(String::trim)
+                .map(user -> user.getLmsUserId())
+                .map(lmsId -> lmsId.trim())
                 .filter(lmsId -> !lmsId.isBlank());
     }
 
@@ -486,66 +487,100 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
     }
 
     @Override
-    @Transactional
     public MentorLinkSessionDto createOrFindMentorSession(String email) {
-
-        if (email == null || email.isBlank() || !isValidAsciiEmail(email.trim())) {
+        if (email == null || containsForbiddenCharacters(email)) {
+            throw new ValidationException(
+                    "Email mentor không được chứa ký tự điều khiển, khoảng trắng đặc biệt hoặc ký tự ẩn");
+        }
+        String trimmedEmail = email.trim();
+        if (trimmedEmail.isEmpty()
+                || trimmedEmail.length() > MAX_USER_FIELD_LENGTH
+                || !isValidAsciiEmail(trimmedEmail)) {
             throw new ValidationException("Email mentor không hợp lệ");
         }
 
-        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-
+        String normalizedEmail = trimmedEmail.toLowerCase(Locale.ROOT);
         User mentor = userRepository.findByEmailIgnoreCaseWithRole(normalizedEmail).orElse(null);
 
         if (mentor == null) {
+            try {
+                mentor =
+                        requiresNewTxTemplate.execute(
+                                status -> {
+                                    User existingInTx =
+                                            userRepository
+                                                    .findByEmailIgnoreCaseWithRole(normalizedEmail)
+                                                    .orElse(null);
+                                    if (existingInTx != null) {
+                                        return existingInTx;
+                                    }
+                                    Role mentorRole =
+                                            roleRepository
+                                                    .findByName(Role.MENTOR)
+                                                    .orElseThrow(
+                                                            () ->
+                                                                    new IllegalStateException(
+                                                                            "Vai trò MENTOR chưa được cấu hình"));
 
-            Role mentorRole =
-                    roleRepository
-                            .findByName(Role.MENTOR)
-                            .orElseThrow(
-                                    () ->
-                                            new IllegalStateException(
-                                                    "Vai trò MENTOR chưa được cấu hình"));
+                                    byte[] randomPassword = new byte[32];
+                                    SECURE_RANDOM.nextBytes(randomPassword);
+                                    String generatedPassword =
+                                            java.util.Base64.getUrlEncoder()
+                                                    .withoutPadding()
+                                                    .encodeToString(randomPassword);
 
-            byte[] randomPassword = new byte[32];
-            SECURE_RANDOM.nextBytes(randomPassword);
+                                    String localPart =
+                                            normalizedEmail.substring(
+                                                    0, normalizedEmail.indexOf('@'));
+                                    String fullName =
+                                            localPart
+                                                    .replace('.', ' ')
+                                                    .replace('_', ' ')
+                                                    .replace('-', ' ')
+                                                    .trim();
+                                    if (fullName.isEmpty()) {
+                                        fullName = localPart;
+                                    }
 
-            String generatedPassword =
-                    java.util.Base64.getUrlEncoder()
-                            .withoutPadding()
-                            .encodeToString(randomPassword);
+                                    OffsetDateTime now = OffsetDateTime.now(clock);
+                                    User created =
+                                            new User(
+                                                    normalizedEmail,
+                                                    passwordEncoder.encode(generatedPassword),
+                                                    fullName.length() > MAX_USER_FIELD_LENGTH
+                                                            ? fullName.substring(
+                                                                    0, MAX_USER_FIELD_LENGTH)
+                                                            : fullName,
+                                                    null,
+                                                    mentorRole,
+                                                    null);
+                                    created.setStatus(UserStatus.ACTIVE);
+                                    created.setMustChangePassword(false);
+                                    created.setFailedLoginCount(0);
+                                    created.setCreatedAt(now);
+                                    created.setUpdatedAt(now);
 
-            String localPart = normalizedEmail.substring(0, normalizedEmail.indexOf('@'));
+                                    return userRepository.saveAndFlush(created);
+                                });
+            } catch (DataIntegrityViolationException ex) {
+                mentor =
+                        userRepository
+                                .findByEmailIgnoreCaseWithRole(normalizedEmail)
+                                .orElseThrow(() -> ex);
+            }
+        }
 
-            String fullName = localPart.replace('.', ' ').replace('_', ' ').replace('-', ' ');
+        if (mentor == null) {
+            throw new IllegalStateException("Không thể khởi tạo phiên làm việc cho mentor");
+        }
 
-            mentor =
-                    new User(
-                            normalizedEmail,
-                            passwordEncoder.encode(generatedPassword),
-                            fullName.length() > 100 ? fullName.substring(0, 100) : fullName,
-                            null,
-                            mentorRole,
-                            null);
-
-            mentor.setStatus(UserStatus.ACTIVE);
-            mentor.setMustChangePassword(false);
-            mentor.setFailedLoginCount(0);
-            mentor.setCreatedAt(OffsetDateTime.now(clock));
-            mentor.setUpdatedAt(OffsetDateTime.now(clock));
-
-            mentor = userRepository.saveAndFlush(mentor);
-
-        } else if (mentor.getRole() == null
-                || !Role.MENTOR.equalsIgnoreCase(mentor.getRole().getName())) {
-
-            throw new ValidationException(
-                    "Email này đã được sử dụng bởi tài khoản không có vai trò MENTOR");
+        if (mentor.getRole() == null || !Role.MENTOR.equalsIgnoreCase(mentor.getRole().getName())) {
+            throw new ConflictException(
+                    "CONFLICT", "Email này đã được sử dụng bởi tài khoản không có vai trò MENTOR");
         }
 
         if (mentor.getStatus() != UserStatus.ACTIVE || mentor.isAccountLocked(clock)) {
-
-            throw new ValidationException("Tài khoản mentor đang bị khóa hoặc không hoạt động");
+            throw new AccessDeniedException("Tài khoản mentor đang bị khóa hoặc không hoạt động");
         }
 
         return new MentorLinkSessionDto(

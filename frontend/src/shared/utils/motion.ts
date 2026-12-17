@@ -165,10 +165,7 @@ export async function animateFlip(
     }
 
     const anim = el.animate(
-      [
-        { transform: `translate3d(${dx}px, ${dy}px, 0)` },
-        { transform: 'translate3d(0, 0, 0)' },
-      ],
+      [{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
       { duration, easing, fill: 'both' },
     );
     animations.push(anim.finished);
@@ -314,6 +311,7 @@ export async function startThemeTransition(
     prefersReducedMotion() ||
     typeof document === 'undefined' ||
     typeof window === 'undefined' ||
+    (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') ||
     typeof (document as DocumentWithViewTransition).startViewTransition !== 'function'
   ) {
     applyTheme();

@@ -65,7 +65,7 @@ export const RoleHomeLayout: React.FC<RoleHomeLayoutProps> = ({
           className="rj-surface-card rj-account-card-secondary"
           aria-labelledby="account-summary-heading"
         >
-          <div className="rj-account-header">
+          <div className="rj-row-between">
             <div>
               <h2 id="account-summary-heading" className="rj-role-card-title">
                 Thông tin tài khoản
@@ -75,7 +75,7 @@ export const RoleHomeLayout: React.FC<RoleHomeLayoutProps> = ({
               </p>
             </div>
             {canChangePassword && (
-              <div className="rj-account-actions">
+              <div className="rj-row">
                 <Link
                   to="/change-password"
                   className="rj-btn rj-btn-secondary"
@@ -140,14 +140,13 @@ export const RoleHomeLayout: React.FC<RoleHomeLayoutProps> = ({
               <tr>
                 <th>Trạng thái tài khoản</th>
                 <td>
-                  <span
-                    className="rj-account-status-text"
+                  <strong
                     style={{
                       color: getAccountStatusColor(user?.status, user?.mustChangePassword),
                     }}
                   >
                     {getAccountStatusLabel(user?.status, user?.mustChangePassword)}
-                  </span>
+                  </strong>
                 </td>
               </tr>
             </tbody>

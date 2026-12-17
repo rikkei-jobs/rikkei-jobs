@@ -57,64 +57,74 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
 
         <span className="sp-skill-tags">
           {isVerified ? (
-            <span className="sp-tag sp-tag-verified">
+            <span className="rj-badge rj-badge-success">
               <Icon name="shield-check" size={16} />
               Đã xác thực
             </span>
           ) : (
-            <span className="sp-tag sp-tag-self">
+            <span className="rj-badge rj-badge-warning">
               <Icon name="pencil" size={16} />
               Tự khai
             </span>
           )}
+          {item.manuallyAdjusted && <span className="rj-badge rj-badge-info">Chỉnh tay</span>}
           {selfScore !== null && (
             <span className="sp-self-note">Tự đánh giá {formatScore(selfScore)}</span>
           )}
         </span>
 
-        <span className={open ? 'sp-chevron sp-chevron-open' : 'sp-chevron'}>
+        <span className={`sp-chevron rj-chevron${open ? ' is-open' : ''}`}>
           <Icon name="chevron-down" size={20} />
         </span>
       </button>
 
       <div id={panelId} className="sp-evidences" hidden={!open}>
+        {sourceContributions.length > 0 && (
+          <div
+            className="rj-surface-card--inset rj-stack-xs"
+            style={{ marginBottom: 'var(--rj-primitive-space-3)' }}
+            aria-label={`Đóng góp theo nguồn của ${skill.name}`}
+          >
+            <EvidenceHeadingTag className="sp-evidences-title rj-mb-0">
+              Đóng góp theo nguồn
+            </EvidenceHeadingTag>
+            <ul className="rj-list-reset rj-stack-xs">
+              {sourceContributions.map((source, index) => (
+                <li
+                  key={source.source}
+                  className={`rj-row-between${index > 0 ? ' rj-divider-top' : ''}`}
+                >
+                  <span className="sp-evidence-source" style={{ flex: '1 1 8rem' }}>
+                    {SOURCE_LABELS[source.source] ?? source.source}
+                  </span>
+                  <span
+                    className="rj-row rj-mono"
+                    style={{ flex: '1 1 12rem', justifyContent: 'flex-end' }}
+                  >
+                    <span>Điểm {formatScore(source.score)}</span>
+                    <span>Trọng số {formatScore(source.weight)}%</span>
+                    <strong>+{formatScore(source.contribution)}</strong>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {item.manuallyAdjusted && (
+          <div className="rj-row" style={{ marginBottom: 'var(--rj-primitive-space-3)' }}>
+            <span className="rj-badge rj-badge-info">
+              <Icon name="sliders" size={14} />
+              Đã chỉnh tay
+            </span>
+            <span className="rj-role-card-desc">
+              Điểm đang được điều chỉnh thủ công bởi quản trị viên.
+            </span>
+          </div>
+        )}
         <EvidenceHeadingTag className="sp-evidences-title">
           Bằng chứng ({evidences.length})
         </EvidenceHeadingTag>
-        <section
-          className="sp-source-contributions"
-          aria-label={`Đóng góp theo nguồn của ${skill.name}`}
-        >
-          {sourceContributions.length > 0 ? (
-            <>
-              <EvidenceHeadingTag className="sp-evidences-title">
-                Đóng góp theo nguồn
-              </EvidenceHeadingTag>
-              <ul className="sp-source-list">
-                {sourceContributions.map((source) => (
-                  <li key={source.source} className="sp-source-row">
-                    <span className="sp-evidence-source">{SOURCE_LABELS[source.source]}</span>
-                    <span className="sp-source-score">Điểm nguồn {formatScore(source.score)}</span>
-                    <span className="sp-source-weight">
-                      Trọng số {formatScore(source.weight)}%
-                    </span>
-                    <strong className="sp-source-contribution">
-                      +{formatScore(source.contribution)} điểm
-                    </strong>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="sp-note">Chưa có dữ liệu đóng góp từ các nguồn đã xác thực.</p>
-          )}
-        </section>
-        {item.manuallyAdjusted && (
-          <p className="sp-manual-adjustment-note">
-            Điểm đang được điều chỉnh thủ công bởi quản trị viên.
-          </p>
-        )}
-        <ul className="sp-evidence-list">
+        <ul className="rj-list-reset">
           {evidences.map((evidence, index) => (
             <li key={`${evidence.source}-${evidence.recordedAt}-${index}`} className="sp-evidence">
               <span className="sp-evidence-source">{SOURCE_LABELS[evidence.source]}</span>
@@ -124,7 +134,11 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
                 <Icon name="calendar" size={16} />
                 <time dateTime={evidence.recordedAt}>{formatDate(evidence.recordedAt)}</time>
               </span>
-              <span className={evidence.verified ? 'sp-tag sp-tag-verified' : 'sp-tag sp-tag-self'}>
+              <span
+                className={
+                  evidence.verified ? 'rj-badge rj-badge-success' : 'rj-badge rj-badge-warning'
+                }
+              >
                 {evidence.verified ? 'Đã xác thực' : 'Tự khai'}
               </span>
             </li>

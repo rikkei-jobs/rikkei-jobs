@@ -7,18 +7,35 @@ import type {
   ApplicationStatus,
   ApplicationSummaryResponse,
   ApplyJobRequest,
+  BoardCardItem,
+  BoardColumn,
   CandidateCvItem,
   CandidateCvListResult,
+  CandidateInterviewInvitationResponse,
+  CompanySummaryOption,
   CreateInterviewRoundRequest,
+  CreateOfferRequest,
+  DeclineOfferRequest,
+  EmploymentRecordResponse,
   HrApplicationSummaryResponse,
+  HrInterviewCalendarItemResponse,
   HrJobSummaryResponse,
   InterviewResult,
   InterviewRoundResponse,
+  InterviewScheduleResponse,
+  InterviewScheduleStatus,
+  InterviewSlotResponse,
+  InterviewSlotStatus,
+  JobBoardData,
   ListHrJobApplicationsParams,
   ListHrJobsParams,
   ListMyApplicationsParams,
   ListStaffApplicationsParams,
+  OfferResponse,
+  OfferStatus,
   PageResponse,
+  PickInterviewSlotPayload,
+  ProposeInterviewSlotsPayload,
   StaffApplicationSummaryResponse,
   TransitionApplicationRequest,
   UpdateInterviewRoundRequest,
@@ -33,7 +50,9 @@ export type RecruitmentErrorContext =
   | 'download'
   | 'transition'
   | 'round'
-  | 'jobs';
+  | 'jobs'
+  | 'offer'
+  | 'interview';
 
 export interface StatusMeta {
   readonly status: ApplicationStatus;
@@ -117,6 +136,44 @@ export function getStatusMeta(status: ApplicationStatus): StatusMeta {
   return APPLICATION_STATUS_META[status] ?? APPLICATION_STATUS_META.SUBMITTED;
 }
 
+export interface OfferStatusMeta {
+  readonly status: OfferStatus;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly toneClass: string;
+}
+
+export const OFFER_STATUS_META: Readonly<Record<OfferStatus, OfferStatusMeta>> = {
+  SENT: {
+    status: 'SENT',
+    label: 'Đang chờ phản hồi',
+    icon: 'clock',
+    toneClass: 'rj-badge-info',
+  },
+  ACCEPTED: {
+    status: 'ACCEPTED',
+    label: 'Đã nhận Offer',
+    icon: 'check-circle',
+    toneClass: 'rj-badge-success',
+  },
+  DECLINED: {
+    status: 'DECLINED',
+    label: 'Đã từ chối',
+    icon: 'x',
+    toneClass: 'rj-badge-error',
+  },
+  EXPIRED: {
+    status: 'EXPIRED',
+    label: 'Đã hết hạn',
+    icon: 'alert-circle',
+    toneClass: 'rj-badge-neutral',
+  },
+};
+
+export function getOfferStatusMeta(status: OfferStatus): OfferStatusMeta {
+  return OFFER_STATUS_META[status] ?? OFFER_STATUS_META.SENT;
+}
+
 export interface InterviewResultMeta {
   readonly result: InterviewResult;
   readonly label: string;
@@ -149,6 +206,76 @@ export const INTERVIEW_RESULT_ORDER: readonly InterviewResult[] = ['PASS', 'FAIL
 
 export function getInterviewResultMeta(result: InterviewResult): InterviewResultMeta {
   return INTERVIEW_RESULT_META[result] ?? INTERVIEW_RESULT_META.PENDING;
+}
+
+export interface InterviewSlotStatusMeta {
+  readonly status: InterviewSlotStatus;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly toneClass: string;
+}
+
+export const INTERVIEW_SLOT_STATUS_META: Readonly<
+  Record<InterviewSlotStatus, InterviewSlotStatusMeta>
+> = {
+  OPEN: {
+    status: 'OPEN',
+    label: 'Đang mở',
+    icon: 'clock',
+    toneClass: 'rj-badge-info',
+  },
+  PICKED: {
+    status: 'PICKED',
+    label: 'Đã chọn',
+    icon: 'check-circle',
+    toneClass: 'rj-badge-success',
+  },
+  CANCELLED: {
+    status: 'CANCELLED',
+    label: 'Đã hủy',
+    icon: 'x',
+    toneClass: 'rj-badge-neutral',
+  },
+};
+
+export function getInterviewSlotStatusMeta(status: InterviewSlotStatus): InterviewSlotStatusMeta {
+  return INTERVIEW_SLOT_STATUS_META[status] ?? INTERVIEW_SLOT_STATUS_META.OPEN;
+}
+
+export interface InterviewScheduleStatusMeta {
+  readonly status: InterviewScheduleStatus;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly toneClass: string;
+}
+
+export const INTERVIEW_SCHEDULE_STATUS_META: Readonly<
+  Record<InterviewScheduleStatus, InterviewScheduleStatusMeta>
+> = {
+  SCHEDULED: {
+    status: 'SCHEDULED',
+    label: 'Đã lên lịch',
+    icon: 'calendar',
+    toneClass: 'rj-badge-success',
+  },
+  DONE: {
+    status: 'DONE',
+    label: 'Đã hoàn thành',
+    icon: 'badge-check',
+    toneClass: 'rj-badge-brand',
+  },
+  CANCELLED: {
+    status: 'CANCELLED',
+    label: 'Đã hủy',
+    icon: 'x',
+    toneClass: 'rj-badge-error',
+  },
+};
+
+export function getInterviewScheduleStatusMeta(
+  status: InterviewScheduleStatus,
+): InterviewScheduleStatusMeta {
+  return INTERVIEW_SCHEDULE_STATUS_META[status] ?? INTERVIEW_SCHEDULE_STATUS_META.SCHEDULED;
 }
 
 export function isWithdrawableStatus(status: ApplicationStatus): boolean {
@@ -209,6 +336,25 @@ export function formatApplicationDate(iso: string | null | undefined): string {
   }
 }
 
+export function formatApplicationTime(iso: string | null | undefined): string {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  try {
+    return new Intl.DateTimeFormat('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(date);
+  } catch {
+    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  }
+}
+
 export function mapRecruitmentError(
   err: unknown,
   context: RecruitmentErrorContext = 'list',
@@ -216,9 +362,70 @@ export function mapRecruitmentError(
   if (err instanceof ApiError) {
     const code = err.code?.toUpperCase() ?? '';
 
+    if (code === 'OFFER_NOT_ELIGIBLE') {
+      return 'Hồ sơ hiện chưa đủ điều kiện gửi Offer. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
+    }
+
+    if (code === 'OFFER_ALREADY_EXISTS') {
+      return 'Hồ sơ này đã được gửi Offer trước đó. Vui lòng tải lại dữ liệu mới nhất để xem chi tiết.';
+    }
+
+    if (code === 'OFFER_EXPIRED') {
+      return 'Offer đã quá hạn phản hồi nên không thể thực hiện thao tác này.';
+    }
+
+    if (code === 'OFFER_ALREADY_RESPONDED') {
+      return 'Offer này đã được phản hồi trước đó. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
+    }
+
+    if (code === 'ONBOARD_NOT_ELIGIBLE') {
+      return 'Chỉ có thể xác nhận đi làm sau khi ứng viên đã nhận Offer. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
+    }
+
+    if (code === 'OFFER_NOT_FOUND') {
+      return 'Không tìm thấy Offer tương ứng cho hồ sơ này.';
+    }
+
+    if (code === 'INVALID_APPLICATION_STATUS') {
+      return 'Trạng thái hồ sơ hiện tại không cho phép thực hiện thao tác Offer này. Vui lòng tải lại dữ liệu mới nhất.';
+    }
+
+    if (code === 'SLOT_NOT_AVAILABLE') {
+      return 'Khung giờ phỏng vấn này đã được chọn hoặc không còn khả dụng. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
+    }
+
+    if (code === 'SLOT_EXPIRED') {
+      return 'Khung giờ phỏng vấn này đã quá thời gian bắt đầu. Vui lòng tải lại dữ liệu mới nhất để chọn khung giờ khác.';
+    }
+
+    if (code === 'SLOT_NOT_FOUND') {
+      return 'Không tìm thấy khung giờ phỏng vấn yêu cầu.';
+    }
+
+    if (code === 'SCHEDULE_ALREADY_EXISTS') {
+      return 'Vòng phỏng vấn này đã có lịch hẹn được chốt trước đó. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
+    }
+
+    if (code === 'ROUND_ALREADY_EVALUATED') {
+      return 'Vòng phỏng vấn này đã có kết quả đánh giá nên không thể đề xuất hoặc đổi lịch.';
+    }
+
+    if (code === 'ROUND_NOT_FOUND') {
+      return 'Không tìm thấy vòng phỏng vấn yêu cầu.';
+    }
+
+    if (code === 'APPLICATION_TERMINAL') {
+      return 'Hồ sơ ứng tuyển đã ở trạng thái kết thúc, không thể thao tác lịch phỏng vấn.';
+    }
+
     // Check optimistic-locking CONFLICT before context-specific 409 fallbacks
     if (code === 'CONFLICT') {
-      if (context === 'round' || context === 'transition') {
+      if (
+        context === 'round' ||
+        context === 'transition' ||
+        context === 'offer' ||
+        context === 'interview'
+      ) {
         return 'Dữ liệu hồ sơ vừa được cập nhật ở phiên khác. Vui lòng tải lại dữ liệu mới nhất trước khi tiếp tục.';
       }
       return 'Trạng thái hồ sơ vừa được cập nhật. Vui lòng tải lại trang và thử lại.';
@@ -253,10 +460,14 @@ export function mapRecruitmentError(
     }
 
     if (err.status === 409) {
-      if (context === 'transition') {
+      if (context === 'transition' || context === 'offer' || context === 'interview') {
         return 'Dữ liệu hồ sơ vừa được cập nhật ở phiên khác. Vui lòng tải lại dữ liệu mới nhất trước khi tiếp tục.';
       }
       return 'Trạng thái hồ sơ vừa được cập nhật. Vui lòng tải lại trang và thử lại.';
+    }
+
+    if (code === 'EXTERNAL_UNAVAILABLE' || (err.status === 503 && context === 'interview')) {
+      return 'Hệ thống tạo phòng họp trực tuyến hiện chưa sẵn sàng. Vui lòng thử lại sau.';
     }
 
     if (code === 'CV_SERVICE_UNAVAILABLE' || err.status === 503) {
@@ -279,6 +490,12 @@ export function mapRecruitmentError(
       }
       if (context === 'jobs') {
         return 'Không tìm thấy danh sách vị trí tuyển dụng của doanh nghiệp.';
+      }
+      if (context === 'offer') {
+        return 'Không tìm thấy Offer hoặc hồ sơ ứng tuyển yêu cầu.';
+      }
+      if (context === 'interview') {
+        return 'Không tìm thấy vòng phỏng vấn hoặc khung giờ yêu cầu.';
       }
       return 'Không tìm thấy hồ sơ ứng tuyển yêu cầu.';
     }
@@ -342,13 +559,10 @@ export async function getMyApplicationDetail(
   applicationId: number,
   signal?: AbortSignal,
 ): Promise<ApplicationDetailResponse> {
-  return httpClient.request<ApplicationDetailResponse>(
-    `/api/v1/me/applications/${applicationId}`,
-    {
-      method: 'GET',
-      signal,
-    },
-  );
+  return httpClient.request<ApplicationDetailResponse>(`/api/v1/me/applications/${applicationId}`, {
+    method: 'GET',
+    signal,
+  });
 }
 
 export async function withdrawApplication(
@@ -387,7 +601,10 @@ export async function fetchCandidateCvs(signal?: AbortSignal): Promise<Candidate
 
     const items: readonly CandidateCvItem[] = Array.isArray(response)
       ? response
-      : response && typeof response === 'object' && 'items' in response && Array.isArray(response.items)
+      : response &&
+          typeof response === 'object' &&
+          'items' in response &&
+          Array.isArray(response.items)
         ? response.items
         : [];
 
@@ -543,6 +760,149 @@ export async function updateInterviewRound(
   );
 }
 
+export async function sendOffer(
+  applicationId: number,
+  payload: CreateOfferRequest,
+  signal?: AbortSignal,
+): Promise<OfferResponse> {
+  return httpClient.request<OfferResponse>(`/api/v1/applications/${applicationId}/offer`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function confirmOfferOnboard(
+  applicationId: number,
+  signal?: AbortSignal,
+): Promise<OfferResponse> {
+  return httpClient.request<OfferResponse>(
+    `/api/v1/applications/${applicationId}/offer/confirm-onboard`,
+    {
+      method: 'POST',
+      signal,
+    },
+  );
+}
+
+export async function getMyOffers(signal?: AbortSignal): Promise<readonly OfferResponse[]> {
+  return httpClient.request<readonly OfferResponse[]>('/api/v1/me/offers', {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function getMyOfferDetail(
+  offerId: number,
+  signal?: AbortSignal,
+): Promise<OfferResponse> {
+  return httpClient.request<OfferResponse>(`/api/v1/me/offers/${offerId}`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function acceptMyOffer(offerId: number, signal?: AbortSignal): Promise<OfferResponse> {
+  return httpClient.request<OfferResponse>(`/api/v1/me/offers/${offerId}/accept`, {
+    method: 'POST',
+    signal,
+  });
+}
+
+export async function declineMyOffer(
+  offerId: number,
+  payload: DeclineOfferRequest,
+  signal?: AbortSignal,
+): Promise<OfferResponse> {
+  return httpClient.request<OfferResponse>(`/api/v1/me/offers/${offerId}/decline`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function getMyEmploymentRecords(
+  signal?: AbortSignal,
+): Promise<readonly EmploymentRecordResponse[]> {
+  return httpClient.request<readonly EmploymentRecordResponse[]>('/api/v1/me/employment-records', {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function proposeInterviewSlots(
+  roundId: number,
+  payload: ProposeInterviewSlotsPayload,
+  signal?: AbortSignal,
+): Promise<readonly InterviewSlotResponse[]> {
+  return httpClient.request<readonly InterviewSlotResponse[]>(`/api/v1/rounds/${roundId}/slots`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function rescheduleInterviewRound(
+  roundId: number,
+  payload: ProposeInterviewSlotsPayload,
+  signal?: AbortSignal,
+): Promise<readonly InterviewSlotResponse[]> {
+  return httpClient.request<readonly InterviewSlotResponse[]>(
+    `/api/v1/rounds/${roundId}/reschedule`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal,
+    },
+  );
+}
+
+export async function getHrCompanyInterviews(
+  fromIso?: string,
+  toIso?: string,
+  signal?: AbortSignal,
+): Promise<readonly HrInterviewCalendarItemResponse[]> {
+  const qs = new URLSearchParams();
+  if (fromIso) {
+    qs.set('from', fromIso);
+  }
+  if (toIso) {
+    qs.set('to', toIso);
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return httpClient.request<readonly HrInterviewCalendarItemResponse[]>(
+    `/api/v1/companies/me/interviews${suffix}`,
+    {
+      method: 'GET',
+      signal,
+    },
+  );
+}
+
+export async function getMyInterviews(
+  signal?: AbortSignal,
+): Promise<readonly CandidateInterviewInvitationResponse[]> {
+  return httpClient.request<readonly CandidateInterviewInvitationResponse[]>(
+    '/api/v1/me/interviews',
+    {
+      method: 'GET',
+      signal,
+    },
+  );
+}
+
+export async function pickInterviewSlot(
+  roundId: number,
+  payload: PickInterviewSlotPayload,
+  signal?: AbortSignal,
+): Promise<InterviewScheduleResponse> {
+  return httpClient.request<InterviewScheduleResponse>(`/api/v1/me/interviews/${roundId}/pick`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
 export async function listStaffApplications(
   params: ListStaffApplicationsParams = {},
   signal?: AbortSignal,
@@ -554,7 +914,11 @@ export async function listStaffApplications(
   query.set('page', String(safePage));
   query.set('size', String(safeSize));
 
-  if (typeof params.companyId === 'number' && Number.isInteger(params.companyId) && params.companyId > 0) {
+  if (
+    typeof params.companyId === 'number' &&
+    Number.isInteger(params.companyId) &&
+    params.companyId > 0
+  ) {
     query.set('companyId', String(params.companyId));
   }
   if (typeof params.jobId === 'number' && Number.isInteger(params.jobId) && params.jobId > 0) {
@@ -573,6 +937,69 @@ export async function listStaffApplications(
   );
 }
 
+const BOARD_SELECTOR_PAGE_SIZE = 100;
+
+async function collectAllPages<T>(
+  fetchPage: (page: number, size: number) => Promise<PageResponse<T>>,
+  signal?: AbortSignal,
+): Promise<readonly T[]> {
+  const firstPage = await fetchPage(1, BOARD_SELECTOR_PAGE_SIZE);
+  const items = [...firstPage.items];
+  const totalPages = Math.max(firstPage.totalPages, 1);
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    const nextPage = await fetchPage(page, BOARD_SELECTOR_PAGE_SIZE);
+    items.push(...nextPage.items);
+  }
+
+  return items;
+}
+
+export async function getJobBoard(jobId: number, signal?: AbortSignal): Promise<JobBoardData> {
+  return httpClient.request<JobBoardData>(`/api/v1/jobs/${jobId}/board`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function getStaffCompanies(
+  signal?: AbortSignal,
+): Promise<readonly CompanySummaryOption[]> {
+  return collectAllPages(
+    (page, size) =>
+      httpClient.request<PageResponse<CompanySummaryOption>>(
+        `/api/v1/staff/companies?page=${page}&size=${size}`,
+        {
+          method: 'GET',
+          signal,
+        },
+      ),
+    signal,
+  );
+}
+
+export async function getStaffCompanyJobs(
+  companyId: number,
+  signal?: AbortSignal,
+): Promise<readonly HrJobSummaryResponse[]> {
+  return collectAllPages(
+    (page, size) =>
+      httpClient.request<PageResponse<HrJobSummaryResponse>>(
+        `/api/v1/staff/companies/${companyId}/jobs?page=${page}&size=${size}`,
+        {
+          method: 'GET',
+          signal,
+        },
+      ),
+    signal,
+  );
+}
+
+export type { BoardCardItem, BoardColumn, CompanySummaryOption, JobBoardData };
+
 export const recruitmentApi = {
   applyToJob,
   listMyApplications,
@@ -587,7 +1014,22 @@ export const recruitmentApi = {
   transitionApplicationStatus,
   addInterviewRound,
   updateInterviewRound,
+  proposeInterviewSlots,
+  rescheduleInterviewRound,
+  getHrCompanyInterviews,
+  getMyInterviews,
+  pickInterviewSlot,
+  sendOffer,
+  confirmOfferOnboard,
+  getMyOffers,
+  getMyOfferDetail,
+  acceptMyOffer,
+  declineMyOffer,
+  getMyEmploymentRecords,
   listStaffApplications,
+  getJobBoard,
+  getStaffCompanies,
+  getStaffCompanyJobs,
   isRecruitmentConflictError,
   mapRecruitmentError,
 };

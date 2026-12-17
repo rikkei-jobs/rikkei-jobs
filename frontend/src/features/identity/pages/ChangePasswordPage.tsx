@@ -4,10 +4,49 @@ import { Icon } from '../../../shared/components/Icon';
 import { cancelRouteTransition, navigateWithTransition } from '../../../shared/utils/motion';
 import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { useAuth } from '../context/useAuth';
-import { extractFromPathname, getRoleHomePath, resolvePostLoginPath } from '../utils/roleUtils';
+import { getRoleHomePath, resolvePostLoginPath, resolveRedirectInput } from '../utils/roleUtils';
 import { PasswordField } from '../components/PasswordField';
 import { PasswordValidationList } from '../components/PasswordValidationList';
 import { AuthEditorialLayout } from '../components/AuthEditorialLayout';
+
+function buildChangePasswordStoryGuide(isForcedChange: boolean): React.ReactNode {
+  return (
+    <div
+      className="rj-surface-card rj-stack-md rj-auth-story-guide"
+      aria-label="Phân biệt chế độ đổi mật khẩu"
+    >
+      <h3 className="rj-auth-story-guide-title">
+        <Icon name="shield-check" size={18} />
+        <span>Phân biệt hai chế độ đổi mật khẩu</span>
+      </h3>
+      <div className="rj-auth-guide-modes">
+        <div
+          className={`rj-surface-card--inset rj-stack-xs rj-auth-guide-mode${isForcedChange ? ' rj-auth-guide-mode--warning' : ''}`}
+        >
+          <span className="rj-auth-guide-mode-title">
+            <Icon name="lock" size={15} />
+            <span>Bắt buộc lần đầu</span>
+          </span>
+          <p className="rj-auth-guide-mode-desc">
+            Áp dụng khi tài khoản doanh nghiệp mới được cấp mật khẩu tạm. Cần đổi ngay trước khi mở
+            hồ sơ công ty hoặc danh sách ứng tuyển.
+          </p>
+        </div>
+
+        <div className="rj-surface-card--inset rj-stack-xs rj-auth-guide-mode">
+          <span className="rj-auth-guide-mode-title">
+            <Icon name="key" size={15} />
+            <span>Chủ động cập nhật</span>
+          </span>
+          <p className="rj-auth-guide-mode-desc">
+            Dành cho tài khoản đang hoạt động muốn đổi mật khẩu định kỳ mà vẫn có thể quay lại trang
+            chủ bất cứ lúc nào.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export const ChangePasswordPage: React.FC = () => {
   const [oldPassword, setOldPassword] = useState('');
@@ -41,7 +80,11 @@ export const ChangePasswordPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || !isFormValid) {
+    if (isLoading) {
+      return;
+    }
+    if (!isFormValid) {
+      setErrorMsg('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới hợp lệ.');
       return;
     }
 
@@ -52,7 +95,10 @@ export const ChangePasswordPage: React.FC = () => {
       const res = await changePassword({ oldPassword, newPassword });
       setErrorMsg(null);
       setSuccessMsg(res.message || 'Đổi mật khẩu thành công!');
-      const targetPath = resolvePostLoginPath(extractFromPathname(location.state), user?.role);
+      const targetPath = resolvePostLoginPath(
+        resolveRedirectInput(location.state, location.search),
+        user?.role,
+      );
       void preloadRouteForPath(targetPath);
       if (redirectTimerRef.current !== null) {
         clearTimeout(redirectTimerRef.current);
@@ -82,6 +128,17 @@ export const ChangePasswordPage: React.FC = () => {
 
   return (
     <AuthEditorialLayout
+      layoutVariant="workflow"
+      topBarAction={
+        isForcedChange ? (
+          <span className="rj-badge rj-badge-warning">Yêu cầu bảo mật bắt buộc</span>
+        ) : undefined
+      }
+      workflowSteps={[
+        { label: 'Xác nhận yêu cầu', state: 'done' },
+        { label: 'Xác thực / Cập nhật', state: successMsg ? 'done' : 'current' },
+        { label: 'Hoàn tất phiên', state: successMsg ? 'current' : 'upcoming' },
+      ]}
       badgeLabel="Bảo mật tài khoản"
       badgeIcon="shield-check"
       storyHeading={
@@ -92,18 +149,13 @@ export const ChangePasswordPage: React.FC = () => {
           ? 'Tài khoản doanh nghiệp được cấp mật khẩu tạm cần đổi sang mật khẩu riêng trước khi truy cập hồ sơ công ty.'
           : 'Thay đổi mật khẩu định kỳ để bảo vệ tài khoản doanh nghiệp và thông tin tuyển dụng trên Rikkei Jobs.'
       }
+      storyPanelContent={buildChangePasswordStoryGuide(isForcedChange)}
     >
       <div className="rj-auth-card">
         <header className="rj-auth-header">
           <div
-            className="rj-brand-badge"
-            style={
-              isForcedChange
-                ? {
-                    background: 'var(--rj-color-status-warning-bg)',
-                    color: 'var(--rj-color-status-warning-text)',
-                  }
-                : undefined
+            className={
+              isForcedChange ? 'rj-brand-badge rj-badge rj-badge-warning' : 'rj-brand-badge'
             }
           >
             <Icon name={isForcedChange ? 'lock' : 'key'} size={16} />
@@ -136,7 +188,9 @@ export const ChangePasswordPage: React.FC = () => {
             aria-live="assertive"
           >
             <Icon name="alert-circle" size={20} />
-            <span>{errorMsg}</span>
+            <span>
+              <span className="rj-error-state-prefix">Lỗi:</span> {errorMsg}
+            </span>
           </div>
         )}
 
@@ -147,7 +201,7 @@ export const ChangePasswordPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="rj-form">
+        <form onSubmit={handleSubmit} className="rj-form" noValidate>
           <div className="rj-form-seq" style={{ '--stagger-index': 0 } as React.CSSProperties}>
             <PasswordField
               id="current-password"
@@ -196,14 +250,13 @@ export const ChangePasswordPage: React.FC = () => {
           />
 
           <div
-            className="rj-form-seq"
-            style={{
-              '--stagger-index': 3,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              marginTop: '8px',
-            } as React.CSSProperties}
+            className="rj-form-seq rj-stack-2"
+            style={
+              {
+                '--stagger-index': 3,
+                marginTop: 'var(--rj-primitive-space-2)',
+              } as React.CSSProperties
+            }
           >
             <button
               type="submit"
@@ -223,7 +276,11 @@ export const ChangePasswordPage: React.FC = () => {
             </button>
 
             {isForcedChange ? (
-              <button type="button" className="rj-btn rj-btn-ghost rj-btn-block" onClick={handleLogout}>
+              <button
+                type="button"
+                className="rj-btn rj-btn-ghost rj-btn-block"
+                onClick={handleLogout}
+              >
                 <Icon name="logout" size={18} />
                 <span>Đăng xuất</span>
               </button>

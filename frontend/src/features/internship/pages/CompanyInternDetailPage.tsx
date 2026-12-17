@@ -1,207 +1,106 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { EmptyState } from '../../../shared/components/EmptyState';
+import { ErrorState } from '../../../shared/components/ErrorState';
+import { Icon } from '../../../shared/components/Icon';
+import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { formatDisplayDate } from '../../../shared/utils/dateFormat';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
   fetchCompanyInternDetail,
+  type CompanyInternBatchDetail,
   type CompanyInternDetail,
-  type CompanyInternshipDetail,
 } from '../api/internshipPlacementApi';
-import '../styles/internshipPlacement.css';
+import { InternshipDetailContent } from '../components/InternshipDetailPanel';
 
-const formatScore = (value: number | null): string =>
+const formatScore = (value: number | null | undefined): string =>
   value == null || !Number.isFinite(value) ? '—' : `${value.toFixed(2)}/10`;
 
-const formatDate = (value: string | null): string => {
-  if (!value) return '—';
+const stripErrorPrefix = (message: string): string => message.replace(/^Lỗi:\s*/i, '');
 
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('vi-VN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        timeZone: 'Asia/Ho_Chi_Minh',
-      }).format(date);
-};
-
-const InternshipProgress: React.FC<{
-  readonly item: CompanyInternshipDetail;
-}> = ({ item }) => {
-  const detail = item.internship;
-
-  if (!detail) {
-    return (
-      <section className="ip-detail-internship ip-panel">
-        <header className="ip-detail-section-header">
-          <div>
-            <h2>{item.batchId}</h2>
-            <p>{item.jobTitle}</p>
-          </div>
-
-          <span className="ip-status-progress">Đang thực tập</span>
-        </header>
-
-        <p className="ip-state">
-          Đợt thực tập chưa có điểm cuối kỳ và đang chờ đồng bộ dữ liệu từ
-          LMS-PM. Tiến độ, task và điểm sẽ hiển thị sau khi có dữ liệu.
-        </p>
-      </section>
-    );
-  }
-
-  const maxWeeklyTasks = Math.max(
-    1,
-    ...detail.weeklyAcceptedTasks.map((week) => week.taskCount),
-  );
+const BatchDetailSection: React.FC<{ readonly batch: CompanyInternBatchDetail }> = ({ batch }) => {
+  const isInProgress = batch.inProgress || batch.finalScore == null;
+  const hasSyncedData = batch.internshipId !== null;
 
   return (
-    <section className="ip-detail-internship ip-panel">
-      <header className="ip-detail-section-header">
-        <div>
-          <h2>{detail.batchName || detail.batchId}</h2>
-          <p>{item.jobTitle}</p>
-        </div>
-
-        <span
-          className={
-            detail.finalScore == null
-              ? 'ip-status-progress'
-              : 'ip-status-complete'
-          }
-        >
-          {detail.finalScore == null
-            ? 'Đang thực tập'
-            : `Điểm cuối kỳ ${formatScore(detail.finalScore)}`}
-        </span>
-      </header>
-
-      <dl className="ip-detail-meta">
-        <div>
-          <dt>Mã đợt</dt>
-          <dd>{detail.batchId}</dd>
-        </div>
-
-        <div>
-          <dt>Đề tài</dt>
-          <dd>{detail.topicName || 'Chưa cập nhật'}</dd>
-        </div>
-
-        <div>
-          <dt>Nhóm</dt>
-          <dd>{detail.groupName || 'Chưa phân nhóm'}</dd>
-        </div>
-
-        <div>
-          <dt>Mentor</dt>
-          <dd>{detail.mentorEmail || 'Chưa phân công'}</dd>
-        </div>
-
-        <div>
-          <dt>Thời gian</dt>
-          <dd>
-            {formatDate(detail.startDate)} – {formatDate(detail.endDate)}
-          </dd>
-        </div>
-
-        <div>
-          <dt>Điểm trung bình task</dt>
-          <dd>{formatScore(detail.averageAcceptedScore)}</dd>
-        </div>
-
-        <div>
-          <dt>Task nghiệm thu</dt>
-          <dd>{detail.acceptedTaskCount}</dd>
-        </div>
-      </dl>
-
-      <section
-        className="ip-weekly-chart"
-        aria-labelledby={`ip-weekly-${detail.id}`}
-      >
-        <h3 id={`ip-weekly-${detail.id}`}>
-          Số task nghiệm thu theo tuần
-        </h3>
-
-        {detail.weeklyAcceptedTasks.length === 0 ? (
-          <p className="ip-state">
-            Chưa có task được nghiệm thu theo tuần.
-          </p>
-        ) : (
-          <div className="ip-weekly-bars">
-            {detail.weeklyAcceptedTasks.map((week) => (
-              <div className="ip-week-row" key={week.weekStart}>
-                <time dateTime={week.weekStart}>
-                  {formatDate(week.weekStart)}
-                </time>
-
-                <div
-                  className="ip-week-track"
-                  role="img"
-                  aria-label={`${week.taskCount} task nghiệm thu trong tuần bắt đầu ${formatDate(week.weekStart)}`}
-                >
-                  <span
-                    className="ip-week-bar"
-                    style={{
-                      width: `${(week.taskCount / maxWeeklyTasks) * 100}%`,
-                    }}
-                  />
-                </div>
-
-                <strong>{week.taskCount}</strong>
-              </div>
-            ))}
+    <section
+      className="rj-docked-panel"
+      aria-labelledby={`company-intern-batch-${batch.placementId}`}
+    >
+      <div className="rj-docked-panel-head">
+        <div className="rj-stack-xs rj-min-w-0">
+          <div className="rj-row">
+            <h2 id={`company-intern-batch-${batch.placementId}`} className="rj-docked-panel-title">
+              {batch.batchName || batch.batchId}
+            </h2>
+            <span className="rj-badge rj-badge-neutral rj-mono rj-tabular-nums">
+              {batch.batchId}
+            </span>
           </div>
-        )}
-      </section>
-
-      <section className="ip-detail-tasks">
-        <h3>Danh sách task đã nghiệm thu</h3>
-
-        {detail.acceptedTasks.length === 0 ? (
-          <p className="ip-state">
-            Chưa có task được nghiệm thu.
+          <p className="rj-cmd-sub">
+            {batch.jobTitle || `Vị trí #${batch.jobId}`} · Ngày ghép:{' '}
+            <span className="rj-tabular-nums">
+              {formatDisplayDate(batch.placedAt, 'Chưa cập nhật')}
+            </span>
           </p>
-        ) : (
-          <div className="ip-table-wrap">
-            <table className="ip-table">
-              <thead>
-                <tr>
-                  <th>Task</th>
-                  <th>Điểm</th>
-                  <th>Ngày nghiệm thu</th>
-                </tr>
-              </thead>
+        </div>
 
-              <tbody>
-                {detail.acceptedTasks.map((task) => (
-                  <tr key={task.id}>
-                    <td>{task.title}</td>
-                    <td>{formatScore(task.acceptedScore)}</td>
-                    <td>{formatDate(task.acceptedAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="rj-row">
+          <span className="rj-badge rj-badge-success">
+            <Icon name="badge-check" size={14} />
+            <span>Đã xác thực từ lms-pm</span>
+          </span>
+          <span className={`rj-badge ${isInProgress ? 'rj-badge-info' : 'rj-badge-success'}`}>
+            {isInProgress ? 'Đang thực tập' : `Điểm cuối kỳ: ${formatScore(batch.finalScore)}`}
+          </span>
+        </div>
+      </div>
+
+      <div className="rj-docked-panel-body rj-stack-md">
+        <div className="rj-facts-grid">
+          <div className="rj-fact-box">
+            <Icon name="file-check" size={18} className="rj-fact-icon" />
+            <div className="rj-min-w-0">
+              <span className="rj-fact-label">Đề tài thực tập</span>
+              <strong className="rj-fact-value">{batch.topicName || 'Chưa cập nhật'}</strong>
+            </div>
           </div>
-        )}
-      </section>
 
-      <section className="ip-mentor-comment">
-        <h3>Nhận xét mentor</h3>
+          <div className="rj-fact-box">
+            <Icon name="user" size={18} className="rj-fact-icon" />
+            <div className="rj-min-w-0">
+              <span className="rj-fact-label">Nhóm & Mentor</span>
+              <strong className="rj-fact-value">
+                {batch.groupName || 'Chưa phân nhóm'} · {batch.mentorEmail || 'Chưa phân công'}
+              </strong>
+            </div>
+          </div>
 
-        {detail.mentorComment?.overallComment?.trim() ? (
-          <>
-            <p>{detail.mentorComment.overallComment}</p>
-            <small>
-              Gửi ngày {formatDate(detail.mentorComment.submittedAt)}
-            </small>
-          </>
+          <div className="rj-fact-box">
+            <Icon name="calendar" size={18} className="rj-fact-icon" />
+            <div className="rj-min-w-0">
+              <span className="rj-fact-label">Thời gian đợt IOC</span>
+              <strong className="rj-fact-value rj-tabular-nums">
+                {batch.startDate || batch.endDate
+                  ? `${formatDisplayDate(batch.startDate, '—')} – ${formatDisplayDate(batch.endDate, '—')}`
+                  : 'Chưa cập nhật'}
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        {!hasSyncedData ? (
+          <EmptyState
+            compact
+            icon="clock"
+            headingLevel={3}
+            title="Đang thực tập — chờ đồng bộ dữ liệu chi tiết"
+            description="Đợt thực tập chưa có điểm cuối kỳ và đang chờ đồng bộ danh sách task từ hệ thống đào tạo."
+          />
         ) : (
-          <p>Chưa có nhận xét mentor được gửi.</p>
+          <InternshipDetailContent detail={batch} subHeadingLevel={3} />
         )}
-      </section>
+      </div>
     </section>
   );
 };
@@ -209,16 +108,21 @@ const InternshipProgress: React.FC<{
 export const CompanyInternDetailPage: React.FC = () => {
   const { userId: rawUserId } = useParams<{ userId: string }>();
   const userId = Number(rawUserId);
+  const invalidUserId = !Number.isSafeInteger(userId) || userId <= 0;
 
   const [detail, setDetail] = useState<CompanyInternDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(() => !invalidUserId);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
-  const invalidUserId = !Number.isSafeInteger(userId) || userId <= 0;
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setRetryKey((key) => key + 1);
+  };
 
   useEffect(() => {
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
+    if (invalidUserId) {
       return;
     }
 
@@ -226,23 +130,20 @@ export const CompanyInternDetailPage: React.FC = () => {
 
     const load = async () => {
       try {
-        const result = await fetchCompanyInternDetail(
-          userId,
-          controller.signal,
-        );
+        setLoading(true);
+        setError(null);
+        const result = await fetchCompanyInternDetail(userId, controller.signal);
 
         if (!controller.signal.aborted) {
           setDetail(result);
-          setError(null);
         }
       } catch (cause: unknown) {
-        if (!controller.signal.aborted) {
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Không thể tải chi tiết thực tập sinh.',
-          );
+        if (controller.signal.aborted || (cause instanceof Error && cause.name === 'AbortError')) {
+          return;
         }
+        const message =
+          cause instanceof Error ? cause.message : 'Không thể tải chi tiết thực tập sinh.';
+        setError(stripErrorPrefix(message));
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -253,7 +154,7 @@ export const CompanyInternDetailPage: React.FC = () => {
     void load();
 
     return () => controller.abort();
-  }, [userId, retryKey]);
+  }, [invalidUserId, userId, retryKey]);
 
   return (
     <RoleHomeLayout
@@ -263,59 +164,64 @@ export const CompanyInternDetailPage: React.FC = () => {
       density="dense"
       hideAccountCard
     >
-      <main className="ip-page">
-        <Link to="/hr/interns" className="rj-btn rj-btn-ghost">
-          Quay lại danh sách thực tập sinh
-        </Link>
-
-        <header className="ip-page-header">
-          <div>
-            <h1 className="rj-page-title">
-              {detail?.fullName || `Thực tập sinh #${userId}`}
+      <div className="rj-page rj-stack-md">
+        <header className="rj-cmd-header">
+          <div className="rj-cmd-header-main">
+            <span className="rj-cmd-kicker">Thực tập sinh IOC</span>
+            <h1 className="rj-cmd-title">
+              {detail?.fullName ||
+                (invalidUserId ? 'Chi tiết thực tập sinh' : `Thực tập sinh #${userId}`)}
             </h1>
-
-            <p className="rj-page-subtitle">
-              {detail?.email || 'Chi tiết tiến độ thực tập IOC'}
+            <p className="rj-cmd-sub">
+              {detail?.email ||
+                'Theo dõi biểu đồ tiến độ tuần, task nghiệm thu và nhận xét mentor.'}
             </p>
+          </div>
+
+          <div className="rj-cmd-actions">
+            <Link to="/hr/interns" className="rj-btn rj-btn-ghost rj-btn-sm">
+              <Icon name="arrow-left" size={16} />
+              <span>Quay lại danh sách</span>
+            </Link>
+            {!invalidUserId && (
+              <button
+                type="button"
+                className="rj-btn rj-btn-secondary rj-btn-sm"
+                onClick={handleRetry}
+                disabled={loading}
+              >
+                <Icon name="refresh" size={16} />
+                <span>Làm mới</span>
+              </button>
+            )}
           </div>
         </header>
 
         {invalidUserId ? (
-          <div className="rj-alert rj-alert-danger" role="alert">
-            Mã thực tập sinh không hợp lệ.
-          </div>
+          <ErrorState
+            headingLevel={2}
+            title="Mã thực tập sinh không hợp lệ"
+            message="Không thể mở chi tiết thực tập sinh với mã định danh hiện tại."
+          />
         ) : loading ? (
-          <div className="ip-state" role="status" aria-live="polite">
-            Đang tải chi tiết thực tập sinh...
-          </div>
+          <ListSkeleton variant="card" count={2} label="Đang tải chi tiết thực tập sinh..." />
         ) : error ? (
-          <div className="rj-alert rj-alert-danger" role="alert">
-            <span>{error}</span>
-
-            <button
-              type="button"
-              className="rj-btn rj-btn-secondary"
-              onClick={() => {
-                setLoading(true);
-                setRetryKey((key) => key + 1);
-              }}
-            >
-              Thử lại
-            </button>
-          </div>
-        ) : detail?.internships.length ? (
-          <div className="ip-detail-list">
-            {detail.internships.map((item) => (
-              <InternshipProgress
-                key={item.placementId}
-                item={item}
-              />
+          <ErrorState headingLevel={2} message={error} onRetry={handleRetry} />
+        ) : detail && detail.batches.length > 0 ? (
+          <div className="rj-stack-md">
+            {detail.batches.map((batch) => (
+              <BatchDetailSection key={batch.placementId} batch={batch} />
             ))}
           </div>
         ) : (
-          <div className="ip-state">Chưa có dữ liệu thực tập.</div>
+          <EmptyState
+            icon="graduation-cap"
+            headingLevel={2}
+            title="Chưa có dữ liệu thực tập"
+            description="Thực tập sinh này chưa có đợt thực tập đang hoạt động tại doanh nghiệp."
+          />
         )}
-      </main>
+      </div>
     </RoleHomeLayout>
   );
 };

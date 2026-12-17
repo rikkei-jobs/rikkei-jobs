@@ -12,7 +12,6 @@ import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.recruitment.dto.CvSnapshotDownload;
 import com.rikkei.jobs.recruitment.model.ApplicationCvSnapshot;
 import com.rikkei.jobs.recruitment.repository.ApplicationCvSnapshotRepository;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -141,7 +140,7 @@ class CvSnapshotServiceTest {
 
         boolean hasSetters =
                 Arrays.stream(ApplicationCvSnapshot.class.getDeclaredMethods())
-                        .map(Method::getName)
+                        .map(method -> method.getName())
                         .anyMatch(name -> name.startsWith("set") || name.startsWith("update"));
         assertTrue(!hasSetters, "ApplicationCvSnapshot must expose zero setter/update methods");
     }

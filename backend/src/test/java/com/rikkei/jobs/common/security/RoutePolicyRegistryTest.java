@@ -86,6 +86,32 @@ class RoutePolicyRegistryTest {
         assertEquals(Set.of("CANDIDATE", "HR"), internshipsOf.allowedRoles());
         assertTrue(internshipsOf.methodScoped());
         assertTrue(!internshipsOf.devOnly());
+
+        int internshipsOfIdx =
+                indexOf(
+                        registry.policies(),
+                        HttpMethod.GET,
+                        "/api/v1/profiles/{userId}/internships");
+        int internshipDetailIdx =
+                indexOf(
+                        registry.policies(),
+                        HttpMethod.GET,
+                        "/api/v1/profiles/{userId}/internships/{id}");
+        assertTrue(internshipDetailIdx > internshipsOfIdx);
+
+        RoutePolicy internshipDetail =
+                registry.findExactPolicy(
+                                HttpMethod.GET, "/api/v1/profiles/{userId}/internships/{id}")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, internshipDetail.accessType());
+        assertEquals(Set.of("CANDIDATE", "HR"), internshipDetail.allowedRoles());
+        assertTrue(internshipDetail.methodScoped());
+        assertTrue(!internshipDetail.devOnly());
+        assertEquals(
+                "/api/v1/profiles/{userId}/internships/{id}",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/profiles/1/internships/2")
+                        .orElseThrow()
+                        .pattern());
     }
 
     @Test
@@ -241,6 +267,281 @@ class RoutePolicyRegistryTest {
             assertTrue(policy.methodScoped());
             assertTrue(!policy.devOnly());
         }
+    }
+
+    @Test
+    @DisplayName(
+            "Round A2 public job routes are PUBLIC, methodScoped=false, devOnly=false, with /facets strictly BEFORE /{jobId}")
+    void publicJobPoliciesDeclaredWithFacetsBeforeJobId() {
+        List<RoutePolicy> policies = registry.policies();
+
+        int jobsListIdx = indexOf(policies, HttpMethod.GET, "/api/v1/public/jobs");
+        int facetsIdx = indexOf(policies, HttpMethod.GET, "/api/v1/public/jobs/facets");
+        int jobDetailIdx = indexOf(policies, HttpMethod.GET, "/api/v1/public/jobs/{jobId}");
+
+        assertTrue(jobsListIdx >= 0, "Missing GET /api/v1/public/jobs");
+        assertTrue(facetsIdx >= 0, "Missing GET /api/v1/public/jobs/facets");
+        assertTrue(jobDetailIdx >= 0, "Missing GET /api/v1/public/jobs/{jobId}");
+        assertTrue(
+                facetsIdx < jobDetailIdx,
+                "/api/v1/public/jobs/facets MUST be declared strictly BEFORE /api/v1/public/jobs/{jobId}");
+
+        for (String path :
+                List.of(
+                        "/api/v1/public/jobs",
+                        "/api/v1/public/jobs/facets",
+                        "/api/v1/public/jobs/{jobId}")) {
+            RoutePolicy policy = registry.findExactPolicy(HttpMethod.GET, path).orElseThrow();
+            assertEquals(PolicyAccessType.PUBLIC, policy.accessType());
+            assertTrue(!policy.devOnly());
+            assertTrue(!policy.methodScoped());
+            assertTrue(!policy.infra());
+        }
+
+        assertEquals(
+                "/api/v1/public/jobs/facets",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/public/jobs/facets")
+                        .orElseThrow()
+                        .pattern());
+        assertEquals(
+                "/api/v1/public/jobs/{jobId}",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/public/jobs/1")
+                        .orElseThrow()
+                        .pattern());
+
+        RoutePolicy groupedDocsPolicy =
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/api-docs/public-jobs")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, groupedDocsPolicy.accessType());
+        assertTrue(groupedDocsPolicy.infra());
+
+        RoutePolicy groupedYamlPolicy =
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/api-docs.yaml/public-jobs")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, groupedYamlPolicy.accessType());
+        assertTrue(groupedYamlPolicy.infra());
+    }
+
+    @Test
+    @DisplayName(
+            "HS-04 CV builder routes restrict to CANDIDATE and public profile QR route is PUBLIC")
+    void hs04CvBuilderAndPublicProfilePoliciesAreDeclared() {
+        List<String> candidateRoutes =
+                List.of(
+                        "GET /api/v1/cvs",
+                        "POST /api/v1/cvs",
+                        "GET /api/v1/cvs/{id}",
+                        "PUT /api/v1/cvs/{id}",
+                        "DELETE /api/v1/cvs/{id}",
+                        "PUT /api/v1/cvs/{id}/sections",
+                        "GET /api/v1/cvs/{id}/catalog",
+                        "GET /api/v1/cvs/{id}/preview",
+                        "GET /api/v1/cvs/{id}/pdf");
+        for (String route : candidateRoutes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+
+        RoutePolicy publicProfilePolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/public/profiles/{publicToken}")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, publicProfilePolicy.accessType());
+        assertTrue(publicProfilePolicy.methodScoped());
+        assertTrue(!publicProfilePolicy.devOnly());
+        assertTrue(!publicProfilePolicy.infra());
+    }
+
+    @Test
+    @DisplayName(
+            "HS-05/HS-06 staff profile review routes restrict exclusively to STAFF and exclude DT-02 routes")
+    void hs06StaffProfileReviewPoliciesAreDeclared() {
+        List<String> staffRoutes =
+                List.of(
+                        "GET /api/v1/staff/profile-reviews",
+                        "POST /api/v1/staff/profiles/{userId}/approve",
+                        "POST /api/v1/staff/profiles/{userId}/reject",
+                        "GET /api/v1/staff/profiles/{userId}/preview",
+                        "PUT /api/v1/staff/profiles/{userId}/self-declared");
+        for (String route : staffRoutes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("STAFF"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+
+        // Verify DT-02 & DT-03 routes are declared exclusively for CANDIDATE.
+        List<String> dt02AndDt03Routes =
+                List.of(
+                        "GET /api/v1/me/course-suggestions",
+                        "GET /api/v1/me/enrollments",
+                        "POST /api/v1/me/enrollments",
+                        "POST /api/v1/me/enrollments/refresh",
+                        "POST /api/v1/me/learning-path",
+                        "GET /api/v1/me/learning-path");
+        for (String route : dt02AndDt03Routes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+    }
+
+    @Test
+    @DisplayName("AI-02 CV draft routes restrict exclusively to CANDIDATE")
+    void ai02CvDraftPoliciesAreDeclared() {
+        List<String> aiCvDraftRoutes =
+                List.of(
+                        "POST /api/v1/cvs/{id}/ai-write",
+                        "GET /api/v1/cvs/{id}/ai-drafts",
+                        "POST /api/v1/ai-drafts/{id}/accept",
+                        "POST /api/v1/ai-drafts/{id}/discard");
+        for (String route : aiCvDraftRoutes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "UT-04 Kanban board & staff company/job selector policies enforce literal ordering and RBAC")
+    void ut04KanbanBoardPoliciesAreOrderedAndDeclared() {
+        List<RoutePolicy> policies = registry.policies();
+
+        int staffCompaniesGet = indexOf(policies, HttpMethod.GET, "/api/v1/staff/companies");
+        int staffCompanyJobsGet =
+                indexOf(policies, HttpMethod.GET, "/api/v1/staff/companies/{id}/jobs");
+        int staffHrAccountsPost =
+                indexOf(policies, HttpMethod.POST, "/api/v1/staff/companies/{id}/hr-accounts");
+        assertTrue(staffCompaniesGet >= 0);
+        assertTrue(staffCompanyJobsGet >= 0);
+        assertTrue(staffHrAccountsPost >= 0);
+        assertTrue(
+                staffCompaniesGet < staffCompanyJobsGet,
+                "Literal GET /api/v1/staff/companies must precede /api/v1/staff/companies/{id}/jobs");
+        assertTrue(
+                staffCompaniesGet < staffHrAccountsPost,
+                "Literal GET /api/v1/staff/companies must precede /api/v1/staff/companies/{id}/hr-accounts");
+
+        RoutePolicy companiesPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/staff/companies").orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, companiesPolicy.accessType());
+        assertEquals(Set.of("STAFF"), companiesPolicy.allowedRoles());
+        assertTrue(companiesPolicy.methodScoped());
+
+        RoutePolicy companyJobsPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/staff/companies/{id}/jobs")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, companyJobsPolicy.accessType());
+        assertEquals(Set.of("STAFF"), companyJobsPolicy.allowedRoles());
+        assertTrue(companyJobsPolicy.methodScoped());
+
+        RoutePolicy boardPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/jobs/{id}/board").orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, boardPolicy.accessType());
+        assertEquals(Set.of("HR", "STAFF"), boardPolicy.allowedRoles());
+        assertTrue(boardPolicy.methodScoped());
+        assertEquals(
+                "/api/v1/jobs/{id}/board",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/jobs/2/board")
+                        .orElseThrow()
+                        .pattern());
+    }
+
+    @Test
+    @DisplayName("TT-02 internship placement and company interns policies enforce order and RBAC")
+    void tt02InternshipPlacementPoliciesEnforceOrderAndRbac() {
+        List<RoutePolicy> policies = registry.policies();
+
+        int meInternsIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/me/interns");
+        int meInternDetailIdx =
+                indexOf(policies, HttpMethod.GET, "/api/v1/companies/me/interns/{userId}");
+        int companiesByIdIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/{id}");
+        assertTrue(meInternsIdx >= 0 && meInternDetailIdx >= 0 && companiesByIdIdx >= 0);
+        assertTrue(
+                meInternsIdx < meInternDetailIdx,
+                "/api/v1/companies/me/interns MUST precede /api/v1/companies/me/interns/{userId}");
+        assertTrue(
+                meInternDetailIdx < companiesByIdIdx,
+                "/api/v1/companies/me/interns/{userId} MUST precede /api/v1/companies/{id}");
+        assertEquals(
+                "/api/v1/companies/me/interns",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/companies/me/interns")
+                        .orElseThrow()
+                        .pattern());
+        assertEquals(
+                "/api/v1/companies/me/interns/{userId}",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/companies/me/interns/3")
+                        .orElseThrow()
+                        .pattern());
+
+        RoutePolicy internsPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/companies/me/interns")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, internsPolicy.accessType());
+        assertEquals(Set.of("HR"), internsPolicy.allowedRoles());
+        assertTrue(internsPolicy.methodScoped());
+
+        RoutePolicy internDetailPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/companies/me/interns/{userId}")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, internDetailPolicy.accessType());
+        assertEquals(Set.of("HR"), internDetailPolicy.allowedRoles());
+        assertTrue(internDetailPolicy.methodScoped());
+
+        for (String staffRoute :
+                List.of(
+                        "GET /api/v1/staff/internship-demands",
+                        "POST /api/v1/staff/internship-placements",
+                        "POST /api/v1/staff/internship-placements/{id}/cancel")) {
+            String[] parts = staffRoute.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("STAFF"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+        }
+    }
+
+    @Test
+    @DisplayName("TT-04 PM mentor evaluation link public routes preserve 405 semantics")
+    void tt04EvaluationLinkPoliciesAreDeclared() {
+        List<RoutePolicy> policies = registry.policies();
+        int createIdx =
+                indexOf(policies, HttpMethod.POST, "/api/v1/integrations/pm/evaluation-links");
+        int resolveIdx = indexOf(policies, HttpMethod.GET, "/api/v1/evaluate/{token}");
+        assertTrue(createIdx >= 0 && resolveIdx >= 0);
+
+        RoutePolicy createPolicy =
+                registry.findExactPolicy(
+                                HttpMethod.POST, "/api/v1/integrations/pm/evaluation-links")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, createPolicy.accessType());
+        assertTrue(!createPolicy.methodScoped());
+        assertTrue(!createPolicy.devOnly());
+        assertTrue(!createPolicy.infra());
+
+        RoutePolicy resolvePolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/evaluate/{token}").orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, resolvePolicy.accessType());
+        assertTrue(!resolvePolicy.methodScoped());
+        assertTrue(!resolvePolicy.devOnly());
+        assertTrue(!resolvePolicy.infra());
     }
 
     @Test

@@ -224,15 +224,10 @@ public class AuthRateLimitProdValidatorTest {
                     ex.getMessage().contains("APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS"),
                     "AuthRateLimitProdValidator must fail fast when ProdEnvironmentValidator passes");
 
-            SocketChannel accepted = serverChannel.accept();
-            try {
+            try (SocketChannel accepted = serverChannel.accept()) {
                 assertNull(
                         accepted,
                         "Zero database connections must be accepted before rate-limit prod validation halts startup");
-            } finally {
-                if (accepted != null) {
-                    accepted.close();
-                }
             }
         }
     }

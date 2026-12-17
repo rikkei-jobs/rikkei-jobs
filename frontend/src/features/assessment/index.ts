@@ -25,6 +25,18 @@ export {
   type EvaluationTemplateCriterion,
   type EvaluationTemplateItem,
 } from './api/evaluationTemplates';
+export { fetchMentorEvaluationTasks } from './api/mentorEvaluationsApi';
+export {
+  resolveMentorEvaluationLink,
+  type EvaluationLinkResolution,
+  type EvaluationLinkStatus,
+  type MentorLinkUser,
+} from './api/evaluationLinksApi';
+export { MentorEvaluationLinkPage } from './pages/MentorEvaluationLinkPage';
+export {
+  formatEvaluationDeadline,
+  formatEvaluationTaskContext,
+} from './utils/evaluationFormatters';
 export type {
   EvaluationContext,
   MentorEvaluationTask,

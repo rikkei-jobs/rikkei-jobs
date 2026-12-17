@@ -24,7 +24,7 @@ spring:
       ddl-auto: none
     properties:
       hibernate:
-        format_sql: false
+        "[format_sql]": false
 
   flyway:
     enabled: true
@@ -33,8 +33,8 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 2MB
-      max-request-size: 3MB
+      max-file-size: 5MB
+      max-request-size: 6MB
 
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
@@ -69,6 +69,7 @@ ai:
   timeout-seconds: ${AI_TIMEOUT_SECONDS:10}
   mock:
     explanation: "Hồ sơ của bạn phù hợp với vị trí này nhờ năng lực vững vàng về các kỹ năng trọng tâm. Bạn cần trau dồi thêm về các công cụ liên quan để gia tăng lợi thế cạnh tranh."
+    cv-draft: "Lập trình viên Backend với nền tảng Java, Spring Boot và SQL vững chắc, đã xây dựng REST API và phối hợp tốt trong nhóm phát triển. Thành thạo triển khai Kubernetes cho hệ thống lớn, giúp rút ngắn 30% thời gian phản hồi."
   openai:
     api-key: ${OPENAI_API_KEY:}
     model: ${OPENAI_MODEL:gpt-4o-mini}
@@ -99,6 +100,10 @@ app:
     on-open-enabled: ${APP_SYNC_ON_OPEN_ENABLED:true}
     on-open-staleness-minutes: ${APP_SYNC_ON_OPEN_STALENESS_MINUTES:60}
     nightly-page-size: ${APP_SYNC_NIGHTLY_PAGE_SIZE:50}
+  learning:
+    refresh-cron: ${APP_LEARNING_REFRESH_CRON:0 30 1 * * *}
+    refresh-zone: ${APP_LEARNING_REFRESH_ZONE:Asia/Ho_Chi_Minh}
+    refresh-page-size: ${APP_LEARNING_REFRESH_PAGE_SIZE:50}
   server:
     tomcat:
       # Must stay > nginx upstream keepalive_timeout (60s in frontend/nginx.conf) so nginx closes
@@ -109,6 +114,13 @@ app:
     persistence:
       # Protective JPA query ceiling (vs < 1 ms measured core queries in BASELINE.md section 2.4).
       query-timeout-ms: ${APP_JPA_QUERY_TIMEOUT_MS:5000}
+  public-api:
+    rate-limit:
+      enabled: ${APP_PUBLIC_API_RATE_LIMIT_ENABLED:true}
+      window-seconds: ${APP_PUBLIC_API_RATE_LIMIT_WINDOW_SECONDS:60}
+      max-requests-per-ip: ${APP_PUBLIC_API_RATE_LIMIT_MAX_REQUESTS:120}
+      trust-proxy-headers: ${APP_SECURITY_RATE_LIMIT_TRUST_PROXY_HEADERS:false}
+      trusted-proxies: ${APP_SECURITY_RATE_LIMIT_TRUSTED_PROXIES:}
 
 springdoc:
   api-docs:
@@ -116,6 +128,11 @@ springdoc:
   swagger-ui:
     path: /api/docs
     disable-swagger-default-url: true
+    url: /api/api-docs
+    urls-primary-name: Core APIs
+    urls:
+      - name: Core APIs
+        url: /api/api-docs
 
 management:
   endpoints:
@@ -129,4 +146,4 @@ management:
 logging:
   level:
     # Suppress Hibernate JDBC error log so PostgreSQL Detail: row payloads/PII never reach logs.
-    org.hibernate.orm.jdbc.error: OFF
+    "[org.hibernate.orm.jdbc.error]": OFF

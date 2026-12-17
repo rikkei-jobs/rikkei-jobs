@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/auth';
@@ -11,6 +11,11 @@ import { resetMotionRegistry } from '../../../shared/utils/motion';
 import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
+import {
+  parseCssLeafRules,
+  readFrontendSrcFile,
+  selectorParts,
+} from '../../../shared/styles/__tests__/cssRuleParser';
 import { recruitmentApi } from '../api/recruitmentApi';
 import { MyApplicationsPage } from '../pages/MyApplicationsPage';
 import type {
@@ -185,7 +190,9 @@ describe('MyApplicationsPage', () => {
     renderPage();
 
     expect(await screen.findByText('Kỹ sư Phần mềm #1')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Ứng tuyển của tôi' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Ứng tuyển của tôi' }),
+    ).toBeInTheDocument();
 
     const totalTile = screen.getByText('Tổng đơn đã nộp').closest('.rj-cand-tile');
     const activeTile = screen.getByText('Đang xử lý').closest('.rj-cand-tile');
@@ -203,10 +210,22 @@ describe('MyApplicationsPage', () => {
     expect(document.querySelector('.rec-status-badge--submitted')).toHaveTextContent('Đã gửi');
     expect(document.querySelector('.rec-status-badge--screening')).toHaveTextContent('Sàng lọc');
     expect(document.querySelector('.rec-status-badge--interview')).toHaveTextContent('Phỏng vấn');
-    expect(document.querySelector('.rec-status-badge--offer')).toHaveTextContent('Đề nghị nhận việc');
+    expect(document.querySelector('.rec-status-badge--offer')).toHaveTextContent(
+      'Đề nghị nhận việc',
+    );
     expect(document.querySelector('.rec-status-badge--hired')).toHaveTextContent('Nhận việc');
     expect(document.querySelector('.rec-status-badge--rejected')).toHaveTextContent('Không đạt');
     expect(document.querySelector('.rec-status-badge--withdrawn')).toHaveTextContent('Đã rút');
+
+    // Option 1: 5-step horizontal stepper inside each tracker card and no tab counts
+    const tablist = screen.getByRole('tablist', { name: /Lọc theo trạng thái đơn ứng tuyển/i });
+    const tabs = within(tablist).getAllByRole('tab');
+    expect(tabs.length).toBeGreaterThanOrEqual(7);
+    for (const tab of tabs) {
+      expect(tab.textContent).not.toMatch(/\d/);
+    }
+    expect(document.querySelectorAll('.rec-card-stepper')).toHaveLength(7);
+    expect(document.querySelectorAll('.rec-card-stepper-step.is-done').length).toBeGreaterThan(0);
   });
 
   it('clarifies paginated/filtered metric labels and stops replaying card stagger after pagination or filter', async () => {
@@ -254,11 +273,12 @@ describe('MyApplicationsPage', () => {
     expect(await screen.findByText('Kỹ sư Phần mềm #11')).toBeInTheDocument();
     expect(document.querySelector('.rec-card.is-staggered')).toBeNull();
 
-    // Status filter via shared <Select />
-    const selectTrigger = screen.getByRole('combobox', { name: /Lọc theo trạng thái/i });
-    fireEvent.click(selectTrigger);
-    const interviewOption = await screen.findByRole('option', { name: 'Phỏng vấn' });
-    fireEvent.click(interviewOption);
+    // Status filter via Option 1 underline status tabs (no fake counts on tabs)
+    const tablist = screen.getByRole('tablist', { name: /Lọc theo trạng thái đơn ứng tuyển/i });
+    const interviewTab = within(tablist).getByRole('tab', { name: 'Phỏng vấn' });
+    expect(interviewTab).toHaveAttribute('aria-selected', 'false');
+    expect(interviewTab.textContent?.trim()).toBe('Phỏng vấn');
+    fireEvent.click(interviewTab);
 
     await waitFor(() => {
       expect(listSpy).toHaveBeenNthCalledWith(
@@ -267,6 +287,7 @@ describe('MyApplicationsPage', () => {
         expect.any(AbortSignal),
       );
     });
+    expect(interviewTab).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('Kỹ sư Phần mềm #3')).toBeInTheDocument();
     expect(screen.getByText('Đơn phù hợp bộ lọc')).toBeInTheDocument();
     expect(document.querySelector('.rec-card.is-staggered')).toBeNull();
@@ -300,7 +321,9 @@ describe('MyApplicationsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Không thể tải danh sách ứng tuyển/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Không thể tải danh sách ứng tuyển/i,
+    );
     fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
 
     expect(await screen.findByText('Bạn chưa nộp đơn ứng tuyển nào')).toBeInTheDocument();
@@ -309,9 +332,10 @@ describe('MyApplicationsPage', () => {
       '/candidate/jobs',
     );
 
-    const selectTrigger = screen.getByRole('combobox', { name: /Lọc theo trạng thái/i });
-    fireEvent.click(selectTrigger);
-    fireEvent.click(await screen.findByRole('option', { name: 'Nhận việc' }));
+    const tablist = screen.getByRole('tablist', { name: /Lọc theo trạng thái đơn ứng tuyển/i });
+    const hiredTab = within(tablist).getByRole('tab', { name: 'Nhận việc' });
+    fireEvent.click(hiredTab);
+    expect(hiredTab).toHaveAttribute('aria-selected', 'true');
 
     expect(await screen.findByText('Không có đơn ở trạng thái này')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Xem tất cả trạng thái/i }));
@@ -443,9 +467,9 @@ describe('MyApplicationsPage', () => {
   });
 
   it('plays entrance on first list visit without replaying count-up or stagger after returning from detail, and preserves first entrance after deep-linking to detail', async () => {
-    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) =>
-      window.setTimeout(() => cb(performance.now() + 800), 0),
-    );
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb) => window.setTimeout(() => cb(performance.now() + 800), 0));
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
       window.clearTimeout(id);
     });
@@ -462,7 +486,9 @@ describe('MyApplicationsPage', () => {
     const listSpy = vi
       .spyOn(recruitmentApi, 'listMyApplications')
       .mockResolvedValue(listPageResponse);
-    vi.spyOn(recruitmentApi, 'getMyApplicationDetail').mockResolvedValue(makeDetail(1, 'SUBMITTED'));
+    vi.spyOn(recruitmentApi, 'getMyApplicationDetail').mockResolvedValue(
+      makeDetail(1, 'SUBMITTED'),
+    );
 
     // Scenario A: first list visit -> detail (?id=1) -> back to list
     const { unmount } = renderPage('/candidate/applications');
@@ -472,7 +498,10 @@ describe('MyApplicationsPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Tổng đơn đã nộp').closest('.rj-cand-tile')?.querySelector('.rj-metric-slot-live'),
+        screen
+          .getByText('Tổng đơn đã nộp')
+          .closest('.rj-cand-tile')
+          ?.querySelector('.rj-metric-slot-live'),
       ).toHaveTextContent('7');
     });
 
@@ -488,13 +517,22 @@ describe('MyApplicationsPage', () => {
     expect(document.querySelector('.rec-card.is-staggered')).toBeNull();
     expect(document.querySelector('.rj-stagger-item')).toBeNull();
     expect(
-      screen.getByText('Tổng đơn đã nộp').closest('.rj-cand-tile')?.querySelector('.rj-metric-slot-live'),
+      screen
+        .getByText('Tổng đơn đã nộp')
+        .closest('.rj-cand-tile')
+        ?.querySelector('.rj-metric-slot-live'),
     ).toHaveTextContent('7');
     expect(
-      screen.getByText('Đang xử lý').closest('.rj-cand-tile')?.querySelector('.rj-metric-slot-live'),
+      screen
+        .getByText('Đang xử lý')
+        .closest('.rj-cand-tile')
+        ?.querySelector('.rj-metric-slot-live'),
     ).toHaveTextContent('4');
     expect(
-      screen.getByText('Đã kết thúc').closest('.rj-cand-tile')?.querySelector('.rj-metric-slot-live'),
+      screen
+        .getByText('Đã kết thúc')
+        .closest('.rj-cand-tile')
+        ?.querySelector('.rj-metric-slot-live'),
     ).toHaveTextContent('3');
     expect(rafSpy).not.toHaveBeenCalled();
 
@@ -515,7 +553,10 @@ describe('MyApplicationsPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Tổng đơn đã nộp').closest('.rj-cand-tile')?.querySelector('.rj-metric-slot-live'),
+        screen
+          .getByText('Tổng đơn đã nộp')
+          .closest('.rj-cand-tile')
+          ?.querySelector('.rj-metric-slot-live'),
       ).toHaveTextContent('7');
     });
 
@@ -529,7 +570,10 @@ describe('MyApplicationsPage', () => {
     expect(await screen.findByText('Kỹ sư Phần mềm #1')).toBeInTheDocument();
     expect(document.querySelector('.rec-card.is-staggered')).toBeNull();
     expect(
-      screen.getByText('Tổng đơn đã nộp').closest('.rj-cand-tile')?.querySelector('.rj-metric-slot-live'),
+      screen
+        .getByText('Tổng đơn đã nộp')
+        .closest('.rj-cand-tile')
+        ?.querySelector('.rj-metric-slot-live'),
     ).toHaveTextContent('7');
     expect(rafSpy).not.toHaveBeenCalled();
     expect(listSpy).toHaveBeenCalledTimes(4);
@@ -582,7 +626,9 @@ describe('MyApplicationsPage', () => {
     const revokeUrlMock = vi.fn();
     URL.createObjectURL = createUrlMock;
     URL.revokeObjectURL = revokeUrlMock;
-    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
 
     renderPage('/candidate/applications?id=42');
     await screen.findByRole('heading', { level: 1, name: 'Kỹ sư Java Backend' });
@@ -703,5 +749,21 @@ describe('MyApplicationsPage', () => {
       expect(document.body.style.overflow).toBe('');
       expect(screen.getByRole('button', { name: /Rút hồ sơ ứng tuyển/i })).toBeDisabled();
     });
+  });
+
+  it('F6 regression: enforces >= 12px font-size floor (--rj-text-xs) on .rec-card-stepper-node across desktop and mobile', () => {
+    const rules = parseCssLeafRules(
+      readFrontendSrcFile('features/recruitment/styles/recruitment.css'),
+    );
+    const stepperNodeRule = rules.find(
+      (rule) =>
+        rule.atContext.length === 0 &&
+        selectorParts(rule.selector).includes('.rec-card-stepper-node'),
+    );
+    expect(stepperNodeRule).toBeDefined();
+    expect(stepperNodeRule?.declarations).toMatch(/font-size\s*:\s*var\(--rj-text-xs\)/);
+    expect(stepperNodeRule?.declarations).not.toMatch(/font-size\s*:\s*0\.6875rem/);
+    expect(stepperNodeRule?.declarations).toMatch(/width\s*:\s*1\.375rem/);
+    expect(stepperNodeRule?.declarations).toMatch(/height\s*:\s*1\.375rem/);
   });
 });

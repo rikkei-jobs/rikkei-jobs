@@ -98,7 +98,7 @@ class SkillProfileIntegrationTest {
         mockMvc.perform(get("/api/v1/profiles/me/skills").with(candidate(1)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(5))))
-                .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(79.07))
+                .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(80.33))
                 .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].level").value("ADVANCED"))
                 .andExpect(
                         jsonPath("$[?(@.skill.code == 'JAVA')].evidences[?(@.verified == true)]")
@@ -198,7 +198,7 @@ class SkillProfileIntegrationTest {
     }
 
     @Test
-    @DisplayName("Adding a course result and recomputing changes JAVA to the hand-calculated 84.21")
+    @DisplayName("Adding a course result and recomputing changes JAVA to the hand-calculated 84.07")
     void recomputeChangesScore() throws Exception {
         jdbcTemplate.update(
                 "INSERT INTO external_records (user_id, source, source_code, source_key, title,"
@@ -206,17 +206,18 @@ class SkillProfileIntegrationTest {
                         + " '1:JAVA01#test-supplement', 'Lập trình Java (bổ sung)', 100,"
                         + " NOW() - INTERVAL '1 day', '{}'::jsonb, NOW())");
         try {
-            // numerator = 170 + 100*0.7 = 240; denominator = 2.15 + 0.7 = 2.85; 240/2.85 = 84.21
+            // LMS = (80.5 + 70) / 1.75 = 86.00 (w=30), EXAM = 80.00 (w=20), INTERNSHIP = 85.00
+            // (w=25) => (86.00*30 + 80.00*20 + 85.00*25)/75 = 84.07
             mockMvc.perform(post("/api/v1/profiles/me/skills/recompute").with(candidate(1)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(84.21))
+                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(84.07))
                     .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].level").value("ADVANCED"));
         } finally {
             jdbcTemplate.update(
                     "DELETE FROM external_records WHERE user_id = 1 AND title = 'Lập trình Java"
                             + " (bổ sung)'");
             mockMvc.perform(post("/api/v1/profiles/me/skills/recompute").with(candidate(1)))
-                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(79.07));
+                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(80.33));
         }
     }
 
