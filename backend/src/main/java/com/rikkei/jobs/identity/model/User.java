@@ -57,6 +57,12 @@ public class User {
     @Column(name = "locked_until")
     private OffsetDateTime lockedUntil;
 
+    @Column(name = "locked_reason", length = 500)
+    private String lockedReason;
+
+    @Column(name = "locked_at")
+    private OffsetDateTime lockedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
@@ -157,7 +163,17 @@ public class User {
     public void unlockAccount() {
         this.status = UserStatus.ACTIVE;
         this.lockedUntil = null;
+        this.lockedReason = null;
+        this.lockedAt = null;
         this.failedLoginCount = 0;
+    }
+
+    public void lockByAdmin(String reason, OffsetDateTime now) {
+        this.status = UserStatus.LOCKED;
+        this.lockedUntil = null;
+        this.lockedReason = reason;
+        this.lockedAt = now;
+        this.updatedAt = now;
     }
 
     // --- Getters and Setters ---
@@ -254,6 +270,22 @@ public class User {
 
     public void setLockedUntil(OffsetDateTime lockedUntil) {
         this.lockedUntil = lockedUntil;
+    }
+
+    public String getLockedReason() {
+        return lockedReason;
+    }
+
+    public void setLockedReason(String lockedReason) {
+        this.lockedReason = lockedReason;
+    }
+
+    public OffsetDateTime getLockedAt() {
+        return lockedAt;
+    }
+
+    public void setLockedAt(OffsetDateTime lockedAt) {
+        this.lockedAt = lockedAt;
     }
 
     public UserStatus getStatus() {

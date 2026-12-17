@@ -2,11 +2,13 @@ package com.rikkei.jobs.identity.service.impl;
 
 import com.rikkei.jobs.common.dto.PageResponse;
 import com.rikkei.jobs.common.exception.ConflictException;
+import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.dto.CandidateSyncSummaryDto;
 import com.rikkei.jobs.identity.dto.CandidateSyncTargetDto;
 import com.rikkei.jobs.identity.dto.CreateHrUserCommand;
 import com.rikkei.jobs.identity.dto.CreatedHrUserResult;
+import com.rikkei.jobs.identity.dto.HrAccountSummaryDto;
 import com.rikkei.jobs.identity.dto.HrRecipientDto;
 import com.rikkei.jobs.identity.dto.MentorLinkSessionDto;
 import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
@@ -53,6 +55,7 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
     private static final Logger log = LoggerFactory.getLogger(IdentityPublicServiceImpl.class);
 
     private static final int MAX_USER_FIELD_LENGTH = 100;
+    private static final int MAX_LOCK_REASON_LENGTH = 500;
     private static final int TEMP_PASSWORD_LENGTH = 14;
     private static final Pattern ASCII_EMAIL_PATTERN =
             Pattern.compile(
@@ -592,5 +595,136 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
                 mentor.getCompanyId(),
                 mentor.getStatus().name(),
                 mentor.isMustChangePassword());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Long> countHrAccountsByCompanyIds(Set<Long> companyIds) {
+        if (companyIds == null || companyIds.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.countHrAccountsByCompanyIds(companyIds).stream()
+                .filter(row -> row[0] != null && row[1] != null)
+                .collect(
+                        Collectors.toMap(
+                                row -> ((Number) row[0]).longValue(),
+                                row -> ((Number) row[1]).longValue(),
+                                (first, second) -> first));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<HrAccountSummaryDto> findHrAccountsByCompanyId(Long companyId) {
+        if (companyId == null || companyId <= 0) {
+            return List.of();
+        }
+        return userRepository
+                .findHrAccountsByCompanyIdOrderByCreatedAtDescIdDesc(companyId)
+                .stream()
+                .map(IdentityPublicServiceImpl::toHrAccountSummaryDto)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public HrAccountSummaryDto lockHrAccount(Long userId, String reason) {
+        if (userId == null || userId <= 0) {
+            throw new ValidationException("ID tài khoản HR không hợp lệ");
+        }
+        String validatedReason = validateLockReason(reason);
+
+        User user =
+                userRepository
+                        .findByIdForUpdate(userId)
+                        .orElseThrow(
+                                () -> new ResourceNotFoundException("Không tìm thấy tài khoản HR"));
+        if (user.getRole() == null || !Role.HR.equalsIgnoreCase(user.getRole().getName())) {
+            throw new ResourceNotFoundException("Không tìm thấy tài khoản HR");
+        }
+        if (user.getStatus() == UserStatus.LOCKED && user.getLockedUntil() == null) {
+            throw new ConflictException(
+                    "HR_ACCOUNT_ALREADY_LOCKED", "Tài khoản HR đã bị khóa trước đó");
+        }
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        user.lockByAdmin(validatedReason, now);
+        User saved = userRepository.saveAndFlush(user);
+        log.info("Locked HR account userId={} companyId={}", saved.getId(), saved.getCompanyId());
+        return toHrAccountSummaryDto(saved);
+    }
+
+    @Override
+    @Transactional
+    public HrAccountSummaryDto unlockHrAccount(Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new ValidationException("ID tài khoản HR không hợp lệ");
+        }
+
+        User user =
+                userRepository
+                        .findByIdForUpdate(userId)
+                        .orElseThrow(
+                                () -> new ResourceNotFoundException("Không tìm thấy tài khoản HR"));
+        if (user.getRole() == null || !Role.HR.equalsIgnoreCase(user.getRole().getName())) {
+            throw new ResourceNotFoundException("Không tìm thấy tài khoản HR");
+        }
+        if (user.getStatus() == UserStatus.ACTIVE) {
+            throw new ConflictException(
+                    "HR_ACCOUNT_ALREADY_ACTIVE", "Tài khoản HR đang ở trạng thái hoạt động");
+        }
+
+        user.unlockAccount();
+        user.setUpdatedAt(OffsetDateTime.now(clock));
+        User saved = userRepository.saveAndFlush(user);
+        log.info("Unlocked HR account userId={} companyId={}", saved.getId(), saved.getCompanyId());
+        return toHrAccountSummaryDto(saved);
+    }
+
+    private static String validateLockReason(String reason) {
+        if (reason == null || containsDisallowedControlCharactersAllowNewlines(reason)) {
+            throw new ValidationException(
+                    "Lý do khóa tài khoản chứa ký tự điều khiển không hợp lệ");
+        }
+        String trimmed = reason.trim();
+        if (trimmed.isEmpty()) {
+            throw new ValidationException("Lý do khóa tài khoản không được để trống");
+        }
+        if (trimmed.length() > MAX_LOCK_REASON_LENGTH) {
+            throw new ValidationException("Lý do khóa tài khoản không được vượt quá 500 ký tự");
+        }
+        return trimmed;
+    }
+
+    private static boolean containsDisallowedControlCharactersAllowNewlines(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch == '\n' || ch == '\r' || ch == '\t') {
+                continue;
+            }
+            if (Character.isISOControl(ch)) {
+                return true;
+            }
+            int type = Character.getType(ch);
+            if (type == Character.LINE_SEPARATOR
+                    || type == Character.PARAGRAPH_SEPARATOR
+                    || type == Character.FORMAT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static HrAccountSummaryDto toHrAccountSummaryDto(User user) {
+        return new HrAccountSummaryDto(
+                user.getId(),
+                user.getCompanyId(),
+                user.getEmail(),
+                user.getFullName(),
+                user.getRole() != null ? user.getRole().getName() : Role.HR,
+                user.getStatus() != null ? user.getStatus().name() : UserStatus.ACTIVE.name(),
+                user.isMustChangePassword(),
+                user.getLockedReason(),
+                user.getLockedAt(),
+                user.getCreatedAt());
     }
 }

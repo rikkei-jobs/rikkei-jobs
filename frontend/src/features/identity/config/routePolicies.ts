@@ -193,6 +193,16 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/staff/profile-reviews',
     allowedRoles: ['STAFF'],
   },
+  staffCompanies: {
+    id: 'staffCompanies',
+    path: '/staff/companies',
+    allowedRoles: ['STAFF'],
+  },
+  staffCompanyDetail: {
+    id: 'staffCompanyDetail',
+    path: '/staff/companies/:companyId',
+    allowedRoles: ['STAFF'],
+  },
   staffInternshipPlacements: {
     id: 'staffInternshipPlacements',
     path: '/staff/internship-placements',

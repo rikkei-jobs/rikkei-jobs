@@ -920,14 +920,38 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("CompanyJobItemDto"));
             assertTrue(schemas.has("PageResponseCompanyJobItemDto"));
 
+            // Spot-check DN-05 Staff Company Detail & HR Account Lock/Unlock endpoints and schemas
+            JsonNode staffCompanyDetailGet = paths.path("/api/v1/staff/companies/{id}").path("get");
+            assertErrorResponsesAnd403(staffCompanyDetailGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(staffCompanyDetailGet.path("responses").has("200"));
+
+            JsonNode hrLockPost = paths.path("/api/v1/staff/hr-accounts/{id}/lock").path("post");
+            assertErrorResponsesAnd403(hrLockPost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(hrLockPost.path("responses").has("200"));
+
+            JsonNode hrUnlockPost =
+                    paths.path("/api/v1/staff/hr-accounts/{id}/unlock").path("post");
+            assertErrorResponsesAnd403(hrUnlockPost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(hrUnlockPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("StaffCompanyDetailResponse"));
+            assertTrue(schemas.has("HrAccountDetailResponse"));
+            assertTrue(schemas.has("LockHrAccountRequest"));
+            assertTrue(
+                    schemas.path("CompanyResponse").path("properties").has("hrCount"),
+                    "CompanyResponse schema must expose hrCount");
+            assertTrue(
+                    schemas.path("CompanyResponse").path("properties").has("jobCount"),
+                    "CompanyResponse schema must expose jobCount");
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 119 paths / 137 operations before DN-02; DN-02 adds 6 new paths and 7 operations.
-            assertEquals(125, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(144, operationCount, "Default /api/api-docs operation count mismatch");
+            // 125 paths / 144 operations before DN-05; DN-05 adds 3 new paths and 3 operations.
+            assertEquals(128, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(147, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

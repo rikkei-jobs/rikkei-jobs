@@ -424,19 +424,47 @@ class RoutePolicyRegistryTest {
         List<RoutePolicy> policies = registry.policies();
 
         int staffCompaniesGet = indexOf(policies, HttpMethod.GET, "/api/v1/staff/companies");
+        int staffCompanyDetailGet =
+                indexOf(policies, HttpMethod.GET, "/api/v1/staff/companies/{id}");
         int staffCompanyJobsGet =
                 indexOf(policies, HttpMethod.GET, "/api/v1/staff/companies/{id}/jobs");
         int staffHrAccountsPost =
                 indexOf(policies, HttpMethod.POST, "/api/v1/staff/companies/{id}/hr-accounts");
+        int staffHrLockPost =
+                indexOf(policies, HttpMethod.POST, "/api/v1/staff/hr-accounts/{id}/lock");
+        int staffHrUnlockPost =
+                indexOf(policies, HttpMethod.POST, "/api/v1/staff/hr-accounts/{id}/unlock");
         assertTrue(staffCompaniesGet >= 0);
+        assertTrue(staffCompanyDetailGet >= 0);
         assertTrue(staffCompanyJobsGet >= 0);
         assertTrue(staffHrAccountsPost >= 0);
+        assertTrue(staffHrLockPost >= 0);
+        assertTrue(staffHrUnlockPost >= 0);
+        assertTrue(
+                staffCompaniesGet < staffCompanyDetailGet,
+                "Literal GET /api/v1/staff/companies must precede /api/v1/staff/companies/{id}");
         assertTrue(
                 staffCompaniesGet < staffCompanyJobsGet,
                 "Literal GET /api/v1/staff/companies must precede /api/v1/staff/companies/{id}/jobs");
         assertTrue(
                 staffCompaniesGet < staffHrAccountsPost,
                 "Literal GET /api/v1/staff/companies must precede /api/v1/staff/companies/{id}/hr-accounts");
+
+        for (RoutePolicy policy :
+                List.of(
+                        registry.findExactPolicy(HttpMethod.GET, "/api/v1/staff/companies/{id}")
+                                .orElseThrow(),
+                        registry.findExactPolicy(
+                                        HttpMethod.POST, "/api/v1/staff/hr-accounts/{id}/lock")
+                                .orElseThrow(),
+                        registry.findExactPolicy(
+                                        HttpMethod.POST, "/api/v1/staff/hr-accounts/{id}/unlock")
+                                .orElseThrow())) {
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("STAFF"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
 
         RoutePolicy companiesPolicy =
                 registry.findExactPolicy(HttpMethod.GET, "/api/v1/staff/companies").orElseThrow();

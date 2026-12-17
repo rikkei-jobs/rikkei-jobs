@@ -1051,4 +1051,78 @@ public class AuthServiceTest {
         assertEquals(
                 "Vai trò LMS không được hỗ trợ trong hệ thống: " + "Z".repeat(64), ex.getMessage());
     }
+
+    @Test
+    @DisplayName("SSO Login: Admin-locked account rejects BEFORE mutating fullName or saving user")
+    void testSsoLoginRejectsAdminLockedAccountWithoutSaving() {
+        String ticket = "ticket-locked-sso-001";
+        when(usedSsoTicketRepository.insertIfUnused(eq(ticket), any(OffsetDateTime.class)))
+                .thenReturn(1);
+        String lmsJson =
+                """
+                {
+                  "lmsUserId": "lms-locked-001",
+                  "email": "locked-sso@rikkeijobs.test",
+                  "fullName": "Renamed On Lock",
+                  "role": "CANDIDATE",
+                  "issuedAt": "2026-11-12T09:59:30Z"
+                }
+                """;
+        when(externalApiClient.verifySsoTicket(ticket)).thenReturn(lmsJson);
+        when(roleRepository.findByName(Role.CANDIDATE)).thenReturn(Optional.of(candidateRole));
+
+        User lockedUser =
+                new User(
+                        "locked-sso@rikkeijobs.test",
+                        null,
+                        "Original Name",
+                        "lms-locked-001",
+                        candidateRole,
+                        null);
+        lockedUser.setId(44L);
+        lockedUser.lockByAdmin("Khóa quản trị", OffsetDateTime.now(clock));
+        when(userRepository.findByLmsUserId("lms-locked-001")).thenReturn(Optional.of(lockedUser));
+
+        AccountLockedException ex =
+                assertThrows(
+                        AccountLockedException.class,
+                        () -> authService.ssoLogin(new SsoLoginRequest(ticket)));
+        assertEquals("ACCOUNT_LOCKED", ex.getCode());
+        assertEquals("Tài khoản đã bị khóa bởi quản trị viên.", ex.getMessage());
+        assertEquals("Original Name", lockedUser.getFullName());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Reset Password: Admin-locked account cannot auto-unlock via reset token")
+    void testResetPasswordRejectsAdminLockedAccount() {
+        User lockedHr =
+                new User(
+                        "locked-reset@rikkeijobs.test",
+                        passwordEncoder.encode("OldPass123"),
+                        "Locked HR",
+                        null,
+                        hrRole,
+                        1L);
+        lockedHr.setId(55L);
+        lockedHr.lockByAdmin("Nghỉ việc", OffsetDateTime.now(clock));
+
+        var resetToken = new com.rikkei.jobs.identity.model.PasswordResetToken();
+        resetToken.setUser(lockedHr);
+        when(passwordResetTokenRepository.markTokenAsUsedAtomic(any(), any(), any())).thenReturn(1);
+        when(passwordResetTokenRepository.findByTokenHash(any()))
+                .thenReturn(Optional.of(resetToken));
+
+        AccountLockedException ex =
+                assertThrows(
+                        AccountLockedException.class,
+                        () ->
+                                authService.resetPassword(
+                                        new com.rikkei.jobs.identity.dto.ResetPasswordRequest(
+                                                "valid-reset-token-123", "NewPass123")));
+        assertEquals("ACCOUNT_LOCKED", ex.getCode());
+        assertEquals("Tài khoản đã bị khóa bởi quản trị viên.", ex.getMessage());
+        assertEquals(UserStatus.LOCKED, lockedHr.getStatus());
+        verify(userRepository, never()).save(any());
+    }
 }

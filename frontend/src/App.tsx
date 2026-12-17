@@ -122,6 +122,10 @@ const StaffDataSyncPage = lazyRoute(() => import('./features/candidate/pages/Sta
 const StaffProfileReviewPage = lazyRoute(
   () => import('./features/candidate/pages/StaffProfileReviewPage'),
 );
+const StaffCompaniesPage = lazyRoute(() => import('./features/company/pages/StaffCompaniesPage'));
+const StaffCompanyDetailPage = lazyRoute(
+  () => import('./features/company/pages/StaffCompanyDetailPage'),
+);
 const ApplicationDetailPage = lazyRoute(
   () => import('./features/recruitment/pages/ApplicationDetailPage'),
 );
@@ -338,6 +342,16 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffProfileReviews.path,
   StaffProfileReviewPage.preload,
   StaffProfileReviewPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffCompanies.path,
+  StaffCompaniesPage.preload,
+  StaffCompaniesPage.isLoaded,
+);
+registerPrefixRoutePreloader(
+  '/staff/companies/',
+  StaffCompanyDetailPage.preload,
+  StaffCompanyDetailPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffInternshipPlacements.path,
@@ -814,6 +828,24 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.staffProfileReviews.allowedRoles}
                 >
                   <StaffProfileReviewPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffCompanies.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffCompanies.allowedRoles}>
+                  <StaffCompaniesPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffCompanyDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.staffCompanyDetail.allowedRoles}
+                >
+                  <StaffCompanyDetailPage />
                 </RequireRole>
               }
             />

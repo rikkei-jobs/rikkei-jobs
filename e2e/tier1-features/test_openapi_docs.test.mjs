@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 125-path / 144-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 128-path / 147-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -30,8 +30,11 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/auth/me", ["get"]],
   ["/api/v1/health", ["get"]],
   ["/api/v1/staff/companies", ["get", "post"]],
+  ["/api/v1/staff/companies/{id}", ["get"]],
   ["/api/v1/staff/companies/{id}/jobs", ["get"]],
   ["/api/v1/staff/companies/{id}/hr-accounts", ["post"]],
+  ["/api/v1/staff/hr-accounts/{id}/lock", ["post"]],
+  ["/api/v1/staff/hr-accounts/{id}/unlock", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
   ["/api/v1/companies/me/jobs", ["get"]],
   ["/api/v1/companies/me/interns", ["get"]],
@@ -522,13 +525,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      125,
-      `Expected 125 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      128,
+      `Expected 128 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      144,
-      `Expected 144 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      147,
+      `Expected 147 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -2178,6 +2181,71 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
         `OpenAPI components.schemas must include ${dn02SchemaName}`,
       );
     }
+
+    // Spot-check DN-05 Staff Company Detail & HR Account Lock/Unlock endpoints and schemas
+    const staffCompanyDetailGet = paths["/api/v1/staff/companies/{id}"]?.get;
+    assertErrorResponsesAnd403(
+      staffCompanyDetailGet,
+      "GET /api/v1/staff/companies/{id}",
+      "STAFF",
+      ["400", "401", "403", "404"],
+    );
+    const staffCompanyDetail200 =
+      staffCompanyDetailGet.responses?.["200"]?.content?.["application/json"] ??
+      staffCompanyDetailGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      staffCompanyDetail200?.schema?.$ref,
+      "#/components/schemas/StaffCompanyDetailResponse",
+    );
+
+    const hrLockPost = paths["/api/v1/staff/hr-accounts/{id}/lock"]?.post;
+    assertErrorResponsesAnd403(
+      hrLockPost,
+      "POST /api/v1/staff/hr-accounts/{id}/lock",
+      "STAFF",
+      ["400", "401", "403", "404", "409"],
+    );
+    const hrLock200 =
+      hrLockPost.responses?.["200"]?.content?.["application/json"] ??
+      hrLockPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      hrLock200?.schema?.$ref,
+      "#/components/schemas/HrAccountDetailResponse",
+    );
+
+    const hrUnlockPost = paths["/api/v1/staff/hr-accounts/{id}/unlock"]?.post;
+    assertErrorResponsesAnd403(
+      hrUnlockPost,
+      "POST /api/v1/staff/hr-accounts/{id}/unlock",
+      "STAFF",
+      ["400", "401", "403", "404", "409"],
+    );
+    const hrUnlock200 =
+      hrUnlockPost.responses?.["200"]?.content?.["application/json"] ??
+      hrUnlockPost.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      hrUnlock200?.schema?.$ref,
+      "#/components/schemas/HrAccountDetailResponse",
+    );
+
+    for (const dn05SchemaName of [
+      "StaffCompanyDetailResponse",
+      "HrAccountDetailResponse",
+      "LockHrAccountRequest",
+    ]) {
+      assert.ok(
+        schemas[dn05SchemaName],
+        `OpenAPI components.schemas must include ${dn05SchemaName}`,
+      );
+    }
+    assert.ok(
+      schemas.CompanyResponse?.properties?.hrCount,
+      "CompanyResponse schema must expose hrCount",
+    );
+    assert.ok(
+      schemas.CompanyResponse?.properties?.jobCount,
+      "CompanyResponse schema must expose jobCount",
+    );
 
     // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
     const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([

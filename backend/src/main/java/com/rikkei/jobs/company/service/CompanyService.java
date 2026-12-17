@@ -5,7 +5,9 @@ import com.rikkei.jobs.company.dto.request.CreateCompanyRequest;
 import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
 import com.rikkei.jobs.company.dto.request.UpdateCompanyRequest;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
+import com.rikkei.jobs.company.dto.response.HrAccountDetailResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
+import com.rikkei.jobs.company.dto.response.StaffCompanyDetailResponse;
 import com.rikkei.jobs.identity.UserPrincipal;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -15,6 +17,15 @@ public interface CompanyService {
     CompanyResponse createCompany(CreateCompanyRequest request, Long staffUserId);
 
     PageResponse<CompanyResponse> listCompaniesForStaff(int page, int size);
+
+    PageResponse<CompanyResponse> listCompaniesForStaff(
+            String q, String status, int page, int size);
+
+    StaffCompanyDetailResponse getCompanyDetailForStaff(Long companyId);
+
+    HrAccountDetailResponse lockHrAccount(Long userId, String reason);
+
+    HrAccountDetailResponse unlockHrAccount(Long userId);
 
     HrAccountResponse createHrAccount(Long companyId, CreateHrAccountRequest request);
 

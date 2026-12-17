@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
@@ -573,7 +573,9 @@ describe('CompanyProfilePage', () => {
       .mockResolvedValueOnce(jsonError(500, 'INTERNAL_SERVER_ERROR', 'Máy chủ gặp sự cố'));
 
     renderCompanyProfilePage();
-    const initialImg = await screen.findByRole('img', { name: `Logo công ty ${BASE_COMPANY.name}` });
+    const initialImg = await screen.findByRole('img', {
+      name: `Logo công ty ${BASE_COMPANY.name}`,
+    });
     fireEvent.load(initialImg);
     const fileInput = screen.getByLabelText(/Chọn tệp logo công ty/i);
 
@@ -582,10 +584,9 @@ describe('CompanyProfilePage', () => {
     });
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Đã tải lên logo công ty thành công.');
-      expect(screen.getByRole('img', { name: `Logo công ty ${BASE_COMPANY.name}` })).toHaveAttribute(
-        'src',
-        CDN_LOGO_V2,
-      );
+      expect(
+        screen.getByRole('img', { name: `Logo công ty ${BASE_COMPANY.name}` }),
+      ).toHaveAttribute('src', CDN_LOGO_V2);
     });
     fireEvent.load(screen.getByRole('img', { name: `Logo công ty ${BASE_COMPANY.name}` }));
 
@@ -929,7 +930,9 @@ describe('CompanyProfilePage', () => {
 
     renderCompanyProfilePage();
 
-    const initialImg = await screen.findByRole('img', { name: `Logo công ty ${BASE_COMPANY.name}` });
+    const initialImg = await screen.findByRole('img', {
+      name: `Logo công ty ${BASE_COMPANY.name}`,
+    });
     fireEvent.load(initialImg);
 
     const fileInput = screen.getByLabelText(/Chọn tệp logo công ty/i);
@@ -1006,5 +1009,85 @@ describe('CompanyProfilePage', () => {
       name: `Logo công ty ${BASE_COMPANY.name}`,
     });
     expect(retriedImg).toHaveAttribute('src', `${CDN_LOGO_V1}?v=2&retry=1#logo-preview`);
+  });
+
+  it('renders candidate preview reflecting saved profile only (ignoring unsaved draft edits) and updates after save', async () => {
+    const savedUpdated: CompanyProfile = {
+      ...BASE_COMPANY,
+      description: 'Dòng 1 giới thiệu\nDòng 2 văn hóa kỹ thuật',
+      version: 2,
+    };
+
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(jsonOk(BASE_COMPANY))
+      .mockResolvedValueOnce(jsonOk(savedUpdated));
+
+    renderCompanyProfilePage();
+
+    const preview = await screen.findByTestId('company-candidate-preview');
+    expect(within(preview).getByText('Xem trước như ứng viên thấy')).toBeInTheDocument();
+    expect(within(preview).getByText('Chỉ hiển thị dữ liệu đã lưu')).toBeInTheDocument();
+    expect(within(preview).getByText(BASE_COMPANY.description!)).toBeInTheDocument();
+
+    // Unsaved draft change must NOT leak into candidate preview
+    const descInput = screen.getByLabelText(/Mô tả công ty/i);
+    fireEvent.change(descInput, { target: { value: 'Bản nháp chưa lưu' } });
+    expect(within(preview).queryByText('Bản nháp chưa lưu')).not.toBeInTheDocument();
+    expect(within(preview).getByText(BASE_COMPANY.description!)).toBeInTheDocument();
+
+    // After saving, preview updates to persisted multi-line description
+    fireEvent.change(descInput, { target: { value: savedUpdated.description! } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã lưu thay đổi hồ sơ công ty.');
+    expect(within(preview).getByText(/Dòng 1 giới thiệu/)).toBeInTheDocument();
+  });
+
+  it('shows instant URL.createObjectURL logo preview during upload and revokes object URL on failure', async () => {
+    const createUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:https://localhost/mock-preview-1');
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    let rejectUpload: (reason?: unknown) => void = () => {};
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(jsonOk({ ...BASE_COMPANY, logoUrl: CDN_LOGO_V1 }))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((_resolve, reject) => {
+            rejectUpload = reject;
+          }),
+      );
+
+    renderCompanyProfilePage();
+    const initialImg = await screen.findByRole('img', {
+      name: `Logo công ty ${BASE_COMPANY.name}`,
+    });
+    fireEvent.load(initialImg);
+
+    const fileInput = screen.getByLabelText(/Chọn tệp logo công ty/i);
+    const validFile = new File([new Uint8Array(512)], 'instant.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+
+    await waitFor(() => {
+      expect(createUrlSpy).toHaveBeenCalledWith(validFile);
+      expect(
+        screen.getByRole('img', { name: `Logo công ty ${BASE_COMPANY.name}` }),
+      ).toHaveAttribute('src', 'blob:https://localhost/mock-preview-1');
+    });
+    expect(screen.queryByTestId('company-logo-placeholder')).not.toBeInTheDocument();
+
+    await act(async () => {
+      rejectUpload(new Error('Upload failed'));
+    });
+
+    await waitFor(() => {
+      expect(revokeUrlSpy).toHaveBeenCalledWith('blob:https://localhost/mock-preview-1');
+      expect(
+        screen.getByRole('img', { name: `Logo công ty ${BASE_COMPANY.name}` }),
+      ).toHaveAttribute('src', CDN_LOGO_V1);
+    });
   });
 });

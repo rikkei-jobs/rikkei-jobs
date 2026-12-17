@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rikkei.jobs.common.exception.ConflictException;
+import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.dto.*;
 import com.rikkei.jobs.identity.model.Role;
@@ -25,7 +26,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -414,5 +417,92 @@ class IdentityPublicServiceImplTest {
         assertEquals("jwt-race-77", session.accessToken());
         assertEquals(77L, session.userId());
         assertEquals(Role.MENTOR, session.role());
+    }
+
+    @Test
+    @DisplayName("countHrAccountsByCompanyIds and findHrAccountsByCompanyId batch query safely")
+    void shouldCountAndListHrAccountsSafely() {
+        assertEquals(Map.of(), service.countHrAccountsByCompanyIds(Set.of()));
+        assertEquals(List.of(), service.findHrAccountsByCompanyId(0L));
+
+        when(userRepository.countHrAccountsByCompanyIds(Set.of(1L, 2L)))
+                .thenReturn(List.of(new Object[] {1L, 2L}, new Object[] {2L, 1L}));
+        Map<Long, Long> counts = service.countHrAccountsByCompanyIds(Set.of(1L, 2L));
+        assertEquals(2L, counts.get(1L));
+        assertEquals(1L, counts.get(2L));
+
+        Role hrRole = new Role(Role.HR, "HR role");
+        User hr = new User("hr@test.vn", "hash", "HR A", null, hrRole, 2L);
+        hr.setId(5L);
+        hr.setStatus(UserStatus.LOCKED);
+        hr.lockByAdmin("Nghỉ việc", OffsetDateTime.now(fixedClock));
+        when(userRepository.findHrAccountsByCompanyIdOrderByCreatedAtDescIdDesc(2L))
+                .thenReturn(List.of(hr));
+
+        List<HrAccountSummaryDto> list = service.findHrAccountsByCompanyId(2L);
+        assertEquals(1, list.size());
+        assertEquals(5L, list.get(0).id());
+        assertEquals("LOCKED", list.get(0).status());
+        assertEquals("Nghỉ việc", list.get(0).lockedReason());
+    }
+
+    @Test
+    @DisplayName(
+            "lockHrAccount validates reason, enforces 404 on non-HR/missing, 409 on double lock, and sets audit fields")
+    void shouldLockHrAccountWithValidationRoleAndConflictChecks() {
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(0L, "Valid"));
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(5L, "   "));
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(5L, "bad\u0000text"));
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(5L, "a".repeat(501)));
+
+        Role adminRole = new Role(Role.ADMIN, "Admin");
+        User admin = new User("admin@test.vn", "hash", "Admin", null, adminRole, null);
+        admin.setId(9L);
+        when(userRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(admin));
+        assertThrows(ResourceNotFoundException.class, () -> service.lockHrAccount(9L, "Lý do"));
+
+        Role hrRole = new Role(Role.HR, "HR");
+        User hr = new User("hr@test.vn", "hash", "HR", null, hrRole, 2L);
+        hr.setId(5L);
+        hr.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(hr));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        HrAccountSummaryDto locked = service.lockHrAccount(5L, "  Dòng 1\nDòng 2  ");
+        assertEquals("LOCKED", locked.status());
+        assertEquals("Dòng 1\nDòng 2", locked.lockedReason());
+        assertEquals(OffsetDateTime.now(fixedClock), locked.lockedAt());
+        assertEquals(null, hr.getLockedUntil());
+
+        assertThrows(ConflictException.class, () -> service.lockHrAccount(5L, "Lần 2"));
+    }
+
+    @Test
+    @DisplayName(
+            "unlockHrAccount enforces 404 on non-HR/missing, 409 on ACTIVE, and clears audit fields")
+    void shouldUnlockHrAccountAndClearAuditFields() {
+        assertThrows(ValidationException.class, () -> service.unlockHrAccount(0L));
+
+        Role candidateRole = new Role(Role.CANDIDATE, "Candidate");
+        User candidate = new User("cand@test.vn", "hash", "Cand", null, candidateRole, null);
+        candidate.setId(1L);
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(candidate));
+        assertThrows(ResourceNotFoundException.class, () -> service.unlockHrAccount(1L));
+
+        Role hrRole = new Role(Role.HR, "HR");
+        User hr = new User("hr@test.vn", "hash", "HR", null, hrRole, 2L);
+        hr.setId(5L);
+        hr.lockByAdmin("Ngừng hợp tác", OffsetDateTime.now(fixedClock));
+        hr.setFailedLoginCount(3);
+        when(userRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(hr));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        HrAccountSummaryDto unlocked = service.unlockHrAccount(5L);
+        assertEquals("ACTIVE", unlocked.status());
+        assertEquals(null, unlocked.lockedReason());
+        assertEquals(null, unlocked.lockedAt());
+        assertEquals(0, hr.getFailedLoginCount());
+
+        assertThrows(ConflictException.class, () -> service.unlockHrAccount(5L));
     }
 }
