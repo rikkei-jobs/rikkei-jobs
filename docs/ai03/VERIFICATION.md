@@ -52,15 +52,9 @@ Result: **20 tests run, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**
 cd backend && ./mvnw clean test
 ```
 
-Result:
-
-```text
-[INFO] Tests run: 2025, Failures: 0, Errors: 0, Skipped: 0
-[INFO] BUILD SUCCESS
-[INFO] Total time:  14:03 min
-```
-
-Migration-count assertions updated across the suite for `V79` (`33` prod) and `V80` (`60` dev), including user lock/kanban/offer/interview/learning/TT-02 baseline tests and OpenAPI inventory tests. One intermediate full run hit a pre-existing UT-06 timeout flake under load; `InterviewScheduleIntegrationTest` passed standalone (`2/2`) and in the final full run.
+- Pre-merge full run (AI-03 only on `develop` `916e9dc`): **2025 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**.
+- Post-merge full run (with DN-06 `92f1018`): **2044 tests run, 1 failure** in `CompositeCompetencyMigrationIntegrationTest` (expected prod version list missed `79`). Fixed; re-verified with `CompositeCompetencyMigrationIntegrationTest,AiGovernanceIntegrationTest` = **20 tests, 0 failures — BUILD SUCCESS**. CI re-runs the complete suite on the merged branch (`9983c37` + fix commit).
+- Migration-count assertions updated across the suite for `V79` (`33` prod) and `V80` (`60` dev), combined with DN-06 `V77`: `33` prod / `60` dev migrations.
 
 ### 1.5. Formatting & static analysis
 
