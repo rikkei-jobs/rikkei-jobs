@@ -944,14 +944,27 @@ class OpenApiCoverageIntegrationTest {
                     schemas.path("CompanyResponse").path("properties").has("jobCount"),
                     "CompanyResponse schema must expose jobCount");
 
+            // Spot-check DN-06 Job Skill Match endpoints and schemas
+            JsonNode matchMeGet = paths.path("/api/v1/jobs/{id}/match/me").path("get");
+            assertErrorResponsesAnd403(matchMeGet, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(matchMeGet.path("responses").has("200"));
+
+            JsonNode matchCandidateGet = paths.path("/api/v1/jobs/{id}/match/{userId}").path("get");
+            assertErrorResponsesAnd403(matchCandidateGet, "HR", "400", "401", "403", "404");
+            assertErrorResponsesAnd403(matchCandidateGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(matchCandidateGet.path("responses").has("200"));
+
+            assertTrue(schemas.has("JobMatchResponse"));
+            assertTrue(schemas.has("JobMatchSkillItemDto"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 125 paths / 144 operations before DN-05; DN-05 adds 3 new paths and 3 operations.
-            assertEquals(128, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(147, operationCount, "Default /api/api-docs operation count mismatch");
+            // 128 paths / 147 operations before DN-06; DN-06 adds 2 new paths and 2 operations.
+            assertEquals(130, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(149, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

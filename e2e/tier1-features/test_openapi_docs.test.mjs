@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 128-path / 147-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 130-path / 149-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -48,6 +48,8 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/jobs/{jobId}/skills", ["put"]],
   ["/api/v1/jobs/{jobId}/submit", ["post"]],
   ["/api/v1/jobs/{jobId}/close", ["post"]],
+  ["/api/v1/jobs/{id}/match/me", ["get"]],
+  ["/api/v1/jobs/{id}/match/{userId}", ["get"]],
   ["/api/v1/evaluations", ["post"]],
   ["/api/v1/evaluations/{id}", ["get", "put"]],
   ["/api/v1/evaluations/{id}/submit", ["post"]],
@@ -525,13 +527,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      128,
-      `Expected 128 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      130,
+      `Expected 130 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      147,
-      `Expected 147 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      149,
+      `Expected 149 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -2246,6 +2248,53 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       schemas.CompanyResponse?.properties?.jobCount,
       "CompanyResponse schema must expose jobCount",
     );
+
+    // Spot-check DN-06 Job Skill Match endpoints and schemas
+    const matchMeGet = paths["/api/v1/jobs/{id}/match/me"]?.get;
+    assertErrorResponsesAnd403(
+      matchMeGet,
+      "GET /api/v1/jobs/{id}/match/me",
+      "CANDIDATE",
+      ["400", "401", "403", "404"],
+    );
+    const matchMe200 =
+      matchMeGet.responses?.["200"]?.content?.["application/json"] ??
+      matchMeGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      matchMe200?.schema?.$ref,
+      "#/components/schemas/JobMatchResponse",
+    );
+
+    const matchCandidateGet = paths["/api/v1/jobs/{id}/match/{userId}"]?.get;
+    assertErrorResponsesAnd403(
+      matchCandidateGet,
+      "GET /api/v1/jobs/{id}/match/{userId}",
+      "HR",
+      ["400", "401", "403", "404"],
+    );
+    assertErrorResponsesAnd403(
+      matchCandidateGet,
+      "GET /api/v1/jobs/{id}/match/{userId}",
+      "STAFF",
+      ["400", "401", "403", "404"],
+    );
+    const matchCandidate200 =
+      matchCandidateGet.responses?.["200"]?.content?.["application/json"] ??
+      matchCandidateGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      matchCandidate200?.schema?.$ref,
+      "#/components/schemas/JobMatchResponse",
+    );
+
+    for (const dn06SchemaName of [
+      "JobMatchResponse",
+      "JobMatchSkillItemDto",
+    ]) {
+      assert.ok(
+        schemas[dn06SchemaName],
+        `OpenAPI components.schemas must include ${dn06SchemaName}`,
+      );
+    }
 
     // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
     const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([

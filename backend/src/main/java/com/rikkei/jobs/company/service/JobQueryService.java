@@ -99,10 +99,37 @@ public class JobQueryService {
                                                 && candidate.getDeadline().isAfter(now))
                         .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
 
+        return toPublicJobDetail(job, now);
+    }
+
+    /**
+     * Returns an APPROVED, non-expired job whose owning company is NOT LOCKED, or throws 404
+     * NOT_FOUND (prevents candidates from probing unpublished or locked-company JDs).
+     */
+    @Transactional(readOnly = true)
+    public JobDetailDto getOpenPublicJob(Long jobId) {
+        if (jobId == null || jobId <= 0) {
+            throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Job job =
+                jobRepository
+                        .findOpenPublicJobById(jobId, now)
+                        .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
+
+        return toPublicJobDetail(job, now);
+    }
+
+    private JobDetailDto toPublicJobDetail(Job job, OffsetDateTime now) {
         List<JobSkill> jobSkills = jobSkillRepository.findByJobId(job.getId());
         Map<String, SkillDto> skills =
-                skillCatalogService.findByCodes(
-                        jobSkills.stream().map(skill -> skill.getSkillCode()).distinct().toList());
+                jobSkills.isEmpty()
+                        ? Map.of()
+                        : skillCatalogService.findByCodes(
+                                jobSkills.stream()
+                                        .map(skill -> skill.getSkillCode())
+                                        .distinct()
+                                        .toList());
 
         return jobMapper.toJobDetailDto(job, jobSkills, skills, now, false);
     }

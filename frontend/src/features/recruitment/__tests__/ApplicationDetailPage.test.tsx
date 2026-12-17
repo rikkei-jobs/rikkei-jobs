@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/auth';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import { readFrontendSrcFile } from '../../../shared/styles/__tests__/cssRuleParser';
 import { resetMotionRegistry } from '../../../shared/utils/motion';
 import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
@@ -130,6 +131,41 @@ describe('ApplicationDetailPage', () => {
             return;
           }
           resolve([]);
+        }),
+    );
+    vi.spyOn(jobMatchApi, 'getCandidateJobMatch').mockImplementation(
+      (_jobId, _userId, signal) =>
+        new Promise<JobMatchResponse>((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          resolve({
+            jobId: 2,
+            userId: 7,
+            score: 85,
+            belowMinimum: false,
+            met: [
+              {
+                skill: 'Lập trình Java',
+                skillCode: 'JAVA',
+                required: true,
+                minScore: 75,
+                candidateScore: 80,
+                gap: 0,
+              },
+            ],
+            missing: [
+              {
+                skill: 'Docker',
+                skillCode: 'DOCKER',
+                required: false,
+                minScore: 60,
+                candidateScore: 0,
+                gap: 60,
+              },
+            ],
+          });
         }),
     );
   });
@@ -3446,5 +3482,36 @@ describe('ApplicationDetailPage', () => {
 
     expect(await screen.findByText('Chế độ theo dõi chỉ đọc')).toBeInTheDocument();
     expect(fetchCandidateInternships).not.toHaveBeenCalled();
+  });
+
+  it('DN-06: renders MatchScoreCard in main column while preserving MatchScoreBadge in inspector rail for HR and STAFF', async () => {
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(makeDetail());
+
+    const { unmount } = render(
+      <AuthProvider initialToken="jwt" initialUser={hrUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="HR" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    const matchCard = await screen.findByTestId('match-score-card');
+    expect(matchCard.closest('.rec-detail-primary')).not.toBeNull();
+    expect(matchCard.closest('.rj-inspector-rail')).toBeNull();
+    expect(within(matchCard).getByText('85%')).toBeInTheDocument();
+    expect(screen.getByText('92% · Phù hợp cao').closest('.rj-inspector-rail')).not.toBeNull();
+    expect(jobMatchApi.getCandidateJobMatch).toHaveBeenCalledWith(2, 7, expect.any(AbortSignal));
+    unmount();
+
+    vi.spyOn(recruitmentApi, 'getApplicationProcessDetail').mockResolvedValueOnce(makeDetail());
+    render(
+      <AuthProvider initialToken="jwt" initialUser={staffUser}>
+        <MemoryRouter>
+          <ApplicationDetailPage applicationId={10} userRole="STAFF" />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByTestId('match-score-card')).toHaveTextContent('85%');
   });
 });
