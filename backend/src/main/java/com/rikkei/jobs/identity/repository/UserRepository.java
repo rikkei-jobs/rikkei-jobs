@@ -3,6 +3,7 @@ package com.rikkei.jobs.identity.repository;
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.model.UserStatus;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -79,4 +80,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
                     + "ORDER BY u.createdAt DESC, u.id DESC")
     List<User> findHrAccountsByCompanyIdOrderByCreatedAtDescIdDesc(
             @Param("companyId") Long companyId);
+
+    @Query(
+            "SELECT u.id FROM User u JOIN u.role r "
+                    + "WHERE u.id IN :userIds "
+                    + "AND u.status = com.rikkei.jobs.identity.model.UserStatus.ACTIVE "
+                    + "AND r.name = 'CANDIDATE'")
+    Set<Long> findActiveCandidateIds(@Param("userIds") Collection<Long> userIds);
 }

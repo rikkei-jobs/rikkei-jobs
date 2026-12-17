@@ -1,7 +1,10 @@
 package com.rikkei.jobs.candidate.repository;
 
+import com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto;
 import com.rikkei.jobs.candidate.model.CandidateProfile;
 import com.rikkei.jobs.candidate.model.ProfileVisibility;
+import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,6 +28,26 @@ public interface CandidateProfileRepository
             Long userId, ProfileVisibility visibility);
 
     Page<CandidateProfile> findByVisibility(ProfileVisibility visibility, Pageable pageable);
+
+    @Query(
+            "SELECT new com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto("
+                    + "p.userId, p.fullName, p.classCode, p.courseName, p.headline, p.avatarUrl) "
+                    + "FROM CandidateProfile p "
+                    + "WHERE p.publicProfile = true "
+                    + "AND p.visibility = com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC "
+                    + "ORDER BY p.userId ASC")
+    List<PublicCandidateSummaryDto> findAllPublicCandidateSummaries();
+
+    @Query(
+            "SELECT new com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto("
+                    + "p.userId, p.fullName, p.classCode, p.courseName, p.headline, p.avatarUrl) "
+                    + "FROM CandidateProfile p "
+                    + "WHERE p.userId IN :userIds "
+                    + "AND p.publicProfile = true "
+                    + "AND p.visibility = com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC "
+                    + "ORDER BY p.userId ASC")
+    List<PublicCandidateSummaryDto> findPublicCandidateSummariesByUserIds(
+            @Param("userIds") Set<Long> userIds);
 
     /**
      * Back-fills LMS data on a profile row that was created without it (for example by a PUT before

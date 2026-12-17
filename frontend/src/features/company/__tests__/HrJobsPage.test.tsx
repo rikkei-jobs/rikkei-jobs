@@ -5,7 +5,7 @@ import { AuthProvider } from '../../identity/context/AuthContext';
 import { SharedAppLayout } from '../../identity/components/SharedAppLayout';
 import type { UserDto } from '../../identity/types';
 import { HrJobsPage } from '../pages/HrJobsPage';
-import type { HrJobSummary } from '../types/hrJob.types';
+import type { HrJobApplicationSummary } from '../types/hrJob.types';
 
 function makeHrUser(): UserDto {
   return {
@@ -20,7 +20,7 @@ function makeHrUser(): UserDto {
   };
 }
 
-function makeJobSummary(overrides: Partial<HrJobSummary> = {}): HrJobSummary {
+function makeJobSummary(overrides: Partial<HrJobApplicationSummary> = {}): HrJobApplicationSummary {
   return {
     id: 1,
     title: 'Backend Java Intern',
@@ -47,6 +47,16 @@ function makeJobSummary(overrides: Partial<HrJobSummary> = {}): HrJobSummary {
     createdAt: '2026-12-01T09:00:00Z',
     updatedAt: '2026-12-01T09:00:00Z',
     skills: [],
+    statusCounts: {
+      submitted: 0,
+      screening: 0,
+      interview: 0,
+      offer: 0,
+      hired: 0,
+      rejected: 0,
+    },
+    totalApplications: 0,
+    shortlistCount: 0,
     ...overrides,
   };
 }
@@ -72,12 +82,22 @@ describe('HrJobsPage (DN-02)', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('loads jobs list, renders INTERNSHIP metadata and inline REJECTED reason, and filters by status tab', async () => {
+  it('loads jobs summary with applicant status counts, INTERNSHIP metadata, REJECTED reason, and filters by status tab', async () => {
     const draftJob = makeJobSummary({
       id: 1,
       title: 'Thực tập sinh Java',
       status: 'DRAFT',
       effectiveStatus: 'DRAFT',
+      statusCounts: {
+        submitted: 3,
+        screening: 2,
+        interview: 1,
+        offer: 0,
+        hired: 0,
+        rejected: 1,
+      },
+      totalApplications: 7,
+      shortlistCount: 4,
     });
     const rejectedJob = makeJobSummary({
       id: 2,
@@ -120,6 +140,16 @@ describe('HrJobsPage (DN-02)', () => {
 
     expect(await screen.findByText('Thực tập sinh Java')).toBeInTheDocument();
     expect(screen.getByText('Đợt: Batch 2026-Q3 · 12 tuần')).toBeInTheDocument();
+    expect(screen.getByText('Mới nộp: 3')).toBeInTheDocument();
+    expect(screen.getByText('Sàng lọc: 2')).toBeInTheDocument();
+    expect(screen.getByText('Phỏng vấn: 1')).toBeInTheDocument();
+    expect(screen.getByText(/Quan tâm: 4/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Hồ sơ \(7\)/i })).toHaveAttribute(
+      'href',
+      '/hr/jobs/1/applications',
+    );
+    const findCandidatesLinks = screen.getAllByRole('link', { name: /Tìm ứng viên/i });
+    expect(findCandidatesLinks[0]).toHaveAttribute('href', '/hr/jobs/1/candidates');
     expect(screen.getByText('Frontend React Junior')).toBeInTheDocument();
     expect(
       screen.getByText('Lý do trả lại: Mô tả yêu cầu kinh nghiệm chưa đầy đủ'),
@@ -132,7 +162,7 @@ describe('HrJobsPage (DN-02)', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/api/v1/companies/me/jobs?page=1&size=10&status=REJECTED'),
+        expect.stringContaining('/api/v1/companies/me/jobs/summary?page=1&size=10&status=REJECTED'),
         expect.anything(),
       );
     });
@@ -272,14 +302,21 @@ describe('HrJobsPage (DN-02)', () => {
       second.unmount();
     });
 
-    const third = renderAt('/hr/jobs/15/applications');
+    const third = renderAt('/hr/jobs/15/candidates');
+    expect(screen.getByRole('link', { name: 'JD' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Tuyển dụng' })).not.toHaveAttribute('aria-current');
+    await act(async () => {
+      third.unmount();
+    });
+
+    const fourth = renderAt('/hr/jobs/15/applications');
     expect(screen.getByRole('link', { name: 'Tuyển dụng' })).toHaveAttribute(
       'aria-current',
       'page',
     );
     expect(screen.getByRole('link', { name: 'JD' })).not.toHaveAttribute('aria-current');
     await act(async () => {
-      third.unmount();
+      fourth.unmount();
     });
   });
 });

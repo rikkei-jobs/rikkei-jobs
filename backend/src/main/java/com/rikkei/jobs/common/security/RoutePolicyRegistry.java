@@ -760,6 +760,12 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
+                            "/api/v1/companies/me/jobs/summary",
+                            true,
+                            "HR lists own-company JDs with per-status pipeline applicant counts and shortlist count (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
                             "/api/v1/companies/me/jobs",
                             true,
                             "HR lists own-company JDs with optional status filter and pagination (DN-02)",
@@ -1129,7 +1135,51 @@ public class RoutePolicyRegistry {
                             "/api/v1/jobs/{jobId}/close",
                             true,
                             "HR closes own company JD (DN-02)",
-                            OwnershipGuard.ROLE_HR));
+                            OwnershipGuard.ROLE_HR),
+
+                    // 17. HR Candidate Sourcing, Shortlists & Job Invitations (DN-03)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/candidates",
+                            true,
+                            "HR searches HS-05 public ACTIVE candidates ranked by DN-06 match score for own JD (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/shortlist",
+                            true,
+                            "HR lists shortlisted public ACTIVE candidates for own JD (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{id}/shortlist/{userId}",
+                            true,
+                            "HR adds or updates shortlist note for a public ACTIVE candidate on own JD (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/jobs/{id}/shortlist/{userId}",
+                            true,
+                            "HR removes a candidate from own JD shortlist (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{id}/invite/{userId}",
+                            true,
+                            "HR invites a public ACTIVE candidate to an open APPROVED JD (409 on duplicate) (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/invitations",
+                            true,
+                            "Candidate lists personal job invitations with JD apply eligibility (DN-03)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/invitations/{id}/decline",
+                            true,
+                            "Candidate declines an own SENT job invitation (DN-03)",
+                            OwnershipGuard.ROLE_CANDIDATE));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

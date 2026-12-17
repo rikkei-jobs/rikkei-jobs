@@ -42,12 +42,7 @@ const DialogHarness: React.FC<{
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
         Mở ứng tuyển
       </button>
-      <ApplyDialog
-        isOpen={open}
-        job={JOB}
-        onClose={() => setOpen(false)}
-        onSuccess={onSuccess}
-      />
+      <ApplyDialog isOpen={open} job={JOB} onClose={() => setOpen(false)} onSuccess={onSuccess} />
     </MemoryRouter>
   );
 };
@@ -131,7 +126,8 @@ describe('ApplyDialog', () => {
     [404, 'NOT_FOUND', 'Not found'],
     [503, 'CV_SERVICE_UNAVAILABLE', 'Service unavailable'],
   ] as const)(
-    'shows clean unavailable copy with zero raw error codes and restores focus + scroll lock on close when /api/v1/me/cvs returns %i',
+    // Updated from legacy /api/v1/me/cvs to CvController /api/v1/cvs (Option A FE fix).
+    'shows clean unavailable copy with zero raw error codes and restores focus + scroll lock on close when /api/v1/cvs returns %i',
     async (status, code, message) => {
       globalThis.fetch = vi.fn().mockResolvedValueOnce({
         ok: false,
@@ -160,7 +156,9 @@ describe('ApplyDialog', () => {
       );
       expect(alert.textContent?.match(/Dịch vụ quản lý CV hiện chưa sẵn sàng/gi)).toHaveLength(1);
       expect(alert.textContent).not.toMatch(/không có quyền/i);
-      expect(dialog.textContent).not.toMatch(/CV_SERVICE_UNAVAILABLE|FORBIDDEN|NOT_FOUND|\b(403|404|500|503)\b/);
+      expect(dialog.textContent).not.toMatch(
+        /CV_SERVICE_UNAVAILABLE|FORBIDDEN|NOT_FOUND|\b(403|404|500|503)\b/,
+      );
       expect(screen.getByRole('button', { name: /Gửi hồ sơ ứng tuyển/i })).toBeDisabled();
 
       fireEvent.keyDown(document, { key: 'Escape' });
@@ -449,5 +447,71 @@ describe('ApplyDialog', () => {
     // Second Escape when Select is closed closes the dialog
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('normalizes CvResponse (name, targetPosition, createdAt) from /api/v1/cvs and submits 201 apply request', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () =>
+          Promise.resolve([
+            {
+              id: 21,
+              name: 'CV Java Spring Boot',
+              targetPosition: 'Backend Developer',
+              createdAt: '2026-12-01T08:00:00Z',
+              updatedAt: '2026-12-10T09:00:00Z',
+            },
+          ]),
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve(CREATED_DETAIL),
+      } as unknown as Response);
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const onSuccess = vi.fn();
+    render(<DialogHarness initialOpen onSuccess={onSuccess} />);
+
+    expect(await screen.findByText('CV Java Spring Boot')).toBeInTheDocument();
+    expect(screen.getByText(/Backend Developer/)).toBeInTheDocument();
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/v1/cvs');
+
+    fireEvent.click(screen.getByText('CV Java Spring Boot'));
+    fireEvent.click(screen.getByRole('button', { name: /Gửi hồ sơ ứng tuyển/i }));
+
+    expect(await screen.findByText('Nộp hồ sơ thành công')).toBeInTheDocument();
+    expect(onSuccess).toHaveBeenCalledWith(CREATED_DETAIL);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/api/v1/jobs/7/apply');
+  });
+
+  it('renders clean error messages on 404 (anti-IDOR) and 409 (duplicate) when applying', async () => {
+    vi.spyOn(recruitmentApi, 'fetchCandidateCvs').mockResolvedValueOnce({
+      availability: 'ready',
+      items: [{ id: 10, title: 'CV Chính', isDefault: true }],
+    });
+    vi.spyOn(recruitmentApi, 'applyToJob')
+      .mockRejectedValueOnce(new ApiError(404, 'Not found', 'NOT_FOUND'))
+      .mockRejectedValueOnce(new ApiError(409, 'Already applied', 'DUPLICATE_APPLICATION'));
+
+    render(<DialogHarness initialOpen />);
+    await screen.findByText('CV Chính');
+
+    const submitBtn = screen.getByRole('button', { name: /Gửi hồ sơ ứng tuyển/i });
+
+    fireEvent.click(submitBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Không tìm thấy vị trí tuyển dụng hoặc CV đã chọn\./i,
+    );
+
+    fireEvent.click(submitBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Bạn đã có một hồ sơ đang xử lý cho vị trí này/i,
+    );
   });
 });

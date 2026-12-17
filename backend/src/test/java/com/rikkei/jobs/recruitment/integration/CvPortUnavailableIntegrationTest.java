@@ -1,6 +1,8 @@
 package com.rikkei.jobs.recruitment.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
+import com.rikkei.jobs.recruitment.exception.CvServiceUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +34,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 @ActiveProfiles("dev")
-@DisplayName("CvPort Default Placeholder Integration Tests (503 CV_SERVICE_UNAVAILABLE)")
+@DisplayName("CvPort Unavailable Integration Tests (503 CV_SERVICE_UNAVAILABLE)")
 class CvPortUnavailableIntegrationTest {
 
     @Container
@@ -45,6 +48,8 @@ class CvPortUnavailableIntegrationTest {
     }
 
     @MockitoBean private JavaMailSender javaMailSender;
+    // Option A wired real Hs04CvPort; stub CvPort here so 503 rollback semantics stay covered.
+    @MockitoBean private CvPort cvPort;
 
     @Autowired private WebApplicationContext context;
     @Autowired private UserRepository userRepository;
@@ -59,9 +64,10 @@ class CvPortUnavailableIntegrationTest {
     }
 
     @Test
-    @DisplayName(
-            "Default @ConditionalOnMissingBean CvPort returns 503 CV_SERVICE_UNAVAILABLE and writes zero DB rows")
+    @DisplayName("Unavailable CvPort returns 503 CV_SERVICE_UNAVAILABLE and writes zero DB rows")
     void shouldReturn503AndLeaveDatabaseUnchangedWhenCvServiceUnavailable() throws Exception {
+        when(cvPort.getOwnedCvForApplication(any(), any()))
+                .thenThrow(new CvServiceUnavailableException());
         User candidate = userRepository.findByEmail("candidate2@rikkeijobs.test").orElseThrow();
         String token = jwtService.generateToken(candidate);
         Integer beforeCount =

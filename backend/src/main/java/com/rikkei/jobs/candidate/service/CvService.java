@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateCvSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CreateCvRequest;
 import com.rikkei.jobs.candidate.dto.CvContentResponse;
 import com.rikkei.jobs.candidate.dto.CvResponse;
@@ -23,8 +24,10 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -158,6 +161,33 @@ public class CvService {
     @Transactional(readOnly = true)
     public CvPdfExport exportPdf(Long userId, Long cvId) {
         Cv cv = requireOwned(userId, cvId);
+        return renderPdfSnapshot(cv);
+    }
+
+    /**
+     * Read-only CV PDF export used by {@code Hs04CvPort} when a candidate applies for a job (Option
+     * A). Returns empty when {@code cvId} does not exist or belongs to a different candidate (404
+     * anti-IDOR).
+     */
+    @Transactional(readOnly = true)
+    public Optional<CandidateCvSnapshotDto> exportOwnedPdfForApplication(Long userId, Long cvId) {
+        if (userId == null || userId <= 0 || cvId == null || cvId <= 0) {
+            return Optional.empty();
+        }
+        return cvRepository
+                .findWithSectionsById(cvId)
+                .filter(cv -> cv.getUserId().equals(userId))
+                .map(
+                        cv -> {
+                            CvPdfExport export = renderPdfSnapshot(cv);
+                            return new CandidateCvSnapshotDto(
+                                    export.filename(),
+                                    MediaType.APPLICATION_PDF_VALUE,
+                                    export.content());
+                        });
+    }
+
+    private CvPdfExport renderPdfSnapshot(Cv cv) {
         String publicUrl = frontendUrl + publicPath(cv.getPublicToken());
         CvContentResponse content = contentAssembler.assemble(cv, publicUrl);
         byte[] pdf = pdfRenderer.render(content, publicUrl);

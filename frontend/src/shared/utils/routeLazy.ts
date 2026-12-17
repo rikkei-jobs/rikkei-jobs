@@ -52,6 +52,7 @@ const prefixLoaders: Array<{
   readonly prefix: string;
   readonly preload: RouteLoader;
   readonly isLoaded?: () => boolean;
+  readonly matches?: (pathname: string) => boolean;
 }> = [];
 
 export function registerRoutePreloader(
@@ -66,10 +67,13 @@ export function registerPrefixRoutePreloader(
   prefix: string,
   preload: RouteLoader,
   isLoaded?: () => boolean,
+  matches?: (pathname: string) => boolean,
 ): void {
-  const existing = prefixLoaders.find((entry) => entry.prefix === prefix);
+  const existing = prefixLoaders.find(
+    (entry) => entry.prefix === prefix && entry.matches === matches,
+  );
   if (!existing) {
-    prefixLoaders.push({ prefix, preload, isLoaded });
+    prefixLoaders.push({ prefix, preload, isLoaded, matches });
   }
 }
 
@@ -82,7 +86,10 @@ export function preloadRouteForPath(rawPath: string): Promise<void> | void {
     }
     return exact.preload();
   }
-  const matched = prefixLoaders.find((entry) => pathname.startsWith(entry.prefix));
+  const matched = prefixLoaders.find(
+    (entry) =>
+      pathname.startsWith(entry.prefix) && (entry.matches ? entry.matches(pathname) : true),
+  );
   if (matched) {
     if (matched.isLoaded?.()) {
       return undefined;

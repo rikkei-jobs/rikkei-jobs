@@ -2,7 +2,7 @@ package com.rikkei.jobs.company.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.rikkei.jobs.common.exception.ValidationException;
-import com.rikkei.jobs.company.validation.NoControlCharacters;
+import com.rikkei.jobs.common.validation.NoControlCharacters;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;

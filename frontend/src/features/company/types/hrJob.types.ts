@@ -80,6 +80,29 @@ export interface HrJobPageResponse {
   readonly totalPages: number;
 }
 
+export interface JobApplicationStatusCounts {
+  readonly submitted: number;
+  readonly screening: number;
+  readonly interview: number;
+  readonly offer: number;
+  readonly hired: number;
+  readonly rejected: number;
+}
+
+export interface HrJobApplicationSummary extends HrJobSummary {
+  readonly statusCounts: JobApplicationStatusCounts;
+  readonly totalApplications: number;
+  readonly shortlistCount: number;
+}
+
+export interface HrJobSummaryPageResponse {
+  readonly items: readonly HrJobApplicationSummary[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
 export interface SaveHrJobRequest {
   readonly title: string;
   readonly position: string;

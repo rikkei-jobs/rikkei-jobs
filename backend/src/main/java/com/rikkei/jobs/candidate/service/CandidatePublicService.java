@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateCvSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
@@ -8,6 +9,7 @@ import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.CandidateTargetEvaluationDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto;
 import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import com.rikkei.jobs.candidate.dto.TargetKey;
 import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
@@ -124,4 +126,10 @@ public interface CandidatePublicService {
             String courseName,
             BigDecimal rawScore,
             OffsetDateTime recordedAt);
+
+    Optional<CandidateCvSnapshotDto> getOwnedCvSnapshot(Long cvId, Long candidateUserId);
+
+    List<PublicCandidateSummaryDto> findAllPublicCandidates();
+
+    Map<Long, PublicCandidateSummaryDto> findPublicCandidatesByUserIds(Set<Long> userIds);
 }

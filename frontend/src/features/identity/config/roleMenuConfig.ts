@@ -79,6 +79,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'graduation-cap',
     },
     {
+      id: 'candidate-invitations',
+      label: 'Lời mời ứng tuyển',
+      path: '/candidate/invitations',
+      icon: 'mail',
+    },
+    {
       id: 'candidate-ai',
       label: 'Trợ lý AI',
       icon: 'network',

@@ -9,7 +9,8 @@ import { Pagination } from '../../../shared/components/Pagination';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
 import { ApiError } from '../../../shared/api/auth';
 import { handleDialogTabTrap } from '../../../shared/utils/dialogFocusUtils';
-import { closeHrJob, fetchMyCompanyJobs, submitHrJob } from '../api/hrJobsApi';
+import { closeHrJob, submitHrJob } from '../api/hrJobsApi';
+import { fetchHrJobsSummary } from '../../recruitment/api/jobCandidatesApi';
 import { JobStatusBadge } from '../components/JobStatusBadge';
 import {
   HR_JOB_STATUS_TABS,
@@ -17,8 +18,8 @@ import {
   formatJobTypeLabel,
   formatWorkModeLabel,
   getEffectiveJobStatus,
+  type HrJobApplicationSummary,
   type HrJobStatusFilter,
-  type HrJobSummary,
 } from '../types/hrJob.types';
 
 const PAGE_SIZE = 10;
@@ -66,7 +67,7 @@ export const HrJobsPage: React.FC = () => {
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const currentQueryKey = `${statusFilter}:${page}:${reloadNonce}`;
 
-  const [jobs, setJobs] = useState<readonly HrJobSummary[]>([]);
+  const [jobs, setJobs] = useState<readonly HrJobApplicationSummary[]>([]);
   const [totalItems, setTotalItems] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [loadedQueryKey, setLoadedQueryKey] = useState<string>('');
@@ -79,7 +80,7 @@ export const HrJobsPage: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [submittingJobId, setSubmittingJobId] = useState<number | null>(null);
 
-  const [closingJob, setClosingJob] = useState<HrJobSummary | null>(null);
+  const [closingJob, setClosingJob] = useState<HrJobApplicationSummary | null>(null);
   const [isClosing, setIsClosing] = useState<boolean>(false);
   const [closeDialogError, setCloseDialogError] = useState<string | null>(null);
 
@@ -95,7 +96,7 @@ export const HrJobsPage: React.FC = () => {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetchMyCompanyJobs({ status: statusFilter, page, size: PAGE_SIZE }, controller.signal)
+    fetchHrJobsSummary({ status: statusFilter, page, size: PAGE_SIZE }, controller.signal)
       .then((res) => {
         setJobs(res.items);
         setTotalItems(res.totalItems);
@@ -142,7 +143,10 @@ export const HrJobsPage: React.FC = () => {
     }
   }, []);
 
-  const handleOpenCloseDialog = (job: HrJobSummary, event: React.MouseEvent<HTMLButtonElement>) => {
+  const handleOpenCloseDialog = (
+    job: HrJobApplicationSummary,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
     restoreFocusRef.current = event.currentTarget;
     setCloseDialogError(null);
     setClosingJob(job);
@@ -168,7 +172,7 @@ export const HrJobsPage: React.FC = () => {
     }
   };
 
-  const handleSubmitJob = async (job: HrJobSummary) => {
+  const handleSubmitJob = async (job: HrJobApplicationSummary) => {
     if (submittingJobId !== null) {
       return;
     }
@@ -339,7 +343,7 @@ export const HrJobsPage: React.FC = () => {
             <ListSkeleton
               variant="table-row"
               count={5}
-              columns={6}
+              columns={7}
               label="Đang tải danh sách tin tuyển dụng..."
             />
           ) : loadError ? (
@@ -379,6 +383,7 @@ export const HrJobsPage: React.FC = () => {
                       <th scope="col">Tin tuyển dụng</th>
                       <th scope="col">Loại hình</th>
                       <th scope="col">Cấp bậc · Hình thức</th>
+                      <th scope="col">Ứng viên theo trạng thái</th>
                       <th scope="col">Hạn nộp</th>
                       <th scope="col">Trạng thái</th>
                       <th scope="col">Thao tác</th>
@@ -395,6 +400,7 @@ export const HrJobsPage: React.FC = () => {
                       const isInternship = job.type === 'INTERNSHIP';
                       const showRejectionReason =
                         effectiveStatus === 'REJECTED' && Boolean(job.rejectionReason?.trim());
+                      const counts = job.statusCounts;
 
                       return (
                         <tr key={job.id}>
@@ -442,12 +448,59 @@ export const HrJobsPage: React.FC = () => {
                               </span>
                             </div>
                           </td>
+                          <td>
+                            <div className="rj-stack-xs">
+                              <span className="rj-cand-meta rj-tabular-nums">
+                                <strong>Tổng: {job.totalApplications}</strong> · Quan tâm:{' '}
+                                {job.shortlistCount}
+                              </span>
+                              <div
+                                className="rj-row"
+                                style={{ flexWrap: 'wrap', gap: 'var(--rj-space-1)' }}
+                              >
+                                <span className="rj-badge rj-badge-info rj-tabular-nums">
+                                  Mới nộp: {counts.submitted}
+                                </span>
+                                <span className="rj-badge rj-badge-neutral rj-tabular-nums">
+                                  Sàng lọc: {counts.screening}
+                                </span>
+                                <span className="rj-badge rj-badge-brand rj-tabular-nums">
+                                  Phỏng vấn: {counts.interview}
+                                </span>
+                                <span className="rj-badge rj-badge-warning rj-tabular-nums">
+                                  Offer: {counts.offer}
+                                </span>
+                                <span className="rj-badge rj-badge-success rj-tabular-nums">
+                                  Trúng tuyển: {counts.hired}
+                                </span>
+                                <span className="rj-badge rj-badge-error rj-tabular-nums">
+                                  Từ chối: {counts.rejected}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
                           <td className="rj-tabular-nums">{formatDeadlineDate(job.deadline)}</td>
                           <td>
                             <JobStatusBadge status={effectiveStatus} />
                           </td>
                           <td>
-                            <div className="rj-row">
+                            <div className="rj-row" style={{ flexWrap: 'wrap' }}>
+                              <Link
+                                to={`/hr/jobs/${job.id}/candidates`}
+                                className="rj-btn rj-btn-secondary rj-btn-sm"
+                              >
+                                <Icon name="user-check" size={14} />
+                                Tìm ứng viên
+                              </Link>
+                              {job.totalApplications > 0 && (
+                                <Link
+                                  to={`/hr/jobs/${job.id}/applications`}
+                                  className="rj-btn rj-btn-ghost rj-btn-sm"
+                                >
+                                  <Icon name="file-check" size={14} />
+                                  Hồ sơ ({job.totalApplications})
+                                </Link>
+                              )}
                               <Link
                                 to={`/hr/jobs/${job.id}/edit`}
                                 className="rj-btn rj-btn-secondary rj-btn-sm"

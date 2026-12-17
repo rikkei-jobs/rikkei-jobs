@@ -53,4 +53,26 @@ describe('routeLazy', () => {
 
     expect(preloadRouteForPath('/unregistered-path')).toBeUndefined();
   });
+
+  it('supports optional matches predicate so distinct sub-paths under a prefix preload different chunks', async () => {
+    const appComp: React.FC = () => <div>Apps</div>;
+    const candComp: React.FC = () => <div>Candidates</div>;
+
+    const appLazy = lazyRoute(() => Promise.resolve({ default: appComp }));
+    const candLazy = lazyRoute(() => Promise.resolve({ default: candComp }));
+
+    registerPrefixRoutePreloader('/test-sub/', appLazy.preload, appLazy.isLoaded, (p) =>
+      /^\/test-sub\/[^/]+\/applications$/.test(p),
+    );
+    registerPrefixRoutePreloader('/test-sub/', candLazy.preload, candLazy.isLoaded, (p) =>
+      /^\/test-sub\/[^/]+\/candidates$/.test(p),
+    );
+
+    await preloadRouteForPath('/test-sub/12/candidates');
+    expect(candLazy.isLoaded()).toBe(true);
+    expect(appLazy.isLoaded()).toBe(false);
+
+    await preloadRouteForPath('/test-sub/12/applications');
+    expect(appLazy.isLoaded()).toBe(true);
+  });
 });
