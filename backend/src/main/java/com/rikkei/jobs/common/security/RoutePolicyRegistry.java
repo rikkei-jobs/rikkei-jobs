@@ -1083,6 +1083,24 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/contact-access-logs",
                             true,
                             "STAFF filters and audits candidate contact access logs (UT-03)",
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 17. Recruitment Analytics & Excel Export (UT-05)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/reports/recruitment/export",
+                            true,
+                            "HR (own company) and STAFF export 3-sheet .xlsx recruitment report"
+                                    + " (UT-05)",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/reports/recruitment",
+                            true,
+                            "HR (own company) and STAFF view recruitment funnel and daily"
+                                    + " analytics (UT-05)",
+                            OwnershipGuard.ROLE_HR,
                             OwnershipGuard.ROLE_STAFF));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

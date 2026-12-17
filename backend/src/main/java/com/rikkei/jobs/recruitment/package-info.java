@@ -1,11 +1,13 @@
 /**
- * Recruitment & Application Module (MOD-06, Rounds UT-01, UT-02, UT-03, UT-04, UT-06 & UT-07).
+ * Recruitment & Application Module (MOD-06, Rounds UT-01, UT-02, UT-03, UT-04, UT-05, UT-06 &
+ * UT-07).
  *
  * <p>Responsible for candidate job applications, immutable CV PDF snapshot capture and download,
- * 7-state application lifecycle validation, Kanban recruitment board, transition audit history,
- * interview rounds, interview slot proposals and Rikkei Meet schedules with 24h/1h reminders, job
- * offers, employment records, UT-03 candidate contact protection / unlock requests / audit logs,
- * and post-commit HR/candidate email notifications.
+ * 7-state application lifecycle validation, Kanban recruitment board, recruitment effectiveness
+ * reporting and 3-sheet Excel export (UT-05), transition audit history, interview rounds, interview
+ * slot proposals and Rikkei Meet schedules with 24h/1h reminders, job offers, employment records,
+ * UT-03 candidate contact protection / unlock requests / audit logs, and post-commit HR/candidate
+ * email notifications.
  *
  * <p>Table ownership: {@code applications}, {@code application_status_history}, {@code
  * application_cv_snapshots}, {@code interview_rounds}, {@code interview_slots}, {@code
@@ -17,9 +19,10 @@
  *
  * <p>Inter-module contracts (Rule 14): consumes {@code IdentityPublicService} (HR/candidate
  * recipients), {@code JobQueryService} via {@code JobVerificationClient} (JD eligibility, batch
- * summaries, and company ownership), {@code CompanyService} (company display summaries), {@code
- * CandidatePublicService} (verified skill scores and contact-masked candidate summaries), and owns
- * {@code CvPort}. Publishes {@code ApplicationSubmittedEvent}, {@code
+ * summaries, and company ownership), {@code JobViewQueryService} (UT-05 report metadata and {@code
+ * job_views} aggregations), {@code CompanyService} (company display summaries), {@code
+ * CandidatePublicService} (verified skill scores, course cohorts, and contact-masked candidate
+ * summaries), and owns {@code CvPort}. Publishes {@code ApplicationSubmittedEvent}, {@code
  * CandidateTransitionNotificationEvent}, {@code OfferSentNotificationEvent}, {@code
  * InterviewConfirmedNotificationEvent}, and {@code InterviewRescheduledNotificationEvent} for
  * {@code AFTER_COMMIT} async notification dispatch.

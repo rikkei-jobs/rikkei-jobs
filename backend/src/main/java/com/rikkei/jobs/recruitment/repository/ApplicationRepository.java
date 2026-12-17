@@ -110,4 +110,85 @@ public interface ApplicationRepository
                     + " WHERE a.userId IN :userIds AND a.jobId IN :jobIds")
     List<Long> findDistinctUserIdsByUserIdInAndJobIdIn(
             @Param("userIds") Collection<Long> userIds, @Param("jobIds") Collection<Long> jobIds);
+
+    /** UT-05: SQL GROUP BY count of submitted applications by job_id within [fromTs, toTs]. */
+    @Query(
+            value =
+                    """
+                    SELECT a.job_id, COUNT(a.id)
+                    FROM applications a
+                    WHERE a.job_id IN :jobIds
+                      AND a.created_at >= :fromTs
+                      AND a.created_at <= :toTs
+                    GROUP BY a.job_id
+                    """,
+            nativeQuery = true)
+    List<Object[]> countCreatedByJobBetween(
+            @Param("jobIds") Collection<Long> jobIds,
+            @Param("fromTs") OffsetDateTime fromTs,
+            @Param("toTs") OffsetDateTime toTs);
+
+    /**
+     * UT-05: course-filtered SQL GROUP BY count of applications by job_id within [fromTs, toTs].
+     */
+    @Query(
+            value =
+                    """
+                    SELECT a.job_id, COUNT(a.id)
+                    FROM applications a
+                    WHERE a.job_id IN :jobIds
+                      AND a.user_id IN :userIds
+                      AND a.created_at >= :fromTs
+                      AND a.created_at <= :toTs
+                    GROUP BY a.job_id
+                    """,
+            nativeQuery = true)
+    List<Object[]> countCreatedByJobAndUsersBetween(
+            @Param("jobIds") Collection<Long> jobIds,
+            @Param("userIds") Collection<Long> userIds,
+            @Param("fromTs") OffsetDateTime fromTs,
+            @Param("toTs") OffsetDateTime toTs);
+
+    /** UT-05: SQL GROUP BY count of applications by calendar day within [fromTs, toTs]. */
+    @Query(
+            value =
+                    """
+                    SELECT CAST(a.created_at AT TIME ZONE :zoneId AS DATE) AS report_day, COUNT(a.id)
+                    FROM applications a
+                    WHERE a.job_id IN :jobIds
+                      AND a.created_at >= :fromTs
+                      AND a.created_at <= :toTs
+                    GROUP BY report_day
+                    ORDER BY report_day ASC
+                    """,
+            nativeQuery = true)
+    List<Object[]> countCreatedByDayBetween(
+            @Param("jobIds") Collection<Long> jobIds,
+            @Param("fromTs") OffsetDateTime fromTs,
+            @Param("toTs") OffsetDateTime toTs,
+            @Param("zoneId") String zoneId);
+
+    /**
+     * UT-05: course-filtered SQL GROUP BY count of applications by calendar day within [fromTs,
+     * toTs].
+     */
+    @Query(
+            value =
+                    """
+                    SELECT CAST(a.created_at AT TIME ZONE :zoneId AS DATE) AS report_day, COUNT(a.id)
+                    FROM applications a
+                    WHERE a.job_id IN :jobIds
+                      AND a.user_id IN :userIds
+                      AND a.created_at >= :fromTs
+                      AND a.created_at <= :toTs
+                    GROUP BY report_day
+                    ORDER BY report_day ASC
+                    """,
+            nativeQuery = true)
+    List<Object[]> countCreatedByDayAndUsersBetween(
+            @Param("jobIds") Collection<Long> jobIds,
+            @Param("userIds") Collection<Long> userIds,
+            @Param("fromTs") OffsetDateTime fromTs,
+            @Param("toTs") OffsetDateTime toTs,
+            @Param("zoneId") String zoneId);
 }

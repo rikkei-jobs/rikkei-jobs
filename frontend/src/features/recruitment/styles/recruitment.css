@@ -1090,3 +1090,176 @@
 .rec-drawer-wide {
   width: min(44rem, 100vw);
 }
+
+/* Recruitment Analytics Report (UT-05) */
+.rec-report-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--rj-primitive-space-3);
+  align-items: end;
+}
+
+.rec-report-charts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: var(--rj-primitive-space-4);
+}
+
+.rec-funnel-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-3);
+}
+
+.rec-funnel-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rj-primitive-space-1);
+}
+
+.rec-funnel-track {
+  width: 100%;
+  height: 1.5rem;
+  border-radius: var(--rj-radius-sm);
+  background: var(--rj-color-surface-subtle);
+  border: 1px solid var(--rj-color-border-hairline);
+  overflow: hidden;
+}
+
+.rec-funnel-bar {
+  height: 100%;
+  border-radius: var(--rj-radius-xs);
+  transition: width 220ms ease;
+}
+
+.rec-funnel-bar--views {
+  background: var(--rj-color-info-fg);
+}
+
+.rec-funnel-bar--applied {
+  background: var(--rj-color-brand-primary);
+}
+
+.rec-funnel-bar--interview {
+  background: var(--rj-color-warning-fg);
+}
+
+.rec-funnel-bar--offer {
+  background: var(--rj-color-accent-primary);
+}
+
+.rec-funnel-bar--hired {
+  background: var(--rj-color-success-fg);
+}
+
+.rec-chart-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.rec-chart-svg {
+  width: 100%;
+  min-width: 24rem;
+  height: 15rem;
+  display: block;
+}
+
+.rec-chart-gridline {
+  stroke: var(--rj-color-border-hairline);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.rec-chart-axis-text {
+  fill: var(--rj-color-text-secondary);
+  font-size: 11px;
+}
+
+.rec-chart-line {
+  fill: none;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rec-chart-line--views,
+.rec-chart-dot--views {
+  stroke: var(--rj-color-info-fg);
+}
+
+.rec-chart-dot--views,
+.rec-legend-swatch--views {
+  fill: var(--rj-color-info-fg);
+  background: var(--rj-color-info-fg);
+}
+
+.rec-chart-line--applied,
+.rec-chart-dot--applied {
+  stroke: var(--rj-color-brand-primary);
+}
+
+.rec-chart-dot--applied,
+.rec-legend-swatch--applied {
+  fill: var(--rj-color-brand-primary);
+  background: var(--rj-color-brand-primary);
+}
+
+.rec-chart-line--interview,
+.rec-chart-dot--interview {
+  stroke: var(--rj-color-warning-fg);
+}
+
+.rec-chart-dot--interview,
+.rec-legend-swatch--interview {
+  fill: var(--rj-color-warning-fg);
+  background: var(--rj-color-warning-fg);
+}
+
+.rec-chart-line--offer,
+.rec-chart-dot--offer {
+  stroke: var(--rj-color-accent-primary);
+}
+
+.rec-chart-dot--offer,
+.rec-legend-swatch--offer {
+  fill: var(--rj-color-accent-primary);
+  background: var(--rj-color-accent-primary);
+}
+
+.rec-chart-line--hired,
+.rec-chart-dot--hired {
+  stroke: var(--rj-color-success-fg);
+}
+
+.rec-chart-dot--hired,
+.rec-legend-swatch--hired {
+  fill: var(--rj-color-success-fg);
+  background: var(--rj-color-success-fg);
+}
+
+.rec-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rj-primitive-space-3);
+}
+
+.rec-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--rj-text-caption);
+  color: var(--rj-color-text-secondary);
+}
+
+.rec-legend-swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+@media (max-width: 960px) {
+  .rec-report-charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

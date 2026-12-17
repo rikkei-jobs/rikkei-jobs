@@ -113,6 +113,9 @@ const HrInterviewCalendarPage = lazyRoute(
   () => import('./features/recruitment/pages/HrInterviewCalendarPage'),
 );
 const HrCandidatesPage = lazyRoute(() => import('./features/recruitment/pages/HrCandidatesPage'));
+const RecruitmentReportPage = lazyRoute(
+  () => import('./features/recruitment/pages/RecruitmentReportPage'),
+);
 const StaffApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/StaffApplicationsPage'),
 );
@@ -280,6 +283,11 @@ registerRoutePreloader(
   HrCandidatesPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrReports.path,
+  RecruitmentReportPage.preload,
+  RecruitmentReportPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.mentorHome.path,
   MentorHomePage.preload,
   MentorHomePage.isLoaded,
@@ -343,6 +351,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffContactLogs.path,
   StaffContactLogsPage.preload,
   StaffContactLogsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffReports.path,
+  RecruitmentReportPage.preload,
+  RecruitmentReportPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
@@ -712,6 +725,14 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.hrReports.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrReports.allowedRoles}>
+                  <RecruitmentReportPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.mentorHome.path}
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.mentorHome.allowedRoles}>
@@ -825,6 +846,14 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffContactLogs.allowedRoles}>
                   <StaffContactLogsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffReports.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffReports.allowedRoles}>
+                  <RecruitmentReportPage />
                 </RequireRole>
               }
             />

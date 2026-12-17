@@ -811,9 +811,27 @@ class OpenApiCoverageIntegrationTest {
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 115 paths / 133 operations before UT-03; UT-03 adds 9 paths and 9 operations.
-            assertEquals(124, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(142, operationCount, "Default /api/api-docs operation count mismatch");
+            // 124 paths / 142 operations before UT-05; UT-05 adds 2 paths and 2 operations.
+            assertEquals(126, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(144, operationCount, "Default /api/api-docs operation count mismatch");
+
+            // Spot-check UT-05 Recruitment Reports & Excel Export endpoints & schemas
+            JsonNode reportGet = paths.path("/api/v1/reports/recruitment").path("get");
+            assertErrorResponsesAnd403(reportGet, "HR", "400", "401", "403");
+            assertErrorResponsesAnd403(reportGet, "STAFF", "400", "401", "403");
+            assertTrue(reportGet.path("responses").has("200"));
+
+            JsonNode reportExportGet = paths.path("/api/v1/reports/recruitment/export").path("get");
+            assertErrorResponsesAnd403(reportExportGet, "HR", "400", "401", "403");
+            assertErrorResponsesAnd403(reportExportGet, "STAFF", "400", "401", "403");
+            assertTrue(reportExportGet.path("responses").has("200"));
+
+            assertTrue(schemas.has("RecruitmentReportResponse"));
+            assertTrue(schemas.has("RecruitmentReportTotalsDto"));
+            assertTrue(schemas.has("RecruitmentFunnelStepDto"));
+            assertTrue(schemas.has("RecruitmentReportJobRowDto"));
+            assertTrue(schemas.has("RecruitmentReportCompanyRowDto"));
+            assertTrue(schemas.has("RecruitmentReportDayRowDto"));
 
             // Spot-check UT-03 Contact Protection endpoints & schemas
             JsonNode candidatesSearchGet = paths.path("/api/v1/candidates").path("get");

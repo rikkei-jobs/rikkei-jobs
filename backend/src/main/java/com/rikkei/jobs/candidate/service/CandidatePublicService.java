@@ -143,4 +143,13 @@ public interface CandidatePublicService {
      * canSeeContact(companyId, candidateUserId)} before invoking or returning these values.
      */
     Optional<CandidateContactInfoDto> getCandidateContactInfo(Long candidateUserId);
+
+    /**
+     * UT-05: returns user IDs whose {@code candidate_profiles.course_name} matches {@code
+     * courseName} (trimmed, case-insensitive).
+     */
+    Set<Long> findUserIdsByCourseName(String courseName);
+
+    /** UT-05: returns sorted distinct non-blank candidate course names for STAFF report filters. */
+    List<String> findDistinctCourseNames();
 }

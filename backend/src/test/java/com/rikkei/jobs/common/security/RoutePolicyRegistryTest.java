@@ -521,6 +521,23 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("UT-05 recruitment report route policies allow HR and STAFF")
+    void ut05RecruitmentReportPoliciesEnforceHrAndStaffAccess() {
+        int exportIdx =
+                indexOf(registry.policies(), HttpMethod.GET, "/api/v1/reports/recruitment/export");
+        int reportIdx = indexOf(registry.policies(), HttpMethod.GET, "/api/v1/reports/recruitment");
+        assertTrue(exportIdx >= 0 && reportIdx >= 0);
+
+        for (String route :
+                List.of("/api/v1/reports/recruitment", "/api/v1/reports/recruitment/export")) {
+            RoutePolicy policy = registry.findExactPolicy(HttpMethod.GET, route).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("HR", "STAFF"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+        }
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

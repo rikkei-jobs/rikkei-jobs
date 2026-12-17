@@ -49,4 +49,16 @@ public interface CandidateProfileRepository
             @Param("program") String program,
             @Param("classCode") String classCode,
             @Param("courseName") String courseName);
+
+    @Query(
+            "SELECT p.userId FROM CandidateProfile p "
+                    + "WHERE p.courseName IS NOT NULL "
+                    + "AND LOWER(TRIM(p.courseName)) = LOWER(TRIM(:courseName))")
+    java.util.List<Long> findUserIdsByCourseNameIgnoreCase(@Param("courseName") String courseName);
+
+    @Query(
+            "SELECT DISTINCT TRIM(p.courseName) FROM CandidateProfile p "
+                    + "WHERE p.courseName IS NOT NULL AND TRIM(p.courseName) <> '' "
+                    + "ORDER BY TRIM(p.courseName) ASC")
+    java.util.List<String> findDistinctCourseNames();
 }
