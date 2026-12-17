@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 44 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 46 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(44);
+      expect(policies).toHaveLength(46);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -123,6 +123,7 @@ describe('roleUtils', () => {
         ['/candidate/offers', ['CANDIDATE']],
         ['/candidate/cvs', ['CANDIDATE']],
         ['/candidate/applications/:id', ['CANDIDATE']],
+        ['/candidate/invitations', ['CANDIDATE']],
         ['/hr', ['HR']],
         ['/hr/company', ['HR']],
         ['/hr/jobs', ['HR']],
@@ -132,6 +133,7 @@ describe('roleUtils', () => {
         ['/hr/interviews', ['HR']],
         ['/hr/board', ['HR']],
         ['/hr/jobs/:jobId/applications', ['HR']],
+        ['/hr/jobs/:jobId/candidates', ['HR']],
         ['/hr/applications/:id', ['HR']],
         ['/hr/interns', ['HR']],
         ['/hr/interns/:userId', ['HR']],
@@ -161,7 +163,10 @@ describe('roleUtils', () => {
       expect(getAllowedRolesForPathname('/candidate/applications')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/interviews')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/offers')).toEqual(['CANDIDATE']);
+      expect(getAllowedRolesForPathname('/candidate/invitations')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/hr/interviews')).toEqual(['HR']);
+      expect(getAllowedRolesForPathname('/hr/jobs/42/candidates')).toEqual(['HR']);
+      expect(getAllowedRolesForPathname('/hr/jobs/42/candidates/extra')).toBeNull();
       expect(getAllowedRolesForPathname('/hr/board')).toEqual(['HR']);
       expect(getAllowedRolesForPathname('/staff/board')).toEqual(['STAFF']);
       expect(getAllowedRolesForPathname('/staff/companies')).toEqual(['STAFF']);

@@ -207,6 +207,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Lộ trình', path: '/candidate/gap-analysis', disabled: false },
         { label: 'Khoá học', path: '/candidate/learning', disabled: false },
         { label: 'Thực tập IOC', path: '/candidate/internships', disabled: false },
+        { label: 'Lời mời ứng tuyển', path: '/candidate/invitations', disabled: false },
         { label: 'Trợ lý AI', path: undefined, disabled: true },
       ]);
 
@@ -279,6 +280,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           'Lộ trình',
           'Khoá học',
           'Thực tập IOC',
+          'Lời mời ứng tuyển',
           'Trợ lý AI',
         ],
         forbiddenItems: ['Công ty', 'Duyệt hồ sơ', 'Quản trị', 'Cần đánh giá'],

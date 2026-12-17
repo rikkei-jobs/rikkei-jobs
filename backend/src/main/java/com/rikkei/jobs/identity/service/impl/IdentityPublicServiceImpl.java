@@ -26,6 +26,7 @@ import jakarta.mail.internet.InternetAddress;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -726,5 +727,31 @@ public class IdentityPublicServiceImpl implements IdentityPublicService {
                 user.getLockedReason(),
                 user.getLockedAt(),
                 user.getCreatedAt());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> getActiveCandidateIds(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> validIds =
+                userIds.stream().filter(id -> id != null && id > 0).collect(Collectors.toSet());
+        if (validIds.isEmpty()) {
+            return Set.of();
+        }
+        return userRepository.findActiveCandidateIds(validIds);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserSummaryDto> findActiveUserSummary(Long userId) {
+        if (userId == null || userId <= 0) {
+            return Optional.empty();
+        }
+        return userRepository
+                .findById(userId)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .map(user -> new UserSummaryDto(user.getId(), user.getFullName(), user.getEmail()));
     }
 }

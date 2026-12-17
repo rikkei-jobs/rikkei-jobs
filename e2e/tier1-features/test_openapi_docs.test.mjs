@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 130-path / 149-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 137-path / 157-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -37,6 +37,7 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/hr-accounts/{id}/unlock", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
   ["/api/v1/companies/me/jobs", ["get"]],
+  ["/api/v1/companies/me/jobs/summary", ["get"]],
   ["/api/v1/companies/me/interns", ["get"]],
   ["/api/v1/companies/me/interns/{userId}", ["get"]],
   ["/api/v1/companies/me/logo", ["post"]],
@@ -50,6 +51,10 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/jobs/{jobId}/close", ["post"]],
   ["/api/v1/jobs/{id}/match/me", ["get"]],
   ["/api/v1/jobs/{id}/match/{userId}", ["get"]],
+  ["/api/v1/jobs/{id}/candidates", ["get"]],
+  ["/api/v1/jobs/{id}/shortlist", ["get"]],
+  ["/api/v1/jobs/{id}/shortlist/{userId}", ["post", "delete"]],
+  ["/api/v1/jobs/{id}/invite/{userId}", ["post"]],
   ["/api/v1/evaluations", ["post"]],
   ["/api/v1/evaluations/{id}", ["get", "put"]],
   ["/api/v1/evaluations/{id}/submit", ["post"]],
@@ -122,6 +127,8 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/employment-records", ["get"]],
   ["/api/v1/me/interviews", ["get"]],
   ["/api/v1/me/interviews/{roundId}/pick", ["post"]],
+  ["/api/v1/me/invitations", ["get"]],
+  ["/api/v1/me/invitations/{id}/decline", ["post"]],
   ["/api/v1/rounds/{roundId}/slots", ["post"]],
   ["/api/v1/rounds/{roundId}/reschedule", ["post"]],
   ["/api/v1/staff/applications", ["get"]],
@@ -414,7 +421,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 119 paths / 137 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 137 paths / 157 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -527,13 +534,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      130,
-      `Expected 130 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      137,
+      `Expected 137 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      149,
-      `Expected 149 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      157,
+      `Expected 157 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -2293,6 +2300,43 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[dn06SchemaName],
         `OpenAPI components.schemas must include ${dn06SchemaName}`,
+      );
+    }
+
+    // Spot-check DN-03 HR Sourcing, Shortlist, Job Invitation & Candidate Invitation endpoints and schemas
+    const dn03Checks = [
+      ["get /api/v1/companies/me/jobs/summary", paths["/api/v1/companies/me/jobs/summary"]?.get, "HR", ["400", "401", "403", "404"], "200"],
+      ["get /api/v1/jobs/{id}/candidates", paths["/api/v1/jobs/{id}/candidates"]?.get, "HR", ["400", "401", "403", "404"], "200"],
+      ["get /api/v1/jobs/{id}/shortlist", paths["/api/v1/jobs/{id}/shortlist"]?.get, "HR", ["400", "401", "403", "404"], "200"],
+      ["post /api/v1/jobs/{id}/shortlist/{userId}", paths["/api/v1/jobs/{id}/shortlist/{userId}"]?.post, "HR", ["400", "401", "403", "404"], "201"],
+      ["delete /api/v1/jobs/{id}/shortlist/{userId}", paths["/api/v1/jobs/{id}/shortlist/{userId}"]?.delete, "HR", ["400", "401", "403", "404"], "204"],
+      ["post /api/v1/jobs/{id}/invite/{userId}", paths["/api/v1/jobs/{id}/invite/{userId}"]?.post, "HR", ["400", "401", "403", "404", "409"], "201"],
+      ["get /api/v1/me/invitations", paths["/api/v1/me/invitations"]?.get, "CANDIDATE", ["401", "403"], "200"],
+      ["post /api/v1/me/invitations/{id}/decline", paths["/api/v1/me/invitations/{id}/decline"]?.post, "CANDIDATE", ["400", "401", "403", "404", "409"], "200"],
+    ];
+    for (const [opLabel, opObj, expectedRole, errCodes, successCode] of dn03Checks) {
+      assert.ok(opObj, `${opLabel} must exist in OpenAPI`);
+      assertErrorResponsesAnd403(opObj, opLabel, expectedRole, errCodes);
+      assert.ok(
+        opObj.responses?.[successCode],
+        `${opLabel} must document ${successCode} response`,
+      );
+    }
+
+    for (const dn03SchemaName of [
+      "HrJobApplicationSummaryDto",
+      "JobApplicationStatusCountsDto",
+      "SourcedCandidateDto",
+      "ShortlistCandidateDto",
+      "ShortlistEntryDto",
+      "ShortlistNoteRequest",
+      "JobInvitationDto",
+      "SendJobInvitationRequest",
+      "CandidateInvitationDto",
+    ]) {
+      assert.ok(
+        schemas[dn03SchemaName],
+        `OpenAPI components.schemas must include ${dn03SchemaName}`,
       );
     }
 

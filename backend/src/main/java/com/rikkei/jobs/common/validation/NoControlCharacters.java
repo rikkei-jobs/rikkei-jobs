@@ -1,4 +1,4 @@
-package com.rikkei.jobs.company.validation;
+package com.rikkei.jobs.common.validation;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
