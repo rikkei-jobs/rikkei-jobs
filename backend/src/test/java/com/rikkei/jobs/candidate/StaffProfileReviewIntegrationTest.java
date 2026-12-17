@@ -528,7 +528,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(30, flyway.migrate().migrationsExecuted);
+                assertEquals(31, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
@@ -556,7 +556,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(56, flyway.migrate().migrationsExecuted);
+                assertEquals(57, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -645,7 +645,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(11, prodUpgrade.migrate().migrationsExecuted);
+                assertEquals(12, prodUpgrade.migrate().migrationsExecuted);
                 prodUpgrade.validate();
             }
 
@@ -667,7 +667,7 @@ class StaffProfileReviewIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(22, devUpgrade.migrate().migrationsExecuted);
+                assertEquals(23, devUpgrade.migrate().migrationsExecuted);
                 devUpgrade.validate();
 
                 JdbcTemplate jdbc = new JdbcTemplate(devDataSource);

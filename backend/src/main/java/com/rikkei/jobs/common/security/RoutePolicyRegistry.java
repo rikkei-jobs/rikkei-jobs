@@ -671,7 +671,13 @@ public class RoutePolicyRegistry {
                             HttpMethod.GET,
                             "/api/v1/staff/companies",
                             true,
-                            "Staff lists paginated companies to open read-only Kanban boards (UT-04)",
+                            "Staff lists paginated companies with search/status filters and counts (UT-04 / DN-05)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/companies/{id}",
+                            true,
+                            "Staff reads company detail and its HR account list (DN-05)",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.POST,
@@ -690,6 +696,18 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/companies/{id}/hr-accounts",
                             true,
                             "Staff provisions an HR account for a company",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/hr-accounts/{id}/lock",
+                            true,
+                            "Staff locks an HR account with mandatory reason (DN-05)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/hr-accounts/{id}/unlock",
+                            true,
+                            "Staff unlocks an HR account (DN-05)",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.GET,

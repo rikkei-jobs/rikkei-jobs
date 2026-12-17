@@ -26,6 +26,7 @@ import com.rikkei.jobs.company.mapper.CompanyMapper;
 import com.rikkei.jobs.company.model.Company;
 import com.rikkei.jobs.company.model.CompanyStatus;
 import com.rikkei.jobs.company.repository.CompanyRepository;
+import com.rikkei.jobs.company.repository.JobRepository;
 import com.rikkei.jobs.company.service.CompanyLogoValidator.ValidatedLogo;
 import com.rikkei.jobs.company.service.impl.CompanyServiceImpl;
 import com.rikkei.jobs.identity.UserPrincipal;
@@ -423,6 +424,56 @@ class CompanyServiceImplTest {
         assertEquals(1, pageResponse.totalPages());
         assertEquals("FPT Software", pageResponse.items().get(0).name());
         verify(companyRepository).findAll(expectedPageable);
+    }
+
+    @Test
+    @DisplayName(
+            "DN-05: listCompaniesForStaff filters q/status, escapes LIKE wildcards, batches hrCount/jobCount, and validates invalid inputs")
+    void shouldFilterSearchCompaniesAndBatchCounts() {
+        JobRepository jobRepository = org.mockito.Mockito.mock(JobRepository.class);
+        CompanyServiceImpl fullService =
+                new CompanyServiceImpl(
+                        companyRepository,
+                        companyMapper,
+                        identityPublicService,
+                        logoValidator,
+                        fakeLogoStorage,
+                        transactionManager,
+                        fixedClock,
+                        jobRepository);
+
+        assertThrows(
+                ValidationException.class,
+                () -> fullService.listCompaniesForStaff("bad\u0000term", null, 1, 20));
+        assertThrows(
+                ValidationException.class,
+                () -> fullService.listCompaniesForStaff(null, "UNKNOWN", 1, 20));
+
+        Company c1 = new Company();
+        c1.setId(2L);
+        c1.setName("FPT_100%");
+        c1.setTaxCode("0101234567");
+        c1.setStatus(CompanyStatus.ACTIVE);
+        c1.setVersion(0L);
+
+        Pageable expectedPageable =
+                PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        when(companyRepository.searchByNameOrTaxCodeAndStatus(
+                        "%fpt!_100!%%", CompanyStatus.ACTIVE, expectedPageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(c1), expectedPageable, 1));
+        when(identityPublicService.countHrAccountsByCompanyIds(java.util.Set.of(2L)))
+                .thenReturn(java.util.Map.of(2L, 3L));
+        when(jobRepository.countJobsByCompanyIds(java.util.Set.of(2L)))
+                .thenReturn(java.util.List.<Object[]>of(new Object[] {2L, 4L}));
+
+        var filtered = fullService.listCompaniesForStaff(" FPT_100% ", "active", 1, 20);
+        assertEquals(1, filtered.items().size());
+        assertEquals(3L, filtered.items().get(0).hrCount());
+        assertEquals(4L, filtered.items().get(0).jobCount());
+
+        assertThrows(ValidationException.class, () -> fullService.getCompanyDetailForStaff(0L));
+        assertThrows(ValidationException.class, () -> fullService.lockHrAccount(0L, "Reason"));
+        assertThrows(ValidationException.class, () -> fullService.unlockHrAccount(-1L));
     }
 
     private static final class FakeLogoStorage implements LogoStorage {

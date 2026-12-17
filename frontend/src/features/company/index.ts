@@ -30,10 +30,25 @@ export {
   type CompanySizeOption,
   type CompanyStatus,
   type CompanyValidationErrors,
+  type CreateHrAccountPayload,
+  type CreateHrAccountResult,
+  type HrAccountDetail,
+  type HrAccountStatus,
+  type LockHrAccountPayload,
+  type StaffCompaniesQuery,
+  type StaffCompanyDetail,
+  type StaffCompanyListResponse,
   type UpdateCompanyRequest,
 } from './types/company.types';
 
 export { getMyCompany, updateMyCompany, uploadCompanyLogo } from './api/companyProfile';
+export {
+  createStaffHrAccount,
+  fetchStaffCompanies,
+  fetchStaffCompanyDetail,
+  lockStaffHrAccount,
+  unlockStaffHrAccount,
+} from './api/staffCompaniesApi';
 
 export {
   MAX_COMPANY_LOGO_BYTES,
@@ -56,10 +71,16 @@ export {
   type UseCompanyProfileResult,
 } from './hooks/useCompanyProfile';
 
+export {
+  CompanyCandidatePreview,
+  type CompanyCandidatePreviewProps,
+} from './components/CompanyCandidatePreview';
 export { CompanyLogoPanel, type CompanyLogoPanelProps } from './components/CompanyLogoPanel';
 export { CompanyProfileForm, type CompanyProfileFormProps } from './components/CompanyProfileForm';
 export { CompanyStatusBadge, type CompanyStatusBadgeProps } from './components/CompanyStatusBadge';
 export { CompanyProfilePage } from './pages/CompanyProfilePage';
+export { StaffCompaniesPage } from './pages/StaffCompaniesPage';
+export { StaffCompanyDetailPage } from './pages/StaffCompanyDetailPage';
 
 export {
   HR_JOB_STATUS_TABS,

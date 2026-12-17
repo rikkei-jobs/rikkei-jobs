@@ -7,6 +7,7 @@ import com.rikkei.jobs.company.dto.request.CreateCompanyRequest;
 import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
+import com.rikkei.jobs.company.dto.response.StaffCompanyDetailResponse;
 import com.rikkei.jobs.company.service.CompanyService;
 import com.rikkei.jobs.company.service.JobQueryService;
 import com.rikkei.jobs.identity.UserPrincipal;
@@ -59,14 +60,16 @@ public class StaffCompanyController {
     }
 
     @Operation(
-            summary = "Danh sách doanh nghiệp phân trang cho cán bộ (UT-04)",
+            summary = "Danh sách doanh nghiệp phân trang cho cán bộ (UT-04 / DN-05)",
             description =
-                    "Cán bộ (STAFF) xem danh sách doanh nghiệp phân trang (1-based) để chọn bảng Kanban tuyển dụng.",
+                    "Cán bộ (STAFF) xem danh sách doanh nghiệp phân trang (1-based) kèm số lượng"
+                            + " HR, số lượng JD, hỗ trợ tìm kiếm theo tên/mã số thuế (q) và lọc"
+                            + " theo trạng thái (ACTIVE, LOCKED).",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponse(responseCode = "200", description = "Danh sách doanh nghiệp phân trang")
     @ApiResponse(
             responseCode = "400",
-            description = "Tham số phân trang không hợp lệ: VALIDATION_ERROR",
+            description = "Tham số tìm kiếm, lọc hoặc phân trang không hợp lệ: VALIDATION_ERROR",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "401",
@@ -79,9 +82,43 @@ public class StaffCompanyController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping
     public ResponseEntity<PageResponse<CompanyResponse>> listCompanies(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return ResponseEntity.ok(companyService.listCompaniesForStaff(page, size));
+        return ResponseEntity.ok(companyService.listCompaniesForStaff(q, status, page, size));
+    }
+
+    @Operation(
+            summary = "Chi tiết doanh nghiệp và danh sách tài khoản HR cho cán bộ (DN-05)",
+            description =
+                    "Cán bộ (STAFF) xem thông tin chi tiết doanh nghiệp kèm số lượng HR, số JD và"
+                            + " danh sách tài khoản HR thuộc doanh nghiệp.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(
+            responseCode = "200",
+            description = "Chi tiết doanh nghiệp và danh sách tài khoản HR",
+            content = @Content(schema = @Schema(implementation = StaffCompanyDetailResponse.class)))
+    @ApiResponse(
+            responseCode = "400",
+            description = "ID doanh nghiệp không hợp lệ: VALIDATION_ERROR",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "Chưa xác thực: UNAUTHORIZED",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "403",
+            description =
+                    "Không có quyền cán bộ (STAFF) hoặc cần đổi mật khẩu: FORBIDDEN, MUST_CHANGE_PASSWORD",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Doanh nghiệp không tồn tại: NOT_FOUND",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping("/{id}")
+    public ResponseEntity<StaffCompanyDetailResponse> getCompanyDetail(@PathVariable Long id) {
+        return ResponseEntity.ok(companyService.getCompanyDetailForStaff(id));
     }
 
     @Operation(

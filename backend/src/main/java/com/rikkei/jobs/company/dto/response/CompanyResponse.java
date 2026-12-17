@@ -27,4 +27,44 @@ public record CompanyResponse(
         @Schema(description = "ID cán bộ tạo doanh nghiệp", example = "7") Long createdBy,
         @Schema(description = "Thời điểm tạo") OffsetDateTime createdAt,
         @Schema(description = "Thời điểm cập nhật gần nhất") OffsetDateTime updatedAt,
-        @Schema(description = "Phiên bản lạc quan", example = "0") Long version) {}
+        @Schema(description = "Phiên bản lạc quan", example = "0") Long version,
+        @Schema(description = "Số lượng tài khoản HR", example = "2", nullable = true) Long hrCount,
+        @Schema(description = "Số lượng tin tuyển dụng (JD)", example = "5", nullable = true)
+                Long jobCount) {
+
+    public CompanyResponse(
+            Long id,
+            String name,
+            String taxCode,
+            String industry,
+            String size,
+            String address,
+            String city,
+            String website,
+            String logoUrl,
+            String description,
+            String status,
+            Long createdBy,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt,
+            Long version) {
+        this(
+                id,
+                name,
+                taxCode,
+                industry,
+                size,
+                address,
+                city,
+                website,
+                logoUrl,
+                description,
+                status,
+                createdBy,
+                createdAt,
+                updatedAt,
+                version,
+                null,
+                null);
+    }
+}

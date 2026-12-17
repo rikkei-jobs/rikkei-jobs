@@ -47,6 +47,13 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
     @Query("SELECT j.id FROM Job j WHERE j.companyId = :companyId")
     Set<Long> findIdsByCompanyId(@Param("companyId") Long companyId);
 
+    @Query(
+            "SELECT j.companyId, COUNT(j) FROM Job j "
+                    + "WHERE j.companyId IN :companyIds GROUP BY j.companyId")
+    List<Object[]> countJobsByCompanyIds(@Param("companyIds") Set<Long> companyIds);
+
+    long countByCompanyId(Long companyId);
+
     @Query("SELECT MAX(j.updatedAt) FROM Job j")
     Optional<OffsetDateTime> findLatestUpdatedAt();
 

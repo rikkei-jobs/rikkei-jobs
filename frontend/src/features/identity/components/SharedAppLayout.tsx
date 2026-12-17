@@ -76,7 +76,8 @@ function isRoleNavItemActive(item: RoleMenuItem, pathname: string): boolean {
       (isHrApplicationsRoute || pathname.startsWith('/hr/applications/'))) ||
     (item.path === '/hr/interns' && pathname.startsWith('/hr/interns/')) ||
     (item.path === '/mentor/evaluations' && pathname.startsWith('/mentor/evaluations/')) ||
-    (item.path === '/staff/applications' && pathname.startsWith('/staff/applications/'))
+    (item.path === '/staff/applications' && pathname.startsWith('/staff/applications/')) ||
+    (item.path === '/staff/companies' && pathname.startsWith('/staff/companies/'))
   );
 }
 

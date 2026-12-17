@@ -6,6 +6,7 @@ import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { hasPlayedMotionOnce, markMotionPlayed } from '../../../shared/utils/motion';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
+import { CompanyCandidatePreview } from '../components/CompanyCandidatePreview';
 import { CompanyLogoPanel } from '../components/CompanyLogoPanel';
 import { CompanyProfileForm } from '../components/CompanyProfileForm';
 import { CompanyStatusBadge } from '../components/CompanyStatusBadge';
@@ -223,6 +224,8 @@ export const CompanyProfilePage: React.FC = () => {
                 />
               </div>
             </div>
+
+            <CompanyCandidatePreview profile={profile} />
           </>
         )}
       </div>

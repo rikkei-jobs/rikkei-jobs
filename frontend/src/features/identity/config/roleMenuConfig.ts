@@ -167,9 +167,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'staff-companies',
       label: 'Doanh nghiệp',
+      path: '/staff/companies',
       icon: 'building',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'staff-matching',

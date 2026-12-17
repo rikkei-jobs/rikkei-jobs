@@ -5,6 +5,7 @@ import com.rikkei.jobs.identity.dto.CandidateSyncSummaryDto;
 import com.rikkei.jobs.identity.dto.CandidateSyncTargetDto;
 import com.rikkei.jobs.identity.dto.CreateHrUserCommand;
 import com.rikkei.jobs.identity.dto.CreatedHrUserResult;
+import com.rikkei.jobs.identity.dto.HrAccountSummaryDto;
 import com.rikkei.jobs.identity.dto.HrRecipientDto;
 import com.rikkei.jobs.identity.dto.MentorLinkSessionDto;
 import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
@@ -47,4 +48,12 @@ public interface IdentityPublicService {
     Optional<Long> findCandidateIdByLmsUserId(String lmsUserId);
 
     MentorLinkSessionDto createOrFindMentorSession(String email);
+
+    Map<Long, Long> countHrAccountsByCompanyIds(Set<Long> companyIds);
+
+    List<HrAccountSummaryDto> findHrAccountsByCompanyId(Long companyId);
+
+    HrAccountSummaryDto lockHrAccount(Long userId, String reason);
+
+    HrAccountSummaryDto unlockHrAccount(Long userId);
 }
