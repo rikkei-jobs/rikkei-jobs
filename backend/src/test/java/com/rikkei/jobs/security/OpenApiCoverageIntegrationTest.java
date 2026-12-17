@@ -873,14 +873,61 @@ class OpenApiCoverageIntegrationTest {
                             .has("readOnly"),
                     "ResolveEvaluationLinkResponse schema must expose readOnly boolean");
 
+            // Spot-check DN-02 HR JD Management & Skill Catalogue endpoints and schemas
+            JsonNode skillsGet = paths.path("/api/v1/skills").path("get");
+            assertTrue(skillsGet.path("security").toString().contains("bearerAuth"));
+            assertTrue(skillsGet.path("responses").has("200"));
+            assertTrue(skillsGet.path("responses").has("401"));
+            assertTrue(skillsGet.path("responses").has("403"));
+            assertTrue(
+                    skillsGet
+                            .path("responses")
+                            .path("403")
+                            .path("description")
+                            .asText()
+                            .contains("MUST_CHANGE_PASSWORD"));
+
+            JsonNode jobsPost = paths.path("/api/v1/jobs").path("post");
+            assertErrorResponsesAnd403(jobsPost, "HR", "400", "401", "403", "404");
+            assertTrue(jobsPost.path("responses").has("201"));
+
+            JsonNode jobPut = paths.path("/api/v1/jobs/{jobId}").path("put");
+            assertErrorResponsesAnd403(jobPut, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobPut.path("responses").has("200"));
+
+            JsonNode jobSkillsPut = paths.path("/api/v1/jobs/{jobId}/skills").path("put");
+            assertErrorResponsesAnd403(jobSkillsPut, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobSkillsPut.path("responses").has("200"));
+
+            JsonNode companyMeJobsGet = paths.path("/api/v1/companies/me/jobs").path("get");
+            assertErrorResponsesAnd403(companyMeJobsGet, "HR", "400", "401", "403", "404");
+            assertTrue(companyMeJobsGet.path("responses").has("200"));
+
+            JsonNode jobSubmitPost = paths.path("/api/v1/jobs/{jobId}/submit").path("post");
+            assertErrorResponsesAnd403(jobSubmitPost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobSubmitPost.path("responses").has("200"));
+
+            JsonNode jobClosePost = paths.path("/api/v1/jobs/{jobId}/close").path("post");
+            assertErrorResponsesAnd403(jobClosePost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobClosePost.path("responses").has("200"));
+
+            assertTrue(schemas.has("SkillDto"));
+            assertTrue(schemas.has("CreateJobRequest"));
+            assertTrue(schemas.has("UpdateJobRequest"));
+            assertTrue(schemas.has("JobSkillRequest"));
+            assertTrue(schemas.has("JobDetailDto"));
+            assertTrue(schemas.has("JobSkillDetailDto"));
+            assertTrue(schemas.has("CompanyJobItemDto"));
+            assertTrue(schemas.has("PageResponseCompanyJobItemDto"));
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 117 paths / 135 operations before TT-04; TT-04 adds 2 new paths and 2 operations.
-            assertEquals(119, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(137, operationCount, "Default /api/api-docs operation count mismatch");
+            // 119 paths / 137 operations before DN-02; DN-02 adds 6 new paths and 7 operations.
+            assertEquals(125, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(144, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

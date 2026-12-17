@@ -545,6 +545,47 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName(
+            "DN-02 routes enforce AUTHENTICATED_ANY for skills and ROLE_HR before /companies/{id}")
+    void dn02RoutesAreDeclaredInOrder() {
+        List<RoutePolicy> policies = registry.policies();
+
+        RoutePolicy skillsPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/skills").orElseThrow();
+        assertEquals(PolicyAccessType.AUTHENTICATED_ANY, skillsPolicy.accessType());
+        assertTrue(skillsPolicy.methodScoped());
+
+        int companyJobsIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/me/jobs");
+        int companyByIdIdx = indexOf(policies, HttpMethod.GET, "/api/v1/companies/{id}");
+        assertTrue(companyJobsIdx >= 0 && companyByIdIdx >= 0);
+        assertTrue(companyJobsIdx < companyByIdIdx);
+        assertEquals(
+                "/api/v1/companies/me/jobs",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/companies/me/jobs")
+                        .orElseThrow()
+                        .pattern());
+
+        for (RoutePolicy policy :
+                List.of(
+                        registry.findExactPolicy(HttpMethod.POST, "/api/v1/jobs").orElseThrow(),
+                        registry.findExactPolicy(HttpMethod.PUT, "/api/v1/jobs/{jobId}")
+                                .orElseThrow(),
+                        registry.findExactPolicy(HttpMethod.PUT, "/api/v1/jobs/{jobId}/skills")
+                                .orElseThrow(),
+                        registry.findExactPolicy(HttpMethod.GET, "/api/v1/companies/me/jobs")
+                                .orElseThrow(),
+                        registry.findExactPolicy(HttpMethod.POST, "/api/v1/jobs/{jobId}/submit")
+                                .orElseThrow(),
+                        registry.findExactPolicy(HttpMethod.POST, "/api/v1/jobs/{jobId}/close")
+                                .orElseThrow())) {
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("HR"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

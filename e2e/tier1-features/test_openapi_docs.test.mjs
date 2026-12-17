@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 119-path / 137-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 125-path / 144-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -33,12 +33,18 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/companies/{id}/jobs", ["get"]],
   ["/api/v1/staff/companies/{id}/hr-accounts", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
+  ["/api/v1/companies/me/jobs", ["get"]],
   ["/api/v1/companies/me/interns", ["get"]],
   ["/api/v1/companies/me/interns/{userId}", ["get"]],
   ["/api/v1/companies/me/logo", ["post"]],
   ["/api/v1/companies/me/interviews", ["get"]],
   ["/api/v1/companies/{id}", ["get"]],
-  ["/api/v1/jobs/{jobId}", ["get"]],
+  ["/api/v1/skills", ["get"]],
+  ["/api/v1/jobs", ["post"]],
+  ["/api/v1/jobs/{jobId}", ["get", "put"]],
+  ["/api/v1/jobs/{jobId}/skills", ["put"]],
+  ["/api/v1/jobs/{jobId}/submit", ["post"]],
+  ["/api/v1/jobs/{jobId}/close", ["post"]],
   ["/api/v1/evaluations", ["post"]],
   ["/api/v1/evaluations/{id}", ["get", "put"]],
   ["/api/v1/evaluations/{id}/submit", ["post"]],
@@ -516,13 +522,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      119,
-      `Expected 119 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      125,
+      `Expected 125 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      137,
-      `Expected 137 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      144,
+      `Expected 144 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -2124,6 +2130,54 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       schemas.ResolveEvaluationLinkResponse?.properties?.readOnly,
       "ResolveEvaluationLinkResponse schema must expose readOnly boolean",
     );
+
+    // Spot-check DN-02 HR JD Management & Skill Catalogue endpoints and schemas
+    const skillsGet = paths["/api/v1/skills"]?.get;
+    assert.ok(skillsGet, "GET /api/v1/skills must exist in OpenAPI");
+    for (const statusCode of ["200", "401", "403"]) {
+      assert.ok(
+        skillsGet.responses?.[statusCode],
+        `GET /api/v1/skills must document ${statusCode}`,
+      );
+    }
+
+    const dn02ProtectedChecks = [
+      ["post /api/v1/jobs", paths["/api/v1/jobs"]?.post, ["201", "400", "401", "403", "404"]],
+      ["put /api/v1/jobs/{jobId}", paths["/api/v1/jobs/{jobId}"]?.put, ["200", "400", "401", "403", "404", "409"]],
+      ["put /api/v1/jobs/{jobId}/skills", paths["/api/v1/jobs/{jobId}/skills"]?.put, ["200", "400", "401", "403", "404", "409"]],
+      ["post /api/v1/jobs/{jobId}/submit", paths["/api/v1/jobs/{jobId}/submit"]?.post, ["200", "400", "401", "403", "404", "409"]],
+      ["post /api/v1/jobs/{jobId}/close", paths["/api/v1/jobs/{jobId}/close"]?.post, ["200", "400", "401", "403", "404", "409"]],
+      ["get /api/v1/companies/me/jobs", paths["/api/v1/companies/me/jobs"]?.get, ["200", "400", "401", "403", "404"]],
+    ];
+    for (const [opLabel, opObj, statusCodes] of dn02ProtectedChecks) {
+      assert.ok(opObj, `${opLabel} must exist in OpenAPI`);
+      for (const code of statusCodes) {
+        assert.ok(
+          opObj.responses?.[code],
+          `${opLabel} must document ${code} response`,
+        );
+      }
+      assert.ok(
+        (opObj.responses?.["403"]?.description || "").includes("MUST_CHANGE_PASSWORD"),
+        `${opLabel} 403 description must cite MUST_CHANGE_PASSWORD`,
+      );
+    }
+
+    for (const dn02SchemaName of [
+      "SkillDto",
+      "CompanyJobItemDto",
+      "CreateJobRequest",
+      "UpdateJobRequest",
+      "JobSkillRequest",
+      "JobDetailDto",
+      "JobSkillDetailDto",
+      "PageResponseCompanyJobItemDto",
+    ]) {
+      assert.ok(
+        schemas[dn02SchemaName],
+        `OpenAPI components.schemas must include ${dn02SchemaName}`,
+      );
+    }
 
     // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
     const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([

@@ -592,7 +592,7 @@ class GapAnalysisIntegrationTest {
 
     @Test
     @DisplayName(
-            "D6 Group B: All 5 roles get 200 on target-positions and open job 1, and 404 on draft/expired jobs")
+            "D6 Group B: All 5 roles get 200 on target-positions and open job 1; owning HR gets 200 on own-company JD (12) while unowned/missing return 404")
     void allFiveRolesCanReadTargetPositionsAndOpenJobs() throws Exception {
         for (String email :
                 new String[] {
@@ -608,6 +608,28 @@ class GapAnalysisIntegrationTest {
             mockMvc.perform(get("/api/v1/jobs/1").with(bearer(email)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(1));
+            // route implemented by DN-02 (T023295); HR may read own-company JDs
+            if ("hr2@rikkeijobs.test".equals(email)) {
+                mockMvc.perform(get("/api/v1/jobs/12").with(bearer(email)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.id").value(12));
+                String draftOtherCompanyBody =
+                        mockMvc.perform(get("/api/v1/jobs/11").with(bearer(email)))
+                                .andExpect(status().isNotFound())
+                                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+                String missingJobBody =
+                        mockMvc.perform(get("/api/v1/jobs/999999").with(bearer(email)))
+                                .andExpect(status().isNotFound())
+                                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+                assertEquals(draftOtherCompanyBody, missingJobBody);
+                continue;
+            }
             for (int hiddenJobId : new int[] {11, 12, 999999}) {
                 mockMvc.perform(get("/api/v1/jobs/" + hiddenJobId).with(bearer(email)))
                         .andExpect(status().isNotFound())

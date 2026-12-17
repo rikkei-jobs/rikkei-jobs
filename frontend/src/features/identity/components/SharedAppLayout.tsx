@@ -67,11 +67,13 @@ function isRoleNavItemActive(item: RoleMenuItem, pathname: string): boolean {
   if (item.id === 'role-home') {
     return pathname === item.path;
   }
+  const isHrApplicationsRoute = /^\/hr\/jobs\/[^/]+\/applications$/.test(pathname);
   return (
     pathname === item.path ||
     (item.path === '/candidate/jobs' && pathname.startsWith('/candidate/jobs/')) ||
+    (item.path === '/hr/jobs' && pathname.startsWith('/hr/jobs/') && !isHrApplicationsRoute) ||
     (item.path === '/hr/recruitment' &&
-      (pathname.startsWith('/hr/jobs/') || pathname.startsWith('/hr/applications/'))) ||
+      (isHrApplicationsRoute || pathname.startsWith('/hr/applications/'))) ||
     (item.path === '/hr/interns' && pathname.startsWith('/hr/interns/')) ||
     (item.path === '/mentor/evaluations' && pathname.startsWith('/mentor/evaluations/')) ||
     (item.path === '/staff/applications' && pathname.startsWith('/staff/applications/'))

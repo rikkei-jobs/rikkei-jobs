@@ -5,16 +5,19 @@ import com.rikkei.jobs.assessment.service.SkillCatalogService;
 import com.rikkei.jobs.common.dto.PageResponse;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
+import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.HrJobSummaryDto;
 import com.rikkei.jobs.company.dto.InternshipJobSummaryDto;
 import com.rikkei.jobs.company.dto.JobApplicationInfoDto;
 import com.rikkei.jobs.company.dto.JobDetailDto;
 import com.rikkei.jobs.company.dto.JobSkillRequirementDto;
 import com.rikkei.jobs.company.dto.OpenJobDto;
+import com.rikkei.jobs.company.mapper.JobMapper;
 import com.rikkei.jobs.company.model.Job;
 import com.rikkei.jobs.company.model.JobSkill;
 import com.rikkei.jobs.company.repository.JobRepository;
 import com.rikkei.jobs.company.repository.JobSkillRepository;
+import com.rikkei.jobs.identity.UserPrincipal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -23,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -53,6 +57,7 @@ public class JobQueryService {
     private final JobRepository jobRepository;
     private final JobSkillRepository jobSkillRepository;
     private final SkillCatalogService skillCatalogService;
+    private final JobMapper jobMapper;
     private final Clock clock;
 
     public JobQueryService(
@@ -60,22 +65,38 @@ public class JobQueryService {
             JobSkillRepository jobSkillRepository,
             SkillCatalogService skillCatalogService,
             Clock clock) {
+        this(jobRepository, jobSkillRepository, skillCatalogService, new JobMapper(), clock);
+    }
+
+    @Autowired
+    public JobQueryService(
+            JobRepository jobRepository,
+            JobSkillRepository jobSkillRepository,
+            SkillCatalogService skillCatalogService,
+            JobMapper jobMapper,
+            Clock clock) {
         this.jobRepository = jobRepository;
         this.jobSkillRepository = jobSkillRepository;
         this.skillCatalogService = skillCatalogService;
+        this.jobMapper = jobMapper;
         this.clock = clock;
     }
 
     /** Returns an APPROVED job whose deadline has not passed, or throws 404 NOT_FOUND. */
     @Transactional(readOnly = true)
     public JobDetailDto getOpenJob(Long jobId) {
+        if (jobId == null || jobId <= 0) {
+            throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
         Job job =
                 jobRepository
                         .findById(jobId)
                         .filter(candidate -> APPROVED.equals(candidate.getStatus()))
                         .filter(
                                 candidate ->
-                                        candidate.getDeadline().isAfter(OffsetDateTime.now(clock)))
+                                        candidate.getDeadline() != null
+                                                && candidate.getDeadline().isAfter(now))
                         .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
 
         List<JobSkill> jobSkills = jobSkillRepository.findByJobId(job.getId());
@@ -83,15 +104,50 @@ public class JobQueryService {
                 skillCatalogService.findByCodes(
                         jobSkills.stream().map(skill -> skill.getSkillCode()).distinct().toList());
 
-        return new JobDetailDto(
-                job.getId(),
-                job.getTitle(),
-                job.getCompanyName(),
-                job.getLocation(),
-                job.getSalaryRange(),
-                job.getDeadline(),
-                job.getDescription(),
-                toRequirements(jobSkills, skills));
+        return jobMapper.toJobDetailDto(job, jobSkills, skills, now, false);
+    }
+
+    /**
+     * Returns JD detail for an authenticated viewer. Owning HR sees any status (including DRAFT,
+     * PENDING, REJECTED, CLOSED, EXPIRED) with {@code createdBy} and {@code rejectionReason}; all
+     * other authenticated callers see only open {@code APPROVED} JDs with internal fields nulled.
+     */
+    @Transactional(readOnly = true)
+    public JobDetailDto getJobDetail(Long jobId, UserPrincipal principal) {
+        if (jobId == null || jobId <= 0) {
+            throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Job job =
+                jobRepository
+                        .findById(jobId)
+                        .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
+
+        boolean isOwningHr =
+                principal != null
+                        && OwnershipGuard.hasRole(principal, OwnershipGuard.ROLE_HR)
+                        && principal.getCompanyId() != null
+                        && job.getCompanyId() != null
+                        && job.getCompanyId().equals(principal.getCompanyId());
+
+        if (!isOwningHr) {
+            boolean isOpenApproved =
+                    APPROVED.equals(job.getStatus())
+                            && job.getDeadline() != null
+                            && job.getDeadline().isAfter(now);
+            if (!isOpenApproved) {
+                throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
+            }
+        }
+
+        List<JobSkill> jobSkills = jobSkillRepository.findByJobId(job.getId());
+        Map<String, SkillDto> skills =
+                jobSkills.isEmpty()
+                        ? Map.of()
+                        : skillCatalogService.findByCodes(
+                                jobSkills.stream().map(JobSkill::getSkillCode).distinct().toList());
+
+        return jobMapper.toJobDetailDto(job, jobSkills, skills, now, isOwningHr);
     }
 
     /** Returns every APPROVED job whose deadline has not passed, with resolved skill names. */

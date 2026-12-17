@@ -373,18 +373,20 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
       assert.strictEqual(approvedJob.status, 200, `${roleName} GET /jobs/1 expected 200, got ${approvedJob.status}`);
       assert.strictEqual(approvedJob.body?.id, 1);
 
+      // route implemented by DN-02 (T023295); HR may read own-company JDs
       const draftJob = await http.get(`${BACKEND_BASE_URL}/api/v1/jobs/11`, { headers: h });
       const expiredJob = await http.get(`${BACKEND_BASE_URL}/api/v1/jobs/12`, { headers: h });
       const missingJob = await http.get(`${BACKEND_BASE_URL}/api/v1/jobs/999999`, { headers: h });
-      for (const [label, res] of [
-        [`${roleName} DRAFT /jobs/11`, draftJob],
-        [`${roleName} EXPIRED /jobs/12`, expiredJob],
-        [`${roleName} MISSING /jobs/999999`, missingJob]
-      ]) {
-        assertErrorStatusAndCode(res, 404, 'NOT_FOUND', label);
-      }
+      assertErrorStatusAndCode(draftJob, 404, 'NOT_FOUND', `${roleName} DRAFT /jobs/11`);
+      assertErrorStatusAndCode(missingJob, 404, 'NOT_FOUND', `${roleName} MISSING /jobs/999999`);
       assert.strictEqual(draftJob.rawText, missingJob.rawText, `${roleName} DRAFT job 404 must match missing job 404`);
-      assert.strictEqual(expiredJob.rawText, missingJob.rawText, `${roleName} EXPIRED job 404 must match missing job 404`);
+      if (roleName === 'HR') {
+        assert.strictEqual(expiredJob.status, 200, `HR owner must read own-company EXPIRED /jobs/12, got ${expiredJob.status}`);
+        assert.strictEqual(expiredJob.body?.id, 12);
+      } else {
+        assertErrorStatusAndCode(expiredJob, 404, 'NOT_FOUND', `${roleName} EXPIRED /jobs/12`);
+        assert.strictEqual(expiredJob.rawText, missingJob.rawText, `${roleName} EXPIRED job 404 must match missing job 404`);
+      }
     }
 
     // hr1 -> 403 MUST_CHANGE_PASSWORD
@@ -665,12 +667,13 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
 
     // Unsupported HTTP methods on /target-positions & /jobs/{jobId}:
     // RoutePolicy.authenticatedAny sets methodScoped=true, so non-GET falls through to .anyRequest().denyAll() (403 FORBIDDEN / 401 UNAUTHORIZED, NOT 405)
+    // route implemented by DN-02 (T023295); PUT /jobs/{id} is ROLE_HR, use PATCH for unsupported method
     const unsupportedCalls = [
       (base, opts) => http.post(`${base}/api/v1/target-positions`, {}, opts),
       (base, opts) => http.put(`${base}/api/v1/target-positions`, {}, opts),
       (base, opts) => http.delete(`${base}/api/v1/target-positions`, opts),
       (base, opts) => http.post(`${base}/api/v1/jobs/1`, {}, opts),
-      (base, opts) => http.put(`${base}/api/v1/jobs/1`, {}, opts),
+      (base, opts) => http.patch(`${base}/api/v1/jobs/1`, {}, opts),
       (base, opts) => http.delete(`${base}/api/v1/jobs/1`, opts)
     ];
     for (let i = 0; i < unsupportedCalls.length; i++) {
@@ -691,6 +694,32 @@ describe('Tier 2: NT-02 5-Role RBAC Matrix & Ownership Boundaries', () => {
           `${roleName} unsupported#${i}`
         );
       }
+    }
+
+    // DN-02 PUT /api/v1/jobs/1: HR cross-company -> 404 NOT_FOUND; non-HR roles -> 403 FORBIDDEN
+    const putJobProbePayload = {
+      title: 'RBAC Cross-Company Probe JD',
+      type: 'FULLTIME',
+      deadline: '2027-12-31T23:59:59+07:00'
+    };
+    assertErrorStatusAndCode(
+      await http.put(`${BACKEND_BASE_URL}/api/v1/jobs/1`, putJobProbePayload, { headers: authHeaders(hr2.token) }),
+      404,
+      'NOT_FOUND',
+      'hr2 PUT /jobs/1 cross-company anti-IDOR'
+    );
+    for (const [roleName, actor] of [
+      ['CANDIDATE', cand1],
+      ['MENTOR', mentor1],
+      ['STAFF', staff1],
+      ['ADMIN', admin1]
+    ]) {
+      assertErrorStatusAndCode(
+        await http.put(`${BACKEND_BASE_URL}/api/v1/jobs/1`, putJobProbePayload, { headers: authHeaders(actor.token) }),
+        403,
+        'FORBIDDEN',
+        `${roleName} PUT /jobs/1`
+      );
     }
   });
 

@@ -2120,11 +2120,35 @@ class RbacPermissionMatrixIntegrationTest {
                 "admin1@rikkeijobs.test"
             })
     @DisplayName(
-            "GET /api/v1/jobs/{jobId} allows all 5 roles on approved open JD (1) and returns 404 on draft (11), expired (12), missing (999999)")
+            "GET /api/v1/jobs/{jobId} allows all 5 roles on approved open JD (1), allows owning HR on own-company JD (12), and returns 404 on unowned/missing")
     void shouldAllowAllFiveRolesOnOpenJobsAndHideDraftOrExpired(String email) throws Exception {
         mockMvc.perform(get("/api/v1/jobs/1").with(asEmail(email)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
+
+        // route implemented by DN-02 (T023295); HR may read own-company JDs
+        if ("hr2@rikkeijobs.test".equals(email)) {
+            mockMvc.perform(get("/api/v1/jobs/12").with(asEmail(email)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(12));
+
+            String draftOtherCompanyBody =
+                    mockMvc.perform(get("/api/v1/jobs/11").with(asEmail(email)))
+                            .andExpect(status().isNotFound())
+                            .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            String missingJobBody =
+                    mockMvc.perform(get("/api/v1/jobs/999999").with(asEmail(email)))
+                            .andExpect(status().isNotFound())
+                            .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            assertEquals(draftOtherCompanyBody, missingJobBody);
+            return;
+        }
 
         for (int hiddenId : new int[] {11, 12, 999999}) {
             mockMvc.perform(get("/api/v1/jobs/" + hiddenId).with(asEmail(email)))
