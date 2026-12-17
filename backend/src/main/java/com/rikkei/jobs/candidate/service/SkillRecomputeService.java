@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateSkillsChangedEvent;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
 import com.rikkei.jobs.candidate.model.ExternalRecord;
 import com.rikkei.jobs.candidate.model.ExternalSource;
@@ -25,6 +26,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,6 +87,7 @@ public class SkillRecomputeService {
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
     private final CandidateSkillLockService candidateSkillLockService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public SkillRecomputeService(
             ExternalRecordRepository externalRecordRepository,
@@ -94,6 +98,29 @@ public class SkillRecomputeService {
             CandidateSkillLockService candidateSkillLockService,
             CompositeCompetencyService compositeCompetencyService,
             BadgeEvaluationService badgeEvaluationService) {
+        this(
+                externalRecordRepository,
+                skillMappingRepository,
+                skillEvidenceRepository,
+                jdbcTemplate,
+                clock,
+                candidateSkillLockService,
+                compositeCompetencyService,
+                badgeEvaluationService,
+                event -> {});
+    }
+
+    @Autowired
+    public SkillRecomputeService(
+            ExternalRecordRepository externalRecordRepository,
+            SkillMappingRepository skillMappingRepository,
+            SkillEvidenceRepository skillEvidenceRepository,
+            JdbcTemplate jdbcTemplate,
+            Clock clock,
+            CandidateSkillLockService candidateSkillLockService,
+            CompositeCompetencyService compositeCompetencyService,
+            BadgeEvaluationService badgeEvaluationService,
+            ApplicationEventPublisher eventPublisher) {
         this.externalRecordRepository = externalRecordRepository;
         this.skillMappingRepository = skillMappingRepository;
         this.skillEvidenceRepository = skillEvidenceRepository;
@@ -102,6 +129,7 @@ public class SkillRecomputeService {
         this.candidateSkillLockService = candidateSkillLockService;
         this.compositeCompetencyService = compositeCompetencyService;
         this.badgeEvaluationService = badgeEvaluationService;
+        this.eventPublisher = eventPublisher != null ? eventPublisher : event -> {};
     }
 
     /** Recomputes evidences and scores of one candidate. Returns the number of scored skills. */
@@ -177,6 +205,7 @@ public class SkillRecomputeService {
         int compositeCount = compositeCompetencyService.recomputeComposite(userId);
 
         badgeEvaluationService.evaluateUserBadges(userId);
+        eventPublisher.publishEvent(new CandidateSkillsChangedEvent(userId));
 
         log.info(
                 "Recomputed skill scores: userId={}, hs01Skills={}, compositeSkills={}",

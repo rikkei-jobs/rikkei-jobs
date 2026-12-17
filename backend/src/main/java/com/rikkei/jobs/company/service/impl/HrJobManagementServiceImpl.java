@@ -9,6 +9,7 @@ import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.CompanyJobItemDto;
 import com.rikkei.jobs.company.dto.JobDetailDto;
+import com.rikkei.jobs.company.dto.JobSkillsChangedEvent;
 import com.rikkei.jobs.company.dto.request.CreateJobRequest;
 import com.rikkei.jobs.company.dto.request.JobSkillRequest;
 import com.rikkei.jobs.company.dto.request.UpdateJobRequest;
@@ -33,6 +34,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -83,6 +86,7 @@ public class HrJobManagementServiceImpl implements HrJobManagementService {
     private final SkillCatalogService skillCatalogService;
     private final JobMapper jobMapper;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     public HrJobManagementServiceImpl(
             JobRepository jobRepository,
@@ -91,12 +95,32 @@ public class HrJobManagementServiceImpl implements HrJobManagementService {
             SkillCatalogService skillCatalogService,
             JobMapper jobMapper,
             Clock clock) {
+        this(
+                jobRepository,
+                jobSkillRepository,
+                companyRepository,
+                skillCatalogService,
+                jobMapper,
+                clock,
+                event -> {});
+    }
+
+    @Autowired
+    public HrJobManagementServiceImpl(
+            JobRepository jobRepository,
+            JobSkillRepository jobSkillRepository,
+            CompanyRepository companyRepository,
+            SkillCatalogService skillCatalogService,
+            JobMapper jobMapper,
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
         this.jobRepository = jobRepository;
         this.jobSkillRepository = jobSkillRepository;
         this.companyRepository = companyRepository;
         this.skillCatalogService = skillCatalogService;
         this.jobMapper = jobMapper;
         this.clock = clock;
+        this.eventPublisher = eventPublisher != null ? eventPublisher : event -> {};
     }
 
     @Override
@@ -299,6 +323,7 @@ public class HrJobManagementServiceImpl implements HrJobManagementService {
         List<JobSkill> savedSkills =
                 toSave.isEmpty() ? List.of() : jobSkillRepository.saveAll(toSave);
         jobSkillRepository.flush();
+        eventPublisher.publishEvent(new JobSkillsChangedEvent(jobId));
         return savedSkills;
     }
 

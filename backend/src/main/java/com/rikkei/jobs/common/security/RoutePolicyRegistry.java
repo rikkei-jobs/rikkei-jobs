@@ -286,6 +286,19 @@ public class RoutePolicyRegistry {
                             HttpMethod.GET,
                             "/api/v1/jobs/{jobId}",
                             "authenticated-any (D6): approved, non-expired JD readable by all authenticated roles; owning HR reads own-company JDs in any status (DN-02)"),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/match/me",
+                            true,
+                            "DN-06: candidate reads personal 70/30 skill match score for an open public JD",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/match/{userId}",
+                            true,
+                            "DN-06: owning HR (public or applicant only) and STAFF inspect candidate 70/30 skill match score for a JD",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF),
 
                     // 5. Candidate Profile & Gap Analysis & AI Recommendations (literal /me BEFORE
                     // parameterized /{userId})

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { JobDetailPanel } from './JobDetailPanel';
 import { ApiError } from '../../../shared/api/auth';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import * as api from '../api/gapAnalysis';
 import { recruitmentApi } from '../../recruitment';
 import type { GapAnalysisResponse, JobDetail } from '../types';
@@ -60,9 +61,37 @@ const renderPanel = () =>
     </MemoryRouter>,
   );
 
+const MATCH_RESPONSE: JobMatchResponse = {
+  jobId: 7,
+  userId: 1,
+  score: 85,
+  belowMinimum: false,
+  met: [
+    {
+      skill: 'Lập trình Java',
+      skillCode: 'JAVA',
+      required: true,
+      minScore: 75,
+      candidateScore: 80,
+      gap: 0,
+    },
+  ],
+  missing: [
+    {
+      skill: 'Đóng gói ứng dụng Docker',
+      skillCode: 'DOCKER',
+      required: false,
+      minScore: 60,
+      candidateScore: 0,
+      gap: 60,
+    },
+  ],
+};
+
 describe('JobDetailPanel (DT-01)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(jobMatchApi, 'getMyJobMatch').mockResolvedValue(MATCH_RESPONSE);
   });
 
   it('renders the JD and runs the gap analysis when clicking the action', async () => {
@@ -75,7 +104,9 @@ describe('JobDetailPanel (DT-01)', () => {
     expect(await screen.findByRole('heading', { name: 'Kỹ sư Java Backend' })).toBeInTheDocument();
     expect(screen.getByText('Rikkeisoft')).toBeInTheDocument();
     expect(screen.getByText(/Phát triển hệ thống Enterprise/i)).toBeInTheDocument();
-    expect(screen.getByText('Bắt buộc')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Kỹ năng yêu cầu của JD' })).getByText('Bắt buộc'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Quay lại trang ứng viên/i })).toHaveAttribute(
       'href',
       '/candidate',
@@ -146,5 +177,21 @@ describe('JobDetailPanel (DT-01)', () => {
     expect(dialog).toHaveTextContent('Nộp hồ sơ ứng tuyển');
     expect(dialog).toHaveTextContent('Kỹ sư Java Backend — Rikkeisoft');
     expect(await screen.findByText('CV Java Backend')).toBeInTheDocument();
+  });
+
+  it('renders MatchScoreCard in main column and retries cleanly without dropping JD on error', async () => {
+    vi.spyOn(api, 'fetchJobDetail').mockResolvedValue(JOB);
+    vi.spyOn(jobMatchApi, 'getMyJobMatch')
+      .mockRejectedValueOnce(new ApiError(500, 'Tạm thời gián đoạn', 'INTERNAL_ERROR'))
+      .mockResolvedValueOnce(MATCH_RESPONSE);
+
+    renderPanel();
+
+    expect(await screen.findByRole('heading', { name: 'Kỹ sư Java Backend' })).toBeInTheDocument();
+    expect(await screen.findByText(/Tạm thời gián đoạn/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByTestId('match-score-card')).toHaveTextContent('85%');
+    expect(screen.getByTestId('match-score-card').closest('.jd-aside-rail')).toBeNull();
   });
 });

@@ -614,6 +614,44 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("DN-06 job match routes order literal /match/me strictly before /match/{userId}")
+    void dn06JobMatchPoliciesOrderedAndDeclared() {
+        List<RoutePolicy> policies = registry.policies();
+        int matchMeIdx = indexOf(policies, HttpMethod.GET, "/api/v1/jobs/{id}/match/me");
+        int matchUserIdx = indexOf(policies, HttpMethod.GET, "/api/v1/jobs/{id}/match/{userId}");
+        assertTrue(matchMeIdx >= 0 && matchUserIdx >= 0);
+        assertTrue(
+                matchMeIdx < matchUserIdx,
+                "/api/v1/jobs/{id}/match/me MUST precede /api/v1/jobs/{id}/match/{userId}");
+
+        RoutePolicy matchMePolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/jobs/{id}/match/me")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, matchMePolicy.accessType());
+        assertEquals(Set.of("CANDIDATE"), matchMePolicy.allowedRoles());
+        assertTrue(matchMePolicy.methodScoped());
+        assertTrue(!matchMePolicy.devOnly());
+        assertEquals(
+                "/api/v1/jobs/{id}/match/me",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/jobs/1/match/me")
+                        .orElseThrow()
+                        .pattern());
+
+        RoutePolicy matchUserPolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/jobs/{id}/match/{userId}")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.ROLES, matchUserPolicy.accessType());
+        assertEquals(Set.of("HR", "STAFF"), matchUserPolicy.allowedRoles());
+        assertTrue(matchUserPolicy.methodScoped());
+        assertTrue(!matchUserPolicy.devOnly());
+        assertEquals(
+                "/api/v1/jobs/{id}/match/{userId}",
+                registry.findMatchingPolicy(HttpMethod.GET, "/api/v1/jobs/1/match/2")
+                        .orElseThrow()
+                        .pattern());
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(
