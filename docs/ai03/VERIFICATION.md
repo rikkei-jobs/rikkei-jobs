@@ -1,149 +1,71 @@
-# Verification Evidence — `[AI-03]` T023DDB
+# Verification Evidence — `[AI-03]` T023DDB (Post-Merge `origin/develop`)
 
-Environment: Linux, Java 25 (`/usr/lib/jvm/java-25-openjdk`), Docker Compose stack rebuilt with `--env-file .env.example`, `AI_PROVIDER=mock` (default dev).
-
----
-
-## 1. Backend
-
-### 1.1. Targeted AI-03 unit tests
-
-```bash
-cd backend && ./mvnw test -Dtest=InterviewPracticeServiceTest,RoutePolicyRegistryTest
-```
-
-Result: **24 tests run, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**
-
-- `InterviewPracticeServiceTest` (6): retry-once on invalid question JSON, double-invalid `502 AI_INVALID_RESPONSE`, `409 AI_DISABLED` without retry, blank answer `400` with zero AI calls, 3-criteria average + breakdown feedback, answer evaluation retry/failure.
-- `RoutePolicyRegistryTest` (18, including new `ai03InterviewPracticePoliciesAreDeclared`).
-
-### 1.2. Targeted integration + migration tests (Testcontainers)
-
-```bash
-cd backend && ./mvnw test -Dtest=InterviewPracticeIntegrationTest,InterviewPracticeMigrationIntegrationTest
-```
-
-Result: **7 tests run, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**
-
-- `InterviewPracticeIntegrationTest` (4):
-  - Full mock journey: 5 questions (3 `TECH` + 2 `BEHAVIOR`), blank answer `400` with `ai_logs`/`ai_usage` unchanged, all 5 answers scored with `Đúng:/Đủ:/Rõ ràng:` feedback + suggestion, finish `DONE` overall `7.5`, summary strengths/weaknesses, idempotent finish, `409 PRACTICE_ALREADY_DONE` after finish, history list + detail reopen with all answers/scores/feedback/suggestion.
-  - Partial finish: finish with 0 answers `400`; after 1 answer finish `7.5` and summary notes `4 câu chưa trả lời`.
-  - Ownership/RBAC/JD validation: closed/missing JD `404`, `jobId=0`/missing `400`, foreign candidate `404`, HR/STAFF/MENTOR/ADMIN `403`, `hr1` `MUST_CHANGE_PASSWORD`, anonymous `401`.
-  - Governance: disabled AI `409 AI_DISABLED`, exhausted quota `429 RATE_LIMITED`.
-- `InterviewPracticeMigrationIntegrationTest` (3):
-  - Prod clean DB: **33 migrations** including `V79`, 0 practice rows, no `V80`.
-  - Dev clean DB: **60 migrations**, 1 seeded practice + 5 questions (3 `TECH` + 2 `BEHAVIOR`), sequences advanced, only intra-module FK exists, CHECK constraints reject invalid status/score/type/order/blank question.
-  - Upgrade from `V75` baseline with `outOfOrder=false` (`+2` prod / `+3` dev) and direct SQL rerun idempotent.
-
-### 1.3. OpenAPI & AI governance integration tests
-
-```bash
-cd backend && ./mvnw test -Dtest=AiGovernanceIntegrationTest,OpenApiCoverageIntegrationTest
-```
-
-Result: **20 tests run, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**
-
-- `AiGovernanceIntegrationTest` (17): `/api/api-docs` exposes **134 paths** including all 5 AI-03 operations; previous 128-path assertion updated for AI-03 + DN-06.
-- `OpenApiCoverageIntegrationTest` (3): **134 paths / 154 operations** on default `/api/api-docs`, **4/4** on public-jobs; AI-03 endpoint/response/schema spot checks included.
-
-### 1.4. Full backend test suite
-
-```bash
-cd backend && ./mvnw clean test
-```
-
-- Pre-merge full run (AI-03 only on `develop` `916e9dc`): **2025 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**.
-- Post-merge full run (with DN-06 `92f1018`): **2044 tests run, 1 failure** in `CompositeCompetencyMigrationIntegrationTest` (expected prod version list missed `79`). Fixed; re-verified with `CompositeCompetencyMigrationIntegrationTest,AiGovernanceIntegrationTest` = **20 tests, 0 failures — BUILD SUCCESS**. CI re-runs the complete suite on the merged branch (`9983c37` + fix commit).
-- Migration-count assertions updated across the suite for `V79` (`33` prod) and `V80` (`60` dev), combined with DN-06 `V77`: `33` prod / `60` dev migrations.
-
-### 1.5. Formatting & static analysis
-
-```bash
-cd backend && ./mvnw spotless:apply && ./mvnw spotless:check spotbugs:check
-```
-
-Result:
-
-```text
-Spotless.Java is keeping 822 files clean - 0 needs changes...
-BugInstance size is 0
-Error size is 0
-No errors/warnings found
-BUILD SUCCESS
-```
-
-### 1.6. Flyway / SQLFluff
-
-- `V79__ai_interview_practice.sql` and `V80__dev_ai_interview_practice_seed.sql` applied successfully in Docker Compose dev stack (`Successfully applied 60 migrations ... now at version v80`).
-- SQLFluff lint on the two new migration files produced **0 findings**; the repository-wide SQLFluff run still reports pre-existing violations in legacy seed files (`V4`, `V8`, `V14`, ...), not in `V79`/`V80`.
-- `check.sh` SQLFluff gate only lints `backend/src/main/resources/db/migration`; new prod migration is clean.
+> **Status**: **ALL GATES VERIFIED PASS** — Final Gate 1 (`.\check.ps1`, `./check.sh`, Backend Maven/Spotless/SpotBugs/LSP, Frontend Vitest/Build/Budgets/Contrast, Fresh Docker Compose E2E `51` suites + Repeat Run 2), Final Gate 2 (`Reviewer` + `Challenger`, `0` defects), and Post-Merge Host `/browser` Verification (`Batch 1` & `Batch 2`) **ALL PASSED 100%**.
 
 ---
 
-## 2. Frontend
+## 1. Post-Merge Hardening Summary
 
-```bash
-cd frontend && npm run lint && npm run typecheck && npm test -- --run && npm run build
-```
+After merging `origin/develop` (`DN-02`, `DN-05`, `DN-06`, `DN-03` + `Option A CvPort`) into `feature/T023DDB-ai-interview-practice`:
 
-Result:
-
-- `npm run lint`: 0 errors/warnings.
-- `npm run typecheck`: 0 TypeScript errors.
-- `npm test -- --run`: **96 test files, 1098 tests passed**.
-  - New: `InterviewPracticePage.test.tsx` (5), `InterviewPracticeSessionPage.test.tsx` (6).
-  - Updated: `RoleHomes`/`SharedAppLayout`/`CandidateShellNav` menu expectations, `roleUtils.test.ts` (46 protected routes, including `/candidate/interview-practice` and `/candidate/interview-practice/:practiceId`).
-- `npm run build`: Vite build succeeded (254 modules).
-- Bundle size:
-  - CSS `index-CmS6UdTT.css`: Node `zlib.gzipSync(level:9)` = **31,737 B** (`<= 31,744 B`), GNU `gzip -9` = **31,557 B**; `+0 B` CSS added (shared `.rj-*` primitives only).
-  - No new CSS file introduced.
+- Removed stray root file `=` (`git rm -- "="`).
+- Renumbered Flyway migrations from `V79`/`V80` to **`V80__ai_interview_practice.sql`** / **`V81__dev_ai_interview_practice_seed.sql`** (`34` prod / `61` dev migrations, avoiding collision with `DN-03` `V79__shortlists_and_job_invitations.sql`).
+- Replaced `JobQueryService#getOpenJob` with **`JobQueryService#getOpenPublicJob`** in `InterviewPracticeService` so JDs owned by `CompanyStatus.LOCKED` enterprises are blocked (`404 NOT_FOUND`).
+- Added `@NoControlCharacters(allowNewlines = true)` to `SubmitPracticeAnswerRequest.answer` (`400 VALIDATION_ERROR` on NUL/control bytes before DB or AI calls).
+- Switched `MockAiClient` task marker detection to `prompt.startsWith(...)` so answer bodies containing `TASK:INTERVIEW_QUESTIONS` cannot misclassify scoring calls.
+- Merged `RoutePolicyRegistry`, `roleMenuConfig.ts` (`14` candidate nav items including both `'Lời mời ứng tuyển'` and `'Luyện phỏng vấn'`), `routePolicies.ts` (`48` protected routes), and `18` Backend migration/governance/OpenAPI tests (`141` paths / `162` operations + `4/4` `public-jobs`).
 
 ---
 
-## 3. E2E & Browser
+## 2. Final Gate 1 — Repository CI & Build Evidence
 
-### 3.1. AI-03 E2E suite
-
-```bash
-node e2e/tier1-features/test_ai_interview_practice.test.mjs
-```
-
-Result: **5 tests / 5 pass**:
-
-- `TC-T1-AI03-01`: mock generates 5 questions (3 `TECH` + 2 `BEHAVIOR`) on open JD.
-- `TC-T1-AI03-02`: blank/missing answer `400 VALIDATION_ERROR`, `ai_logs` & `ai_usage` unchanged.
-- `TC-T1-AI03-03`: 5 answers scored 0–10 + feedback/suggestion, finish `DONE` overall 7.5 + summary, idempotent finish, `409 PRACTICE_ALREADY_DONE`, history list/detail + frontend proxy + bad pagination `400`.
-- `TC-T1-AI03-04`: owner-scoped `404`, RBAC `403`/`MUST_CHANGE_PASSWORD`, anonymous `401`, closed/missing JD `404`, invalid jobId `400`.
-- `TC-T1-AI03-05`: frontend `/candidate/interview-practice` shell `200` and `/api/v1/me/interview-practices` proxy works.
-
-### 3.2. OpenAPI E2E suite
-
-```bash
-node e2e/tier1-features/test_openapi_docs.test.mjs
-```
-
-Result: **6 tests / 6 pass**, including exact **134 paths / 154 operations** across `:8080` and `:3000` plus 4/4 public-jobs.
-
-### 3.3. Full E2E suite caveat
-
-`node e2e/run-all.mjs` discovered **49 suites**. On the long-lived local dev database (previously mutated by earlier E2E runs), **40/49** suites passed; failures were data-drift assertions outside AI-03 (e.g., application 1 already `HIRED`, extra seeded/created offers, internship comment changes), not AI-03 endpoints. CI smoke runs against a fresh Compose database where seed invariants hold. AI-03 and OpenAPI suites pass on the current stack.
-
-### 3.4. Live browser screenshots (`agent-browser`, Chrome 157, 1440×900)
-
-Logged in as `candidate1@rikkeijobs.test`, navigated via SPA to `/candidate/interview-practice`, explicitly selected/used open JD, created practice `7`, submitted answers, viewed score/feedback/suggestion, finished to result page:
-
-- `docs/images/ai03-practice-overview.png` (114,044 bytes)
-- `docs/images/ai03-answer-scored.png` (146,801 bytes)
-- `docs/images/ai03-result-summary.png` (148,848 bytes)
+| Milestone / Gate | Command / Tool | Outcome | Evidence & Raw Numbers |
+| :--- | :--- | :--- | :--- |
+| Windows Gate Runner | `.\check.ps1` | **PASS** | **`26/26`** active runtime gates passed (`exit 0`, duration `32m35s`). |
+| POSIX Gate Runner | `./check.sh` | **PASS** | **`26/26`** active runtime gates passed (`exit 0`, duration `23m6s`, Git Bash without `MSYS_NO_PATHCONV`). |
+| Backend Full Suite | `.\mvnw.cmd spotless:check clean test-compile spotbugs:check test` | **PASS** | **`2,065/2,065`** Maven tests passed (`Failures: 0, Errors: 0, Skipped: 0`); Spotless **`867` files clean**; `SpotBugs` **`0/0`**; `-Xlint:all -Werror` `0` warnings. |
+| SQL Lint | `sqlfluff lint backend/.../V80__ai_interview_practice.sql backend/.../V81__dev_ai_interview_practice_seed.sql --dialect postgres` | **PASS** | **`0`** SQLFluff violations (`V80` & `V81`); schema totals verified at **`34` prod / `61` dev**. |
+| Real Java LSP | `redhat.java` + `vmware.vscode-spring-boot` | **PASS** | **`91/91`** Java files verified with **`0/0`** errors/warnings and **`0` Eclipse debris**. |
+| OpenAPI Contract | `OpenApiCoverageIntegrationTest` & `AiGovernanceIntegrationTest` | **PASS** | **`141` paths / `162` operations** on `/api/api-docs` (`4/4` on `/api/api-docs/public-jobs`). |
+| Frontend Vitest (x3) | `npm --prefix frontend run test -- --run` (3 consecutive runs) | **PASS** | **`99/99`** test files, **`1,114/1,114`** tests passed x3, **`0 act()`** warnings. |
+| CSS Gzip Budget | `npm --prefix frontend run build` (`dist/assets/index-*.css`) | **PASS** | **`31,692 B` Node `zlib -9`** / **`31,557 B` GNU `gzip -9`** (`<= 31,744 B`, **`+0 B` new CSS**). |
+| Entry JS Gzip Budget | `npm --prefix frontend run build` (`dist/assets/index-*.js`) | **PASS** | **`92,067 B` Node `zlib -9`** / **`91,904 B` GNU `gzip -9`** (`<= 105,000 B`). |
+| Contrast Audit | `node scripts/compute-contrast.mjs` | **PASS** | **`149/149`** color pairs, `0` violations. |
+| Docs & Config Lint | `markdownlint-cli2`, `cspell`, agent-config validators | **PASS** | `docs/ai03/*`, `docs/01-architecture-overview.md`, `docs/nt02/permission-matrix.md` verified with **`0`** lint/spell/config errors. |
 
 ---
 
-## 4. Documentation & Repository Gates
+## 3. Fresh Docker Compose & E2E Evidence (`51` Suites + Repeat Run 2)
 
-- `npx markdownlint-cli2@0.24.0` on `docs/ai03/*`, `docs/01-architecture-overview.md`, `docs/conventions.md`, `docs/nt02/permission-matrix.md`: **0 issues**.
-- `cspell@10.4.1` + `@cspell/dict-vi-vn@3.0.7` on changed docs/backend/frontend files: **0 issues** (14 files checked).
-- `node scripts/validate-agent-config.mjs`: **PASS** (223 artifacts, 10/10 checks).
-- `node scripts/sync-agent-config.mjs --check`: **PASS** (175 files, zero drift).
-- `node scripts/check-gate-sync.mjs`: **PASS** (29 gate definitions / 26 active / 3 fallback / 23 CI checks / 25 Docker harness gates).
-- `node scripts/check-version-drift.mjs`: **PASS** (35 monitored versions).
-- `git diff --check`: clean (run before commit).
+- **Clean Run 1 (`docker compose --env-file .env.example up -d --build --wait` -> `node e2e/run-all.mjs`)**: **`51/51` suites PASS**, **`486` cases**, **`4,723` assertions** (`120.36s`).
+- **Repeat Run 2 on live stack (without DB reset)**:
+  - `test_ai_interview_practice.test.mjs` (**`6` cases / `78` assertions**), `test_ai_governance_admin.test.mjs` (**`5/57`**), `test_openapi_docs.test.mjs` (**`6/243`**, verifying `141` paths / `162` ops + `4/4` `public-jobs`), `test_dn03_hr_sourcing.test.mjs` (**`6/93`**), and `test_internship_placements.test.mjs` (**`7/108`**) all **PASSED x2** (`PRACTICES=1:DONE`, `PRACTICE_LOGS=0`, `APPS=1..9` untouched).
+- Post-run hygiene: `mock/data.json` = `0` diff; after `docker compose down -v`, `0/0/0` `rikkei*` containers/volumes/networks.
+
+---
+
+## 4. Final Gate 2 — Independent Review Evidence
+
+- **Reviewer (`2c97d784`) + Challenger (`ca470c89`)**: **PASS — `0` defects** across DB, Backend, Frontend, OpenAPI, E2E, and Docs.
+
+---
+
+## 5. Host `/browser` Verification (`PASS 100%`)
+
+Executed live against the merged Docker Compose stack (`http://127.0.0.1:3000`, `0` `console.error`, `0` `pageerror`, `0` HTTP `429`, `0` HTTP `>= 500`):
+
+- **Batch 1 (`e2e02258`) — PASS 100%**:
+  - [x] Unauthenticated routes redirect cleanly to `/login`.
+  - [x] `candidate1` keeps all **`14`** nav items (including both `"Lời mời ứng tuyển"` and `"Luyện phỏng vấn"`, with `"Trợ lý AI"` remaining disabled for `AI-04`); seeded practice `id=1` renders `DONE`, `7.4/10`, `5` questions (`3 TECH + 2 BEHAVIOR`), 3-criteria breakdown, strictly read-only.
+  - [x] `candidate2` isolation confirmed (zero access to `candidate1` practice `id=1`); created new `AI_PROVIDER=mock` session on `"Fresher Java Developer"` (`201`, `id=2`), client-side blank answer guard blocks submission with `0` network requests, scored all 5 answers including multiline `\n` text (`7.5/10`), `finish` returns `200`, and completed session persists across logout/login.
+- **Batch 2 (`44068815`) — PASS 100%**:
+  - [x] `16/16` responsive viewport matrix (`320..1920` + `640x450`, Light & Dark) for `/candidate/interview-practice` and `/candidate/interview-practice/1`: **`0` horizontal overflow**, **`0` element overlaps**.
+  - [x] Keyboard accessibility & regression checks (`DN-06`, `DN-02`/`DN-03`) PASS.
+  - [x] Swagger UI (`/api/docs`) displays all `5/5` `AI-03` endpoints (`AI Interview Practice`) & `public-jobs` (`4/4`).
+  - Pre-existing observation transferred to `NT-11_BACKLOG.md`: minor wrapping in the Candidate top navigation bar at `320px` width is pre-existing (not a regression, as `AI-03` adds `+0 B` CSS).
+
+### Pre-Merge Reference Screenshots (Baseline `fb17382`)
+
+- `docs/images/ai03-practice-overview.png` (`114,044` bytes)
+- `docs/images/ai03-answer-scored.png` (`146,801` bytes)
+- `docs/images/ai03-result-summary.png` (`148,848` bytes)

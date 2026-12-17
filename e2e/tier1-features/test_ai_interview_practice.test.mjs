@@ -3,7 +3,7 @@
 // POST .../finish, GET list/detail under AI_PROVIDER=mock, plus blank-answer no-AI guard,
 // history reopen, pagination, RBAC/ownership and JD validation.
 
-import { describe, it, before } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -64,6 +64,9 @@ async function queryPostgresScalar(sql) {
 describe('Tier 1: AI-03 AI Interview Practice by JD', () => {
   let backendOnline = false;
   let frontendOnline = false;
+  let postgresAvailable = false;
+  let maxAiLogIdBefore = 0;
+  const createdPracticeIds = [];
 
   let candidate1Auth = null;
   let candidate2Auth = null;
@@ -78,6 +81,18 @@ describe('Tier 1: AI-03 AI Interview Practice by JD', () => {
       isReachable(`${BACKEND_BASE_URL}/api/v1/health`),
       isReachable(FRONTEND_BASE_URL)
     ]);
+
+    try {
+      const check = await queryPostgresScalar('SELECT 1;');
+      postgresAvailable = check === '1';
+      if (postgresAvailable) {
+        maxAiLogIdBefore = Number(
+          await queryPostgresScalar('SELECT COALESCE(MAX(id), 0) FROM ai_logs;')
+        );
+      }
+    } catch {
+      postgresAvailable = false;
+    }
 
     if (backendOnline) {
       [
@@ -100,6 +115,40 @@ describe('Tier 1: AI-03 AI Interview Practice by JD', () => {
     }
   });
 
+  after(async () => {
+    if (!postgresAvailable) return;
+
+    const idsToDelete = [...new Set(createdPracticeIds)]
+      .map((id) => Number(id))
+      .filter((id) => Number.isInteger(id) && id > 1);
+    if (idsToDelete.length > 0) {
+      const joined = idsToDelete.join(',');
+      await queryPostgresScalar(`DELETE FROM practice_questions WHERE practice_id IN (${joined});`);
+      await queryPostgresScalar(`DELETE FROM interview_practices WHERE id IN (${joined});`);
+    }
+
+    if (Number.isInteger(maxAiLogIdBefore) && maxAiLogIdBefore >= 0) {
+      await queryPostgresScalar(`
+        WITH deleted_logs AS (
+          DELETE FROM ai_logs
+          WHERE id > ${maxAiLogIdBefore} AND feature = 'PRACTICE'
+          RETURNING user_id, (created_at AT TIME ZONE 'UTC')::date AS log_date, status
+        ),
+        deltas AS (
+          SELECT user_id, log_date, count(*)::int AS used
+          FROM deleted_logs
+          WHERE status <> 'BLOCKED'
+          GROUP BY user_id, log_date
+        )
+        UPDATE ai_usage u
+        SET count = GREATEST(0, u.count - d.used)
+        FROM deltas d
+        WHERE u.user_id = d.user_id AND u.date = d.log_date;
+        DELETE FROM ai_usage WHERE count <= 0;
+      `);
+    }
+  });
+
   async function startPractice(auth, jobId = 1, baseUrl = BACKEND_BASE_URL) {
     const res = await http.post(
       `${baseUrl}${PRACTICES}`,
@@ -107,6 +156,9 @@ describe('Tier 1: AI-03 AI Interview Practice by JD', () => {
       { headers: authHeaders(auth.token) }
     );
     assert.strictEqual(res.status, 201, `create practice failed: ${res.rawText}`);
+    if (Number.isInteger(res.body?.id)) {
+      createdPracticeIds.push(res.body.id);
+    }
     return res.body;
   }
 
@@ -387,5 +439,45 @@ describe('Tier 1: AI-03 AI Interview Practice by JD', () => {
       { headers: authHeaders(candidate1Auth.token) }
     );
     assertErrorContract(blank, 400, 'VALIDATION_ERROR', 'frontend proxy blank answer');
+  });
+
+  it('TC-T1-AI03-06: blocks LOCKED-company JDs with 404 NOT_FOUND and rejects NUL control chars (\\u0000) with 400 without AI logging', async () => {
+    assert.ok(backendOnline, 'Backend must be reachable');
+    assert.ok(postgresAvailable, 'Postgres must be reachable for LOCKED-company & ai_logs check');
+
+    const practice = await startPractice(candidate1Auth, 1);
+    const questionId = practice.questions[0].id;
+
+    // 1. NUL byte (\u0000) in answer -> 400 VALIDATION_ERROR without hitting DB or AI
+    const logsBefore = Number(
+      await queryPostgresScalar("SELECT count(*) FROM ai_logs WHERE feature = 'PRACTICE';")
+    );
+    const nulRes = await http.post(
+      `${BACKEND_BASE_URL}${PRACTICES}/${practice.id}/questions/${questionId}/answer`,
+      { answer: 'Câu trả lời có ký tự NUL \u0000 không hợp lệ' },
+      { headers: authHeaders(candidate1Auth.token) }
+    );
+    assertErrorContract(nulRes, 400, 'VALIDATION_ERROR', 'NUL control character in answer');
+    const logsAfter = Number(
+      await queryPostgresScalar("SELECT count(*) FROM ai_logs WHERE feature = 'PRACTICE';")
+    );
+    assert.strictEqual(logsAfter, logsBefore, 'NUL-byte validation error must not create an AI log');
+
+    // 2. CompanyStatus.LOCKED JD -> 404 NOT_FOUND, always restore ACTIVE in finally
+    const company2Id = Number(
+      await queryPostgresScalar('SELECT company_id FROM jobs WHERE id = 2;')
+    );
+    assert.ok(Number.isInteger(company2Id) && company2Id > 0, 'Job 2 must belong to a valid company');
+    try {
+      await queryPostgresScalar(`UPDATE companies SET status = 'LOCKED' WHERE id = ${company2Id};`);
+      const lockedRes = await http.post(
+        `${BACKEND_BASE_URL}${PRACTICES}`,
+        { jobId: 2 },
+        { headers: authHeaders(candidate1Auth.token) }
+      );
+      assertErrorContract(lockedRes, 404, 'NOT_FOUND', 'LOCKED company jobId=2');
+    } finally {
+      await queryPostgresScalar(`UPDATE companies SET status = 'ACTIVE' WHERE id = ${company2Id};`);
+    }
   });
 });
