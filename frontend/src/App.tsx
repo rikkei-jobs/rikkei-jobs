@@ -142,8 +142,17 @@ const AiLogsPage = lazyRoute(async () => {
   const m = await import('./features/ai');
   return { default: m.AiLogsPage };
 });
+const MentorEvaluationLinkPage = lazyRoute(async () => {
+  const m = await import('./features/assessment');
+  return { default: m.MentorEvaluationLinkPage };
+});
 
 registerRoutePreloader('/sso-callback', SsoCallbackPage.preload, SsoCallbackPage.isLoaded);
+registerPrefixRoutePreloader(
+  '/evaluate/',
+  MentorEvaluationLinkPage.preload,
+  MentorEvaluationLinkPage.isLoaded,
+);
 registerRoutePreloader('/change-password', ChangePasswordPage.preload, ChangePasswordPage.isLoaded);
 registerRoutePreloader('/forgot-password', ForgotPasswordPage.preload, ForgotPasswordPage.isLoaded);
 registerRoutePreloader('/reset-password', ResetPasswordPage.preload, ResetPasswordPage.isLoaded);
@@ -450,6 +459,9 @@ export const AppRoutes: React.FC = () => {
 
           {/* HS-04 public profile reached by scanning the QR on an exported CV */}
           <Route path="/p/:publicToken" element={<PublicProfilePage />} />
+
+          {/* TT-04 public mentor evaluation link handoff */}
+          <Route path="/evaluate/:token" element={<MentorEvaluationLinkPage />} />
 
           {/* Change password route (forced first-login & voluntary enterprise accounts) */}
           <Route

@@ -95,6 +95,22 @@ public class RoutePolicyRegistry {
                             false,
                             "Public approved non-expired job detail (methodScoped=false preserves 405)"),
 
+                    // 1c. PM Mentor Evaluation Links (TT-04; methodScoped=false preserves 405)
+                    RoutePolicy.publicRoute(
+                            HttpMethod.POST,
+                            "/api/v1/integrations/pm/evaluation-links",
+                            false,
+                            false,
+                            false,
+                            "LMS-PM evaluation link creation; controller validates X-Service-Key (methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/evaluate/{token}",
+                            false,
+                            false,
+                            false,
+                            "Public one-time entry point for mentor evaluation link (methodScoped=false preserves 405)"),
+
                     // 2. OpenAPI & Swagger UI (dev serves docs; prod disables springdoc so paths
                     // fall through to DispatcherServlet -> 404 NOT_FOUND)
                     RoutePolicy.publicRoute(

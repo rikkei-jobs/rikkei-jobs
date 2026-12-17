@@ -75,7 +75,7 @@ public class InterviewScheduleMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(28, flyway.migrate().migrationsExecuted);
+                assertEquals(29, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
@@ -112,7 +112,7 @@ public class InterviewScheduleMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(53, flyway.migrate().migrationsExecuted);
+                assertEquals(54, flyway.migrate().migrationsExecuted);
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
@@ -171,12 +171,12 @@ public class InterviewScheduleMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(3, prodUpgrade.migrate().migrationsExecuted);
+                assertEquals(4, prodUpgrade.migrate().migrationsExecuted);
                 prodUpgrade.validate();
 
                 JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
                 assertEquals(
-                        28,
+                        29,
                         prodJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -201,12 +201,12 @@ public class InterviewScheduleMigrationIntegrationTest {
                                 .outOfOrder(false)
                                 .validateOnMigrate(true)
                                 .load();
-                assertEquals(7, devUpgrade.migrate().migrationsExecuted);
+                assertEquals(8, devUpgrade.migrate().migrationsExecuted);
                 devUpgrade.validate();
 
                 JdbcTemplate jdbc = new JdbcTemplate(devDataSource);
                 assertEquals(
-                        53,
+                        54,
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));

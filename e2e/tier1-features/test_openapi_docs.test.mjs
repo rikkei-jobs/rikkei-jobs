@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 117-path / 135-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 119-path / 137-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -43,6 +43,8 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/evaluations/{id}", ["get", "put"]],
   ["/api/v1/evaluations/{id}/submit", ["post"]],
   ["/api/v1/evaluation-templates", ["get"]],
+  ["/api/v1/integrations/pm/evaluation-links", ["post"]],
+  ["/api/v1/evaluate/{token}", ["get"]],
   ["/api/v1/profiles/{userId}/evaluations", ["get"]],
   ["/api/v1/profiles/me/skills", ["get"]],
   ["/api/v1/profiles/me/skills/recompute", ["post"]],
@@ -144,6 +146,11 @@ const PUBLIC_OPERATIONS = new Set([
   "post /api/v1/auth/forgot-password",
   "post /api/v1/auth/reset-password",
   "get /api/v1/health",
+  "get /api/v1/evaluate/{token}",
+]);
+
+const SERVICE_KEY_OPERATIONS = new Set([
+  "post /api/v1/integrations/pm/evaluation-links",
 ]);
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"];
@@ -396,7 +403,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 117 paths / 135 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 119 paths / 137 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -477,16 +484,18 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
         const op = pathItem[method];
         const opKey = `${method} ${pathKey}`;
         if (!PUBLIC_OPERATIONS.has(opKey)) {
-          const opSecurity = op.security || [];
-          const hasOpBearer =
-            hasRootBearer ||
-            opSecurity.some((item) =>
-              Object.prototype.hasOwnProperty.call(item, "bearerAuth"),
+          if (!SERVICE_KEY_OPERATIONS.has(opKey)) {
+            const opSecurity = op.security || [];
+            const hasOpBearer =
+              hasRootBearer ||
+              opSecurity.some((item) =>
+                Object.prototype.hasOwnProperty.call(item, "bearerAuth"),
+              );
+            assert.ok(
+              hasOpBearer,
+              `Protected operation ${opKey} must declare bearerAuth security`,
             );
-          assert.ok(
-            hasOpBearer,
-            `Protected operation ${opKey} must declare bearerAuth security`,
-          );
+          }
           assert.ok(
             op.responses?.["401"],
             `Protected operation ${opKey} must document 401 response`,
@@ -507,13 +516,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      117,
-      `Expected 117 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      119,
+      `Expected 119 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      135,
-      `Expected 135 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      137,
+      `Expected 137 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -2059,6 +2068,62 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
         `Default /api/api-docs must not leak public-jobs schema ${publicOnlySchemaName}`,
       );
     }
+
+    // Spot-check TT-04 PM Mentor Evaluation Link endpoints & schemas
+    const createEvalLinkPost =
+      paths["/api/v1/integrations/pm/evaluation-links"]?.post;
+    assert.ok(
+      createEvalLinkPost,
+      "POST /api/v1/integrations/pm/evaluation-links must exist in OpenAPI",
+    );
+    for (const statusCode of ["201", "400", "401", "404"]) {
+      assert.ok(
+        createEvalLinkPost.responses?.[statusCode],
+        `POST /api/v1/integrations/pm/evaluation-links must document ${statusCode}`,
+      );
+    }
+    const createEvalLink201 =
+      createEvalLinkPost.responses?.["201"]?.content?.["application/json"] ??
+      createEvalLinkPost.responses?.["201"]?.content?.["*/*"];
+    assert.strictEqual(
+      createEvalLink201?.schema?.$ref,
+      "#/components/schemas/CreateEvaluationLinkResponse",
+    );
+
+    const resolveEvalLinkGet = paths["/api/v1/evaluate/{token}"]?.get;
+    assert.ok(
+      resolveEvalLinkGet,
+      "GET /api/v1/evaluate/{token} must exist in OpenAPI",
+    );
+    for (const statusCode of ["200", "400", "404", "409", "410"]) {
+      assert.ok(
+        resolveEvalLinkGet.responses?.[statusCode],
+        `GET /api/v1/evaluate/{token} must document ${statusCode}`,
+      );
+    }
+    const resolveEvalLink200 =
+      resolveEvalLinkGet.responses?.["200"]?.content?.["application/json"] ??
+      resolveEvalLinkGet.responses?.["200"]?.content?.["*/*"];
+    assert.strictEqual(
+      resolveEvalLink200?.schema?.$ref,
+      "#/components/schemas/ResolveEvaluationLinkResponse",
+    );
+
+    for (const tt04SchemaName of [
+      "CreateEvaluationLinkRequest",
+      "CreateEvaluationLinkResponse",
+      "ResolveEvaluationLinkResponse",
+      "EvaluationLinkUserResponse",
+    ]) {
+      assert.ok(
+        schemas[tt04SchemaName],
+        `OpenAPI components.schemas must include ${tt04SchemaName}`,
+      );
+    }
+    assert.ok(
+      schemas.ResolveEvaluationLinkResponse?.properties?.readOnly,
+      "ResolveEvaluationLinkResponse schema must expose readOnly boolean",
+    );
 
     // Verify public-jobs OpenAPI group (4 paths / 4 operations, including HS-04 public profile) across :8080 and :3000
     const [publicJobsBackendRes, publicJobsProxyRes] = await Promise.all([

@@ -6,6 +6,7 @@ import com.rikkei.jobs.identity.dto.CandidateSyncTargetDto;
 import com.rikkei.jobs.identity.dto.CreateHrUserCommand;
 import com.rikkei.jobs.identity.dto.CreatedHrUserResult;
 import com.rikkei.jobs.identity.dto.HrRecipientDto;
+import com.rikkei.jobs.identity.dto.MentorLinkSessionDto;
 import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import java.util.List;
@@ -42,4 +43,8 @@ public interface IdentityPublicService {
     PageResponse<CandidateSyncTargetDto> findActiveSyncCandidates(int page, int size);
 
     PageResponse<CandidateSyncSummaryDto> searchCandidatesForSync(String q, int page, int size);
+
+    Optional<Long> findCandidateIdByLmsUserId(String lmsUserId);
+
+    MentorLinkSessionDto createOrFindMentorSession(String email);
 }

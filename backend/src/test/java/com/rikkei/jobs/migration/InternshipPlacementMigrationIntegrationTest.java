@@ -65,7 +65,7 @@ class InternshipPlacementMigrationIntegrationTest {
                             .load()
                             .migrate()
                             .migrationsExecuted;
-            assertEquals(28, executed);
+            assertEquals(29, executed);
 
             JdbcTemplate jdbc = new JdbcTemplate(ds);
             assertEquals(
@@ -138,7 +138,7 @@ class InternshipPlacementMigrationIntegrationTest {
                             .load()
                             .migrate()
                             .migrationsExecuted;
-            assertEquals(53, executed);
+            assertEquals(54, executed);
 
             JdbcTemplate jdbc = new JdbcTemplate(ds);
             assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -248,7 +248,7 @@ class InternshipPlacementMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(1, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(2, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
         }
 
@@ -270,7 +270,7 @@ class InternshipPlacementMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(3, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(4, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             executeMigrationScriptDirectly(devDs, "db/migration/V69__internship_placements.sql");

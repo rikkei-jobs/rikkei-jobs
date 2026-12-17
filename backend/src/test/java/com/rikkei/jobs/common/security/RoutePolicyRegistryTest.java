@@ -519,6 +519,32 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("TT-04 PM mentor evaluation link public routes preserve 405 semantics")
+    void tt04EvaluationLinkPoliciesAreDeclared() {
+        List<RoutePolicy> policies = registry.policies();
+        int createIdx =
+                indexOf(policies, HttpMethod.POST, "/api/v1/integrations/pm/evaluation-links");
+        int resolveIdx = indexOf(policies, HttpMethod.GET, "/api/v1/evaluate/{token}");
+        assertTrue(createIdx >= 0 && resolveIdx >= 0);
+
+        RoutePolicy createPolicy =
+                registry.findExactPolicy(
+                                HttpMethod.POST, "/api/v1/integrations/pm/evaluation-links")
+                        .orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, createPolicy.accessType());
+        assertTrue(!createPolicy.methodScoped());
+        assertTrue(!createPolicy.devOnly());
+        assertTrue(!createPolicy.infra());
+
+        RoutePolicy resolvePolicy =
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/evaluate/{token}").orElseThrow();
+        assertEquals(PolicyAccessType.PUBLIC, resolvePolicy.accessType());
+        assertTrue(!resolvePolicy.methodScoped());
+        assertTrue(!resolvePolicy.devOnly());
+        assertTrue(!resolvePolicy.infra());
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

@@ -20,6 +20,8 @@ public interface InternshipRepository extends JpaRepository<Internship, Long> {
     @EntityGraph(attributePaths = "tasks")
     List<Internship> findAllByUserIdOrderBySyncedAtDesc(Long userId);
 
+    List<Internship> findAllByUserIdOrderByIdAsc(Long userId);
+
     @EntityGraph(attributePaths = "tasks")
     Optional<Internship> findByUserIdAndBatchId(Long userId, String batchId);
 

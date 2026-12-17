@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -34,7 +33,6 @@ final class InternshipDetailAssembler {
     private static final String CONTEXT_INTERNSHIP = "INTERNSHIP";
     private static final DateTimeFormatter WEEK_LABEL_FORMATTER =
             DateTimeFormatter.ofPattern("dd/MM");
-    private static final Pattern NUMERIC_ONLY_PATTERN = Pattern.compile("^\\d+$");
 
     record TaskMetrics(
             List<InternshipTaskResponse> acceptedTasks,
@@ -140,7 +138,6 @@ final class InternshipDetailAssembler {
             return List.of();
         }
 
-        String normalizedTarget = targetBatchId == null ? "" : targetBatchId.trim();
         List<ProfileEvaluationDto> internshipEvals =
                 submittedEvaluations.stream()
                         .filter(eval -> CONTEXT_INTERNSHIP.equalsIgnoreCase(eval.context()))
@@ -153,38 +150,20 @@ final class InternshipDetailAssembler {
                 internshipEvals.stream()
                         .filter(
                                 eval ->
-                                        eval.batchId() != null
-                                                && !normalizedTarget.isEmpty()
-                                                && eval.batchId().trim().equals(normalizedTarget))
+                                        InternshipBatchResolver.isExactMatch(
+                                                eval.batchId(), targetBatchId))
                         .toList();
 
         List<ProfileEvaluationDto> selected;
         if (!exactMatches.isEmpty()) {
             selected = exactMatches;
         } else {
-            Set<String> otherBatchIds =
-                    allUserBatchIds == null
-                            ? Set.of()
-                            : allUserBatchIds.stream()
-                                    .filter(Objects::nonNull)
-                                    .map(String::trim)
-                                    .filter(b -> !b.isEmpty() && !b.equals(normalizedTarget))
-                                    .collect(Collectors.toSet());
-
             selected =
                     internshipEvals.stream()
                             .filter(
-                                    eval -> {
-                                        String evalBatch =
-                                                eval.batchId() == null
-                                                        ? null
-                                                        : eval.batchId().trim();
-                                        if (evalBatch == null || evalBatch.isEmpty()) {
-                                            return true;
-                                        }
-                                        return NUMERIC_ONLY_PATTERN.matcher(evalBatch).matches()
-                                                && !otherBatchIds.contains(evalBatch);
-                                    })
+                                    eval ->
+                                            InternshipBatchResolver.matchesLegacyOrExactBatch(
+                                                    eval.batchId(), targetBatchId, allUserBatchIds))
                             .toList();
         }
 

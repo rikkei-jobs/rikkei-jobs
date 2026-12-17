@@ -251,6 +251,7 @@ describe('roleUtils', () => {
       expect(isExcludedPostLoginPath('/forgot-password')).toBe(true);
       expect(isExcludedPostLoginPath('/reset-password')).toBe(true);
       expect(isExcludedPostLoginPath('/reset-password/token-123')).toBe(true);
+      expect(isExcludedPostLoginPath('/evaluate/token-123')).toBe(true);
       expect(isExcludedPostLoginPath('/change-password')).toBe(true);
       expect(isExcludedPostLoginPath('/403')).toBe(false);
       expect(isExcludedPostLoginPath('/403/')).toBe(false);

@@ -828,14 +828,59 @@ class OpenApiCoverageIntegrationTest {
             assertFalse(schemas.has("AcceptedTaskView"));
             assertFalse(schemas.has("MentorCommentView"));
 
+            // Spot-check TT-04 PM Mentor Evaluation Link endpoints and schemas
+            JsonNode createEvalLinkPost =
+                    paths.path("/api/v1/integrations/pm/evaluation-links").path("post");
+            assertTrue(createEvalLinkPost.path("security").isMissingNode());
+            for (String code : new String[] {"201", "400", "401", "404"}) {
+                assertTrue(
+                        createEvalLinkPost.path("responses").has(code),
+                        "Missing response code " + code + " on POST /evaluation-links");
+            }
+            for (String code : new String[] {"400", "401", "404"}) {
+                assertEquals(
+                        "#/components/schemas/ErrorResponse",
+                        responseSchema(createEvalLinkPost.path("responses").path(code))
+                                .path("$ref")
+                                .asText());
+            }
+
+            JsonNode resolveEvalLinkGet = paths.path("/api/v1/evaluate/{token}").path("get");
+            assertTrue(resolveEvalLinkGet.path("security").isMissingNode());
+            for (String code : new String[] {"200", "400", "404", "409", "410"}) {
+                assertTrue(
+                        resolveEvalLinkGet.path("responses").has(code),
+                        "Missing response code " + code + " on GET /evaluate/{token}");
+            }
+            for (String code : new String[] {"400", "404", "409", "410"}) {
+                assertEquals(
+                        "#/components/schemas/ErrorResponse",
+                        responseSchema(resolveEvalLinkGet.path("responses").path(code))
+                                .path("$ref")
+                                .asText());
+            }
+
+            assertTrue(schemas.has("CreateEvaluationLinkRequest"));
+            assertTrue(schemas.has("CreateEvaluationLinkResponse"));
+            assertTrue(schemas.has("ResolveEvaluationLinkResponse"));
+            assertTrue(schemas.has("EvaluationLinkUserResponse"));
+            assertTrue(
+                    schemas.path("ResolveEvaluationLinkResponse").path("properties").has("batchId"),
+                    "ResolveEvaluationLinkResponse schema must expose batchId string");
+            assertTrue(
+                    schemas.path("ResolveEvaluationLinkResponse")
+                            .path("properties")
+                            .has("readOnly"),
+                    "ResolveEvaluationLinkResponse schema must expose readOnly boolean");
+
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 115 paths / 133 operations before TT-03; TT-03 adds 2 new paths and 2 operations.
-            assertEquals(117, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(135, operationCount, "Default /api/api-docs operation count mismatch");
+            // 117 paths / 135 operations before TT-04; TT-04 adds 2 new paths and 2 operations.
+            assertEquals(119, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(137, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

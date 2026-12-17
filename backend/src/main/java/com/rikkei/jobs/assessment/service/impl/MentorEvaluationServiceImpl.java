@@ -24,6 +24,7 @@ import com.rikkei.jobs.recruitment.dto.MentorInterviewRoundDto;
 import com.rikkei.jobs.recruitment.service.RecruitmentPublicService;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +113,9 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
                 throw new ValidationException(
                         "Tóm tắt thực tập sinh yêu cầu batchId và không được truyền interviewRoundId");
             }
+            normalizedBatchId =
+                    internshipPublicService.resolveCanonicalBatchId(
+                            userId, normalizedBatchId, mentorEmail);
             Optional<List<MentorInternshipTaskDto>> tasksOpt =
                     internshipPublicService.getTasksForMentorBatch(
                             userId, normalizedBatchId, mentorEmail);
@@ -160,16 +164,27 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
 
     private MentorEvaluationTasksResponse getInternshipTasks(
             Long mentorId, String mentorEmail, String batchId) {
-        List<MentorInternshipAssignmentDto> assignments =
-                internshipPublicService.findAssignmentsForMentor(mentorEmail, batchId);
+        List<MentorInternshipAssignmentDto> allAssignments =
+                internshipPublicService.findAssignmentsForMentor(mentorEmail, null);
 
-        if (assignments.isEmpty()) {
+        String targetBatch = (batchId == null || batchId.isBlank()) ? null : batchId.trim();
+        List<MentorInternshipAssignmentDto> filteredAssignments =
+                targetBatch == null
+                        ? allAssignments
+                        : allAssignments.stream()
+                                .filter(
+                                        a ->
+                                                a.batchId() != null
+                                                        && a.batchId().trim().equals(targetBatch))
+                                .toList();
+
+        if (filteredAssignments.isEmpty()) {
             return new MentorEvaluationTasksResponse(
                     EvaluationContext.INTERNSHIP, batchId, 0, 0L, List.of());
         }
 
         Set<Long> candidateIds =
-                assignments.stream()
+                filteredAssignments.stream()
                         .map(assignment -> assignment.userId())
                         .collect(Collectors.toSet());
         Map<Long, UserSummaryDto> userMap = identityPublicService.getUsersByIds(candidateIds);
@@ -178,21 +193,71 @@ public class MentorEvaluationServiceImpl implements MentorEvaluationService {
                 evaluationRepository.findAllByMentorIdAndContext(
                         mentorId, EvaluationContext.INTERNSHIP);
 
+        // Build ambiguity map from ALL mentor assignments (never filtered) so ?batchId=... cannot
+        // falsely shrink a multi-batch candidate down to 1 batch.
+        Map<Long, Set<String>> assignedBatchesByUserId = new HashMap<>();
+        for (MentorInternshipAssignmentDto assignment : allAssignments) {
+            if (assignment.userId() == null || assignment.batchId() == null) {
+                continue;
+            }
+            String assignedBatch = assignment.batchId().trim();
+            if (!assignedBatch.isEmpty()) {
+                assignedBatchesByUserId
+                        .computeIfAbsent(assignment.userId(), ignored -> new HashSet<>())
+                        .add(assignedBatch);
+            }
+        }
+
+        // Pass 1: Exact and non-legacy batch matches always take strict priority.
         Map<InternshipTaskKey, Evaluation> evaluationMap = new HashMap<>();
         for (Evaluation evaluation : evaluations) {
-            if (evaluation.getUserId() == null || evaluation.getBatchId() == null) {
+            if (evaluation.getUserId() == null) {
                 continue;
             }
-            String evalBatchId = evaluation.getBatchId().trim();
-            if (evalBatchId.isEmpty()) {
+            String rawBatch = evaluation.getBatchId() == null ? "" : evaluation.getBatchId().trim();
+            Set<String> candidateAssignedBatches =
+                    assignedBatchesByUserId.getOrDefault(evaluation.getUserId(), Set.of());
+            if (!rawBatch.isEmpty()
+                    && (candidateAssignedBatches.contains(rawBatch)
+                            || !internshipPublicService.isLegacyBatchIdentifier(rawBatch))) {
+                InternshipTaskKey key = new InternshipTaskKey(evaluation.getUserId(), rawBatch);
+                evaluationMap.merge(
+                        key, evaluation, MentorEvaluationServiceImpl::selectDeterministic);
+            }
+        }
+
+        // Pass 2: Map legacy null/blank/numeric-only evaluations only when candidate has 1 assigned
+        // batch.
+        Set<InternshipTaskKey> exactMatchedKeys = Set.copyOf(evaluationMap.keySet());
+        for (Evaluation evaluation : evaluations) {
+            if (evaluation.getUserId() == null) {
                 continue;
             }
-            InternshipTaskKey key = new InternshipTaskKey(evaluation.getUserId(), evalBatchId);
-            evaluationMap.merge(key, evaluation, MentorEvaluationServiceImpl::selectDeterministic);
+            String rawBatch = evaluation.getBatchId() == null ? "" : evaluation.getBatchId().trim();
+            Set<String> candidateAssignedBatches =
+                    assignedBatchesByUserId.getOrDefault(evaluation.getUserId(), Set.of());
+            if (!rawBatch.isEmpty()
+                    && (candidateAssignedBatches.contains(rawBatch)
+                            || !internshipPublicService.isLegacyBatchIdentifier(rawBatch))) {
+                continue;
+            }
+            Optional<String> resolvedBatch =
+                    internshipPublicService.resolveUnambiguousLegacyBatch(
+                            rawBatch, candidateAssignedBatches);
+            if (resolvedBatch.isPresent()) {
+                InternshipTaskKey targetKey =
+                        new InternshipTaskKey(evaluation.getUserId(), resolvedBatch.get());
+                if (!exactMatchedKeys.contains(targetKey)) {
+                    evaluationMap.merge(
+                            targetKey,
+                            evaluation,
+                            MentorEvaluationServiceImpl::selectDeterministic);
+                }
+            }
         }
 
         Map<InternshipTaskKey, MentorEvaluationTaskResponse> taskMap = new LinkedHashMap<>();
-        for (MentorInternshipAssignmentDto assignment : assignments) {
+        for (MentorInternshipAssignmentDto assignment : filteredAssignments) {
             UserSummaryDto candidate = userMap.get(assignment.userId());
             if (candidate == null) {
                 continue;
