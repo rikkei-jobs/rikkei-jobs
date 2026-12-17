@@ -621,6 +621,39 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("CreateAiDraftRequest"));
             assertTrue(schemas.has("PageResponseAiDraftResponse"));
 
+            // Spot-check AI-03 Interview Practice endpoints & schemas
+            JsonNode practicePost = paths.path("/api/v1/me/interview-practices").path("post");
+            assertErrorResponsesAnd403(
+                    practicePost, "CANDIDATE", "400", "401", "403", "404", "409", "429", "502");
+            assertTrue(practicePost.path("responses").has("201"));
+
+            JsonNode practiceListGet = paths.path("/api/v1/me/interview-practices").path("get");
+            assertErrorResponsesAnd403(practiceListGet, "CANDIDATE", "400", "401", "403");
+            assertTrue(practiceListGet.path("responses").has("200"));
+
+            JsonNode practiceGet = paths.path("/api/v1/me/interview-practices/{id}").path("get");
+            assertErrorResponsesAnd403(practiceGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(practiceGet.path("responses").has("200"));
+
+            JsonNode answerPost =
+                    paths.path("/api/v1/me/interview-practices/{id}/questions/{qid}/answer")
+                            .path("post");
+            assertErrorResponsesAnd403(
+                    answerPost, "CANDIDATE", "400", "401", "403", "404", "409", "429", "502");
+            assertTrue(answerPost.path("responses").has("200"));
+
+            JsonNode finishPost =
+                    paths.path("/api/v1/me/interview-practices/{id}/finish").path("post");
+            assertErrorResponsesAnd403(finishPost, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(finishPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("InterviewPracticeResponse"));
+            assertTrue(schemas.has("InterviewPracticeQuestionResponse"));
+            assertTrue(schemas.has("InterviewPracticeSummaryResponse"));
+            assertTrue(schemas.has("CreateInterviewPracticeRequest"));
+            assertTrue(schemas.has("SubmitPracticeAnswerRequest"));
+            assertTrue(schemas.has("PageResponseInterviewPracticeSummaryResponse"));
+
             JsonNode suggestionsGet = paths.path("/api/v1/me/course-suggestions").path("get");
             assertErrorResponsesAnd403(suggestionsGet, "CANDIDATE", "401", "403");
             assertTrue(suggestionsGet.path("responses").has("200"));
@@ -949,9 +982,9 @@ class OpenApiCoverageIntegrationTest {
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 125 paths / 144 operations before DN-05; DN-05 adds 3 new paths and 3 operations.
-            assertEquals(128, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(147, operationCount, "Default /api/api-docs operation count mismatch");
+            // 128 paths / 147 operations before AI-03; AI-03 adds 4 new paths and 5 operations.
+            assertEquals(132, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(152, operationCount, "Default /api/api-docs operation count mismatch");
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

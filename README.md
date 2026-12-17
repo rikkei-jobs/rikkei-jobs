@@ -293,6 +293,7 @@ For detailed architectural decisions and operational guides, consult the `docs/`
 - [NT-02 RBAC Guide & Permission Matrix](docs/nt02/README.md) — Declarative `RoutePolicyRegistry`, `OwnershipGuard`, OpenAPI `/api/docs`, shared role menu, and [35-endpoint permission matrix](docs/nt02/permission-matrix.md) *(Bilingual)*.
 - [NT-02 PR Description](docs/nt02/PR_DESCRIPTION.md) *(Bilingual)* — Complete reviewer checklist, Team Lead decisions `D1`–`D8`, and gate verification summary.
 - [NT-05 External Data Sync (`T022C02`)](docs/nt05/README.md) *(Bilingual)* — LMS/Exam/PM sync pipeline, H1–H3 fixes, manual overrides, nightly/on-open jobs, and verification guide.
+- [AI-03 Interview Practice (`T023DDB`)](docs/ai03/README.md) *(Bilingual)* — JD-based AI interview practice: 5 generated questions, answer scoring/feedback, finish summary, history, and [PR Description](docs/ai03/PR_DESCRIPTION.md).
 - [Contributing Guidelines](CONTRIBUTING.md) — Git workflow and pull request process.
 - [AI Agent Configuration & Skills](docs/agent-config/README.md) *(Bilingual)* — Architecture, 16 enterprise rules, 29 task-triggered skills, validation tooling, and open-source attribution.
 - [ROUND PLATFORM-1 (`T022DB0`)](docs/platform1/README.md) *(Bilingual)* — Vendored `frontend-taste-anti-slop` skill, live UI/UX audit, whole-system & C1b load optimization, C2 security hardening, and operational configuration.

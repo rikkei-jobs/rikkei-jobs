@@ -79,6 +79,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'graduation-cap',
     },
     {
+      id: 'candidate-interview-practice',
+      label: 'Luyện phỏng vấn',
+      path: '/candidate/interview-practice',
+      icon: 'sparkles',
+    },
+    {
       id: 'candidate-ai',
       label: 'Trợ lý AI',
       icon: 'network',

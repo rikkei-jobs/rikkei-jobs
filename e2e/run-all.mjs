@@ -48,6 +48,7 @@ const testTiers = [
       'test_profile_visibility.test.mjs',
       'test_cv_builder.test.mjs',
       'test_ai_cv_drafts.test.mjs',
+      'test_ai_interview_practice.test.mjs',
       'test_staff_profile_review.test.mjs',
       'test_internships.test.mjs',
       'test_applications.test.mjs',

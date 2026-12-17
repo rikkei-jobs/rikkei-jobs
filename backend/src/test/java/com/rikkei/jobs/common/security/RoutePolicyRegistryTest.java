@@ -418,6 +418,27 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("AI-03 interview practice routes restrict exclusively to CANDIDATE")
+    void ai03InterviewPracticePoliciesAreDeclared() {
+        List<String> aiPracticeRoutes =
+                List.of(
+                        "POST /api/v1/me/interview-practices",
+                        "GET /api/v1/me/interview-practices",
+                        "GET /api/v1/me/interview-practices/{id}",
+                        "POST /api/v1/me/interview-practices/{id}/questions/{qid}/answer",
+                        "POST /api/v1/me/interview-practices/{id}/finish");
+        for (String route : aiPracticeRoutes) {
+            String[] parts = route.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+            assertTrue(!policy.devOnly());
+        }
+    }
+
+    @Test
     @DisplayName(
             "UT-04 Kanban board & staff company/job selector policies enforce literal ordering and RBAC")
     void ut04KanbanBoardPoliciesAreOrderedAndDeclared() {
