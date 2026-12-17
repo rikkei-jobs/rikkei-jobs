@@ -219,6 +219,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         'Khoá học',
         'Thực tập IOC',
         'Lời mời ứng tuyển',
+        'Luyện phỏng vấn',
       ]);
       expect(enabledLinks[0]).toHaveAttribute('href', '/candidate');
       expect(screen.getByRole('link', { name: 'Việc làm' })).toHaveAttribute(

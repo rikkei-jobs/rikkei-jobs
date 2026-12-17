@@ -100,6 +100,14 @@ const MyCvsPage = lazyRoute(async () => {
   const m = await import('./features/candidate/pages/MyCvsPage');
   return { default: m.MyCvsPage };
 });
+const InterviewPracticePage = lazyRoute(async () => {
+  const m = await import('./features/ai');
+  return { default: m.InterviewPracticePage };
+});
+const InterviewPracticeSessionPage = lazyRoute(async () => {
+  const m = await import('./features/ai');
+  return { default: m.InterviewPracticeSessionPage };
+});
 const PublicProfilePage = lazyRoute(async () => {
   const m = await import('./features/identity/pages/PublicProfilePage');
   return { default: m.PublicProfilePage };
@@ -252,6 +260,16 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateInvitations.path,
   CandidateInvitationsPage.preload,
   CandidateInvitationsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateInterviewPractice.path,
+  InterviewPracticePage.preload,
+  InterviewPracticePage.isLoaded,
+);
+registerPrefixRoutePreloader(
+  '/candidate/interview-practice/',
+  InterviewPracticeSessionPage.preload,
+  InterviewPracticeSessionPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrHome.path,
@@ -657,6 +675,28 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateCvs.allowedRoles}>
                   <MyCvsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInterviewPractice.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInterviewPractice.allowedRoles}
+                >
+                  <InterviewPracticePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInterviewPracticeDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={
+                    PROTECTED_ROUTE_POLICIES.candidateInterviewPracticeDetail.allowedRoles
+                  }
+                >
+                  <InterviewPracticeSessionPage />
                 </RequireRole>
               }
             />

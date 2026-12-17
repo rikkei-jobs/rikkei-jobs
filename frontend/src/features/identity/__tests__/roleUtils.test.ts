@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 46 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 48 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(46);
+      expect(policies).toHaveLength(48);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -122,6 +122,8 @@ describe('roleUtils', () => {
         ['/candidate/interviews', ['CANDIDATE']],
         ['/candidate/offers', ['CANDIDATE']],
         ['/candidate/cvs', ['CANDIDATE']],
+        ['/candidate/interview-practice', ['CANDIDATE']],
+        ['/candidate/interview-practice/:practiceId', ['CANDIDATE']],
         ['/candidate/applications/:id', ['CANDIDATE']],
         ['/candidate/invitations', ['CANDIDATE']],
         ['/hr', ['HR']],
@@ -162,6 +164,9 @@ describe('roleUtils', () => {
       expect(getAllowedRolesForPathname('/candidate/learning')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/applications')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/interviews')).toEqual(['CANDIDATE']);
+      expect(getAllowedRolesForPathname('/candidate/interview-practice')).toEqual(['CANDIDATE']);
+      expect(getAllowedRolesForPathname('/candidate/interview-practice/10')).toEqual(['CANDIDATE']);
+      expect(getAllowedRolesForPathname('/candidate/interview-practice/10/extra')).toBeNull();
       expect(getAllowedRolesForPathname('/candidate/offers')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/invitations')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/hr/interviews')).toEqual(['HR']);

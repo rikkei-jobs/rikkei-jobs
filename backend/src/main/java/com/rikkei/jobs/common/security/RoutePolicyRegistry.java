@@ -1060,6 +1060,38 @@ public class RoutePolicyRegistry {
                             "AI-02: candidate discards an own AI draft; CV stays unchanged",
                             OwnershipGuard.ROLE_CANDIDATE),
 
+                    // 12b. AI-03 AI interview practice (owner-scoped; foreign IDs -> 404)
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/interview-practices",
+                            true,
+                            "AI-03: candidate starts a JD-based AI interview practice",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/interview-practices",
+                            true,
+                            "AI-03: candidate lists own interview practice history",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/interview-practices/{id}",
+                            true,
+                            "AI-03: candidate reads own interview practice detail (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/interview-practices/{id}/questions/{qid}/answer",
+                            true,
+                            "AI-03: candidate submits an answer for AI scoring (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/interview-practices/{id}/finish",
+                            true,
+                            "AI-03: candidate finishes own interview practice (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+
                     // 13. DG-03 Admin Score Adjustments
                     RoutePolicy.roles(
                             HttpMethod.PUT,
