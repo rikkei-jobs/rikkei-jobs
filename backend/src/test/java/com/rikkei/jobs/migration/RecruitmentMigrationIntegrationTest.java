@@ -81,7 +81,7 @@ public class RecruitmentMigrationIntegrationTest {
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
-                        Integer.valueOf(32),
+                        Integer.valueOf(33),
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -119,7 +119,7 @@ public class RecruitmentMigrationIntegrationTest {
 
                 JdbcTemplate jdbc = new JdbcTemplate(dataSource);
                 assertEquals(
-                        Integer.valueOf(59),
+                        Integer.valueOf(60),
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -175,11 +175,11 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(23, prodExecuted);
+                assertEquals(24, prodExecuted);
 
                 JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
                 assertEquals(
-                        Integer.valueOf(32),
+                        Integer.valueOf(33),
                         prodJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -204,11 +204,11 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(43, devExecuted);
+                assertEquals(44, devExecuted);
 
                 JdbcTemplate devJdbc = new JdbcTemplate(devDataSource);
                 assertEquals(
-                        Integer.valueOf(59),
+                        Integer.valueOf(60),
                         devJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -256,9 +256,9 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(21, prodExecuted);
+                assertEquals(22, prodExecuted);
                 assertEquals(
-                        Integer.valueOf(32),
+                        Integer.valueOf(33),
                         prodJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));
@@ -299,9 +299,9 @@ public class RecruitmentMigrationIntegrationTest {
                                 .load()
                                 .migrate()
                                 .migrationsExecuted;
-                assertEquals(40, devExecuted);
+                assertEquals(41, devExecuted);
                 assertEquals(
-                        Integer.valueOf(59),
+                        Integer.valueOf(60),
                         devJdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class));

@@ -63,7 +63,7 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(32, flyway.migrate().migrationsExecuted);
+            assertEquals(33, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -125,7 +125,7 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(59, flyway.migrate().migrationsExecuted);
+            assertEquals(60, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -299,12 +299,12 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(9, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(10, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
 
             JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
             assertEquals(
-                    32,
+                    33,
                     prodJdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));
@@ -334,11 +334,11 @@ public class CompositeCompetencyMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(17, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(18, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             assertEquals(
-                    59,
+                    60,
                     jdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));

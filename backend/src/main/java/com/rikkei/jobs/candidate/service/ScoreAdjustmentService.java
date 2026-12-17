@@ -1,6 +1,7 @@
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateSkillsChangedEvent;
 import com.rikkei.jobs.candidate.model.ScoreAdjustment;
 import com.rikkei.jobs.candidate.model.SkillScore;
 import com.rikkei.jobs.candidate.model.SkillScoreId;
@@ -15,6 +16,8 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,7 @@ public class ScoreAdjustmentService {
     private final IdentityPublicService identityPublicService;
     private final SkillCatalogService skillCatalogService;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ScoreAdjustmentService(
             ScoreAdjustmentRepository scoreAdjustmentRepository,
@@ -43,6 +47,29 @@ public class ScoreAdjustmentService {
             IdentityPublicService identityPublicService,
             SkillCatalogService skillCatalogService,
             Clock clock) {
+        this(
+                scoreAdjustmentRepository,
+                skillScoreRepository,
+                compositeCompetencyService,
+                badgeEvaluationService,
+                candidateSkillLockService,
+                identityPublicService,
+                skillCatalogService,
+                clock,
+                event -> {});
+    }
+
+    @Autowired
+    public ScoreAdjustmentService(
+            ScoreAdjustmentRepository scoreAdjustmentRepository,
+            SkillScoreRepository skillScoreRepository,
+            CompositeCompetencyService compositeCompetencyService,
+            BadgeEvaluationService badgeEvaluationService,
+            CandidateSkillLockService candidateSkillLockService,
+            IdentityPublicService identityPublicService,
+            SkillCatalogService skillCatalogService,
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
         this.scoreAdjustmentRepository = scoreAdjustmentRepository;
         this.skillScoreRepository = skillScoreRepository;
         this.compositeCompetencyService = compositeCompetencyService;
@@ -51,6 +78,7 @@ public class ScoreAdjustmentService {
         this.identityPublicService = identityPublicService;
         this.skillCatalogService = skillCatalogService;
         this.clock = clock;
+        this.eventPublisher = eventPublisher != null ? eventPublisher : event -> {};
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -106,6 +134,7 @@ public class ScoreAdjustmentService {
 
         compositeCompetencyService.recomputeComposite(userId);
         badgeEvaluationService.evaluateUserBadges(userId);
+        eventPublisher.publishEvent(new CandidateSkillsChangedEvent(userId));
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -130,6 +159,7 @@ public class ScoreAdjustmentService {
 
         compositeCompetencyService.recomputeComposite(userId);
         badgeEvaluationService.evaluateUserBadges(userId);
+        eventPublisher.publishEvent(new CandidateSkillsChangedEvent(userId));
     }
 
     private void validatePositiveUserId(Long userId) {

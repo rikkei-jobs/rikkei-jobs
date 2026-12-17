@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import {
   resetAuthSessionState,
   setAuthSessionHandlers,
@@ -118,6 +119,23 @@ describe('UT-07 Offer Workflow, Direction A & Accessibility Tests', () => {
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockResolvedValue([]);
     vi.mocked(fetchCandidateInternships).mockResolvedValue([]);
+    vi.spyOn(jobMatchApi, 'getCandidateJobMatch').mockImplementation(
+      (_jobId, _userId, signal) =>
+        new Promise<JobMatchResponse>((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          resolve({
+            jobId: 1,
+            userId: 1,
+            score: 88,
+            belowMinimum: false,
+            met: [],
+            missing: [],
+          });
+        }),
+    );
   });
 
   afterEach(() => {

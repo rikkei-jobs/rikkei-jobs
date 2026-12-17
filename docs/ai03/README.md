@@ -3,7 +3,7 @@
 - **Task / Target PR**: `T023DDB` (`AI-03`, `[AI-03] T023DDB: add JD-based AI interview practice with question generation, scoring, and history`)
 - **Branch**: `feature/T023DDB-ai-interview-practice`
 - **Target Branch**: `develop`
-- **Migrations**: `V77__ai_interview_practice.sql` (prod DDL), `V78__dev_ai_interview_practice_seed.sql` (dev seed)
+- **Migrations**: `V79__ai_interview_practice.sql` (prod DDL), `V80__dev_ai_interview_practice_seed.sql` (dev seed)
 - **Screenshots**: [`ai03-practice-overview.png`](../images/ai03-practice-overview.png), [`ai03-answer-scored.png`](../images/ai03-answer-scored.png), [`ai03-result-summary.png`](../images/ai03-result-summary.png)
 
 ---
@@ -34,10 +34,10 @@ Candidates can practice a JD-based AI interview end-to-end:
 
 ### 1.2. Schema, Module Ownership & Retry/Persistence Split
 
-- **Module ownership (`ai`)**: `V77__ai_interview_practice.sql` creates `interview_practices(id, user_id, job_id, status, overall_score, summary, created_at)` and `practice_questions(id, practice_id, q_order, question, type, answer, score, feedback, suggestion)` with CHECK constraints (`IN_PROGRESS|DONE`, `TECH|BEHAVIOR`, score `[0,10]`, non-blank question) and indexes. `user_id` and `job_id` are scalar `BIGINT` references with zero cross-module FKs (Rule 14); only `practice_questions.practice_id -> interview_practices(id) ON DELETE CASCADE` is an intra-module FK.
-- **Seed (`V78`)**: seeds 1 `DONE` practice (overall 7.40) + 5 questions for `candidate1` on open JD `1`, plus `setval` for both sequences. Loaded only in the dev profile.
+- **Module ownership (`ai`)**: `V79__ai_interview_practice.sql` creates `interview_practices(id, user_id, job_id, status, overall_score, summary, created_at)` and `practice_questions(id, practice_id, q_order, question, type, answer, score, feedback, suggestion)` with CHECK constraints (`IN_PROGRESS|DONE`, `TECH|BEHAVIOR`, score `[0,10]`, non-blank question) and indexes. `user_id` and `job_id` are scalar `BIGINT` references with zero cross-module FKs (Rule 14); only `practice_questions.practice_id -> interview_practices(id) ON DELETE CASCADE` is an intra-module FK.
+- **Seed (`V80`)**: seeds 1 `DONE` practice (overall 7.40) + 5 questions for `candidate1` on open JD `1`, plus `setval` for both sequences. Loaded only in the dev profile.
 - **Persistence split (Rule 13)**: `InterviewPracticeService` orchestrates reads + `AiService` calls outside `@Transactional`; `InterviewPracticeTxService` writes create/answer/finish in short transactions with `PESSIMISTIC_WRITE` locks (`findByIdAndUserIdForUpdate`, `findByIdAndPracticeIdForUpdate`).
-- **OpenAPI**: 4 paths / 5 operations under `/api/v1/me/interview-practices` with full `@Tag`, `@Operation`, `@ApiResponse`, bearerAuth and `CANDIDATE` role restrictions; `/api/api-docs` (`dev`) now exposes **132 paths / 152 operations** plus **4/4** `public-jobs`.
+- **OpenAPI**: 4 paths / 5 operations under `/api/v1/me/interview-practices` with full `@Tag`, `@Operation`, `@ApiResponse`, bearerAuth and `CANDIDATE` role restrictions; `/api/api-docs` (`dev`) now exposes **134 paths / 154 operations** plus **4/4** `public-jobs`.
 
 ### 1.3. Frontend (Basic AI-03 Screen)
 
@@ -47,7 +47,7 @@ Candidates can practice a JD-based AI interview end-to-end:
 - Routes/menu: adds `candidateInterviewPractice` and `candidateInterviewPracticeDetail` (`46` protected routes) and candidate menu item **Luyện phỏng vấn** (`/candidate/interview-practice`); the disabled **Trợ lý AI** item remains reserved for the future full AI-04 chat UX. UI reuses shared `.rj-*` primitives (`+0 B` added CSS), zero emoji, `<Icon />` system, WCAG 2.2 AA layout and responsive behavior.
 - Full conversational chat UI remains out of scope for AI-04.
 
-### 1.4. Run Locally & Sample Data (`V78`)
+### 1.4. Run Locally & Sample Data (`V80`)
 
 Start the stack (use `--env-file .env.example` for E2E rate-limit headroom):
 
@@ -61,7 +61,7 @@ Refer to [`README.md` — Default Sample Accounts (Dev Profile)](../../README.md
 2. The JD picker lists open JDs; choose a JD and click **Bắt đầu luyện phỏng vấn** (creates a new practice with 5 questions).
 3. Answer each question in order and click **Gửi câu trả lời** to view the score, 3-criteria feedback and suggested better answer.
 4. When all questions are answered, click **Xem kết quả cuối** to finish and view the average score, strengths/weaknesses summary and full review.
-5. Open **Lịch sử luyện phỏng vấn** to reopen any previous practice; `V78` seeds one completed practice for `candidate1` on JD `1`.
+5. Open **Lịch sử luyện phỏng vấn** to reopen any previous practice; `V80` seeds one completed practice for `candidate1` on JD `1`.
 
 ### 1.5. Screenshots
 
@@ -89,7 +89,7 @@ Refer to [`README.md` — Default Sample Accounts (Dev Profile)](../../README.md
 | Blank answer → 400 without calling AI | Unit test (`blankAnswerDoesNotCallAi`), integration (`ai_logs`/`ai_usage` unchanged), E2E `TC-T1-AI03-02`, frontend client + server error tests |
 | AI wrong JSON → retry once; still wrong → friendly error | Unit tests (`createRetriesOnceAndSucceeds`, `createFailsAfterTwoInvalidReplies`, `answerEvaluationRetriesAndFailsAfterSecondInvalidReply`); `502 AI_INVALID_RESPONSE` mapping in FE tests |
 | History reopens all questions, answers, scores | Integration GET detail/list, frontend `InterviewPracticeSessionPage.test.tsx`, E2E `TC-T1-AI03-03` |
-| PR into develop: run steps, sample data, screenshots, OpenAPI updated | This guide + `PR_DESCRIPTION.md` + 3 screenshots + OpenAPI 132/152 verified by `OpenApiCoverageIntegrationTest` & `test_openapi_docs.test.mjs` |
+| PR into develop: run steps, sample data, screenshots, OpenAPI updated | This guide + `PR_DESCRIPTION.md` + 3 screenshots + OpenAPI 134/154 verified by `OpenApiCoverageIntegrationTest` & `test_openapi_docs.test.mjs` |
 
 ---
 
@@ -107,10 +107,10 @@ Refer to [`README.md` — Default Sample Accounts (Dev Profile)](../../README.md
 
 ### 2.2. Schema, Ranh giới Module & Tách Transaction
 
-- **Sở hữu bảng (`ai`)**: `V77__ai_interview_practice.sql` tạo `interview_practices(id, user_id, job_id, status, overall_score, summary, created_at)` và `practice_questions(id, practice_id, q_order, question, type, answer, score, feedback, suggestion)` kèm CHECK constraint và index. `user_id`, `job_id` là tham chiếu vô hướng `BIGINT`, không FK chéo module (Rule 14); chỉ `practice_questions.practice_id -> interview_practices(id) ON DELETE CASCADE` là FK nội bộ module.
-- **Seed (`V78`)**: nạp sẵn 1 bài `DONE` (điểm 7.40) + 5 câu cho `candidate1` trên JD đang mở `1`, đồng bộ sequence bằng `setval`; chỉ chạy ở profile `dev`.
+- **Sở hữu bảng (`ai`)**: `V79__ai_interview_practice.sql` tạo `interview_practices(id, user_id, job_id, status, overall_score, summary, created_at)` và `practice_questions(id, practice_id, q_order, question, type, answer, score, feedback, suggestion)` kèm CHECK constraint và index. `user_id`, `job_id` là tham chiếu vô hướng `BIGINT`, không FK chéo module (Rule 14); chỉ `practice_questions.practice_id -> interview_practices(id) ON DELETE CASCADE` là FK nội bộ module.
+- **Seed (`V80`)**: nạp sẵn 1 bài `DONE` (điểm 7.40) + 5 câu cho `candidate1` trên JD đang mở `1`, đồng bộ sequence bằng `setval`; chỉ chạy ở profile `dev`.
 - **Tách transaction (Rule 13)**: `InterviewPracticeService` orchestrate đọc dữ liệu + gọi `AiService` ngoài `@Transactional`; `InterviewPracticeTxService` ghi create/answer/finish trong transaction ngắn với khóa `PESSIMISTIC_WRITE`.
-- **OpenAPI**: 4 path / 5 operation dưới `/api/v1/me/interview-practices`, đủ `@Tag`, `@Operation`, `@ApiResponse`, bearerAuth và phân quyền `CANDIDATE`; `/api/api-docs` (`dev`) hiện có **132 path / 152 operation** cùng **4/4** `public-jobs`.
+- **OpenAPI**: 4 path / 5 operation dưới `/api/v1/me/interview-practices`, đủ `@Tag`, `@Operation`, `@ApiResponse`, bearerAuth và phân quyền `CANDIDATE`; `/api/api-docs` (`dev`) hiện có **134 path / 154 operation** cùng **4/4** `public-jobs`.
 
 ### 2.3. Frontend (Màn AI-03 bản cơ bản)
 
@@ -120,7 +120,7 @@ Refer to [`README.md` — Default Sample Accounts (Dev Profile)](../../README.md
 - Route/menu: thêm `candidateInterviewPractice`, `candidateInterviewPracticeDetail` (`46` protected routes) và menu **Luyện phỏng vấn**; mục **Trợ lý AI** vẫn để `Sắp ra mắt` cho AI-04. UI tái sử dụng `.rj-*`, `+0 B` CSS, không emoji, icon `<Icon />`, đáp ứng WCAG 2.2 AA và responsive.
 - Giao diện trò chuyện hoàn chỉnh thuộc phạm vi AI-04.
 
-### 2.4. Chạy Local & Dữ liệu mẫu (`V78`)
+### 2.4. Chạy Local & Dữ liệu mẫu (`V80`)
 
 Chạy stack (dùng `--env-file .env.example` để có headroom rate-limit cho E2E):
 
@@ -134,7 +134,7 @@ Thông tin tài khoản mẫu xem tại [`README.md` — Default Sample Accounts
 2. Chọn JD đang mở rồi bấm **Bắt đầu luyện phỏng vấn** để sinh 5 câu hỏi.
 3. Trả lời lần lượt từng câu và bấm **Gửi câu trả lời** để xem điểm, nhận xét 3 tiêu chí và gợi ý câu trả lời tốt hơn.
 4. Trả lời hết 5 câu → bấm **Xem kết quả cuối** để xem điểm trung bình, tóm tắt điểm mạnh/yếu và toàn bộ câu hỏi.
-5. Mở **Lịch sử luyện phỏng vấn** để xem lại bài cũ; `V78` đã seed sẵn 1 bài hoàn thành cho `candidate1` trên JD `1`.
+5. Mở **Lịch sử luyện phỏng vấn** để xem lại bài cũ; `V80` đã seed sẵn 1 bài hoàn thành cho `candidate1` trên JD `1`.
 
 ### 2.5. Ảnh chụp màn hình
 

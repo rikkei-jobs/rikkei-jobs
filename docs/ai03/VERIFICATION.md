@@ -31,9 +31,9 @@ Result: **7 tests run, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**
   - Ownership/RBAC/JD validation: closed/missing JD `404`, `jobId=0`/missing `400`, foreign candidate `404`, HR/STAFF/MENTOR/ADMIN `403`, `hr1` `MUST_CHANGE_PASSWORD`, anonymous `401`.
   - Governance: disabled AI `409 AI_DISABLED`, exhausted quota `429 RATE_LIMITED`.
 - `InterviewPracticeMigrationIntegrationTest` (3):
-  - Prod clean DB: **32 migrations** including `V77`, 0 practice rows, no `V78`.
-  - Dev clean DB: **59 migrations**, 1 seeded practice + 5 questions (3 `TECH` + 2 `BEHAVIOR`), sequences advanced, only intra-module FK exists, CHECK constraints reject invalid status/score/type/order/blank question.
-  - Upgrade from `V75` baseline with `outOfOrder=false` (`+1` prod / `+2` dev) and direct SQL rerun idempotent.
+  - Prod clean DB: **33 migrations** including `V79`, 0 practice rows, no `V80`.
+  - Dev clean DB: **60 migrations**, 1 seeded practice + 5 questions (3 `TECH` + 2 `BEHAVIOR`), sequences advanced, only intra-module FK exists, CHECK constraints reject invalid status/score/type/order/blank question.
+  - Upgrade from `V75` baseline with `outOfOrder=false` (`+2` prod / `+3` dev) and direct SQL rerun idempotent.
 
 ### 1.3. OpenAPI & AI governance integration tests
 
@@ -43,8 +43,8 @@ cd backend && ./mvnw test -Dtest=AiGovernanceIntegrationTest,OpenApiCoverageInte
 
 Result: **20 tests run, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS**
 
-- `AiGovernanceIntegrationTest` (17): `/api/api-docs` exposes **132 paths** including all 5 AI-03 operations; previous 128-path assertion updated for AI-03.
-- `OpenApiCoverageIntegrationTest` (3): **132 paths / 152 operations** on default `/api/api-docs`, **4/4** on public-jobs; AI-03 endpoint/response/schema spot checks included.
+- `AiGovernanceIntegrationTest` (17): `/api/api-docs` exposes **134 paths** including all 5 AI-03 operations; previous 128-path assertion updated for AI-03 + DN-06.
+- `OpenApiCoverageIntegrationTest` (3): **134 paths / 154 operations** on default `/api/api-docs`, **4/4** on public-jobs; AI-03 endpoint/response/schema spot checks included.
 
 ### 1.4. Full backend test suite
 
@@ -60,7 +60,7 @@ Result:
 [INFO] Total time:  14:03 min
 ```
 
-Migration-count assertions updated across the suite for `V77` (`32` prod) and `V78` (`59` dev), including user lock/kanban/offer/interview/learning/TT-02 baseline tests and OpenAPI inventory tests. One intermediate full run hit a pre-existing UT-06 timeout flake under load; `InterviewScheduleIntegrationTest` passed standalone (`2/2`) and in the final full run.
+Migration-count assertions updated across the suite for `V79` (`33` prod) and `V80` (`60` dev), including user lock/kanban/offer/interview/learning/TT-02 baseline tests and OpenAPI inventory tests. One intermediate full run hit a pre-existing UT-06 timeout flake under load; `InterviewScheduleIntegrationTest` passed standalone (`2/2`) and in the final full run.
 
 ### 1.5. Formatting & static analysis
 
@@ -80,8 +80,8 @@ BUILD SUCCESS
 
 ### 1.6. Flyway / SQLFluff
 
-- `V77__ai_interview_practice.sql` and `V78__dev_ai_interview_practice_seed.sql` applied successfully in Docker Compose dev stack (`Successfully applied 59 migrations ... now at version v78`).
-- SQLFluff lint on the two new migration files produced **0 findings**; the repository-wide SQLFluff run still reports pre-existing violations in legacy seed files (`V4`, `V8`, `V14`, ...), not in `V77`/`V78`.
+- `V79__ai_interview_practice.sql` and `V80__dev_ai_interview_practice_seed.sql` applied successfully in Docker Compose dev stack (`Successfully applied 60 migrations ... now at version v80`).
+- SQLFluff lint on the two new migration files produced **0 findings**; the repository-wide SQLFluff run still reports pre-existing violations in legacy seed files (`V4`, `V8`, `V14`, ...), not in `V79`/`V80`.
 - `check.sh` SQLFluff gate only lints `backend/src/main/resources/db/migration`; new prod migration is clean.
 
 ---
@@ -128,7 +128,7 @@ Result: **5 tests / 5 pass**:
 node e2e/tier1-features/test_openapi_docs.test.mjs
 ```
 
-Result: **6 tests / 6 pass**, including exact **132 paths / 152 operations** across `:8080` and `:3000` plus 4/4 public-jobs.
+Result: **6 tests / 6 pass**, including exact **134 paths / 154 operations** across `:8080` and `:3000` plus 4/4 public-jobs.
 
 ### 3.3. Full E2E suite caveat
 

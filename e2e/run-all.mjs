@@ -62,7 +62,8 @@ const testTiers = [
       'test_internship_placements.test.mjs',
       'test_internship_detail.test.mjs',
       'test_dn02_jobs.test.mjs',
-      'test_dn05_company_hr.test.mjs'
+      'test_dn05_company_hr.test.mjs',
+      'test_dn06_job_matching.test.mjs'
     ]
   },
   {
