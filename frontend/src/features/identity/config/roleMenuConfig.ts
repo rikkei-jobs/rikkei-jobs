@@ -96,9 +96,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'hr-jd',
       label: 'JD',
+      path: '/hr/jobs',
       icon: 'briefcase',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'hr-recruitment',

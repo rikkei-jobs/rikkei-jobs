@@ -106,6 +106,8 @@ const CompanyProfilePage = lazyRoute(async () => {
   const m = await import('./features/company/pages/CompanyProfilePage');
   return { default: m.CompanyProfilePage };
 });
+const HrJobsPage = lazyRoute(() => import('./features/company/pages/HrJobsPage'));
+const HrJobWizardPage = lazyRoute(() => import('./features/company/pages/HrJobWizardPage'));
 const HrRecruitmentPage = lazyRoute(() => import('./features/recruitment/pages/HrRecruitmentPage'));
 const RecruitmentBoardPage = lazyRoute(
   () => import('./features/recruitment/pages/RecruitmentBoardPage'),
@@ -245,6 +247,16 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrCompany.path,
   CompanyProfilePage.preload,
   CompanyProfilePage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrJobs.path,
+  HrJobsPage.preload,
+  HrJobsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrJobCreate.path,
+  HrJobWizardPage.preload,
+  HrJobWizardPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrRecruitment.path,
@@ -639,6 +651,30 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrCompany.allowedRoles}>
                   <CompanyProfilePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobs.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobs.allowedRoles}>
+                  <HrJobsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobCreate.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobCreate.allowedRoles}>
+                  <HrJobWizardPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobEdit.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobEdit.allowedRoles}>
+                  <HrJobWizardPage />
                 </RequireRole>
               }
             />

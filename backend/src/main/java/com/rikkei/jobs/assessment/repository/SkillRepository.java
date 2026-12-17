@@ -10,4 +10,6 @@ public interface SkillRepository extends JpaRepository<Skill, Integer> {
     Optional<Skill> findByCode(String code);
 
     List<Skill> findByCodeIn(Collection<String> codes);
+
+    List<Skill> findAllByOrderByIdAsc();
 }

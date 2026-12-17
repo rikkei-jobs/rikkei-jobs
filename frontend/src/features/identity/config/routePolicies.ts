@@ -93,6 +93,21 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/hr/company',
     allowedRoles: ['HR'],
   },
+  hrJobs: {
+    id: 'hrJobs',
+    path: '/hr/jobs',
+    allowedRoles: ['HR'],
+  },
+  hrJobCreate: {
+    id: 'hrJobCreate',
+    path: '/hr/jobs/new',
+    allowedRoles: ['HR'],
+  },
+  hrJobEdit: {
+    id: 'hrJobEdit',
+    path: '/hr/jobs/:jobId/edit',
+    allowedRoles: ['HR'],
+  },
   hrRecruitment: {
     id: 'hrRecruitment',
     path: '/hr/recruitment',

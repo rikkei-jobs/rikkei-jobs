@@ -280,8 +280,12 @@ public class RoutePolicyRegistry {
                             "authenticated-any (D6): reference target position catalog readable by all authenticated roles"),
                     RoutePolicy.authenticatedAny(
                             HttpMethod.GET,
+                            "/api/v1/skills",
+                            "authenticated-any (D6): standard skill catalog readable by all authenticated roles (DN-02)"),
+                    RoutePolicy.authenticatedAny(
+                            HttpMethod.GET,
                             "/api/v1/jobs/{jobId}",
-                            "authenticated-any (D6): approved, non-expired JD readable by all authenticated roles; future draft or company-scoped JD endpoints MUST use OwnershipGuard"),
+                            "authenticated-any (D6): approved, non-expired JD readable by all authenticated roles; owning HR reads own-company JDs in any status (DN-02)"),
 
                     // 5. Candidate Profile & Gap Analysis & AI Recommendations (literal /me BEFORE
                     // parameterized /{userId})
@@ -725,6 +729,12 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
+                            "/api/v1/companies/me/jobs",
+                            true,
+                            "HR lists own-company JDs with optional status filter and pagination (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
                             "/api/v1/companies/{id}",
                             false,
                             "HR reads own company (404 on mismatch), STAFF reads any (methodScoped=false preserves 405 on PUT)",
@@ -1056,7 +1066,39 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/internship-placements/{id}/cancel",
                             true,
                             "STAFF cancels an internship placement (TT-02)",
-                            OwnershipGuard.ROLE_STAFF));
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 16. HR Job Description Management (DN-02)
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs",
+                            true,
+                            "HR creates a DRAFT JD for own company (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/jobs/{jobId}",
+                            true,
+                            "HR updates own company JD (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/jobs/{jobId}/skills",
+                            true,
+                            "HR replaces required skill matrix of own company JD (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{jobId}/submit",
+                            true,
+                            "HR submits own company DRAFT or REJECTED JD for approval (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{jobId}/close",
+                            true,
+                            "HR closes own company JD (DN-02)",
+                            OwnershipGuard.ROLE_HR));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

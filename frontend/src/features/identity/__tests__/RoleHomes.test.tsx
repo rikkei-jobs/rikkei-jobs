@@ -453,7 +453,10 @@ describe('Role Home Pages', () => {
       within(roadmapAside as HTMLElement).getByText('Đăng tin tuyển dụng'),
     ).toBeInTheDocument();
     expect(within(roadmapAside as HTMLElement).getByText('Thực tập sinh IOC')).toBeInTheDocument();
-    expect(within(roadmapAside as HTMLElement).getAllByText('Sắp ra mắt')).toHaveLength(2);
+    expect(within(roadmapAside as HTMLElement).getAllByText('Sắp ra mắt')).toHaveLength(1);
+    const jdCta = within(roadmapAside as HTMLElement).getByRole('link', { name: /Quản lý JD/i });
+    expect(jdCta).toHaveAttribute('href', '/hr/jobs');
+    expect(jdCta).toHaveClass('rj-btn-secondary');
     const recruitmentCta = screen.getByRole('link', { name: /Mở tuyển dụng/i });
     expect(recruitmentCta).toHaveAttribute('href', '/hr/recruitment');
     expect(recruitmentCta).toHaveClass('rj-btn-secondary');

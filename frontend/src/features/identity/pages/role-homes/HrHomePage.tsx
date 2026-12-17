@@ -540,7 +540,9 @@ export const HrHomePage: React.FC = () => {
                         Tạo và quản lý tin tuyển dụng kết nối với học viên Rikkei.
                       </p>
                     </div>
-                    <span className="rj-card-soon-badge">Sắp ra mắt</span>
+                    <Link to="/hr/jobs" className="rj-btn rj-btn-secondary rj-btn-sm">
+                      Quản lý JD
+                    </Link>
                   </li>
                   <li className="rj-cand-tile rj-row-between">
                     <div>

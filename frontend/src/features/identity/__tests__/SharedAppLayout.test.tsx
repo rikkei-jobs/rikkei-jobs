@@ -218,7 +218,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         })),
       ).toEqual([
         { label: 'Công ty', path: '/hr/company', disabled: false },
-        { label: 'JD', path: undefined, disabled: true },
+        { label: 'JD', path: '/hr/jobs', disabled: false },
         { label: 'Tuyển dụng', path: '/hr/recruitment', disabled: false },
         { label: 'Bảng Kanban', path: '/hr/board', disabled: false },
         { label: 'Lịch phỏng vấn', path: '/hr/interviews', disabled: false },
@@ -943,48 +943,48 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       });
 
       render(
-        <AuthProvider initialToken="jwt" initialUser={createUser('HR')}>
-          <MemoryRouter initialEntries={['/hr']}>
-            <SharedAppLayout roleBadgeClass="rj-role-hr" roleIcon="building">
+        <AuthProvider initialToken="jwt" initialUser={createUser('STAFF')}>
+          <MemoryRouter initialEntries={['/staff']}>
+            <SharedAppLayout roleBadgeClass="rj-role-staff" roleIcon="shield">
               <div>Nội dung</div>
             </SharedAppLayout>
           </MemoryRouter>
         </AuthProvider>,
       );
 
-      const companyLink = screen.getByRole('link', { name: 'Công ty' });
-      expect(companyLink).not.toHaveAttribute('title');
+      const staffLink = screen.getByRole('link', { name: 'Hồ sơ ứng tuyển' });
+      expect(staffLink).not.toHaveAttribute('title');
 
       // Keyboard focus opens tooltip with accessible aria-describedby
       act(() => {
-        companyLink.focus();
+        staffLink.focus();
       });
       const focusTooltip = screen.getByRole('tooltip');
-      expect(focusTooltip).toHaveTextContent('Công ty');
-      expect(companyLink).toHaveAttribute('aria-describedby', focusTooltip.getAttribute('id')!);
+      expect(focusTooltip).toHaveTextContent('Hồ sơ ứng tuyển');
+      expect(staffLink).toHaveAttribute('aria-describedby', focusTooltip.getAttribute('id')!);
 
       // Escape closes tooltip without losing focus on the link
       act(() => {
         fireEvent.keyDown(document, { key: 'Escape' });
       });
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-      expect(companyLink).toHaveFocus();
+      expect(staffLink).toHaveFocus();
 
       // Blur dismisses tooltip as well
-      fireEvent.focus(companyLink);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
-      fireEvent.blur(companyLink);
+      fireEvent.focus(staffLink);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ ứng tuyển');
+      fireEvent.blur(staffLink);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
       // Hover opens and leaves closes tooltip on enabled and disabled items
-      fireEvent.mouseEnter(companyLink);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Công ty');
-      fireEvent.mouseLeave(companyLink);
+      fireEvent.mouseEnter(staffLink);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Hồ sơ ứng tuyển');
+      fireEvent.mouseLeave(staffLink);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
-      const disabledItem = screen.getByText('JD').closest('[aria-disabled="true"]')!;
+      const disabledItem = screen.getByText('Duyệt JD').closest('[aria-disabled="true"]')!;
       fireEvent.mouseEnter(disabledItem);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('JD — Sắp ra mắt');
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Duyệt JD — Sắp ra mắt');
       fireEvent.mouseLeave(disabledItem);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
