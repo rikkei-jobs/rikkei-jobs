@@ -16,6 +16,7 @@ import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import com.rikkei.jobs.recruitment.dto.CandidateContactAccessLogResponse;
 import com.rikkei.jobs.recruitment.dto.CandidateContactResponse;
+import com.rikkei.jobs.recruitment.dto.CandidateContactStatusDto;
 import com.rikkei.jobs.recruitment.dto.ContactRequestResponse;
 import com.rikkei.jobs.recruitment.dto.CreateContactRequestPayload;
 import com.rikkei.jobs.recruitment.dto.HrCandidateSummaryResponse;
@@ -117,10 +118,17 @@ public class ContactAccessServiceImpl implements ContactAccessService {
     }
 
     @Override
+    public Map<Long, CandidateContactStatusDto> getCandidateContactStatuses(
+            Long companyId, Set<Long> userIds) {
+        return computeCandidateContactStatuses(companyId, userIds);
+    }
+
+    @Override
     public PageResponse<HrCandidateSummaryResponse> searchCandidatesForHr(
             UserPrincipal principal, String keyword, int page, int size) {
         Long companyId = requireHrCompanyId(principal);
         validatePagination(page, size);
+        validateSearchKeyword(keyword);
 
         PageResponse<CandidatePublicSummaryDto> candidates =
                 candidatePublicService.searchPublicCandidates(keyword, page, size);
@@ -137,33 +145,8 @@ public class ContactAccessServiceImpl implements ContactAccessService {
                 candidates.items().stream()
                         .map(CandidatePublicSummaryDto::userId)
                         .collect(Collectors.toSet());
-        Set<Long> companyJobIds = jobVerificationClient.findJobIdsByCompanyId(companyId);
-        Set<Long> appliedUserIds =
-                companyJobIds.isEmpty()
-                        ? Set.of()
-                        : new HashSet<>(
-                                applicationRepository.findDistinctUserIdsByUserIdInAndJobIdIn(
-                                        userIds, companyJobIds));
-
-        List<ContactRequest> companyRequests =
-                contactRequestRepository.findByCompanyIdAndUserIdInOrderByCreatedAtDescIdDesc(
-                        companyId, userIds);
-        Map<Long, ContactRequest> latestByUserId = new LinkedHashMap<>();
-        Set<Long> approvedUserIds = new HashSet<>();
-        for (ContactRequest req : companyRequests) {
-            latestByUserId.putIfAbsent(req.getUserId(), req);
-            if (req.getStatus() == ContactRequestStatus.APPROVED) {
-                approvedUserIds.add(req.getUserId());
-            }
-        }
-
-        Map<Long, ContactRequestResponse> hydratedLatestRequests =
-                hydrateRequests(List.copyOf(latestByUserId.values())).stream()
-                        .collect(
-                                Collectors.toMap(
-                                        ContactRequestResponse::userId,
-                                        dto -> dto,
-                                        (first, second) -> first));
+        Map<Long, CandidateContactStatusDto> statusesByUserId =
+                computeCandidateContactStatuses(companyId, userIds);
         Map<Long, List<CandidateSkillScoreDto>> skillsByUserId =
                 candidatePublicService.getVerifiedSkillScoresByUserIds(userIds);
 
@@ -172,13 +155,9 @@ public class ContactAccessServiceImpl implements ContactAccessService {
                         .map(
                                 summary -> {
                                     Long uid = summary.userId();
-                                    ContactAccessVia via = null;
-                                    if (appliedUserIds.contains(uid)) {
-                                        via = ContactAccessVia.APPLICATION;
-                                    } else if (approvedUserIds.contains(uid)) {
-                                        via = ContactAccessVia.APPROVED_REQUEST;
-                                    }
-                                    boolean unlocked = via != null;
+                                    CandidateContactStatusDto status =
+                                            statusesByUserId.getOrDefault(
+                                                    uid, CandidateContactStatusDto.LOCKED);
                                     // UT-03: Search JSON must strictly mask email & phone (null).
                                     return new HrCandidateSummaryResponse(
                                             uid,
@@ -192,9 +171,9 @@ public class ContactAccessServiceImpl implements ContactAccessService {
                                             summary.courseName(),
                                             summary.avatarUrl(),
                                             summary.visibleToRecruiters(),
-                                            unlocked,
-                                            via,
-                                            hydratedLatestRequests.get(uid),
+                                            status.canSeeContact(),
+                                            status.accessVia(),
+                                            status.latestContactRequest(),
                                             skillsByUserId.getOrDefault(uid, List.of()));
                                 })
                         .toList();
@@ -211,7 +190,7 @@ public class ContactAccessServiceImpl implements ContactAccessService {
     public HrCandidateSummaryResponse getCandidateDetailForHr(
             Long userId, UserPrincipal principal) {
         Long companyId = requireHrCompanyId(principal);
-        if (userId == null || userId <= 0 || !identityPublicService.isCandidate(userId)) {
+        if (!isActiveCandidate(userId)) {
             throw new ResourceNotFoundException("Không tìm thấy hồ sơ ứng viên.");
         }
 
@@ -265,16 +244,23 @@ public class ContactAccessServiceImpl implements ContactAccessService {
     public ContactRequestResponse createContactRequest(
             Long userId, UserPrincipal principal, CreateContactRequestPayload payload) {
         Long companyId = requireHrCompanyId(principal);
-        if (userId == null || userId <= 0 || !identityPublicService.isCandidate(userId)) {
+        if (!isActiveCandidate(userId)) {
             throw new ResourceNotFoundException("Không tìm thấy ứng viên.");
         }
         if (!jobVerificationClient.isOwnedByCompany(payload.jobId(), companyId)) {
             throw new ResourceNotFoundException(
                     "Không tìm thấy tin tuyển dụng thuộc doanh nghiệp của bạn.");
         }
+        if (jobVerificationClient.isCompanyLocked(companyId)) {
+            throw new ConflictException(
+                    "Doanh nghiệp đang bị khóa, không thể gửi yêu cầu mở liên hệ.");
+        }
         if (canSeeContact(companyId, userId)) {
             throw new ConflictException(
                     "Doanh nghiệp đã đủ điều kiện xem thông tin liên hệ của ứng viên này.");
+        }
+        if (!candidatePublicService.isProfilePublic(userId)) {
+            throw new ResourceNotFoundException("Không tìm thấy hồ sơ ứng viên công khai.");
         }
         if (contactRequestRepository.existsByCompanyIdAndUserIdAndStatus(
                 companyId, userId, ContactRequestStatus.PENDING)) {
@@ -362,7 +348,7 @@ public class ContactAccessServiceImpl implements ContactAccessService {
     @Transactional(rollbackFor = Exception.class)
     public CandidateContactResponse revealCandidateContact(Long userId, UserPrincipal principal) {
         Long companyId = requireHrCompanyId(principal);
-        if (userId == null || userId <= 0 || !identityPublicService.isCandidate(userId)) {
+        if (!isActiveCandidate(userId)) {
             throw new ResourceNotFoundException("Không tìm thấy ứng viên.");
         }
 
@@ -401,6 +387,12 @@ public class ContactAccessServiceImpl implements ContactAccessService {
             int page,
             int size) {
         validatePagination(page, size);
+        if (companyId != null && companyId <= 0) {
+            throw new ValidationException("ID doanh nghiệp không hợp lệ.");
+        }
+        if (userId != null && userId <= 0) {
+            throw new ValidationException("ID ứng viên không hợp lệ.");
+        }
         if (from != null && to != null && from.isAfter(to)) {
             throw new ValidationException("Khoảng thời gian không hợp lệ (từ phải trước đến).");
         }
@@ -565,14 +557,87 @@ public class ContactAccessServiceImpl implements ContactAccessService {
                 .toList();
     }
 
+    private Map<Long, CandidateContactStatusDto> computeCandidateContactStatuses(
+            Long companyId, Set<Long> userIds) {
+        if (companyId == null || companyId <= 0 || userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> companyJobIds = jobVerificationClient.findJobIdsByCompanyId(companyId);
+        Set<Long> appliedUserIds =
+                companyJobIds.isEmpty()
+                        ? Set.of()
+                        : new HashSet<>(
+                                applicationRepository.findDistinctUserIdsByUserIdInAndJobIdIn(
+                                        userIds, companyJobIds));
+
+        List<ContactRequest> companyRequests =
+                contactRequestRepository.findByCompanyIdAndUserIdInOrderByCreatedAtDescIdDesc(
+                        companyId, userIds);
+        Map<Long, ContactRequest> latestByUserId = new LinkedHashMap<>();
+        Set<Long> approvedUserIds = new HashSet<>();
+        for (ContactRequest req : companyRequests) {
+            latestByUserId.putIfAbsent(req.getUserId(), req);
+            if (req.getStatus() == ContactRequestStatus.APPROVED) {
+                approvedUserIds.add(req.getUserId());
+            }
+        }
+
+        Map<Long, ContactRequestResponse> hydratedLatestRequests =
+                hydrateRequests(List.copyOf(latestByUserId.values())).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        ContactRequestResponse::userId,
+                                        dto -> dto,
+                                        (first, second) -> first));
+
+        Map<Long, CandidateContactStatusDto> statuses = new LinkedHashMap<>();
+        for (Long uid : userIds) {
+            ContactAccessVia via = null;
+            if (appliedUserIds.contains(uid)) {
+                via = ContactAccessVia.APPLICATION;
+            } else if (approvedUserIds.contains(uid)) {
+                via = ContactAccessVia.APPROVED_REQUEST;
+            }
+            statuses.put(
+                    uid,
+                    new CandidateContactStatusDto(
+                            via != null, via, hydratedLatestRequests.get(uid)));
+        }
+        return statuses;
+    }
+
+    private boolean isActiveCandidate(Long userId) {
+        if (userId == null || userId <= 0) {
+            return false;
+        }
+        return !identityPublicService.getActiveCandidateIds(Set.of(userId)).isEmpty();
+    }
+
     private ContactRequest findRequestOrThrow(Long requestId) {
         if (requestId == null || requestId <= 0) {
             throw new ResourceNotFoundException("Không tìm thấy yêu cầu mở liên hệ.");
         }
         return contactRequestRepository
-                .findById(requestId)
+                .findByIdForUpdate(requestId)
                 .orElseThrow(
                         () -> new ResourceNotFoundException("Không tìm thấy yêu cầu mở liên hệ."));
+    }
+
+    private static void validateSearchKeyword(String keyword) {
+        if (keyword == null) {
+            return;
+        }
+        for (int i = 0; i < keyword.length(); i++) {
+            char ch = keyword.charAt(i);
+            if (Character.isISOControl(ch)
+                    || (Character.isWhitespace(ch) && ch != ' ')
+                    || Character.getType(ch) == Character.FORMAT
+                    || Character.getType(ch) == Character.LINE_SEPARATOR
+                    || Character.getType(ch) == Character.PARAGRAPH_SEPARATOR) {
+                throw new ValidationException(
+                        "Từ khóa tìm kiếm chứa ký tự điều khiển không hợp lệ.");
+            }
+        }
     }
 
     private static Long requireHrCompanyId(UserPrincipal principal) {

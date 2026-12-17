@@ -1,0 +1,43 @@
+# Báo cáo Tổng kết Round TT-03 (`ROUND_REPORT.md`)
+
+- **Nhiệm vụ**: PR `#44` — Round `TT-03` (`T023AB8`: Giao diện thực tập trong hồ sơ và cổng doanh nghiệp)
+- **Trạng thái Git (READ-ONLY)**:
+  - Nhánh hiện tại: `feature/t023ab8-tt-03` (`d1ced6d`) hợp nhất với `origin/develop` (`1d5ce85`), toàn bộ thay đổi giữ **uncommitted** theo quy tắc `R0`/`R1` để Team Lead kiểm tra và commit.
+- **Kết luận tổng thể**:
+  - Backend (`M1` + Final Gate 1): **PASS** (`1,949/1,949` Surefire tests PASS, Spotless `767/767`, `-Xlint:all -Werror` `0` warnings, SpotBugs `0/0`, SQLFluff `0`, Real `redhat.java` `1.59.0` & `vmware.vscode-spring-boot` `2.5.0` `0/0` trên `24` tệp Java `TT-03` với `0` rác Eclipse, OpenAPI `117` paths / `135` ops + `4/4` `public-jobs`).
+  - Frontend Direction A (`M2` + Final Gate 1): **PASS** (`89/89` tệp Vitest, `1,062/1,062` tests x3 `0 act()` trong `29.40s / 28.97s / 28.64s`, `npm run build` `236` modules `311ms`, Production CSS `dist/assets/index-*.css` `207,789 B` raw / `31,692 B` Node `zlib -9` / `31,557 B` GNU `gzip -9 <= 31,744 B`, Entry JS `dist/assets/index-*.js` `307,526 B` raw / `90,973 B` Node / `90,803 B` GNU `<= 105,000 B`, `compute-contrast.mjs` `149/149`, ESLint/tsc/Prettier `0`).
+  - Docs & Config Sync (`M3-Docs`): **PASS** (`sync-agent-config.mjs --check`, `validate-agent-config.mjs`, `check-version-drift.mjs`, `check-gate-sync.mjs`, `markdownlint-cli2`, `cspell`, `git diff --check` đều exit `0`).
+  - Final Gate 1 (`.\check.ps1`, `./check.sh`, Docker E2E `45/45`): **PASS** (`.\check.ps1` `26/26 PASS` `22m5s`; `./check.sh` qua Git Bash không `MSYS_NO_PATHCONV` `26/26 PASS` `16m47s`; Docker E2E **`45/45` suites, `449` cases, `4,124` assertions, `24,823` lines, `79.61s`**, `mock/data.json` sạch, `docker compose down -v` còn `0/0/0` `rikkei*`).
+  - Final Gate 2 (`Reviewer` `dc8d32da` & `Challenger` `4c15a6d9` -> `DEFECT-01` fixed `9013dfda`): **PASS (`0 defects`)**.
+  - Built-in `/browser` Verification (`3` batches: `7bad1b91`, `1141ba08`, `b74fb7c2`): **`HOST-VERIFIED PASS`** (`0 console.error`, `0 pageerror`, `0 HTTP 429`, `0 HTTP >= 500`).
+
+---
+
+## 1. Tuân thủ Phase 0 & Nhật ký Re-read (`docs/tt03/PHASE0_ACK.md`)
+
+- Toàn bộ tài liệu đặc tả (`TT-03_T023AB8.md`, `SPEC.md`), tệp mẫu chuẩn (`docs/tt02/*`), cấu hình agent (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`) và `16` quy tắc `.claude/rules/` đã được đọc đầy đủ trước khi triển khai.
+- Nhật ký `Re-read:` được ghi nhận đầy đủ tại `docs/tt03/PHASE0_ACK.md` trước từng nhóm thay đổi (`M0`, `M1`, `M2`, `M3-E2E`, `M3-Docs`, sửa `DEFECT-01`, sửa timeout Vitest và `M3-Docs-Final`).
+
+---
+
+## 2. Xử lý Xung đột Hợp nhất (`d1ced6d` vs `origin/develop` `1d5ce85`) & Kiến trúc `TT-03`
+
+| Hạng mục / Xung đột | Giải pháp Triệt để Đã Triển khai | Kiểm chứng |
+|---|---|---|
+| **1. Flyway `V72` & Bảo toàn Baseline Dev** | Giữ nguyên `V1..V70` (`28` prod); thêm `V72__dev_tt03_internship_detail_seed.sql` (`53` dev): seed `3` task cho `candidate1` (`IOC-JB-2026-09`) khớp `mock/data.json`, seed đợt đang thực tập (`final_score = NULL`) + `3` task qua `2` tuần cho `candidate3`, bảo toàn `users = 9`, `evaluations = 3` (loại `DRAFT`), `candidate2 = 0`, `hr1` `must_change_password = TRUE`, `hr2` `0` thực tập sinh; cập nhật `14` test đếm migration (`52 -> 53`). | `mvnw test` (`1,949/1,949`) + SQLFluff `0` PASS |
+| **2. Rule 13/14 Backend, Endpoints `TT-03` & Sửa `DEFECT-01`** | Hợp nhất `CompanyInternshipController`, `InternshipRepository` (`@EntityGraph("tasks")`), `InternshipTaskRepository`, `InternshipPlacementService` interface & `InternshipPlacementServiceImpl` (dùng `JobQueryService`, `IdentityPublicService`, `EvaluationPublicService`, `O(1) <= 6` câu SQL, `Clock` `Asia/Ho_Chi_Minh`). Bổ sung `GET /api/v1/profiles/{userId}/internships/{id}` (truyền đủ `allUserBatchIds` sau `DEFECT-01`), `GET /api/v1/companies/me/interns/{userId}` (đặt trước `/companies/{id}` trong `RoutePolicyRegistry`) và OpenAPI `117/135` + `4/4`. | `mvnw test` (`1,949/1,949`), Spotless `767/767`, SpotBugs `0/0`, Real LSP `0/0` PASS |
+| **3. Bảo mật PII Trang công khai `/p/{token}` (`HS-04`)** | Mở rộng `CandidateInternshipView` và `PublicProfileResponse.InternshipItem` với dữ liệu chi tiết thực tập, biểu đồ tuần, task nghiệm thu và nhận xét mentor `SUBMITTED`; dùng `resolveSafeMentorDisplay` trả tên mentor hoặc `"Mentor IOC"`, tuyệt đối không xuất khóa `"email"` hay chuỗi chứa `@`. | Backend IT + Docker E2E + Host `/browser` (`hasAtSymbol: false`) PASS |
+| **4. Direction A Frontend (`39` Routes) & Ngân sách CSS (`31,692 B`)** | Giữ xóa `internshipPlacement.css`; hợp nhất `App.tsx`, `routePolicies.ts` (`39` routes gồm `/hr/interns/:userId`), `SharedAppLayout.tsx`, `ApplicationDetailPage.tsx`, `SkillProfilePage.tsx`, `CandidateProfilePage.tsx`, `CompanyInternsPage.tsx`, `CandidateInternships.tsx`, `InternshipCard.tsx`; xây dựng `CompanyInternDetailPage.tsx`, `InternshipDetailPanel.tsx`, `WeeklyTasksChart.tsx` (inline `<svg>` dùng token `--rj-*`) và cập nhật `PublicProfilePage.tsx`. | Vitest `89/89` (`1,062/1,062` x3 `0 act()`), CSS `31,692 B` / `31,557 B`, Entry JS `90,973 B` / `90,803 B`, Contrast `149/149` PASS |
+
+---
+
+## 3. Bảng Tổng hợp Trạng thái Kiểm chứng
+
+| Cổng / Công cụ | Trạng thái | Bằng chứng / Ghi chú |
+|---|---|---|
+| **Backend M1 + Final Gate 1 (`mvnw`, Spotless, SpotBugs, SQLFluff, Real LSP)** | **PASS** | **`1,949/1,949` Surefire tests PASS**; Spotless `767/767`; `-Xlint:all -Werror` `0` warnings; SpotBugs `0/0`; SQLFluff `0`; Real **JDT.LS `1.59.0` `0/0`** & **SpringBoot.LS `2.5.0` `0/0`** trên `24` tệp Java `TT-03` (`0` rác Eclipse); OpenAPI **`117` paths / `135` ops + `4/4` `public-jobs`** |
+| **Frontend Direction A M2 + Final Gate 1 (`Vitest x3`, `CSS`, `Entry JS`, `contrast`)** | **PASS** | **`89/89` tệp / `1,062/1,062` tests x3 PASS (`0 act()`, `29.40s / 28.97s / 28.64s`)**; `npm run build` (`236` modules, `311ms`); CSS `dist/assets/index-*.css` (`207,789 B` raw) **`31,692 B` Node `zlib -9` / `31,557 B` GNU `gzip -9 <= 31,744 B`**; Entry JS `dist/assets/index-*.js` (`307,526 B` raw) **`90,973 B` Node / `90,803 B` GNU `<= 105,000 B`**; `compute-contrast.mjs` **`149/149`**; ESLint `0` / `tsc 0` / Prettier `0` |
+| **Docs & Config Sync (`M3-Docs`)** | **PASS** | `sync-agent-config.mjs --check`, `validate-agent-config.mjs`, `check-version-drift.mjs`, `check-gate-sync.mjs`, `markdownlint-cli2`, `cspell`, `git diff --check` đều exit `0` |
+| **Fresh Docker E2E (`M3-E2E` + Final Gate 1)** | **PASS** | **`45/45` suites PASS, `449` cases, `4,124` assertions, `24,823` lines, `79.61s`** (gồm `test_internship_detail.test.mjs` `TC-T1-TT03-01..06` và `test_openapi_docs.test.mjs` `117/135` + `4/4`), `mock/data.json` sạch, `docker compose down -v` còn `0/0/0` `rikkei*` |
+| **Final Gate 1 (`.\check.ps1`, `./check.sh`) & Final Gate 2 (`Reviewer`, `Challenger`)** | **PASS** | `.\check.ps1`: **`26/26 PASS` (`22m5s`)**; `./check.sh` (Git Bash không `MSYS_NO_PATHCONV`): **`26/26 PASS` (`16m47s`)**; `Reviewer` (`dc8d32da`) `0` defects, `Challenger` (`4c15a6d9`) phát hiện `DEFECT-01` -> `M1` sửa + thêm regression test (`9013dfda`) -> kiểm chứng lại **`0` defects** |
+| **Built-in `/browser` Verification (`3` Batches: `7bad1b91`, `1141ba08`, `b74fb7c2`)** | **`HOST-VERIFIED PASS`** | **`0 console.error`, `0 pageerror`, `0 HTTP 429`, `0 HTTP >= 500`**; Batch 1 (`7bad1b91`): unauth `/candidate/internships` & `/hr/interns/3 -> /login`, `candidate1` (`/candidate/profile`, `/candidate/skills`, `/candidate/internships` hiển thị `"Thực tập IOC"`, `"Đã xác thực từ lms-pm"`, `8.50/10`, `3` task, SVG `3` tuần `21/09:1, 05/10:1, 19/10:1`, mentor `Phạm Quốc Dũng`, bàn phím/Back-Forward/Reload PASS), `candidate3` (`"Đang thực tập"`, `3` task qua `2` tuần `12/10:2, 19/10:1`, `0` rò rỉ `DRAFT`), luồng `PRIVATE -> PUBLIC` (`hr2` `/hr/applications/1` êm dịu khi riêng tư -> mở `/p/hs04-dev-cand1-backend-token-01` `hasAtSymbol: false` & `hr2` `/hr/applications/1` hiện thẻ + `3` task + biểu đồ); Batch 2 (`1141ba08`): `hr2` `/hr/interns/3 -> 404` (`0` rò rỉ Công ty 1), `/p/hs04-dev-cand1-backend-token-01` **`8/8` viewports** (`320..1920` + `640x450`) `0` tràn/`0` chồng lấn; Batch 2b (`b74fb7c2`): tạo HR tạm Công ty 1 qua Mailpit (bảo toàn `hr1@rikkeijobs.test`), `/hr/interns` link `"Lê Minh Châu" -> /hr/interns/3` + `"Đang thực tập"`, `/hr/interns/3` nav `aria-current="page"`, biểu đồ SVG (`12/10:2, 19/10:1`), `3` task, `8.50/10`, `"Đang thực tập"`, `0` rò rỉ `DRAFT`, **`16/16` ma trận Light/Dark** trên `/hr/interns/3` + **`4/4` mobile `/hr/interns`** `0` tràn/`0` chồng lấn, Swagger UI `/api/docs` đủ `117/135` + `4/4`. Ghi chú không chặn: trang công khai `/p/{token}` chỉ có Light mode; `/staff/companies` hiện `"Sắp ra mắt"` (thuộc `DN-07`). |

@@ -82,7 +82,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(28), appliedCount);
+                assertEquals(Integer.valueOf(35), appliedCount);
 
                 Boolean hasV14 =
                         jdbc.queryForObject(
@@ -125,7 +125,7 @@ public class InternshipMigrationIntegrationTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                                 Integer.class);
-                assertEquals(Integer.valueOf(52), appliedCount);
+                assertEquals(Integer.valueOf(63), appliedCount);
 
                 Boolean hasV15 =
                         jdbc.queryForObject(
@@ -136,12 +136,12 @@ public class InternshipMigrationIntegrationTest {
                 assertEquals(
                         Integer.valueOf(9),
                         jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
-                // V34 seeds one verified IOC internship for candidate1 (HS-03 portfolio).
+                // V34 seeds candidate1 (id=1); V72 seeds candidate3 (id=2) and 6 accepted tasks.
                 assertEquals(
-                        Integer.valueOf(1),
+                        Integer.valueOf(2),
                         jdbc.queryForObject("SELECT count(*) FROM internships", Integer.class));
                 assertEquals(
-                        Integer.valueOf(0),
+                        Integer.valueOf(6),
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM internship_tasks", Integer.class));
             }
@@ -274,12 +274,12 @@ public class InternshipMigrationIntegrationTest {
 
                 flyway.validate();
                 assertEquals(0, flyway.migrate().migrationsExecuted);
-                // One seeded IOC internship from V28 plus the row inserted above.
+                // Two seeded IOC internships (V34 + V72) plus the row inserted above.
                 assertEquals(
-                        Integer.valueOf(2),
+                        Integer.valueOf(3),
                         jdbc.queryForObject("SELECT count(*) FROM internships", Integer.class));
                 assertEquals(
-                        Integer.valueOf(1),
+                        Integer.valueOf(7),
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM internship_tasks", Integer.class));
             }

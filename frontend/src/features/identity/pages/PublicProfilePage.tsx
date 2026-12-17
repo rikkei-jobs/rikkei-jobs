@@ -5,6 +5,7 @@ import { BrandMark } from '../../../shared/components/BrandMark';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { fetchPublicProfile, type PublicProfile } from '../../candidate';
+import { InternshipDetailContent } from '../../internship';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -34,6 +35,7 @@ const levelLabel = (level: string): string => {
 export const PublicProfilePage: React.FC = () => {
   const { publicToken } = useParams<{ publicToken: string }>();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const retryAbortRef = useRef<AbortController | null>(null);
 
   const loadProfile = useCallback(
@@ -178,22 +180,123 @@ export const PublicProfilePage: React.FC = () => {
 
           <section className="rj-stack-2" aria-labelledby="hs04-public-internships">
             <h2 id="hs04-public-internships" className="rj-page-header-kicker">
-              Thực tập IOC đã xác thực
+              Thực tập IOC
             </h2>
             {state.profile.internships.length === 0 ? (
               <p className="rj-form-hint">Chưa có đợt thực tập nào được xác thực.</p>
             ) : (
-              <ul className="rj-list-reset rj-stack-2">
-                {state.profile.internships.map((internship, index) => (
-                  <li key={`${internship.batchName}-${index}`} className="rj-stack-xs">
-                    <span>{internship.batchName}</span>
-                    <span className="rj-form-hint">
-                      {[internship.topicName, internship.groupName, internship.period]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </li>
-                ))}
+              <ul className="rj-list-reset rj-stack-sm">
+                {state.profile.internships.map((internship, index) => {
+                  const hasFinalScore =
+                    internship.finalScore !== null &&
+                    internship.finalScore !== undefined &&
+                    Number.isFinite(internship.finalScore);
+                  const isInProgress = Boolean(internship.inProgress) || !hasFinalScore;
+                  const isExpanded = expandedIndex === index;
+                  const tasks = Array.isArray(internship.tasks) ? internship.tasks : [];
+                  const weeklyTasks = Array.isArray(internship.weeklyAcceptedTasks)
+                    ? internship.weeklyAcceptedTasks
+                    : [];
+                  const mentorComments = Array.isArray(internship.mentorComments)
+                    ? internship.mentorComments
+                    : [];
+                  const acceptedTaskCount =
+                    typeof internship.acceptedTaskCount === 'number'
+                      ? internship.acceptedTaskCount
+                      : tasks.filter((t) => t.acceptedAt != null).length;
+
+                  return (
+                    <li
+                      key={`${internship.id ?? internship.batchName}-${index}`}
+                      className="rj-surface-card--inset rj-stack-sm"
+                    >
+                      <div className="rj-row-between rj-items-start">
+                        <div className="rj-stack-xs rj-min-w-0">
+                          <div className="rj-row">
+                            <h3 className="rj-role-card-title">{internship.batchName}</h3>
+                            {internship.batchId && (
+                              <span className="rj-badge rj-badge-neutral rj-mono rj-tabular-nums">
+                                {internship.batchId}
+                              </span>
+                            )}
+                          </div>
+                          <span className="rj-badge rj-badge-success">
+                            <Icon name="badge-check" size={14} aria-hidden />
+                            <span>Đã xác thực từ lms-pm</span>
+                          </span>
+                        </div>
+
+                        <span
+                          className={`rj-badge rj-tabular-nums ${hasFinalScore ? 'rj-badge-success' : 'rj-badge-info'}`}
+                        >
+                          {hasFinalScore
+                            ? `Điểm cuối kỳ: ${internship.finalScore!.toFixed(2)}/10`
+                            : 'Đang thực tập'}
+                        </span>
+                      </div>
+
+                      <dl className="rj-spec-dl">
+                        {internship.topicName && (
+                          <div className="rj-spec-row">
+                            <dt>Đề tài</dt>
+                            <dd>{internship.topicName}</dd>
+                          </div>
+                        )}
+                        {internship.groupName && (
+                          <div className="rj-spec-row">
+                            <dt>Nhóm</dt>
+                            <dd>{internship.groupName}</dd>
+                          </div>
+                        )}
+                        {internship.period && (
+                          <div className="rj-spec-row">
+                            <dt>Thời gian</dt>
+                            <dd className="rj-tabular-nums">{internship.period}</dd>
+                          </div>
+                        )}
+                        {internship.mentorDisplay && (
+                          <div className="rj-spec-row">
+                            <dt>Mentor</dt>
+                            <dd>{internship.mentorDisplay}</dd>
+                          </div>
+                        )}
+                      </dl>
+
+                      <div className="rj-row-between rj-divider-top">
+                        <span className="rj-form-hint rj-tabular-nums">
+                          {acceptedTaskCount} task nghiệm thu
+                        </span>
+                        <button
+                          type="button"
+                          className="rj-btn rj-btn-secondary rj-btn-sm"
+                          aria-expanded={isExpanded}
+                          onClick={() => setExpandedIndex(isExpanded ? null : index)}
+                        >
+                          <Icon name="file-check" size={16} aria-hidden />
+                          <span>{isExpanded ? 'Ẩn danh sách task' : 'Xem danh sách task'}</span>
+                        </button>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="rj-divider-top">
+                          <InternshipDetailContent
+                            detail={{
+                              acceptedTaskCount,
+                              averageAcceptedScore: internship.averageAcceptedScore ?? null,
+                              finalScore: internship.finalScore ?? null,
+                              inProgress: isInProgress,
+                              weeklyAcceptedTasks: weeklyTasks,
+                              tasks,
+                              mentorComments,
+                            }}
+                            subHeadingLevel={4}
+                            nestedInWell
+                          />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

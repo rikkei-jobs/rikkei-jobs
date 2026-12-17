@@ -1,7 +1,7 @@
 package com.rikkei.jobs.company.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.rikkei.jobs.company.validation.NoControlCharacters;
+import com.rikkei.jobs.common.validation.NoControlCharacters;
 import com.rikkei.jobs.company.validation.ValidCompanySize;
 import com.rikkei.jobs.company.validation.ValidHttpUrl;
 import io.swagger.v3.oas.annotations.media.Schema;

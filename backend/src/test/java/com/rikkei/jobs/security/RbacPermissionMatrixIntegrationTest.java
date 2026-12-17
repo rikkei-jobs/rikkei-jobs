@@ -109,6 +109,11 @@ class RbacPermissionMatrixIntegrationTest {
                 "UPDATE learning_paths SET status = 'ACTIVE' WHERE id = 2 AND user_id = 1");
         jdbcTemplate.update("DELETE FROM gap_results WHERE user_id = 1");
         jdbcTemplate.update("DELETE FROM candidate_targets WHERE user_id = 1");
+        jdbcTemplate.update(
+                "DELETE FROM application_status_history WHERE application_id IN (SELECT id FROM applications WHERE job_id = 7 AND user_id = 1)");
+        jdbcTemplate.update(
+                "DELETE FROM application_cv_snapshots WHERE application_id IN (SELECT id FROM applications WHERE job_id = 7 AND user_id = 1)");
+        jdbcTemplate.update("DELETE FROM applications WHERE job_id = 7 AND user_id = 1");
     }
 
     private RequestPostProcessor asEmail(String email) {
@@ -257,14 +262,15 @@ class RbacPermissionMatrixIntegrationTest {
                                 null,
                                 200,
                                 null),
-                        // UT-01 CANDIDATE allowed
+                        // UT-01 CANDIDATE allowed (Option A wired real Hs04CvPort; cand1 owns
+                        // cvId=1 on V52)
                         new RoleAccessCase(
                                 "candidate1@rikkeijobs.test",
                                 HttpMethod.POST,
                                 "/api/v1/jobs/7/apply",
                                 "{\"cvId\":1,\"coverLetter\":\"UT-01 RBAC check\"}",
-                                503,
-                                "CV_SERVICE_UNAVAILABLE"),
+                                201,
+                                null),
                         new RoleAccessCase(
                                 "candidate1@rikkeijobs.test",
                                 HttpMethod.GET,
@@ -1824,6 +1830,8 @@ class RbacPermissionMatrixIntegrationTest {
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/me/competency"),
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/competency"),
                 Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/badges"),
+                Arguments.of(HttpMethod.GET, "/api/v1/profiles/1/internships/1"),
+                Arguments.of(HttpMethod.GET, "/api/v1/companies/me/interns/3"),
                 Arguments.of(HttpMethod.PUT, "/api/v1/admin/users/1/skills/1/score"),
                 Arguments.of(HttpMethod.DELETE, "/api/v1/admin/users/1/skills/1/score"),
                 Arguments.of(HttpMethod.PUT, "/api/v1/me/target"),
@@ -2118,11 +2126,35 @@ class RbacPermissionMatrixIntegrationTest {
                 "admin1@rikkeijobs.test"
             })
     @DisplayName(
-            "GET /api/v1/jobs/{jobId} allows all 5 roles on approved open JD (1) and returns 404 on draft (11), expired (12), missing (999999)")
+            "GET /api/v1/jobs/{jobId} allows all 5 roles on approved open JD (1), allows owning HR on own-company JD (12), and returns 404 on unowned/missing")
     void shouldAllowAllFiveRolesOnOpenJobsAndHideDraftOrExpired(String email) throws Exception {
         mockMvc.perform(get("/api/v1/jobs/1").with(asEmail(email)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
+
+        // route implemented by DN-02 (T023295); HR may read own-company JDs
+        if ("hr2@rikkeijobs.test".equals(email)) {
+            mockMvc.perform(get("/api/v1/jobs/12").with(asEmail(email)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(12));
+
+            String draftOtherCompanyBody =
+                    mockMvc.perform(get("/api/v1/jobs/11").with(asEmail(email)))
+                            .andExpect(status().isNotFound())
+                            .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            String missingJobBody =
+                    mockMvc.perform(get("/api/v1/jobs/999999").with(asEmail(email)))
+                            .andExpect(status().isNotFound())
+                            .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            assertEquals(draftOtherCompanyBody, missingJobBody);
+            return;
+        }
 
         for (int hiddenId : new int[] {11, 12, 999999}) {
             mockMvc.perform(get("/api/v1/jobs/" + hiddenId).with(asEmail(email)))

@@ -153,4 +153,72 @@ describe('PublicProfilePage (HS-04)', () => {
       await screen.findByRole('heading', { level: 1, name: 'Nguyễn Văn B' }),
     ).toBeInTheDocument();
   });
+
+  it('renders TT-03 internship details (verified badge, mentorDisplay, Đang thực tập, chart & tasks) without exposing raw email', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          jsonResponse({
+            publicVisible: true,
+            fullName: 'Lê Hoàng Nam',
+            headline: 'Kỹ sư Backend Java',
+            summary: null,
+            verifiedSkills: [],
+            internships: [
+              {
+                id: 51,
+                batchId: 'IOC-JB-2026-11',
+                batchName: 'IOC Java Backend 11/2026',
+                topicName: 'Đồng bộ dữ liệu thực tập',
+                groupName: 'Nhóm BE 01',
+                period: '11/2026 – Nay',
+                mentorDisplay: 'Mentor IOC (lms-pm)',
+                finalScore: null,
+                averageAcceptedScore: 8.6,
+                acceptedTaskCount: 2,
+                inProgress: true,
+                weeklyAcceptedTasks: [
+                  { weekStart: '2026-11-02', weekLabel: '02/11', acceptedCount: 2 },
+                ],
+                tasks: [
+                  {
+                    id: 901,
+                    title: 'Thiết kế API công khai',
+                    acceptedScore: 8.6,
+                    acceptedAt: '2026-11-05T10:00:00Z',
+                  },
+                ],
+                mentorComments: [
+                  {
+                    evaluationId: 12,
+                    mentorId: 88,
+                    mentorName: 'Trần Văn Minh',
+                    batchId: 'IOC-JB-2026-11',
+                    overallComment: 'Hoàn thành tốt thiết kế API và unit test.',
+                    submittedAt: '2026-11-10T09:00:00Z',
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+
+    renderToken('tt03-public-token');
+
+    expect(await screen.findByText('IOC Java Backend 11/2026')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác thực từ lms-pm')).toBeInTheDocument();
+    expect(screen.getByText('Mentor IOC (lms-pm)')).toBeInTheDocument();
+    expect(screen.getByText('Đang thực tập')).toBeInTheDocument();
+    expect(screen.queryByText(/@/)).not.toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole('button', { name: 'Xem danh sách task' });
+    fireEvent.click(toggleBtn);
+
+    expect(await screen.findByText('Thiết kế API công khai')).toBeInTheDocument();
+    expect(screen.getByText('Hoàn thành tốt thiết kế API và unit test.')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Số task nghiệm thu theo tuần/i })).toBeInTheDocument();
+  });
 });

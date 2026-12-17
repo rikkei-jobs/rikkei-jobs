@@ -1,6 +1,7 @@
 package com.rikkei.jobs.candidate.service;
 
 import com.rikkei.jobs.candidate.dto.CandidateContactInfoDto;
+import com.rikkei.jobs.candidate.dto.CandidateCvSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidatePublicSummaryDto;
@@ -10,6 +11,7 @@ import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
 import com.rikkei.jobs.candidate.dto.CandidateTargetEvaluationDto;
 import com.rikkei.jobs.candidate.dto.MentorSkillEvidenceDto;
 import com.rikkei.jobs.candidate.dto.PmInternshipResultCommand;
+import com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto;
 import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import com.rikkei.jobs.candidate.dto.TargetKey;
 import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
@@ -129,7 +131,7 @@ public interface CandidatePublicService {
             OffsetDateTime recordedAt);
 
     /**
-     * UT-03 / HS-05: paginated search of public, review-approved candidate profiles without
+     * UT-03 / HS-05: paginated search of public, review-approved, active candidate profiles without
      * exposing contact fields (email, phone, address). Never searches on email or phone.
      */
     PageResponse<CandidatePublicSummaryDto> searchPublicCandidates(
@@ -143,4 +145,10 @@ public interface CandidatePublicService {
      * canSeeContact(companyId, candidateUserId)} before invoking or returning these values.
      */
     Optional<CandidateContactInfoDto> getCandidateContactInfo(Long candidateUserId);
+
+    Optional<CandidateCvSnapshotDto> getOwnedCvSnapshot(Long cvId, Long candidateUserId);
+
+    List<PublicCandidateSummaryDto> findAllPublicCandidates();
+
+    Map<Long, PublicCandidateSummaryDto> findPublicCandidatesByUserIds(Set<Long> userIds);
 }

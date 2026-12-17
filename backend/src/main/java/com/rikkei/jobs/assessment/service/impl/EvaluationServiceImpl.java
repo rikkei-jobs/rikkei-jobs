@@ -36,11 +36,15 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -468,7 +472,145 @@ public class EvaluationServiceImpl implements EvaluationService {
             }
         }
 
-        // 4. Chuyển Entity thành Response
-        return evaluationMapper.toResponse(evaluation, templateCriteria);
+        // 4. Chuyển Entity thành Response và chuẩn hóa batchId thực tập nếu là mã số cũ (TT-04)
+        EvaluationResponse response = evaluationMapper.toResponse(evaluation, templateCriteria);
+        if (evaluation.getContext() == EvaluationContext.INTERNSHIP && response != null) {
+            UserSummaryDto mentor = identityPublicService.getUserById(mentorId);
+            if (mentor != null && mentor.email() != null && !mentor.email().isBlank()) {
+                String canonicalBatchId =
+                        internshipPublicService.resolveCanonicalBatchId(
+                                evaluation.getUserId(), evaluation.getBatchId(), mentor.email());
+                if (canonicalBatchId != null
+                        && !canonicalBatchId.isBlank()
+                        && !Objects.equals(response.batchId(), canonicalBatchId)) {
+                    response = copyWithBatchId(response, canonicalBatchId);
+                }
+            }
+        }
+        return response;
+    }
+
+    private static EvaluationResponse copyWithBatchId(EvaluationResponse response, String batchId) {
+        return new EvaluationResponse(
+                response.id(),
+                response.templateId(),
+                response.templateName(),
+                response.templatePosition(),
+                response.templateActive(),
+                response.templateCriteria(),
+                response.userId(),
+                response.mentorId(),
+                response.context(),
+                batchId,
+                response.interviewRoundId(),
+                response.status(),
+                response.overallComment(),
+                response.submittedAt(),
+                response.scores());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<EvaluationResponse> findExistingInternshipEvaluation(
+            Long mentorId, Long userId, String batchId) {
+        if (mentorId == null || userId == null || batchId == null || batchId.isBlank()) {
+            return Optional.empty();
+        }
+        String normalizedBatchId = batchId.trim();
+        return findExistingInternshipEntity(mentorId, userId, normalizedBatchId, Set.of())
+                .map(e -> getEvaluation(e.getId(), mentorId));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public EvaluationResponse findOrCreateInternshipEvaluation(
+            Supplier<Long> templateIdSupplier, Long mentorId, Long userId, String batchId) {
+        return findOrCreateInternshipEvaluation(
+                templateIdSupplier, mentorId, userId, batchId, Set.of());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public EvaluationResponse findOrCreateInternshipEvaluation(
+            Supplier<Long> templateIdSupplier,
+            Long mentorId,
+            Long userId,
+            String batchId,
+            Set<String> allCandidateBatchIds) {
+        if (templateIdSupplier == null || mentorId == null || userId == null) {
+            throw new ValidationException("Thông tin tạo hoặc tải phiếu đánh giá không hợp lệ");
+        }
+        if (batchId == null || batchId.isBlank()) {
+            throw new ValidationException("Mã đợt thực tập không được để trống");
+        }
+        String normalizedBatchId = batchId.trim();
+        if (normalizedBatchId.length() > MAX_BATCH_ID_LENGTH) {
+            throw new ValidationException("Mã đợt thực tập không được vượt quá 255 ký tự");
+        }
+
+        String lockKey =
+                "eval-create:" + mentorId + ":INTERNSHIP:" + userId + ":" + normalizedBatchId;
+        evaluationRepository.acquireCreateLock(lockKey);
+
+        Optional<Evaluation> existing =
+                findExistingInternshipEntity(
+                        mentorId, userId, normalizedBatchId, allCandidateBatchIds);
+        if (existing.isPresent()) {
+            return getEvaluation(existing.get().getId(), mentorId);
+        }
+
+        Long templateId = templateIdSupplier.get();
+        if (templateId == null) {
+            throw new ResourceNotFoundException(
+                    "Không tìm thấy mẫu phiếu đánh giá thực tập đang hoạt động");
+        }
+
+        return createEvaluation(
+                new CreateEvaluationRequest(
+                        templateId,
+                        userId,
+                        EvaluationContext.INTERNSHIP,
+                        normalizedBatchId,
+                        null,
+                        null,
+                        List.of()),
+                mentorId);
+    }
+
+    private Optional<Evaluation> findExistingInternshipEntity(
+            Long mentorId,
+            Long userId,
+            String normalizedBatchId,
+            Set<String> allCandidateBatchIds) {
+        List<Evaluation> userInternshipEvals =
+                evaluationRepository
+                        .findAllByMentorIdAndContext(mentorId, EvaluationContext.INTERNSHIP)
+                        .stream()
+                        .filter(e -> userId.equals(e.getUserId()))
+                        .toList();
+
+        Comparator<Evaluation> preferenceOrder =
+                Comparator.comparing((Evaluation e) -> e.getStatus() == EvaluationStatus.SUBMITTED)
+                        .thenComparing(
+                                Evaluation::getId,
+                                Comparator.nullsFirst(Comparator.naturalOrder()));
+
+        Optional<Evaluation> exactMatch =
+                userInternshipEvals.stream()
+                        .filter(
+                                e ->
+                                        e.getBatchId() != null
+                                                && e.getBatchId().trim().equals(normalizedBatchId))
+                        .max(preferenceOrder);
+        if (exactMatch.isPresent()) {
+            return exactMatch;
+        }
+
+        return userInternshipEvals.stream()
+                .filter(
+                        e ->
+                                internshipPublicService.matchesLegacyOrExactBatch(
+                                        e.getBatchId(), normalizedBatchId, allCandidateBatchIds))
+                .max(preferenceOrder);
     }
 }

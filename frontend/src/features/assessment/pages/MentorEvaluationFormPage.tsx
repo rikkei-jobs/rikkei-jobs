@@ -174,19 +174,25 @@ export const MentorEvaluationFormPage: React.FC = () => {
 
         setResolvedContext(detail.context);
         setResolvedTask(
-          matched ?? {
-            userId: detail.userId,
-            fullName: `Ứng viên #${detail.userId}`,
-            email: '',
-            evaluationId: detail.id,
-            status: detail.status,
-            batchId: detail.batchId,
-            batchName: detail.batchId,
-            interviewRoundId: detail.interviewRoundId,
-            roundNo: null,
-            roundName: null,
-            deadline: null,
-          },
+          matched
+            ? {
+                ...matched,
+                evaluationId: matched.evaluationId ?? detail.id,
+                status: matched.evaluationId == null ? detail.status : matched.status,
+              }
+            : {
+                userId: detail.userId,
+                fullName: `Ứng viên #${detail.userId}`,
+                email: '',
+                evaluationId: detail.id,
+                status: detail.status,
+                batchId: detail.batchId,
+                batchName: detail.batchId,
+                interviewRoundId: detail.interviewRoundId,
+                roundNo: null,
+                roundName: null,
+                deadline: null,
+              },
         );
       } catch (err) {
         if (!controller.signal.aborted) {

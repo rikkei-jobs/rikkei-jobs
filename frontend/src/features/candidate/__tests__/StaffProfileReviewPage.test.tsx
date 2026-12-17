@@ -77,7 +77,7 @@ function previewFor(userId: number): StaffProfilePreview {
 }
 
 async function findApproveButton() {
-  return screen.findByRole('button', { name: /Duyệt hồ sơ/ });
+  return screen.findByRole('button', { name: /Duyệt hồ sơ/ }, { timeout: 3000 });
 }
 
 function renderPage() {

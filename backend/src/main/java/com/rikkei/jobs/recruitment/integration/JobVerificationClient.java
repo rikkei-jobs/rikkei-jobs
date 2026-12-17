@@ -71,6 +71,10 @@ public class JobVerificationClient {
         return jobQueryService.isJobOwnedByCompany(jobId, companyId);
     }
 
+    public boolean isCompanyLocked(Long companyId) {
+        return jobQueryService.isCompanyLocked(companyId);
+    }
+
     public Set<Long> findJobIdsByCompanyId(Long companyId) {
         return jobQueryService.findJobIdsByCompanyId(companyId);
     }

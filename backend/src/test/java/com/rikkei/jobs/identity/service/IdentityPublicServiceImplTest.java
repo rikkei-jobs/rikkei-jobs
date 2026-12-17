@@ -11,23 +11,24 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rikkei.jobs.common.exception.ConflictException;
+import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
-import com.rikkei.jobs.identity.dto.CreateHrUserCommand;
-import com.rikkei.jobs.identity.dto.CreatedHrUserResult;
-import com.rikkei.jobs.identity.dto.HrRecipientDto;
-import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
+import com.rikkei.jobs.identity.dto.*;
 import com.rikkei.jobs.identity.model.Role;
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.model.UserStatus;
 import com.rikkei.jobs.identity.repository.RoleRepository;
 import com.rikkei.jobs.identity.repository.UserRepository;
+import com.rikkei.jobs.identity.security.JwtService;
 import com.rikkei.jobs.identity.service.impl.IdentityPublicServiceImpl;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +38,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -55,6 +57,7 @@ class IdentityPublicServiceImplTest {
     @Mock private RoleRepository roleRepository;
     @Mock private MailService mailService;
     @Mock private PlatformTransactionManager transactionManager;
+    @Mock private JwtService jwtService;
 
     private PasswordEncoder passwordEncoder;
     private Clock fixedClock;
@@ -71,7 +74,8 @@ class IdentityPublicServiceImplTest {
                         passwordEncoder,
                         mailService,
                         transactionManager,
-                        fixedClock);
+                        fixedClock,
+                        jwtService);
     }
 
     private void stubTransactionManager() {
@@ -258,5 +262,247 @@ class IdentityPublicServiceImplTest {
         assertFalse(dto.toString().contains("hr2@rikkeijobs.test"));
         assertFalse(dto.toString().contains("Nguyễn HR"));
         assertTrue(dto.toString().contains("***"));
+    }
+
+    @Test
+    @DisplayName("findCandidateIdByLmsUserId returns candidate user id only for CANDIDATE role")
+    void shouldFindCandidateIdByLmsUserId() {
+        assertTrue(service.findCandidateIdByLmsUserId(null).isEmpty());
+        assertTrue(service.findCandidateIdByLmsUserId("   ").isEmpty());
+
+        Role candidateRole = new Role(Role.CANDIDATE, "Candidate role");
+        User candidate =
+                new User("cand@rikkeijobs.test", "hash", "Ứng viên", null, candidateRole, null);
+        candidate.setId(42L);
+        when(userRepository.findByLmsUserId("lms-42")).thenReturn(Optional.of(candidate));
+        assertEquals(Optional.of(42L), service.findCandidateIdByLmsUserId("  lms-42  "));
+
+        Role hrRole = new Role(Role.HR, "HR role");
+        User hr = new User("hr@rikkeijobs.test", "hash", "HR", null, hrRole, 1L);
+        hr.setId(43L);
+        when(userRepository.findByLmsUserId("lms-hr")).thenReturn(Optional.of(hr));
+        assertTrue(service.findCandidateIdByLmsUserId("lms-hr").isEmpty());
+    }
+
+    @Test
+    @DisplayName(
+            "createOrFindMentorSession rejects null, blank, control chars, non-ASCII, and length > 100 emails")
+    void shouldRejectInvalidMentorEmailsBeforeTx() {
+        String[] badEmails = {
+            null,
+            "   ",
+            "mentor@rikkei.edu.vn\n",
+            "mentor\u200B@rikkei.edu.vn",
+            "mentor\u00A0@rikkei.edu.vn",
+            "\u0430dmin@rikkei.edu.vn",
+            "a".repeat(88) + "@rikkei.edu.vn"
+        };
+        for (String bad : badEmails) {
+            assertThrows(
+                    ValidationException.class,
+                    () -> service.createOrFindMentorSession(bad),
+                    "Expected ValidationException for email: " + bad);
+        }
+        verify(transactionManager, never()).getTransaction(any(TransactionDefinition.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+    }
+
+    @Test
+    @DisplayName(
+            "createOrFindMentorSession provisions new MENTOR user in REQUIRES_NEW TX and issues JWT")
+    void shouldProvisionNewMentorAndIssueJwt() {
+        stubTransactionManager();
+        Role mentorRole = new Role(Role.MENTOR, "Mentor role");
+        mentorRole.setId(5);
+        when(userRepository.findByEmailIgnoreCaseWithRole("new.mentor_1@rikkei.edu.vn"))
+                .thenReturn(Optional.empty());
+        when(roleRepository.findByName(Role.MENTOR)).thenReturn(Optional.of(mentorRole));
+        when(userRepository.saveAndFlush(any(User.class)))
+                .thenAnswer(
+                        inv -> {
+                            User u = inv.getArgument(0);
+                            u.setId(99L);
+                            return u;
+                        });
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt-mentor-99");
+
+        MentorLinkSessionDto session =
+                service.createOrFindMentorSession("  New.Mentor_1@Rikkei.Edu.VN ");
+
+        assertEquals("jwt-mentor-99", session.accessToken());
+        assertEquals(99L, session.userId());
+        assertEquals("new.mentor_1@rikkei.edu.vn", session.email());
+        assertEquals("new mentor 1", session.fullName());
+        assertEquals(Role.MENTOR, session.role());
+        assertEquals("ACTIVE", session.status());
+        assertFalse(session.mustChangePassword());
+    }
+
+    @Test
+    @DisplayName(
+            "createOrFindMentorSession throws ConflictException (409) if email belongs to non-MENTOR")
+    void shouldThrowConflictWhenExistingUserIsNotMentor() {
+        Role candidateRole = new Role(Role.CANDIDATE, "Candidate role");
+        User candidate = new User("cand@rikkei.edu.vn", "hash", "Cand", null, candidateRole, null);
+        candidate.setId(10L);
+        candidate.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findByEmailIgnoreCaseWithRole("cand@rikkei.edu.vn"))
+                .thenReturn(Optional.of(candidate));
+
+        assertThrows(
+                ConflictException.class,
+                () -> service.createOrFindMentorSession("cand@rikkei.edu.vn"));
+        verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    @DisplayName(
+            "createOrFindMentorSession throws AccessDeniedException (403) if mentor is locked or inactive")
+    void shouldThrowAccessDeniedWhenMentorLockedOrInactive() {
+        Role mentorRole = new Role(Role.MENTOR, "Mentor role");
+        User lockedMentor =
+                new User("locked@rikkei.edu.vn", "hash", "Locked Mentor", null, mentorRole, null);
+        lockedMentor.setId(11L);
+        lockedMentor.setStatus(UserStatus.LOCKED);
+        when(userRepository.findByEmailIgnoreCaseWithRole("locked@rikkei.edu.vn"))
+                .thenReturn(Optional.of(lockedMentor));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> service.createOrFindMentorSession("locked@rikkei.edu.vn"));
+
+        User timedLockedMentor =
+                new User(
+                        "timed-locked@rikkei.edu.vn",
+                        "hash",
+                        "Timed Locked Mentor",
+                        null,
+                        mentorRole,
+                        null);
+        timedLockedMentor.setId(12L);
+        timedLockedMentor.setStatus(UserStatus.LOCKED);
+        timedLockedMentor.setLockedUntil(OffsetDateTime.now(fixedClock).plusMinutes(15));
+        when(userRepository.findByEmailIgnoreCaseWithRole("timed-locked@rikkei.edu.vn"))
+                .thenReturn(Optional.of(timedLockedMentor));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> service.createOrFindMentorSession("timed-locked@rikkei.edu.vn"));
+    }
+
+    @Test
+    @DisplayName(
+            "createOrFindMentorSession recovers from concurrent insert via DataIntegrityViolationException lookup")
+    void shouldRecoverFromConcurrentMentorInsert() {
+        stubTransactionManager();
+        Role mentorRole = new Role(Role.MENTOR, "Mentor role");
+        User winningMentor =
+                new User(
+                        "race.mentor@rikkei.edu.vn", "hash", "Race Mentor", null, mentorRole, null);
+        winningMentor.setId(77L);
+        winningMentor.setStatus(UserStatus.ACTIVE);
+
+        when(userRepository.findByEmailIgnoreCaseWithRole("race.mentor@rikkei.edu.vn"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(winningMentor));
+        when(roleRepository.findByName(Role.MENTOR)).thenReturn(Optional.of(mentorRole));
+        when(userRepository.saveAndFlush(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("uq_users_email"));
+        when(jwtService.generateToken(winningMentor)).thenReturn("jwt-race-77");
+
+        MentorLinkSessionDto session =
+                service.createOrFindMentorSession("race.mentor@rikkei.edu.vn");
+
+        assertEquals("jwt-race-77", session.accessToken());
+        assertEquals(77L, session.userId());
+        assertEquals(Role.MENTOR, session.role());
+    }
+
+    @Test
+    @DisplayName("countHrAccountsByCompanyIds and findHrAccountsByCompanyId batch query safely")
+    void shouldCountAndListHrAccountsSafely() {
+        assertEquals(Map.of(), service.countHrAccountsByCompanyIds(Set.of()));
+        assertEquals(List.of(), service.findHrAccountsByCompanyId(0L));
+
+        when(userRepository.countHrAccountsByCompanyIds(Set.of(1L, 2L)))
+                .thenReturn(List.of(new Object[] {1L, 2L}, new Object[] {2L, 1L}));
+        Map<Long, Long> counts = service.countHrAccountsByCompanyIds(Set.of(1L, 2L));
+        assertEquals(2L, counts.get(1L));
+        assertEquals(1L, counts.get(2L));
+
+        Role hrRole = new Role(Role.HR, "HR role");
+        User hr = new User("hr@test.vn", "hash", "HR A", null, hrRole, 2L);
+        hr.setId(5L);
+        hr.setStatus(UserStatus.LOCKED);
+        hr.lockByAdmin("Nghỉ việc", OffsetDateTime.now(fixedClock));
+        when(userRepository.findHrAccountsByCompanyIdOrderByCreatedAtDescIdDesc(2L))
+                .thenReturn(List.of(hr));
+
+        List<HrAccountSummaryDto> list = service.findHrAccountsByCompanyId(2L);
+        assertEquals(1, list.size());
+        assertEquals(5L, list.get(0).id());
+        assertEquals("LOCKED", list.get(0).status());
+        assertEquals("Nghỉ việc", list.get(0).lockedReason());
+    }
+
+    @Test
+    @DisplayName(
+            "lockHrAccount validates reason, enforces 404 on non-HR/missing, 409 on double lock, and sets audit fields")
+    void shouldLockHrAccountWithValidationRoleAndConflictChecks() {
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(0L, "Valid"));
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(5L, "   "));
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(5L, "bad\u0000text"));
+        assertThrows(ValidationException.class, () -> service.lockHrAccount(5L, "a".repeat(501)));
+
+        Role adminRole = new Role(Role.ADMIN, "Admin");
+        User admin = new User("admin@test.vn", "hash", "Admin", null, adminRole, null);
+        admin.setId(9L);
+        when(userRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(admin));
+        assertThrows(ResourceNotFoundException.class, () -> service.lockHrAccount(9L, "Lý do"));
+
+        Role hrRole = new Role(Role.HR, "HR");
+        User hr = new User("hr@test.vn", "hash", "HR", null, hrRole, 2L);
+        hr.setId(5L);
+        hr.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(hr));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        HrAccountSummaryDto locked = service.lockHrAccount(5L, "  Dòng 1\nDòng 2  ");
+        assertEquals("LOCKED", locked.status());
+        assertEquals("Dòng 1\nDòng 2", locked.lockedReason());
+        assertEquals(OffsetDateTime.now(fixedClock), locked.lockedAt());
+        assertEquals(null, hr.getLockedUntil());
+
+        assertThrows(ConflictException.class, () -> service.lockHrAccount(5L, "Lần 2"));
+    }
+
+    @Test
+    @DisplayName(
+            "unlockHrAccount enforces 404 on non-HR/missing, 409 on ACTIVE, and clears audit fields")
+    void shouldUnlockHrAccountAndClearAuditFields() {
+        assertThrows(ValidationException.class, () -> service.unlockHrAccount(0L));
+
+        Role candidateRole = new Role(Role.CANDIDATE, "Candidate");
+        User candidate = new User("cand@test.vn", "hash", "Cand", null, candidateRole, null);
+        candidate.setId(1L);
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(candidate));
+        assertThrows(ResourceNotFoundException.class, () -> service.unlockHrAccount(1L));
+
+        Role hrRole = new Role(Role.HR, "HR");
+        User hr = new User("hr@test.vn", "hash", "HR", null, hrRole, 2L);
+        hr.setId(5L);
+        hr.lockByAdmin("Ngừng hợp tác", OffsetDateTime.now(fixedClock));
+        hr.setFailedLoginCount(3);
+        when(userRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(hr));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        HrAccountSummaryDto unlocked = service.unlockHrAccount(5L);
+        assertEquals("ACTIVE", unlocked.status());
+        assertEquals(null, unlocked.lockedReason());
+        assertEquals(null, unlocked.lockedAt());
+        assertEquals(0, hr.getFailedLoginCount());
+
+        assertThrows(ConflictException.class, () -> service.unlockHrAccount(5L));
     }
 }

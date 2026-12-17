@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
+import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
 import { recruitmentApi } from '../api/recruitmentApi';
@@ -32,6 +33,7 @@ function renderWithRole(role: UserDto['role'], ui: React.ReactElement) {
 describe('UT-03 Contact Protection Frontend Workflows', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    resetScrollLockForTests();
   });
 
   it('shows "Liên hệ: đã ẩn", validates unlock request modal, and reveals contact on Xem liên hệ', async () => {
@@ -283,7 +285,8 @@ describe('UT-03 Contact Protection Frontend Workflows', () => {
 
     renderWithRole('STAFF', <StaffContactLogsPage />);
     expect(await screen.findByText('Công ty A')).toBeInTheDocument();
-    expect(screen.getByText(/APPROVED_REQUEST/i)).toBeInTheDocument();
+    expect(screen.getByText('Cán bộ duyệt mở liên hệ')).toBeInTheDocument();
+    expect(screen.queryByText(/APPROVED_REQUEST/)).not.toBeInTheDocument();
   });
 
   it('renders CandidateContactLogsPage empty and populated states', async () => {

@@ -502,7 +502,8 @@ class AiGovernanceIntegrationTest {
                         "15", "17", "19", "21", "22", "23", "24", "25", "26", "27", "31", "32",
                         "33", "34", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56",
                         "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68",
-                        "69", "70"),
+                        "69", "70", "71", "72", "73", "74", "75", "77", "79", "80", "81", "82",
+                        "83"),
                 jdbc.queryForList(
                         "SELECT version FROM public.flyway_schema_history WHERE success = true AND version IS NOT NULL ORDER BY installed_rank",
                         String.class));
@@ -522,7 +523,8 @@ class AiGovernanceIntegrationTest {
                                 ? List.of(
                                         "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21",
                                         "23", "25", "27", "31", "33", "47", "49", "51", "53", "55",
-                                        "57", "59", "61", "63", "65", "67", "69")
+                                        "57", "59", "61", "63", "65", "67", "69", "71", "73", "75",
+                                        "77", "79", "80", "82")
                                 : List.of("1", "3", "5", "7", "9", "11", "13", "15");
                 assertEquals(
                         expected,
@@ -555,7 +557,17 @@ class AiGovernanceIntegrationTest {
                 // HS-02/HS-03/HS-05/DG-02/HS-04/HS-06/AI-02/DT-02/DT-03/DG-03/UT-07/UT-06 paths;
                 // Round A2 public endpoints and HS-04 public profile live in
                 // /api/api-docs/public-jobs.
-                .andExpect(jsonPath("$.paths.length()").value(115))
+                .andExpect(jsonPath("$.paths.length()").value(150))
+                .andExpect(jsonPath("$.paths['/api/v1/me/interview-practices'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/me/interview-practices'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/me/interview-practices/{id}'].get").exists())
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/api/v1/me/interview-practices/{id}/questions/{qid}/answer'].post")
+                                .exists())
+                .andExpect(
+                        jsonPath("$.paths['/api/v1/me/interview-practices/{id}/finish'].post")
+                                .exists())
                 .andExpect(jsonPath("$.paths['/api/v1/profiles/me/competency'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/profiles/{userId}/competency'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/profiles/{userId}/badges'].get").exists())

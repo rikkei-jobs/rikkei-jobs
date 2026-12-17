@@ -1,4 +1,4 @@
--- Migration V71: Contact Unlock Requests and Access Logs (UT-03)
+-- Migration V82: Contact Unlock Requests and Access Logs (UT-03)
 -- Cross-module identifiers (company_id, user_id, job_id, requested_by, reviewed_by, hr_id)
 -- are plain BIGINT columns without cross-module FK constraints (Rule 14).
 
@@ -15,7 +15,16 @@ CREATE TABLE IF NOT EXISTS contact_requests (
     reviewed_at TIMESTAMPTZ,
     version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT chk_contact_requests_status
+        CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+
+    CONSTRAINT chk_contact_requests_reason_not_blank
+        CHECK (LENGTH(TRIM(reason)) > 0),
+
+    CONSTRAINT chk_contact_requests_reject_reason
+        CHECK (reject_reason IS NULL OR LENGTH(TRIM(reject_reason)) > 0)
 );
 
 CREATE INDEX IF NOT EXISTS idx_contact_requests_company_user_status
@@ -34,7 +43,10 @@ CREATE TABLE IF NOT EXISTS contact_access_logs (
     hr_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
     via VARCHAR(30) NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT chk_contact_access_logs_via
+        CHECK (via IN ('APPLICATION', 'APPROVED_REQUEST'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_contact_access_logs_user_created

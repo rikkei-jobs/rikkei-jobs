@@ -13,14 +13,17 @@ import com.rikkei.jobs.common.dto.PageResponse;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.company.dto.HrJobSummaryDto;
+import com.rikkei.jobs.company.dto.JobDetailDto;
 import com.rikkei.jobs.company.model.Job;
 import com.rikkei.jobs.company.repository.JobRepository;
 import com.rikkei.jobs.company.repository.JobSkillRepository;
 import com.rikkei.jobs.identity.MutableClock;
+import com.rikkei.jobs.identity.UserPrincipal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -126,6 +129,42 @@ class JobQueryServiceTest {
         assertThrows(
                 ResourceNotFoundException.class, () -> service.findJobsByCompanyId(null, 1, 20));
         assertThrows(ResourceNotFoundException.class, () -> service.findJobsByCompanyId(0L, 1, 20));
+    }
+
+    @Test
+    @DisplayName(
+            "getJobDetail allows owning HR to view DRAFT/REJECTED/EXPIRED with internal fields while hiding them from others")
+    void shouldScopeJobDetailVisibilityByOwningHrAndOpenStatus() {
+        Job draftJob = job(30L, "Draft JD", "DRAFT", NOW_UTC.plusDays(10));
+        draftJob.setCreatedBy(5L);
+        draftJob.setRejectionReason("Cần bổ sung quyền lợi");
+        when(jobRepository.findById(30L)).thenReturn(Optional.of(draftJob));
+        when(jobSkillRepository.findByJobId(30L)).thenReturn(List.of());
+
+        UserPrincipal owningHr = new UserPrincipal(5L, "hr2@rikkeijobs.test", "HR", 2L, false);
+        UserPrincipal otherHr = new UserPrincipal(4L, "hr1@rikkeijobs.test", "HR", 1L, false);
+        UserPrincipal candidate =
+                new UserPrincipal(1L, "candidate1@rikkeijobs.test", "CANDIDATE", null, false);
+
+        JobDetailDto ownerView = service.getJobDetail(30L, owningHr);
+        assertEquals(30L, ownerView.id());
+        assertEquals(5L, ownerView.createdBy());
+        assertEquals("Cần bổ sung quyền lợi", ownerView.rejectionReason());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getJobDetail(30L, otherHr));
+        assertThrows(ResourceNotFoundException.class, () -> service.getJobDetail(30L, candidate));
+        assertThrows(ResourceNotFoundException.class, () -> service.getJobDetail(0L, owningHr));
+
+        Job approvedJob = job(31L, "Open JD", "APPROVED", NOW_UTC.plusDays(10));
+        approvedJob.setCreatedBy(5L);
+        approvedJob.setRejectionReason("Lý do cũ");
+        when(jobRepository.findById(31L)).thenReturn(Optional.of(approvedJob));
+        when(jobSkillRepository.findByJobId(31L)).thenReturn(List.of());
+
+        JobDetailDto candidateView = service.getJobDetail(31L, candidate);
+        assertEquals(31L, candidateView.id());
+        assertEquals(null, candidateView.createdBy());
+        assertEquals(null, candidateView.rejectionReason());
     }
 
     private static Job job(Long id, String title, String status, OffsetDateTime deadline) {

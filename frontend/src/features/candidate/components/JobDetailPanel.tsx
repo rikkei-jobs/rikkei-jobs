@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import { CompanyAvatar } from '../../../shared/components/Avatar';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { MatchScoreCard } from '../../../shared/components/MatchScoreCard';
 import { SalaryChip } from '../../../shared/components/SalaryChip';
 import { SectionTitle } from '../../../shared/components/SectionTitle';
 import { ApplyDialog } from '../../recruitment';
@@ -28,6 +30,51 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
+  const [matchReloadToken, setMatchReloadToken] = useState(0);
+  const currentMatchKey = `${jobId}:${matchReloadToken}`;
+  const [matchResult, setMatchResult] = useState<{
+    readonly key: string;
+    readonly data: JobMatchResponse;
+  } | null>(null);
+  const [matchErrorState, setMatchErrorState] = useState<{
+    readonly key: string;
+    readonly message: string;
+  } | null>(null);
+
+  const matchLoading =
+    matchResult?.key !== currentMatchKey && matchErrorState?.key !== currentMatchKey;
+  const activeMatch = matchResult?.key === currentMatchKey ? matchResult.data : null;
+  const activeMatchError =
+    matchErrorState?.key === currentMatchKey ? matchErrorState.message : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    jobMatchApi
+      .getMyJobMatch(jobId, controller.signal)
+      .then((res) => {
+        if (!active) {
+          return;
+        }
+        setMatchErrorState(null);
+        setMatchResult({ key: currentMatchKey, data: res });
+      })
+      .catch((err: unknown) => {
+        if (!active || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        const message = describeGapError(err);
+        if (message) {
+          setMatchErrorState({ key: currentMatchKey, message });
+        }
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [jobId, currentMatchKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -157,6 +204,14 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
                 </div>
               </div>
             </article>
+
+            <MatchScoreCard
+              match={activeMatch}
+              loading={matchLoading}
+              error={activeMatchError}
+              onRetry={() => setMatchReloadToken((prev) => prev + 1)}
+              headingLevel={2}
+            />
 
             <section className="rj-surface-card rj-stack-md" aria-label="Nội dung tuyển dụng">
               <SectionTitle title="Mô tả công việc" headingLevel={2} />

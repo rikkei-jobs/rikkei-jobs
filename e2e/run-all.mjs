@@ -39,6 +39,7 @@ const testTiers = [
       'test_auth_features.test.mjs',
       'test_round_b_features.test.mjs',
       'test_composite_competency_badges.test.mjs',
+      'test_evaluation_links.test.mjs',
       'test_evaluation_features.test.mjs',
       'test_mentor_evaluation_dg04.test.mjs',
       'test_company_features.test.mjs',
@@ -47,6 +48,7 @@ const testTiers = [
       'test_profile_visibility.test.mjs',
       'test_cv_builder.test.mjs',
       'test_ai_cv_drafts.test.mjs',
+      'test_ai_interview_practice.test.mjs',
       'test_staff_profile_review.test.mjs',
       'test_internships.test.mjs',
       'test_applications.test.mjs',
@@ -57,7 +59,12 @@ const testTiers = [
       'test_data_sync.test.mjs',
       'test_learning_enrollment.test.mjs',
       'test_learning_path.test.mjs',
-      'test_internship_placements.test.mjs'
+      'test_internship_placements.test.mjs',
+      'test_internship_detail.test.mjs',
+      'test_dn02_jobs.test.mjs',
+      'test_dn05_company_hr.test.mjs',
+      'test_dn06_job_matching.test.mjs',
+      'test_dn03_hr_sourcing.test.mjs'
     ]
   },
   {

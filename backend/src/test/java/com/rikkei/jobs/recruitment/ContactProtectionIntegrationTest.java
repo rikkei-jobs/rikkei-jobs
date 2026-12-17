@@ -14,18 +14,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
+import com.rikkei.jobs.recruitment.dto.RejectContactRequestPayload;
 import com.rikkei.jobs.recruitment.model.ContactAccessLog;
 import com.rikkei.jobs.recruitment.model.ContactAccessVia;
 import com.rikkei.jobs.recruitment.repository.ContactAccessLogRepository;
 import com.rikkei.jobs.recruitment.repository.ContactRequestRepository;
 import com.rikkei.jobs.recruitment.service.ContactAccessService;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -80,9 +88,11 @@ class ContactProtectionIntegrationTest {
         jdbcTemplate.update(
                 "UPDATE contact_requests SET status = 'PENDING', reject_reason = NULL,"
                         + " reviewed_by = NULL, reviewed_at = NULL WHERE id = 1");
-        jdbcTemplate.update("DELETE FROM applications WHERE id > 7");
+        jdbcTemplate.update("DELETE FROM applications WHERE id > 9");
         jdbcTemplate.update("DELETE FROM users WHERE id = 9301");
         jdbcTemplate.update("DELETE FROM candidate_profiles WHERE user_id = 9301");
+        jdbcTemplate.update("UPDATE users SET status = 'ACTIVE' WHERE id IN (1, 2, 3)");
+        jdbcTemplate.update("UPDATE companies SET status = 'ACTIVE' WHERE id IN (1, 2)");
     }
 
     private RequestPostProcessor asEmail(String email) {
@@ -319,5 +329,166 @@ class ContactProtectionIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/candidates/2/contact").with(asEmail("staff1@rikkeijobs.test")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName(
+            "Hardening: PRIVATE/REJECTED/LOCKED guards, LOCKED company 409, control chars 400, V82 CHECKs, and PESSIMISTIC_WRITE race")
+    void enforcesHardeningChecksAndConcurrencyLock() throws Exception {
+        // 1. V82 schema CHECK constraints reject invalid status / blank reject_reason / invalid via
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () ->
+                        jdbcTemplate.update(
+                                "INSERT INTO contact_requests (company_id, user_id, job_id, requested_by, reason, status) "
+                                        + "VALUES (2, 2, 2, 5, 'Valid', 'INVALID')"));
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () ->
+                        jdbcTemplate.update(
+                                "INSERT INTO contact_requests (company_id, user_id, job_id, requested_by, reason, status, reject_reason) "
+                                        + "VALUES (2, 2, 2, 5, 'Valid', 'REJECTED', '   ')"));
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () ->
+                        jdbcTemplate.update(
+                                "INSERT INTO contact_access_logs (company_id, hr_id, user_id, via) "
+                                        + "VALUES (2, 5, 2, 'UNKNOWN')"));
+
+        // 2. PRIVATE / REJECTED without prior application -> 404; already applied -> 409
+        mockMvc.perform(
+                        post("/api/v1/candidates/3/contact-requests")
+                                .with(asEmail("hr2@rikkeijobs.test"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"jobId\":2,\"reason\":\"Xin mở liên hệ.\"}"))
+                .andExpect(status().isNotFound());
+        jdbcTemplate.update(
+                "UPDATE users SET must_change_password = false WHERE email = 'hr1@rikkeijobs.test'");
+        // candidate1 (PRIVATE) already applied to company 1's job 1 -> 409
+        mockMvc.perform(
+                        post("/api/v1/candidates/1/contact-requests")
+                                .with(asEmail("hr1@rikkeijobs.test"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"jobId\":1,\"reason\":\"Xin mở liên hệ.\"}"))
+                .andExpect(status().isConflict());
+
+        // 3. LOCKED candidate -> excluded from search and 404 on detail / create / reveal
+        jdbcTemplate.update("UPDATE users SET status = 'LOCKED' WHERE id = 2");
+        mockMvc.perform(
+                        get("/api/v1/candidates")
+                                .param("q", "Trần Thị Bình")
+                                .with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)));
+        mockMvc.perform(get("/api/v1/candidates/2").with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(
+                        post("/api/v1/candidates/2/contact-requests")
+                                .with(asEmail("hr2@rikkeijobs.test"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"jobId\":2,\"reason\":\"Xin mở liên hệ.\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/candidates/2/contact").with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isNotFound());
+        jdbcTemplate.update("UPDATE users SET status = 'ACTIVE' WHERE id = 2");
+
+        // 4. LOCKED company -> 409 CONFLICT on createContactRequest
+        jdbcTemplate.update("UPDATE companies SET status = 'LOCKED' WHERE id = 2");
+        mockMvc.perform(
+                        post("/api/v1/candidates/2/contact-requests")
+                                .with(asEmail("hr2@rikkeijobs.test"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"jobId\":2,\"reason\":\"Xin mở liên hệ.\"}"))
+                .andExpect(status().isConflict());
+        jdbcTemplate.update("UPDATE companies SET status = 'ACTIVE' WHERE id = 2");
+
+        // 5. Control chars \u0000 rejected with 400 + negative staff log IDs rejected with 400
+        mockMvc.perform(
+                        get("/api/v1/candidates")
+                                .param("q", "Java\u0000")
+                                .with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(
+                        post("/api/v1/candidates/2/contact-requests")
+                                .with(asEmail("hr2@rikkeijobs.test"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"jobId\":2,\"reason\":\"Xin mở\\u0000liên hệ.\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(
+                        post("/api/v1/staff/contact-requests/1/reject")
+                                .with(asEmail("staff1@rikkeijobs.test"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"reason\":\"Từ chối\\u0000không hợp lệ.\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(
+                        get("/api/v1/staff/contact-access-logs")
+                                .param("companyId", "0")
+                                .with(asEmail("staff1@rikkeijobs.test")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(
+                        get("/api/v1/staff/contact-access-logs")
+                                .param("userId", "-5")
+                                .with(asEmail("staff1@rikkeijobs.test")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // 6. Concurrent approve vs reject on PENDING request #1 using PESSIMISTIC_WRITE
+        User staffUser = userRepository.findByEmail("staff1@rikkeijobs.test").orElseThrow();
+        var staffPrincipal =
+                new com.rikkei.jobs.identity.UserPrincipal(
+                        staffUser.getId(), staffUser.getEmail(), "STAFF", null, false);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        Callable<String> approveTask =
+                () -> {
+                    ready.countDown();
+                    go.await(5, TimeUnit.SECONDS);
+                    try {
+                        contactAccessService.approveContactRequest(1L, staffPrincipal);
+                        return "APPROVED";
+                    } catch (com.rikkei.jobs.common.exception.ConflictException ex) {
+                        return "CONFLICT";
+                    }
+                };
+        Callable<String> rejectTask =
+                () -> {
+                    ready.countDown();
+                    go.await(5, TimeUnit.SECONDS);
+                    try {
+                        contactAccessService.rejectContactRequest(
+                                1L,
+                                staffPrincipal,
+                                new RejectContactRequestPayload("Lý do cạnh tranh"));
+                        return "REJECTED";
+                    } catch (com.rikkei.jobs.common.exception.ConflictException ex) {
+                        return "CONFLICT";
+                    }
+                };
+        Future<String> f1 = executor.submit(approveTask);
+        Future<String> f2 = executor.submit(rejectTask);
+        assertTrue(ready.await(5, TimeUnit.SECONDS));
+        go.countDown();
+        String r1 = f1.get(10, TimeUnit.SECONDS);
+        String r2 = f2.get(10, TimeUnit.SECONDS);
+        executor.shutdown();
+        executor.awaitTermination(5, TimeUnit.SECONDS);
+        assertTrue(
+                ("APPROVED".equals(r1) && "CONFLICT".equals(r2))
+                        || ("CONFLICT".equals(r1) && "REJECTED".equals(r2)),
+                "Exactly one concurrent review must win while the other hits 409 CONFLICT: "
+                        + r1
+                        + ", "
+                        + r2);
+    }
+
+    private static void assertThrows(
+            Class<? extends Throwable> expectedType,
+            org.junit.jupiter.api.function.Executable executable) {
+        org.junit.jupiter.api.Assertions.assertThrows(expectedType, executable);
     }
 }

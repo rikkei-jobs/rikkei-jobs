@@ -1,4 +1,4 @@
--- Migration V72: Dev Seed for Contact Requests and Access Logs (UT-03)
+-- Migration V83: Dev Seed for Contact Requests and Access Logs (UT-03)
 -- Only loaded in 'dev' profile.
 -- Seeded accounts:
 --   candidate1 (id=1): PRIVATE, applied to company 1 (job 1,6) and company 2 (job 2,8).

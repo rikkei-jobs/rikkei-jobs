@@ -51,18 +51,19 @@ public class DefaultProfileIntegrationTest {
     }
 
     @Test
-    @DisplayName("Default profile must apply only V1..V67 odd schema migrations, not dev seeds")
+    @DisplayName("Default profile must apply only V1..V79 odd schema migrations, not dev seeds")
     void testDefaultProfileAppliesOnlyV1Schema() {
         Integer migrationCount =
                 jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                         Integer.class);
         assertEquals(
-                29,
+                35,
                 migrationCount,
                 "Default profile must only apply schema migrations V1, V3, V5, V7, V9, V11, V13,"
                         + " V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55,"
-                        + " V57, V59, V61, V63, V65, V67, V69 and V71, count must be 29");
+                        + " V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77, V79, V80 and"
+                        + " V82, count must be 35");
 
         Boolean hasV2 =
                 jdbcTemplate.queryForObject(

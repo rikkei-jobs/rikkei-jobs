@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -66,6 +67,15 @@ public interface ApplicationRepository
             Long jobId, Long userId, ApplicationStatus status);
 
     List<Application> findByJobIdInAndStatus(Collection<Long> jobIds, ApplicationStatus status);
+
+    @Query(
+            "SELECT a.jobId, a.status, COUNT(a) FROM Application a "
+                    + "WHERE a.jobId IN :jobIds "
+                    + "AND a.status IN :statuses "
+                    + "GROUP BY a.jobId, a.status")
+    List<Object[]> countByJobIdInAndStatusInGrouped(
+            @Param("jobIds") Set<Long> jobIds,
+            @Param("statuses") Collection<ApplicationStatus> statuses);
 
     /**
      * Loads all active Kanban applications for a job along with the earliest upcoming interview

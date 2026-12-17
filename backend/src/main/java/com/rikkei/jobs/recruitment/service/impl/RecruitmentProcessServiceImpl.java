@@ -57,6 +57,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.core.PropertyPath;
 import org.springframework.data.domain.Page;
@@ -102,6 +103,40 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
     private final EmploymentRecordRepository employmentRecordRepository;
     private final ContactAccessService contactAccessService;
 
+    public RecruitmentProcessServiceImpl(
+            ApplicationRepository applicationRepository,
+            InterviewRoundRepository interviewRoundRepository,
+            InterviewSlotRepository interviewSlotRepository,
+            InterviewScheduleRepository interviewScheduleRepository,
+            ApplicationStatusHistoryRepository historyRepository,
+            JobVerificationClient jobVerificationClient,
+            IdentityPublicService identityPublicService,
+            CandidatePublicService candidatePublicService,
+            CvSnapshotService cvSnapshotService,
+            MatchScoreCalculator matchScoreCalculator,
+            ApplicationEventPublisher eventPublisher,
+            Clock clock,
+            OfferRepository offerRepository,
+            EmploymentRecordRepository employmentRecordRepository) {
+        this(
+                applicationRepository,
+                interviewRoundRepository,
+                interviewSlotRepository,
+                interviewScheduleRepository,
+                historyRepository,
+                jobVerificationClient,
+                identityPublicService,
+                candidatePublicService,
+                cvSnapshotService,
+                matchScoreCalculator,
+                eventPublisher,
+                clock,
+                offerRepository,
+                employmentRecordRepository,
+                null);
+    }
+
+    @Autowired
     public RecruitmentProcessServiceImpl(
             ApplicationRepository applicationRepository,
             InterviewRoundRepository interviewRoundRepository,

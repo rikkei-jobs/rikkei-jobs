@@ -25,6 +25,7 @@ import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
 import com.rikkei.jobs.recruitment.dto.CandidateContactResponse;
+import com.rikkei.jobs.recruitment.dto.CandidateContactStatusDto;
 import com.rikkei.jobs.recruitment.dto.ContactRequestResponse;
 import com.rikkei.jobs.recruitment.dto.CreateContactRequestPayload;
 import com.rikkei.jobs.recruitment.dto.HrCandidateSummaryResponse;
@@ -160,7 +161,7 @@ class ContactAccessServiceTest {
     @DisplayName(
             "revealCandidateContact throws 403 CONTACT_LOCKED when unauthorized and writes log when authorized")
     void revealCandidateContactEnforcesLockAndWritesLog() {
-        when(identityPublicService.isCandidate(2L)).thenReturn(true);
+        when(identityPublicService.getActiveCandidateIds(Set.of(2L))).thenReturn(Set.of(2L));
         when(jobVerificationClient.findJobIdsByCompanyId(2L)).thenReturn(Set.of(2L));
         when(applicationRepository.existsByUserIdAndJobIdIn(2L, Set.of(2L))).thenReturn(false);
         when(contactRequestRepository.existsByCompanyIdAndUserIdAndStatus(
@@ -204,7 +205,8 @@ class ContactAccessServiceTest {
     @DisplayName(
             "createContactRequest, approveContactRequest and rejectContactRequest enforce ownership & state invariants")
     void contactRequestLifecycleValidationAndConflicts() {
-        when(identityPublicService.isCandidate(2L)).thenReturn(true);
+        when(identityPublicService.getActiveCandidateIds(Set.of(2L))).thenReturn(Set.of(2L));
+        when(candidatePublicService.isProfilePublic(2L)).thenReturn(true);
         when(jobVerificationClient.isOwnedByCompany(99L, 2L)).thenReturn(false);
         assertThrows(
                 ResourceNotFoundException.class,
@@ -267,7 +269,8 @@ class ContactAccessServiceTest {
 
         ContactRequest pendingEntity = new ContactRequest(2L, 2L, 2L, 5L, "Lý do", now);
         ReflectionTestUtils.setField(pendingEntity, "id", 10L);
-        when(contactRequestRepository.findById(10L)).thenReturn(Optional.of(pendingEntity));
+        when(contactRequestRepository.findByIdForUpdate(10L))
+                .thenReturn(Optional.of(pendingEntity));
         assertThrows(
                 ValidationException.class,
                 () ->
@@ -303,5 +306,103 @@ class ContactAccessServiceTest {
         assertThrows(
                 ValidationException.class,
                 () -> service.listMyContactAccessLogs(candidate2, 0, 20));
+    }
+
+    @Test
+    @DisplayName(
+            "Blocks LOCKED candidate, non-PUBLIC profile without application, LOCKED company, control-char keyword, and invalid staff log IDs")
+    void enforcesLockedAndPrivacyGuards() {
+        // LOCKED / non-candidate -> 404 on create, detail, reveal
+        when(identityPublicService.getActiveCandidateIds(Set.of(99L))).thenReturn(Set.of());
+        assertThrows(
+                ResourceNotFoundException.class,
+                () ->
+                        service.createContactRequest(
+                                99L, hr2, new CreateContactRequestPayload(2L, "Lý do")));
+        assertThrows(
+                ResourceNotFoundException.class, () -> service.getCandidateDetailForHr(99L, hr2));
+        assertThrows(
+                ResourceNotFoundException.class, () -> service.revealCandidateContact(99L, hr2));
+
+        // PRIVATE / REJECTED profile without existing application -> 404 on createContactRequest
+        when(identityPublicService.getActiveCandidateIds(Set.of(3L))).thenReturn(Set.of(3L));
+        when(jobVerificationClient.isOwnedByCompany(2L, 2L)).thenReturn(true);
+        when(jobVerificationClient.isCompanyLocked(2L)).thenReturn(false);
+        when(jobVerificationClient.findJobIdsByCompanyId(2L)).thenReturn(Set.of(2L));
+        when(applicationRepository.existsByUserIdAndJobIdIn(3L, Set.of(2L))).thenReturn(false);
+        when(contactRequestRepository.existsByCompanyIdAndUserIdAndStatus(
+                        2L, 3L, ContactRequestStatus.APPROVED))
+                .thenReturn(false);
+        when(candidatePublicService.isProfilePublic(3L)).thenReturn(false);
+        assertThrows(
+                ResourceNotFoundException.class,
+                () ->
+                        service.createContactRequest(
+                                3L, hr2, new CreateContactRequestPayload(2L, "Lý do")));
+
+        // LOCKED company -> 409 ConflictException on createContactRequest
+        when(jobVerificationClient.isCompanyLocked(2L)).thenReturn(true);
+        assertThrows(
+                ConflictException.class,
+                () ->
+                        service.createContactRequest(
+                                3L, hr2, new CreateContactRequestPayload(2L, "Lý do")));
+
+        // Control chars in keyword -> 400 ValidationException
+        assertThrows(
+                ValidationException.class,
+                () -> service.searchCandidatesForHr(hr2, "java\u0000", 1, 20));
+
+        // Negative companyId / userId in staff logs -> 400 ValidationException
+        assertThrows(
+                ValidationException.class,
+                () -> service.listContactAccessLogsForStaff(0L, null, null, null, 1, 20));
+        assertThrows(
+                ValidationException.class,
+                () -> service.listContactAccessLogsForStaff(null, -1L, null, null, 1, 20));
+    }
+
+    @Test
+    @DisplayName(
+            "getCandidateContactStatuses computes APPLICATION, APPROVED_REQUEST, and latest request in O(1)")
+    void getCandidateContactStatusesComputesBatchState() {
+        OffsetDateTime now = OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC);
+        ContactRequest req2 = new ContactRequest(1L, 2L, 1L, 4L, "Xin mở liên hệ", now);
+        ReflectionTestUtils.setField(req2, "id", 10L);
+        when(jobVerificationClient.findJobIdsByCompanyId(1L)).thenReturn(Set.of(1L));
+        when(applicationRepository.findDistinctUserIdsByUserIdInAndJobIdIn(
+                        Set.of(1L, 2L, 3L), Set.of(1L)))
+                .thenReturn(List.of(1L));
+        when(contactRequestRepository.findByCompanyIdAndUserIdInOrderByCreatedAtDescIdDesc(
+                        1L, Set.of(1L, 2L, 3L)))
+                .thenReturn(List.of(req2));
+        when(companyService.findCompanySummariesByIds(Set.of(1L)))
+                .thenReturn(Map.of(1L, new CompanyPublicSummaryDto(1L, "Công ty A", "Hà Nội")));
+        when(jobVerificationClient.getJobSummaries(Set.of(1L)))
+                .thenReturn(
+                        Map.of(
+                                1L,
+                                new JobSummaryDto(
+                                        1L,
+                                        "Java Dev",
+                                        1L,
+                                        "Công ty A",
+                                        "APPROVED",
+                                        now.plusDays(1))));
+        when(identityPublicService.getUsersByIds(Set.of(2L, 4L)))
+                .thenReturn(
+                        Map.of(
+                                2L, new UserSummaryDto(2L, "Bình", null),
+                                4L, new UserSummaryDto(4L, "HR A", null)));
+
+        Map<Long, CandidateContactStatusDto> statuses =
+                service.getCandidateContactStatuses(1L, Set.of(1L, 2L, 3L));
+        assertTrue(statuses.get(1L).canSeeContact());
+        assertEquals(ContactAccessVia.APPLICATION, statuses.get(1L).accessVia());
+        assertFalse(statuses.get(2L).canSeeContact());
+        assertEquals(
+                ContactRequestStatus.PENDING, statuses.get(2L).latestContactRequest().status());
+        assertFalse(statuses.get(3L).canSeeContact());
+        assertNull(statuses.get(3L).latestContactRequest());
     }
 }

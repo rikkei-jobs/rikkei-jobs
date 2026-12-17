@@ -80,6 +80,10 @@ const CompanyInternsPage = lazyRoute(async () => {
   const m = await import('./features/internship');
   return { default: m.CompanyInternsPage };
 });
+const CompanyInternDetailPage = lazyRoute(async () => {
+  const m = await import('./features/internship');
+  return { default: m.CompanyInternDetailPage };
+});
 const MyApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/MyApplicationsPage'),
 );
@@ -89,12 +93,23 @@ const CandidateInterviewsPage = lazyRoute(
 const CandidateOffersPage = lazyRoute(
   () => import('./features/recruitment/pages/CandidateOffersPage'),
 );
+const CandidateInvitationsPage = lazyRoute(
+  () => import('./features/recruitment/pages/CandidateInvitationsPage'),
+);
 const CandidateContactLogsPage = lazyRoute(
   () => import('./features/recruitment/pages/CandidateContactLogsPage'),
 );
 const MyCvsPage = lazyRoute(async () => {
   const m = await import('./features/candidate/pages/MyCvsPage');
   return { default: m.MyCvsPage };
+});
+const InterviewPracticePage = lazyRoute(async () => {
+  const m = await import('./features/ai');
+  return { default: m.InterviewPracticePage };
+});
+const InterviewPracticeSessionPage = lazyRoute(async () => {
+  const m = await import('./features/ai');
+  return { default: m.InterviewPracticeSessionPage };
 });
 const PublicProfilePage = lazyRoute(async () => {
   const m = await import('./features/identity/pages/PublicProfilePage');
@@ -105,6 +120,11 @@ const CompanyProfilePage = lazyRoute(async () => {
   const m = await import('./features/company/pages/CompanyProfilePage');
   return { default: m.CompanyProfilePage };
 });
+const HrJobsPage = lazyRoute(() => import('./features/company/pages/HrJobsPage'));
+const HrJobWizardPage = lazyRoute(() => import('./features/company/pages/HrJobWizardPage'));
+const HrJobCandidateSearchPage = lazyRoute(
+  () => import('./features/company/pages/HrJobCandidateSearchPage'),
+);
 const HrRecruitmentPage = lazyRoute(() => import('./features/recruitment/pages/HrRecruitmentPage'));
 const RecruitmentBoardPage = lazyRoute(
   () => import('./features/recruitment/pages/RecruitmentBoardPage'),
@@ -125,6 +145,10 @@ const StaffContactLogsPage = lazyRoute(
 const StaffDataSyncPage = lazyRoute(() => import('./features/candidate/pages/StaffDataSyncPage'));
 const StaffProfileReviewPage = lazyRoute(
   () => import('./features/candidate/pages/StaffProfileReviewPage'),
+);
+const StaffCompaniesPage = lazyRoute(() => import('./features/company/pages/StaffCompaniesPage'));
+const StaffCompanyDetailPage = lazyRoute(
+  () => import('./features/company/pages/StaffCompanyDetailPage'),
 );
 const ApplicationDetailPage = lazyRoute(
   () => import('./features/recruitment/pages/ApplicationDetailPage'),
@@ -148,8 +172,17 @@ const AiLogsPage = lazyRoute(async () => {
   const m = await import('./features/ai');
   return { default: m.AiLogsPage };
 });
+const MentorEvaluationLinkPage = lazyRoute(async () => {
+  const m = await import('./features/assessment');
+  return { default: m.MentorEvaluationLinkPage };
+});
 
 registerRoutePreloader('/sso-callback', SsoCallbackPage.preload, SsoCallbackPage.isLoaded);
+registerPrefixRoutePreloader(
+  '/evaluate/',
+  MentorEvaluationLinkPage.preload,
+  MentorEvaluationLinkPage.isLoaded,
+);
 registerRoutePreloader('/change-password', ChangePasswordPage.preload, ChangePasswordPage.isLoaded);
 registerRoutePreloader('/forgot-password', ForgotPasswordPage.preload, ForgotPasswordPage.isLoaded);
 registerRoutePreloader('/reset-password', ResetPasswordPage.preload, ResetPasswordPage.isLoaded);
@@ -239,6 +272,21 @@ registerRoutePreloader(
   MyCvsPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateInvitations.path,
+  CandidateInvitationsPage.preload,
+  CandidateInvitationsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateInterviewPractice.path,
+  InterviewPracticePage.preload,
+  InterviewPracticePage.isLoaded,
+);
+registerPrefixRoutePreloader(
+  '/candidate/interview-practice/',
+  InterviewPracticeSessionPage.preload,
+  InterviewPracticeSessionPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrHome.path,
   HrHomePage.preload,
   HrHomePage.isLoaded,
@@ -247,6 +295,16 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrCompany.path,
   CompanyProfilePage.preload,
   CompanyProfilePage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrJobs.path,
+  HrJobsPage.preload,
+  HrJobsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrJobCreate.path,
+  HrJobWizardPage.preload,
+  HrJobWizardPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrRecruitment.path,
@@ -263,7 +321,24 @@ registerRoutePreloader(
   RecruitmentBoardPage.preload,
   RecruitmentBoardPage.isLoaded,
 );
-registerPrefixRoutePreloader('/hr/jobs/', HrRecruitmentPage.preload, HrRecruitmentPage.isLoaded);
+registerPrefixRoutePreloader(
+  '/hr/jobs/',
+  HrRecruitmentPage.preload,
+  HrRecruitmentPage.isLoaded,
+  (pathname) => /^\/hr\/jobs\/[^/]+\/applications$/.test(pathname),
+);
+registerPrefixRoutePreloader(
+  '/hr/jobs/',
+  HrJobCandidateSearchPage.preload,
+  HrJobCandidateSearchPage.isLoaded,
+  (pathname) => /^\/hr\/jobs\/[^/]+\/candidates$/.test(pathname),
+);
+registerPrefixRoutePreloader(
+  '/hr/jobs/',
+  HrJobWizardPage.preload,
+  HrJobWizardPage.isLoaded,
+  (pathname) => /^\/hr\/jobs\/[^/]+\/edit$/.test(pathname),
+);
 registerPrefixRoutePreloader(
   '/hr/applications/',
   ApplicationDetailPage.preload,
@@ -273,6 +348,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrInterns.path,
   CompanyInternsPage.preload,
   CompanyInternsPage.isLoaded,
+);
+registerPrefixRoutePreloader(
+  '/hr/interns/',
+  CompanyInternDetailPage.preload,
+  CompanyInternDetailPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrCandidates.path,
@@ -328,6 +408,16 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffProfileReviews.path,
   StaffProfileReviewPage.preload,
   StaffProfileReviewPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffCompanies.path,
+  StaffCompaniesPage.preload,
+  StaffCompaniesPage.isLoaded,
+);
+registerPrefixRoutePreloader(
+  '/staff/companies/',
+  StaffCompanyDetailPage.preload,
+  StaffCompanyDetailPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffInternshipPlacements.path,
@@ -472,6 +562,9 @@ export const AppRoutes: React.FC = () => {
           {/* HS-04 public profile reached by scanning the QR on an exported CV */}
           <Route path="/p/:publicToken" element={<PublicProfilePage />} />
 
+          {/* TT-04 public mentor evaluation link handoff */}
+          <Route path="/evaluate/:token" element={<MentorEvaluationLinkPage />} />
+
           {/* Change password route (forced first-login & voluntary enterprise accounts) */}
           <Route
             path="/change-password"
@@ -572,6 +665,14 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.hrInternDetail.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrInternDetail.allowedRoles}>
+                  <CompanyInternDetailPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.candidateApplications.path}
               element={
                 <RequireRole
@@ -618,12 +719,44 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInterviewPractice.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInterviewPractice.allowedRoles}
+                >
+                  <InterviewPracticePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInterviewPracticeDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={
+                    PROTECTED_ROUTE_POLICIES.candidateInterviewPracticeDetail.allowedRoles
+                  }
+                >
+                  <InterviewPracticeSessionPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.candidateApplicationDetail.path}
               element={
                 <RequireRole
                   allowedRoles={PROTECTED_ROUTE_POLICIES.candidateApplicationDetail.allowedRoles}
                 >
                   <CandidateApplicationDetailRedirect />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateInvitations.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateInvitations.allowedRoles}
+                >
+                  <CandidateInvitationsPage />
                 </RequireRole>
               }
             />
@@ -650,6 +783,30 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrCompany.allowedRoles}>
                   <CompanyProfilePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobs.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobs.allowedRoles}>
+                  <HrJobsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobCreate.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobCreate.allowedRoles}>
+                  <HrJobWizardPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobEdit.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobEdit.allowedRoles}>
+                  <HrJobWizardPage />
                 </RequireRole>
               }
             />
@@ -682,6 +839,14 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobApplications.allowedRoles}>
                   <HrRecruitmentPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.hrJobCandidates.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrJobCandidates.allowedRoles}>
+                  <HrJobCandidateSearchPage />
                 </RequireRole>
               }
             />
@@ -797,6 +962,24 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.staffProfileReviews.allowedRoles}
                 >
                   <StaffProfileReviewPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffCompanies.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffCompanies.allowedRoles}>
+                  <StaffCompaniesPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffCompanyDetail.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.staffCompanyDetail.allowedRoles}
+                >
+                  <StaffCompanyDetailPage />
                 </RequireRole>
               }
             />

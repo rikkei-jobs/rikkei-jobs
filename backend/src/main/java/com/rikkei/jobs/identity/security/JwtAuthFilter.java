@@ -74,11 +74,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                         response.setCharacterEncoding("UTF-8");
 
-                        long remainingMinutes = user.getRemainingLockoutMinutes(clock);
-                        String msg =
-                                "Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau "
-                                        + remainingMinutes
-                                        + " phút.";
+                        String msg;
+                        if (user.getLockedUntil() == null) {
+                            msg = "Tài khoản đã bị khóa bởi quản trị viên.";
+                        } else {
+                            long remainingMinutes = user.getRemainingLockoutMinutes(clock);
+                            msg =
+                                    "Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau "
+                                            + remainingMinutes
+                                            + " phút.";
+                        }
                         objectMapper.writeValue(
                                 response.getWriter(), new ErrorResponse("ACCOUNT_LOCKED", msg));
                         return;

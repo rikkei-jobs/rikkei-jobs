@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import { UserAvatar } from '../../../shared/components/Avatar';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { MatchScoreBadge } from '../../../shared/components/MatchScoreBadge';
+import { MatchScoreCard } from '../../../shared/components/MatchScoreCard';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
 import {
   HTTP_URL_PATTERN,
@@ -42,6 +44,7 @@ import { SendOfferModal } from '../components/SendOfferModal';
 import { StatusTransitionModal } from '../components/StatusTransitionModal';
 import { UpdateRoundModal } from '../components/UpdateRoundModal';
 import type { ApplicationProcessDetailResponse, InterviewRoundResponse } from '../types';
+import { CandidateInternships } from '../../internship';
 import '../styles/recruitment.css';
 
 export interface ApplicationDetailPageProps {
@@ -289,6 +292,15 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
   const [closeRefreshSeq, setCloseRefreshSeq] = useState<number>(0);
   const [portfolioState, setPortfolioState] = useState<HrPortfolioState>({ kind: 'idle' });
   const [portfolioReloadSeq, setPortfolioReloadSeq] = useState<number>(0);
+  const [jobMatchReloadSeq, setJobMatchReloadSeq] = useState<number>(0);
+  const [jobMatchResult, setJobMatchResult] = useState<{
+    readonly key: string;
+    readonly data: JobMatchResponse;
+  } | null>(null);
+  const [jobMatchErrorState, setJobMatchErrorState] = useState<{
+    readonly key: string;
+    readonly message: string;
+  } | null>(null);
   const [previewGallery, setPreviewGallery] = useState<PortfolioGalleryPreview | null>(null);
   const successBannerRef = useRef<HTMLDivElement | null>(null);
   const noticeBannerRef = useRef<HTMLDivElement | null>(null);
@@ -297,6 +309,8 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
   const refreshSeqRef = useRef<number>(0);
   const portfolioAbortRef = useRef<AbortController | null>(null);
   const portfolioSeqRef = useRef<number>(0);
+  const jobMatchAbortRef = useRef<AbortController | null>(null);
+  const jobMatchSeqRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
   const pendingFocusCheckRef = useRef<boolean>(false);
   const openModalStateRef = useRef<{
@@ -585,6 +599,65 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
   }, [clearOpenModals, isValidId, rawId, reconcileModalsWithFreshDetail, reloadCount]);
 
   const candidateUserId = detail?.candidateUserId;
+  const detailJobId = detail?.jobId;
+  const canFetchJobMatch = Boolean(
+    detailJobId && detailJobId > 0 && candidateUserId && candidateUserId > 0,
+  );
+  const currentJobMatchKey = canFetchJobMatch
+    ? `${detailJobId}:${candidateUserId}:${jobMatchReloadSeq}`
+    : '';
+
+  useEffect(() => {
+    if (!canFetchJobMatch || !detailJobId || !candidateUserId) {
+      return undefined;
+    }
+
+    jobMatchAbortRef.current?.abort();
+    const seq = ++jobMatchSeqRef.current;
+    const controller = new AbortController();
+    jobMatchAbortRef.current = controller;
+
+    const isStaleOrAborted = () =>
+      !isMountedRef.current || controller.signal.aborted || jobMatchSeqRef.current !== seq;
+
+    jobMatchApi
+      .getCandidateJobMatch(detailJobId, candidateUserId, controller.signal)
+      .then((res) => {
+        if (isStaleOrAborted()) {
+          return;
+        }
+        setJobMatchErrorState(null);
+        setJobMatchResult({ key: currentJobMatchKey, data: res });
+      })
+      .catch((err: unknown) => {
+        if (isStaleOrAborted() || isAbortError(err)) {
+          return;
+        }
+        setJobMatchErrorState({
+          key: currentJobMatchKey,
+          message: mapRecruitmentError(err, 'detail') || 'Không thể tải điểm khớp kỹ năng JD.',
+        });
+      });
+
+    return () => {
+      jobMatchSeqRef.current += 1;
+      controller.abort();
+      if (jobMatchAbortRef.current === controller) {
+        jobMatchAbortRef.current = null;
+      }
+    };
+  }, [canFetchJobMatch, detailJobId, candidateUserId, currentJobMatchKey]);
+
+  const jobMatchLoading =
+    canFetchJobMatch &&
+    jobMatchResult?.key !== currentJobMatchKey &&
+    jobMatchErrorState?.key !== currentJobMatchKey;
+  const activeJobMatch =
+    canFetchJobMatch && jobMatchResult?.key === currentJobMatchKey ? jobMatchResult.data : null;
+  const activeJobMatchError =
+    canFetchJobMatch && jobMatchErrorState?.key === currentJobMatchKey
+      ? jobMatchErrorState.message
+      : null;
 
   useEffect(() => {
     if (!canManage || !candidateUserId || candidateUserId <= 0) {
@@ -987,6 +1060,16 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
               </div>
             </article>
 
+            <MatchScoreCard
+              match={activeJobMatch}
+              loading={jobMatchLoading}
+              error={activeJobMatchError}
+              onRetry={() => setJobMatchReloadSeq((seq) => seq + 1)}
+              headingLevel={2}
+              title="Phân tích khớp kỹ năng JD (70/30)"
+              subtitle="Chỉ tính điểm kỹ năng đã xác thực (70% bắt buộc, 30% ưu tiên)"
+            />
+
             {canManage && (
               <article className="rj-docked-panel" aria-labelledby="rec-hr-portfolio-heading">
                 <div className="rj-docked-panel-head">
@@ -1160,6 +1243,15 @@ const ApplicationDetailContent: React.FC<ApplicationDetailContentProps> = ({
                   )}
                 </div>
               </article>
+            )}
+
+            {canManage && (
+              <CandidateInternships
+                userId={detail.candidateUserId}
+                candidateName={candidateDisplayName}
+                headingLevel={2}
+                quietNotFound
+              />
             )}
 
             <ApplicationTimeline
