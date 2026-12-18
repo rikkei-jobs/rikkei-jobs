@@ -212,6 +212,7 @@ public class AuthService {
             user.setMustChangePassword(false);
             user = userRepository.save(user);
         } else {
+            enforceNotLockedOrAutoUnlock(user, now, "SSO login attempt");
             user.setFullName(fullName);
             // BẢO TOÀN VAI TRÒ NỘI BỘ: Không ghi đè user.setRole(role)
             user = userRepository.save(user);
@@ -239,24 +240,7 @@ public class AuthService {
 
         User user = userOpt.get();
 
-        if (user.getStatus() == UserStatus.LOCKED) {
-            if (user.getLockedUntil() == null) {
-                log.warn("Login attempt on admin-locked account userId={}", user.getId());
-                throw new AccountLockedException("Tài khoản đã bị khóa bởi quản trị viên.");
-            }
-            if (OffsetDateTime.now(clock).isBefore(user.getLockedUntil())) {
-                long remainingMinutes = user.getRemainingLockoutMinutes(clock);
-                log.warn(
-                        "Login attempt on locked account userId={}: {} minutes remaining",
-                        user.getId(),
-                        remainingMinutes);
-                throw new AccountLockedException(
-                        "Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau "
-                                + remainingMinutes
-                                + " phút.");
-            }
-            user.unlockAccount();
-        }
+        enforceNotLockedOrAutoUnlock(user, OffsetDateTime.now(clock), "Login attempt");
 
         if (user.getPasswordHash() == null
                 || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
@@ -383,12 +367,42 @@ public class AuthService {
                                                 "Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"));
 
         User user = token.getUser();
+        boolean isAdminOrStaffLocked =
+                user.getStatus() == UserStatus.LOCKED
+                        && user.getLockedUntil() == null
+                        && (user.getLockedAt() != null || user.getLockedReason() != null);
+        if (isAdminOrStaffLocked) {
+            log.warn("Password reset attempt on admin-locked account userId={}", user.getId());
+            throw new AccountLockedException("Tài khoản đã bị khóa bởi quản trị viên.");
+        }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         user.unlockAccount();
         userRepository.save(user);
 
         return new MessageResponse("Đặt lại mật khẩu thành công");
+    }
+
+    private void enforceNotLockedOrAutoUnlock(User user, OffsetDateTime now, String actionLabel) {
+        if (user.getStatus() == UserStatus.LOCKED) {
+            if (user.getLockedUntil() == null) {
+                log.warn("{} on admin-locked account userId={}", actionLabel, user.getId());
+                throw new AccountLockedException("Tài khoản đã bị khóa bởi quản trị viên.");
+            }
+            if (now.isBefore(user.getLockedUntil())) {
+                long remainingMinutes = user.getRemainingLockoutMinutes(clock);
+                log.warn(
+                        "{} on locked account userId={}: {} minutes remaining",
+                        actionLabel,
+                        user.getId(),
+                        remainingMinutes);
+                throw new AccountLockedException(
+                        "Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau "
+                                + remainingMinutes
+                                + " phút.");
+            }
+            user.unlockAccount();
+        }
     }
 
     /** Retrieves authenticated user profile, enforcing reload of status to reject locked users. */

@@ -113,19 +113,19 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Prod profile must apply only V1..V67 odd prod migrations in flyway_schema_history")
+                "Prod profile must apply only V1..V79 odd prod migrations in flyway_schema_history")
         void testProdProfileAppliesOnlyV1Schema() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    30,
+                    36,
                     migrationCount,
                     "Prod environment must only execute schema migrations V1, V3, V5, V7, V9, V11,"
                             + " V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51,"
-                            + " V53, V55, V57, V59, V61, V63, V65, V67, V69, V71 and V73, count must"
-                            + " be 30");
+                            + " V53, V55, V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77,"
+                            + " V79, V80, V82 and V84, count must be 36");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -462,6 +462,29 @@ public class ProfileSeparationIntegrationTest {
             assertFalse(
                     Boolean.TRUE.equals(hasV74),
                     "V74 dev seed migration must NOT be applied in prod profile");
+            Boolean hasV75 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '75')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV75),
+                    "V75 schema migration must be applied in prod profile");
+
+            Boolean hasV84 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '84')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV84),
+                    "V84 schema migration must be applied in prod profile");
+
+            Boolean hasV85 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '85')",
+                            Boolean.class);
+            assertFalse(
+                    Boolean.TRUE.equals(hasV85),
+                    "V85 dev seed migration must NOT be applied in prod profile");
         }
 
         @Test
@@ -550,17 +573,18 @@ public class ProfileSeparationIntegrationTest {
 
         @Test
         @DisplayName(
-                "Dev profile must apply 50 migrations (V1..V15, V17, V19, V21..V27, V31..V34, V47..V68) in flyway_schema_history")
+                "Dev profile must apply 60 migrations (V1..V15, V17, V19, V21..V27, V31..V34, V47..V80) in flyway_schema_history")
         void testDevProfileAppliesV1AndV2() {
             Integer migrationCount =
                     jdbcTemplate.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    56,
+                    65,
                     migrationCount,
-                    "Dev environment must execute 56 migrations (V1..V15, V17, V19, V21..V27,"
-                            + " V31..V34, V47..V74), migration count must be 56");
+                    "Dev environment must execute 65 migrations (V1..V15, V17, V19, V21..V27,"
+                            + " V31..V34, V47..V75, V77, V79, V80, V81, V82, V83, V84, V85),"
+                            + " migration count must be 65");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -896,6 +920,45 @@ public class ProfileSeparationIntegrationTest {
             assertTrue(
                     Boolean.TRUE.equals(hasV74),
                     "V74 dev seed migration must be applied in dev profile");
+            Boolean hasV75 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '75')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV75),
+                    "V75 schema migration must be applied in dev profile");
+
+            Boolean hasV82 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '82')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV82),
+                    "V82 schema migration must be applied in dev profile");
+
+            Boolean hasV83 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '83')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV83),
+                    "V83 dev seed migration must be applied in dev profile");
+
+            Boolean hasV84 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '84')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV84),
+                    "V84 schema migration must be applied in dev profile");
+
+            Boolean hasV85 =
+                    jdbcTemplate.queryForObject(
+                            "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version = '85')",
+                            Boolean.class);
+            assertTrue(
+                    Boolean.TRUE.equals(hasV85),
+                    "V85 dev seed migration must be applied in dev profile");
         }
     }
 }

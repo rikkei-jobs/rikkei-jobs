@@ -1,3 +1,4 @@
+/* cspell:words openxmlformats officedocument spreadsheetml */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -142,9 +143,25 @@ describe('UT-05 RecruitmentReportPage', () => {
     expect(screen.getByTestId('kpi-interview')).toHaveTextContent('3');
     expect(screen.getByTestId('kpi-offer')).toHaveTextContent('1');
     expect(screen.getByTestId('kpi-hired')).toHaveTextContent('1');
+    expect(screen.getByTestId('kpi-hired')).not.toHaveTextContent('HIRED');
 
-    expect(screen.getByTestId('recruitment-funnel-chart')).toBeInTheDocument();
-    expect(screen.getByTestId('recruitment-daily-chart')).toBeInTheDocument();
+    const kpiRibbon = screen.getByRole('region', { name: 'Chỉ số tổng quan tuyển dụng' });
+    expect(kpiRibbon).toHaveClass('rj-kpi-ribbon');
+    expect(kpiRibbon.querySelectorAll('.rj-kpi-cell')).toHaveLength(5);
+
+    const dailyChart = screen.getByTestId('recruitment-daily-chart');
+    const funnelChart = screen.getByTestId('recruitment-funnel-chart');
+    expect(dailyChart).toBeInTheDocument();
+    expect(funnelChart).toBeInTheDocument();
+    expect(dailyChart.closest('.rj-grid-8-4')).not.toBeNull();
+    // Daily chart sits in the 8fr column before funnel chart in 4fr column
+    expect(
+      Boolean(dailyChart.compareDocumentPosition(funnelChart) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(dailyChart.innerHTML).toContain('var(--rj-color-role-mentor-text)');
+    expect(dailyChart.innerHTML).not.toContain('--rj-color-info-fg');
+    expect(dailyChart.innerHTML).not.toContain('--rj-color-accent-primary');
+
     expect(screen.getByText('Báo cáo theo tin tuyển dụng (1)')).toBeInTheDocument();
     expect(screen.getByText('Báo cáo theo doanh nghiệp (1)')).toBeInTheDocument();
 
@@ -162,27 +179,25 @@ describe('UT-05 RecruitmentReportPage', () => {
   });
 
   it('hides company/course filters and company comparison table for HR while supporting filter validation & reset', async () => {
-    const getReportSpy = vi
-      .spyOn(recruitmentApi, 'getRecruitmentReport')
-      .mockResolvedValue(
-        buildSampleReport({
-          availableCourses: [],
-          byJob: [],
-          byCompany: [],
-          totals: {
-            views: 0,
-            applied: 0,
-            interview: 0,
-            offer: 0,
-            hired: 0,
-            viewToApplyRate: 0,
-            applyToInterviewRate: 0,
-            interviewToOfferRate: 0,
-            offerToHiredRate: 0,
-            overallConversionRate: 0,
-          },
-        }),
-      );
+    const getReportSpy = vi.spyOn(recruitmentApi, 'getRecruitmentReport').mockResolvedValue(
+      buildSampleReport({
+        availableCourses: [],
+        byJob: [],
+        byCompany: [],
+        totals: {
+          views: 0,
+          applied: 0,
+          interview: 0,
+          offer: 0,
+          hired: 0,
+          viewToApplyRate: 0,
+          applyToInterviewRate: 0,
+          interviewToOfferRate: 0,
+          offerToHiredRate: 0,
+          overallConversionRate: 0,
+        },
+      }),
+    );
 
     renderReportPage('HR');
 
@@ -206,5 +221,30 @@ describe('UT-05 RecruitmentReportPage', () => {
     await waitFor(() => {
       expect(getReportSpy).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('renders error state with retry and aborts pending report fetch on unmount', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    let shouldFail = true;
+
+    vi.spyOn(recruitmentApi, 'getRecruitmentReport').mockImplementation((_params, signal) => {
+      capturedSignal = signal;
+      if (shouldFail) {
+        return Promise.reject(new Error('Không thể kết nối máy chủ'));
+      }
+      return Promise.resolve(buildSampleReport());
+    });
+
+    const { unmount } = renderReportPage('HR');
+
+    expect(await screen.findByText('Không thể tải báo cáo tuyển dụng')).toBeInTheDocument();
+    shouldFail = false;
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
+
+    expect(await screen.findByTestId('kpi-views')).toHaveTextContent('10');
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
   });
 });

@@ -19,6 +19,10 @@ public class JobSkill {
     @Column(name = "job_id", nullable = false)
     private Long jobId;
 
+    // Scalar skill ID across module boundaries; physical FK to skills is prohibited (Rule 14).
+    @Column(name = "skill_id")
+    private Integer skillId;
+
     @Column(name = "skill_code", nullable = false)
     private String skillCode;
 
@@ -31,7 +35,17 @@ public class JobSkill {
     public JobSkill() {}
 
     public JobSkill(Long jobId, String skillCode, Integer requiredLevel, Boolean mandatory) {
+        this(jobId, null, skillCode, requiredLevel, mandatory);
+    }
+
+    public JobSkill(
+            Long jobId,
+            Integer skillId,
+            String skillCode,
+            Integer requiredLevel,
+            Boolean mandatory) {
         this.jobId = jobId;
+        this.skillId = skillId;
         this.skillCode = skillCode;
         this.requiredLevel = requiredLevel;
         this.mandatory = mandatory != null ? mandatory : Boolean.TRUE;
@@ -51,6 +65,14 @@ public class JobSkill {
 
     public void setJobId(Long jobId) {
         this.jobId = jobId;
+    }
+
+    public Integer getSkillId() {
+        return skillId;
+    }
+
+    public void setSkillId(Integer skillId) {
+        this.skillId = skillId;
     }
 
     public String getSkillCode() {

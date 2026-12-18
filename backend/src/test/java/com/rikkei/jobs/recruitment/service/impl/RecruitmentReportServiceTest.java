@@ -218,6 +218,79 @@ class RecruitmentReportServiceTest {
                                 null,
                                 null,
                                 staff));
+        assertThrows(
+                ValidationException.class,
+                () ->
+                        service.getRecruitmentReport(
+                                LocalDate.of(2026, 12, 1),
+                                LocalDate.of(2026, 12, 10),
+                                null,
+                                null,
+                                "K25\u0000",
+                                staff));
+        assertThrows(
+                ValidationException.class,
+                () ->
+                        service.getRecruitmentReport(
+                                LocalDate.of(2026, 12, 1),
+                                LocalDate.of(2026, 12, 10),
+                                null,
+                                null,
+                                "K".repeat(121),
+                                staff));
+        verifyNoInteractions(candidatePublicService);
+    }
+
+    @Test
+    @DisplayName(
+            "HR passing foreign jobId receives 0 metrics without metadata leak, and formula exporter neutralizes whitespace/newline prefixes")
+    void hrForeignJobIdReturnsEmptyAndFormulaNeutralizesLeadingWhitespace() throws Exception {
+        LocalDate from = LocalDate.of(2026, 12, 1);
+        LocalDate to = LocalDate.of(2026, 12, 10);
+        UserPrincipal hr1 = principalWithRole(4L, "HR", 1L);
+
+        when(jobViewQueryService.findJobsForReport(1L, null))
+                .thenReturn(
+                        List.of(
+                                new ReportJobMetadataDto(
+                                        1L, " =CMD(\"calc\")", 1L, "Company A", "APPROVED"),
+                                new ReportJobMetadataDto(
+                                        6L, "\n=1+1", 1L, "  +Company A", "APPROVED")));
+        when(companyService.findCompanySummariesByIds(Set.of(1L)))
+                .thenReturn(Map.of(1L, new CompanyPublicSummaryDto(1L, "  +Company A", null)));
+
+        RecruitmentReportResponse foreignJobReport =
+                service.getRecruitmentReport(from, to, 2L, 999L, null, hr1);
+        assertEquals(0L, foreignJobReport.totals().views());
+        assertEquals(0L, foreignJobReport.totals().applied());
+        assertTrue(foreignJobReport.byJob().isEmpty());
+        assertTrue(foreignJobReport.byCompany().isEmpty());
+
+        when(jobViewQueryService.aggregateJobViewsByJob(eq(Set.of(1L, 6L)), any(), any()))
+                .thenReturn(Map.of(1L, 2L, 6L, 1L));
+        when(jobViewQueryService.aggregateJobViewsByDay(
+                        eq(Set.of(1L, 6L)), any(), any(), eq("Asia/Ho_Chi_Minh")))
+                .thenReturn(Map.of());
+        when(applicationRepository.countCreatedByJobBetween(eq(Set.of(1L, 6L)), any(), any()))
+                .thenReturn(List.of());
+        when(applicationStatusHistoryRepository.countDistinctStageByJobBetween(
+                        eq(Set.of(1L, 6L)), any(), any()))
+                .thenReturn(List.of());
+        when(applicationRepository.countCreatedByDayBetween(
+                        eq(Set.of(1L, 6L)), any(), any(), eq("Asia/Ho_Chi_Minh")))
+                .thenReturn(List.of());
+        when(applicationStatusHistoryRepository.countDistinctStageByDayBetween(
+                        eq(Set.of(1L, 6L)), any(), any(), eq("Asia/Ho_Chi_Minh")))
+                .thenReturn(List.of());
+
+        ExcelExportPayload payload =
+                service.exportRecruitmentReport(from, to, null, null, null, hr1);
+        Map<String, String> entries = unzipEntries(payload.bytes());
+        String sheet2Xml = entries.get("xl/worksheets/sheet2.xml");
+        String sheet3Xml = entries.get("xl/worksheets/sheet3.xml");
+        assertTrue(sheet2Xml.contains("&apos; =CMD(&quot;calc&quot;)"));
+        assertTrue(sheet2Xml.contains("&apos;\n=1+1"));
+        assertTrue(sheet3Xml.contains("&apos;  +Company A"));
     }
 
     private static UserPrincipal principalWithRole(Long id, String role, Long companyId) {

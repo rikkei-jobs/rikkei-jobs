@@ -79,6 +79,18 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'graduation-cap',
     },
     {
+      id: 'candidate-invitations',
+      label: 'Lời mời ứng tuyển',
+      path: '/candidate/invitations',
+      icon: 'mail',
+    },
+    {
+      id: 'candidate-interview-practice',
+      label: 'Luyện phỏng vấn',
+      path: '/candidate/interview-practice',
+      icon: 'sparkles',
+    },
+    {
       id: 'candidate-contact-logs',
       label: 'Ai đã xem liên hệ',
       path: '/candidate/contact-logs',
@@ -102,9 +114,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'hr-jd',
       label: 'JD',
+      path: '/hr/jobs',
       icon: 'briefcase',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'hr-recruitment',
@@ -186,9 +197,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'staff-companies',
       label: 'Doanh nghiệp',
+      path: '/staff/companies',
       icon: 'building',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'staff-matching',

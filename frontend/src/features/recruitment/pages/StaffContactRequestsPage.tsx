@@ -4,9 +4,9 @@ import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
 import { Pagination } from '../../../shared/components/Pagination';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
-import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
   formatApplicationDateTime,
   getContactRequestStatusMeta,
@@ -27,9 +27,9 @@ const STATUS_TABS: readonly {
   readonly label: string;
 }[] = [
   { value: '', label: 'Tất cả' },
-  { value: 'PENDING', label: 'Chờ duyệt (PENDING)' },
-  { value: 'APPROVED', label: 'Đã duyệt (APPROVED)' },
-  { value: 'REJECTED', label: 'Đã từ chối (REJECTED)' },
+  { value: 'PENDING', label: 'Chờ duyệt' },
+  { value: 'APPROVED', label: 'Đã duyệt' },
+  { value: 'REJECTED', label: 'Đã từ chối' },
 ];
 
 export const StaffContactRequestsPage: React.FC = () => {
@@ -41,8 +41,12 @@ export const StaffContactRequestsPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [retryCount, setRetryCount] = useState(0);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const currentQueryKey = `${statusFilter}::${page}::${retryCount}`;
+  const [loadedKey, setLoadedKey] = useState('');
+  const [errorState, setErrorState] = useState<{
+    readonly key: string;
+    readonly message: string;
+  } | null>(null);
   const [data, setData] = useState<PageResponse<ContactRequestResponse> | null>(null);
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -58,37 +62,48 @@ export const StaffContactRequestsPage: React.FC = () => {
   const rejectDialogRef = useRef<HTMLDivElement | null>(null);
   const rejectInputRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const loading = loadedKey !== currentQueryKey && errorState?.key !== currentQueryKey;
+  const loadError = errorState?.key === currentQueryKey ? errorState.message : null;
+
   useScrollLock(approveTarget !== null || rejectTarget !== null);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    const loadRequests = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const result = await recruitmentApi.listStaffContactRequests(
-          { status: statusFilter, page, size: PAGE_SIZE },
-          controller.signal,
-        );
+    recruitmentApi
+      .listStaffContactRequests({ status: statusFilter, page, size: PAGE_SIZE }, controller.signal)
+      .then((result) => {
         if (!controller.signal.aborted) {
           setData(result);
+          setErrorState(null);
+          setLoadedKey(currentQueryKey);
         }
-      } catch (err: unknown) {
+      })
+      .catch((err: unknown) => {
         if (!isAbortError(err) && !controller.signal.aborted) {
-          setError(mapRecruitmentError(err, 'contact'));
           setData(null);
+          setErrorState({
+            key: currentQueryKey,
+            message: mapRecruitmentError(err, 'contact'),
+          });
         }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+      });
+
+    return () => controller.abort();
+  }, [statusFilter, page, currentQueryKey]);
+
+  useLayoutEffect(() => {
+    if (!approveTarget) {
+      return undefined;
+    }
+    const previousFocus = document.activeElement as HTMLElement | null;
+    approveDialogRef.current?.focus();
+    return () => {
+      if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
+        previousFocus.focus();
       }
     };
-
-    void loadRequests();
-    return () => controller.abort();
-  }, [statusFilter, page, retryCount]);
+  }, [approveTarget]);
 
   useLayoutEffect(() => {
     if (!rejectTarget) {
@@ -97,7 +112,7 @@ export const StaffContactRequestsPage: React.FC = () => {
     const previousFocus = document.activeElement as HTMLElement | null;
     rejectInputRef.current?.focus();
     return () => {
-      if (previousFocus && typeof previousFocus.focus === 'function') {
+      if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
         previousFocus.focus();
       }
     };
@@ -109,6 +124,9 @@ export const StaffContactRequestsPage: React.FC = () => {
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
       if (event.key === 'Escape' && !submitting) {
         event.preventDefault();
         setApproveTarget(null);
@@ -138,7 +156,7 @@ export const StaffContactRequestsPage: React.FC = () => {
   };
 
   const handleConfirmApprove = async () => {
-    if (!approveTarget) {
+    if (!approveTarget || submitting) {
       return;
     }
     try {
@@ -165,7 +183,7 @@ export const StaffContactRequestsPage: React.FC = () => {
 
   const handleSubmitReject = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!rejectTarget) {
+    if (!rejectTarget || submitting) {
       return;
     }
     const trimmed = rejectReason.trim();
@@ -206,22 +224,17 @@ export const StaffContactRequestsPage: React.FC = () => {
   const items = data?.items ?? [];
 
   return (
-    <RoleHomeLayout
-      roleTitle="Cán bộ (Staff)"
-      roleBadgeClass="rj-role-staff"
-      roleIcon="briefcase"
-      description="Kiểm duyệt yêu cầu xin mở thông tin liên hệ ứng viên từ các doanh nghiệp tuyển dụng."
-    >
-      <div className="rj-stack-lg">
-        <div className="rj-row-between rj-wrap">
-          <div className="rj-stack-xs">
-            <h1 className="rj-page-title">Duyệt yêu cầu mở liên hệ</h1>
-            <p className="rec-total-summary">
-              {data
-                ? `${data.totalItems} yêu cầu theo bộ lọc hiện tại.`
-                : 'Danh sách yêu cầu mở liên hệ từ doanh nghiệp.'}
-            </p>
-          </div>
+    <section className="rj-page rj-stack-lg" aria-label="Duyệt yêu cầu mở liên hệ">
+      <PageHeader
+        headingLevel={1}
+        kicker="Cán bộ phụ trách"
+        title="Duyệt yêu cầu mở liên hệ"
+        subtitle={
+          data
+            ? `${data.totalItems} yêu cầu theo bộ lọc hiện tại.`
+            : 'Kiểm duyệt yêu cầu xin mở thông tin liên hệ ứng viên từ các doanh nghiệp.'
+        }
+        actions={
           <button
             type="button"
             className="rj-btn rj-btn-secondary"
@@ -231,9 +244,25 @@ export const StaffContactRequestsPage: React.FC = () => {
             <Icon name="refresh" size={16} />
             <span>Làm mới</span>
           </button>
-        </div>
+        }
+      />
 
-        <div className="rj-row-gap-2 rj-wrap" role="tablist" aria-label="Lọc theo trạng thái">
+      {actionSuccess && (
+        <div className="rj-alert rj-alert-success" role="status" aria-live="polite">
+          <Icon name="check-circle" size={16} />
+          <span>{actionSuccess}</span>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="rj-alert rj-alert-danger" role="alert">
+          <Icon name="alert-circle" size={16} />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      <div>
+        <div className="rj-docked-tabs" role="tablist" aria-label="Lọc theo trạng thái">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
             return (
@@ -242,31 +271,17 @@ export const StaffContactRequestsPage: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className={`rj-btn rj-btn-sm ${active ? 'rj-btn-primary' : 'rj-btn-secondary'}`}
+                className={`rj-docked-tab${active ? ' is-active' : ''}`}
                 onClick={() => {
                   setStatusFilter(tab.value);
                   setPage(1);
                 }}
               >
-                <span>{tab.label}</span>
+                {tab.label}
               </button>
             );
           })}
         </div>
-
-        {actionSuccess && (
-          <div className="rj-alert rj-alert-success" role="status">
-            <Icon name="check-circle" size={16} />
-            <span>{actionSuccess}</span>
-          </div>
-        )}
-
-        {actionError && (
-          <div className="rj-alert rj-alert-error" role="alert">
-            <Icon name="alert-circle" size={16} />
-            <span>{actionError}</span>
-          </div>
-        )}
 
         <section
           className="rj-docked-panel rec-table-card"
@@ -283,30 +298,32 @@ export const StaffContactRequestsPage: React.FC = () => {
                 columns={7}
                 label="Đang tải yêu cầu mở liên hệ..."
               />
-            ) : error ? (
+            ) : loadError ? (
               <ErrorState
+                headingLevel={2}
                 title="Không thể tải danh sách yêu cầu"
-                message={error}
+                message={loadError}
                 onRetry={() => setRetryCount((prev) => prev + 1)}
               />
             ) : items.length === 0 ? (
               <EmptyState
+                headingLevel={2}
                 icon="mail"
                 title="Không có yêu cầu mở liên hệ nào"
                 description="Chưa ghi nhận yêu cầu phù hợp với trạng thái đang chọn."
               />
             ) : (
               <div className="rj-table-wrap">
-                <table className="rj-table">
+                <table className="rj-data-table">
                   <thead>
                     <tr>
-                      <th>Ứng viên</th>
-                      <th>Doanh nghiệp &amp; HR</th>
-                      <th>Tin tuyển dụng</th>
-                      <th>Lý do xin mở</th>
-                      <th>Thời gian gửi</th>
-                      <th>Trạng thái</th>
-                      <th>Thao tác</th>
+                      <th scope="col">Ứng viên</th>
+                      <th scope="col">Doanh nghiệp &amp; HR</th>
+                      <th scope="col">Tin tuyển dụng</th>
+                      <th scope="col">Lý do xin mở</th>
+                      <th scope="col">Thời gian gửi</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -356,14 +373,12 @@ export const StaffContactRequestsPage: React.FC = () => {
                           <td>
                             <span className={`rj-badge ${statusMeta.toneClass}`}>
                               <Icon name={statusMeta.icon} size={14} />
-                              <span>
-                                {req.status} ({statusMeta.label})
-                              </span>
+                              <span>{statusMeta.label}</span>
                             </span>
                           </td>
                           <td>
                             {req.status === 'PENDING' ? (
-                              <div className="rj-row-gap-2">
+                              <div className="rj-row" style={{ flexWrap: 'wrap' }}>
                                 <button
                                   type="button"
                                   className="rj-btn rj-btn-primary rj-btn-sm"
@@ -405,16 +420,16 @@ export const StaffContactRequestsPage: React.FC = () => {
             )}
           </div>
         </section>
-
-        {data && data.totalPages > 1 && (
-          <Pagination
-            currentPage={data.page}
-            totalPages={data.totalPages}
-            totalItems={data.totalItems}
-            onPageChange={(nextPage) => setPage(nextPage)}
-          />
-        )}
       </div>
+
+      {data && data.totalPages > 1 && (
+        <Pagination
+          currentPage={data.page}
+          totalPages={data.totalPages}
+          totalItems={data.totalItems}
+          onPageChange={(nextPage) => setPage(nextPage)}
+        />
+      )}
 
       {approveTarget &&
         createPortal(
@@ -433,14 +448,20 @@ export const StaffContactRequestsPage: React.FC = () => {
               role="dialog"
               aria-modal="true"
               aria-labelledby={approveTitleId}
+              tabIndex={-1}
             >
-              <div className="rec-dialog-head">
-                <h2 id={approveTitleId} className="rec-dialog-title">
-                  Xác nhận duyệt yêu cầu mở liên hệ
-                </h2>
+              <div className="rj-dialog-header">
+                <div className="rj-dialog-header-main">
+                  <h2 id={approveTitleId} className="rj-dialog-title">
+                    Xác nhận duyệt yêu cầu mở liên hệ
+                  </h2>
+                  <p className="rj-dialog-subtitle">
+                    {approveTarget.companyName} · {approveTarget.candidateName}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  className="rj-btn rj-btn-ghost rj-btn-sm"
+                  className="rj-btn rj-btn-ghost rj-btn-sm rj-dialog-close"
                   aria-label="Đóng hộp thoại"
                   disabled={submitting}
                   onClick={() => setApproveTarget(null)}
@@ -448,9 +469,9 @@ export const StaffContactRequestsPage: React.FC = () => {
                   <Icon name="x" size={16} />
                 </button>
               </div>
-              <div className="rj-stack-md">
+              <div className="rj-dialog-body rj-stack-sm">
                 {modalError && (
-                  <div className="rj-alert rj-alert-error" role="alert">
+                  <div className="rj-alert rj-alert-danger" role="alert">
                     <Icon name="alert-circle" size={16} />
                     <span>{modalError}</span>
                   </div>
@@ -460,25 +481,25 @@ export const StaffContactRequestsPage: React.FC = () => {
                   liên hệ của ứng viên <strong>{approveTarget.candidateName}</strong> cho vị trí{' '}
                   <strong>{approveTarget.jobTitle}</strong>?
                 </p>
-                <div className="rec-dialog-actions">
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-secondary"
-                    disabled={submitting}
-                    onClick={() => setApproveTarget(null)}
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-primary"
-                    disabled={submitting}
-                    onClick={() => void handleConfirmApprove()}
-                  >
-                    <Icon name="check-circle" size={16} />
-                    <span>{submitting ? 'Đang duyệt...' : 'Xác nhận duyệt'}</span>
-                  </button>
-                </div>
+              </div>
+              <div className="rj-dialog-actions">
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-secondary"
+                  disabled={submitting}
+                  onClick={() => setApproveTarget(null)}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-primary"
+                  disabled={submitting}
+                  onClick={() => void handleConfirmApprove()}
+                >
+                  <Icon name="check-circle" size={16} />
+                  <span>{submitting ? 'Đang duyệt...' : 'Xác nhận duyệt'}</span>
+                </button>
               </div>
             </div>
           </div>,
@@ -503,13 +524,18 @@ export const StaffContactRequestsPage: React.FC = () => {
               aria-modal="true"
               aria-labelledby={rejectTitleId}
             >
-              <div className="rec-dialog-head">
-                <h2 id={rejectTitleId} className="rec-dialog-title">
-                  Từ chối yêu cầu mở liên hệ
-                </h2>
+              <div className="rj-dialog-header">
+                <div className="rj-dialog-header-main">
+                  <h2 id={rejectTitleId} className="rj-dialog-title">
+                    Từ chối yêu cầu mở liên hệ
+                  </h2>
+                  <p className="rj-dialog-subtitle">
+                    {rejectTarget.companyName} · {rejectTarget.candidateName}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  className="rj-btn rj-btn-ghost rj-btn-sm"
+                  className="rj-btn rj-btn-ghost rj-btn-sm rj-dialog-close"
                   aria-label="Đóng hộp thoại"
                   disabled={submitting}
                   onClick={() => setRejectTarget(null)}
@@ -518,44 +544,43 @@ export const StaffContactRequestsPage: React.FC = () => {
                 </button>
               </div>
 
-              <form
-                onSubmit={(event) => void handleSubmitReject(event)}
-                className="rj-stack-md"
-                noValidate
-              >
-                <p className="rec-withdraw-note">
-                  Doanh nghiệp: <strong>{rejectTarget.companyName}</strong> • Ứng viên:{' '}
-                  <strong>{rejectTarget.candidateName}</strong>.
-                </p>
+              <form onSubmit={(event) => void handleSubmitReject(event)} noValidate>
+                <div className="rj-dialog-body rj-stack-sm">
+                  {modalError && (
+                    <div className="rj-alert rj-alert-danger" role="alert">
+                      <Icon name="alert-circle" size={16} />
+                      <span>{modalError}</span>
+                    </div>
+                  )}
 
-                {modalError && (
-                  <div className="rj-alert rj-alert-error" role="alert">
-                    <Icon name="alert-circle" size={16} />
-                    <span>{modalError}</span>
+                  <div className="rj-form-group">
+                    <label htmlFor={rejectReasonId} className="rj-label">
+                      Lý do từ chối <span aria-hidden="true">*</span>
+                    </label>
+                    <textarea
+                      ref={rejectInputRef}
+                      id={rejectReasonId}
+                      className="rj-input rec-textarea"
+                      rows={4}
+                      maxLength={MAX_REJECT_REASON}
+                      value={rejectReason}
+                      disabled={submitting}
+                      aria-invalid={Boolean(modalError)}
+                      onChange={(event) => {
+                        setRejectReason(event.target.value);
+                        if (modalError) {
+                          setModalError(null);
+                        }
+                      }}
+                      placeholder="Nhập lý do từ chối cụ thể để doanh nghiệp biết và bổ sung..."
+                    />
+                    <span className="rj-form-hint rj-tabular-nums">
+                      {rejectReason.trim().length}/{MAX_REJECT_REASON} ký tự
+                    </span>
                   </div>
-                )}
-
-                <div className="rj-stack-xs">
-                  <label htmlFor={rejectReasonId} className="rj-field-label">
-                    Lý do từ chối <span aria-hidden="true">*</span>
-                  </label>
-                  <textarea
-                    ref={rejectInputRef}
-                    id={rejectReasonId}
-                    className="rj-input rec-textarea"
-                    rows={4}
-                    maxLength={MAX_REJECT_REASON}
-                    value={rejectReason}
-                    disabled={submitting}
-                    onChange={(event) => setRejectReason(event.target.value)}
-                    placeholder="Nhập lý do từ chối cụ thể để doanh nghiệp biết và bổ sung..."
-                  />
-                  <span className="rec-field-hint">
-                    {rejectReason.trim().length}/{MAX_REJECT_REASON} ký tự
-                  </span>
                 </div>
 
-                <div className="rec-dialog-actions">
+                <div className="rj-dialog-actions">
                   <button
                     type="button"
                     className="rj-btn rj-btn-secondary"
@@ -574,7 +599,7 @@ export const StaffContactRequestsPage: React.FC = () => {
           </div>,
           document.body,
         )}
-    </RoleHomeLayout>
+    </section>
   );
 };
 

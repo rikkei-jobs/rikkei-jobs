@@ -3,9 +3,9 @@ import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
 import { Pagination } from '../../../shared/components/Pagination';
 import { Select } from '../../../shared/components/Select';
-import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
   formatApplicationDateTime,
   getContactAccessViaLabel,
@@ -41,9 +41,17 @@ export const StaffContactLogsPage: React.FC = () => {
 
   const [page, setPage] = useState(1);
   const [retryCount, setRetryCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+
+  const currentQueryKey = `${appliedFilters.companyId ?? ''}::${appliedFilters.userId ?? ''}::${appliedFilters.from ?? ''}::${appliedFilters.to ?? ''}::${page}::${retryCount}`;
+  const [loadedKey, setLoadedKey] = useState('');
+  const [errorState, setErrorState] = useState<{
+    readonly key: string;
+    readonly message: string;
+  } | null>(null);
   const [data, setData] = useState<PageResponse<StaffContactAccessLogResponse> | null>(null);
+
+  const loading = loadedKey !== currentQueryKey && errorState?.key !== currentQueryKey;
+  const loadError = errorState?.key === currentQueryKey ? errorState.message : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,39 +72,37 @@ export const StaffContactLogsPage: React.FC = () => {
   useEffect(() => {
     const controller = new AbortController();
 
-    const loadLogs = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const result = await recruitmentApi.listStaffContactAccessLogs(
-          {
-            companyId: appliedFilters.companyId,
-            userId: appliedFilters.userId,
-            from: appliedFilters.from,
-            to: appliedFilters.to,
-            page,
-            size: PAGE_SIZE,
-          },
-          controller.signal,
-        );
+    recruitmentApi
+      .listStaffContactAccessLogs(
+        {
+          companyId: appliedFilters.companyId,
+          userId: appliedFilters.userId,
+          from: appliedFilters.from,
+          to: appliedFilters.to,
+          page,
+          size: PAGE_SIZE,
+        },
+        controller.signal,
+      )
+      .then((result) => {
         if (!controller.signal.aborted) {
           setData(result);
+          setErrorState(null);
+          setLoadedKey(currentQueryKey);
         }
-      } catch (err: unknown) {
+      })
+      .catch((err: unknown) => {
         if (!isAbortError(err) && !controller.signal.aborted) {
-          setError(mapRecruitmentError(err, 'contact'));
           setData(null);
+          setErrorState({
+            key: currentQueryKey,
+            message: mapRecruitmentError(err, 'contact'),
+          });
         }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
+      });
 
-    void loadLogs();
     return () => controller.abort();
-  }, [appliedFilters, page, retryCount]);
+  }, [appliedFilters, page, currentQueryKey]);
 
   const handleApplyFilters = (event: React.FormEvent) => {
     event.preventDefault();
@@ -136,22 +142,17 @@ export const StaffContactLogsPage: React.FC = () => {
   const items = data?.items ?? [];
 
   return (
-    <RoleHomeLayout
-      roleTitle="Cán bộ (Staff)"
-      roleBadgeClass="rj-role-staff"
-      roleIcon="briefcase"
-      description="Theo dõi và kiểm tra nhật ký các lần HR truy cập xem thông tin liên hệ của ứng viên."
-    >
-      <div className="rj-stack-lg">
-        <div className="rj-row-between rj-wrap">
-          <div className="rj-stack-xs">
-            <h1 className="rj-page-title">Nhật ký xem liên hệ ứng viên</h1>
-            <p className="rec-total-summary">
-              {data
-                ? `${data.totalItems} lượt xem thông tin liên hệ được ghi nhận.`
-                : 'Nhật ký kiểm soát quyền riêng tư UT-03.'}
-            </p>
-          </div>
+    <section className="rj-page rj-stack-lg" aria-label="Nhật ký xem liên hệ ứng viên">
+      <PageHeader
+        headingLevel={1}
+        kicker="Cán bộ phụ trách"
+        title="Nhật ký xem liên hệ ứng viên"
+        subtitle={
+          data
+            ? `${data.totalItems} lượt xem thông tin liên hệ được ghi nhận.`
+            : 'Theo dõi và kiểm tra nhật ký các lần doanh nghiệp truy cập xem thông tin liên hệ của ứng viên.'
+        }
+        actions={
           <button
             type="button"
             className="rj-btn rj-btn-secondary"
@@ -161,196 +162,187 @@ export const StaffContactLogsPage: React.FC = () => {
             <Icon name="refresh" size={16} />
             <span>Làm mới</span>
           </button>
+        }
+      />
+
+      <section className="rj-surface-card rec-filter-card" aria-label="Bộ lọc nhật ký xem liên hệ">
+        <form onSubmit={handleApplyFilters} className="rj-stack-md" noValidate>
+          <div className="rj-row rec-toolbar" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <div className="rj-form-group rec-filter-control">
+              <label htmlFor={companyFieldId} className="rj-label">
+                Doanh nghiệp
+              </label>
+              <Select
+                id={companyFieldId}
+                value={companyIdInput}
+                onChange={(event) => setCompanyIdInput(event.target.value)}
+              >
+                <option value="">Tất cả doanh nghiệp</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className="rj-form-group rec-filter-field">
+              <label htmlFor={userFieldId} className="rj-label">
+                ID ứng viên
+              </label>
+              <input
+                id={userFieldId}
+                type="number"
+                min={1}
+                className="rj-input"
+                value={userIdInput}
+                onChange={(event) => setUserIdInput(event.target.value)}
+                placeholder="Ví dụ: 2"
+              />
+            </div>
+
+            <div className="rj-form-group rec-filter-field">
+              <label htmlFor={fromFieldId} className="rj-label">
+                Từ ngày
+              </label>
+              <input
+                id={fromFieldId}
+                type="date"
+                className="rj-input"
+                value={fromInput}
+                onChange={(event) => setFromInput(event.target.value)}
+              />
+            </div>
+
+            <div className="rj-form-group rec-filter-field">
+              <label htmlFor={toFieldId} className="rj-label">
+                Đến ngày
+              </label>
+              <input
+                id={toFieldId}
+                type="date"
+                className="rj-input"
+                value={toInput}
+                onChange={(event) => setToInput(event.target.value)}
+              />
+            </div>
+
+            <div className="rj-row rec-filter-actions-col">
+              <button type="submit" className="rj-btn rj-btn-primary">
+                <Icon name="search" size={16} />
+                <span>Áp dụng lọc</span>
+              </button>
+              <button type="button" className="rj-btn rj-btn-ghost" onClick={handleResetFilters}>
+                <span>Đặt lại</span>
+              </button>
+            </div>
+          </div>
+
+          {filterError && (
+            <div className="rj-alert rj-alert-danger" role="alert">
+              <Icon name="alert-circle" size={16} />
+              <span>{filterError}</span>
+            </div>
+          )}
+        </form>
+      </section>
+
+      <section className="rj-docked-panel rec-table-card" aria-label="Bảng nhật ký xem liên hệ">
+        <div className="rj-docked-panel-head">
+          <h2 className="rj-docked-panel-title">Chi tiết lượt xem liên hệ</h2>
         </div>
-
-        <section
-          className="rj-docked-panel rec-filter-card"
-          aria-label="Bộ lọc nhật ký xem liên hệ"
-        >
-          <div className="rj-docked-panel-body">
-            <form onSubmit={handleApplyFilters} className="rj-stack-md" noValidate>
-              <div className="rj-row-gap-3 rj-wrap rec-toolbar">
-                <div className="rj-stack-xs rec-filter-control">
-                  <label htmlFor={companyFieldId} className="rj-field-label">
-                    Doanh nghiệp
-                  </label>
-                  <Select
-                    id={companyFieldId}
-                    value={companyIdInput}
-                    onChange={(event) => setCompanyIdInput(event.target.value)}
-                  >
-                    <option value="">Tất cả doanh nghiệp</option>
-                    {companies.map((c) => (
-                      <option key={c.id} value={String(c.id)}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="rj-stack-xs rec-filter-field">
-                  <label htmlFor={userFieldId} className="rj-field-label">
-                    ID ứng viên
-                  </label>
-                  <input
-                    id={userFieldId}
-                    type="number"
-                    min={1}
-                    className="rj-input"
-                    value={userIdInput}
-                    onChange={(event) => setUserIdInput(event.target.value)}
-                    placeholder="Ví dụ: 2"
-                  />
-                </div>
-
-                <div className="rj-stack-xs rec-filter-field">
-                  <label htmlFor={fromFieldId} className="rj-field-label">
-                    Từ ngày
-                  </label>
-                  <input
-                    id={fromFieldId}
-                    type="date"
-                    className="rj-input"
-                    value={fromInput}
-                    onChange={(event) => setFromInput(event.target.value)}
-                  />
-                </div>
-
-                <div className="rj-stack-xs rec-filter-field">
-                  <label htmlFor={toFieldId} className="rj-field-label">
-                    Đến ngày
-                  </label>
-                  <input
-                    id={toFieldId}
-                    type="date"
-                    className="rj-input"
-                    value={toInput}
-                    onChange={(event) => setToInput(event.target.value)}
-                  />
-                </div>
-
-                <div className="rj-row-gap-2 rec-filter-actions-col">
-                  <button type="submit" className="rj-btn rj-btn-primary">
-                    <Icon name="search" size={16} />
-                    <span>Áp dụng lọc</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="rj-btn rj-btn-ghost"
-                    onClick={handleResetFilters}
-                  >
-                    <span>Đặt lại</span>
-                  </button>
-                </div>
-              </div>
-
-              {filterError && (
-                <div className="rj-alert rj-alert-error" role="alert">
-                  <Icon name="alert-circle" size={16} />
-                  <span>{filterError}</span>
-                </div>
-              )}
-            </form>
-          </div>
-        </section>
-
-        <section className="rj-docked-panel rec-table-card" aria-label="Bảng nhật ký xem liên hệ">
-          <div className="rj-docked-panel-head">
-            <h2 className="rj-docked-panel-title">Chi tiết lượt xem liên hệ</h2>
-          </div>
-          <div className="rj-docked-panel-body">
-            {loading ? (
-              <ListSkeleton
-                variant="table-row"
-                count={5}
-                columns={5}
-                label="Đang tải nhật ký xem liên hệ..."
-              />
-            ) : error ? (
-              <ErrorState
-                title="Không thể tải nhật ký xem liên hệ"
-                message={error}
-                onRetry={() => setRetryCount((prev) => prev + 1)}
-              />
-            ) : items.length === 0 ? (
-              <EmptyState
-                icon="clock"
-                title="Chưa ghi nhận lượt xem liên hệ nào"
-                description="Không có dòng nhật ký phù hợp với bộ lọc hiện tại."
-              />
-            ) : (
-              <div className="rj-table-wrap">
-                <table className="rj-table">
-                  <thead>
-                    <tr>
-                      <th>Thời gian truy cập</th>
-                      <th>Doanh nghiệp</th>
-                      <th>Tài khoản HR</th>
-                      <th>Ứng viên</th>
-                      <th>Hình thức truy cập</th>
+        <div className="rj-docked-panel-body">
+          {loading ? (
+            <ListSkeleton
+              variant="table-row"
+              count={5}
+              columns={5}
+              label="Đang tải nhật ký xem liên hệ..."
+            />
+          ) : loadError ? (
+            <ErrorState
+              headingLevel={2}
+              title="Không thể tải nhật ký xem liên hệ"
+              message={loadError}
+              onRetry={() => setRetryCount((prev) => prev + 1)}
+            />
+          ) : items.length === 0 ? (
+            <EmptyState
+              headingLevel={2}
+              icon="clock"
+              title="Chưa ghi nhận lượt xem liên hệ nào"
+              description="Không có dòng nhật ký phù hợp với bộ lọc hiện tại."
+            />
+          ) : (
+            <div className="rj-table-wrap">
+              <table className="rj-data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Thời gian truy cập</th>
+                    <th scope="col">Doanh nghiệp</th>
+                    <th scope="col">Tài khoản HR</th>
+                    <th scope="col">Ứng viên</th>
+                    <th scope="col">Hình thức truy cập</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((log) => (
+                    <tr key={log.id}>
+                      <td className="rj-tabular-nums">
+                        {formatApplicationDateTime(log.createdAt)}
+                      </td>
+                      <td>
+                        <TruncatedCellText
+                          text={log.companyName || `Công ty #${log.companyId}`}
+                          className="rec-cell-subtext rec-cell-ellipsis"
+                        />
+                      </td>
+                      <td>
+                        <TruncatedCellText
+                          text={log.hrName || `HR #${log.hrId}`}
+                          className="rec-cell-subtext rec-cell-ellipsis"
+                        />
+                      </td>
+                      <td>
+                        <strong>
+                          <TruncatedCellText
+                            text={log.candidateName || `Ứng viên #${log.userId}`}
+                            className="rec-cell-subtext rec-cell-ellipsis"
+                          />
+                        </strong>
+                        <span className="rj-cand-meta"> (#{log.userId})</span>
+                      </td>
+                      <td>
+                        <span
+                          className={`rj-badge ${
+                            log.via === 'APPLICATION' ? 'rj-badge-brand' : 'rj-badge-success'
+                          }`}
+                        >
+                          <Icon
+                            name={log.via === 'APPLICATION' ? 'briefcase' : 'check-circle'}
+                            size={14}
+                          />
+                          <span>{getContactAccessViaLabel(log.via)}</span>
+                        </span>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((log) => (
-                      <tr key={log.id}>
-                        <td className="rj-tabular-nums">
-                          {formatApplicationDateTime(log.createdAt)}
-                        </td>
-                        <td>
-                          <TruncatedCellText
-                            text={log.companyName || `Công ty #${log.companyId}`}
-                            className="rec-cell-subtext rec-cell-ellipsis"
-                          />
-                        </td>
-                        <td>
-                          <TruncatedCellText
-                            text={log.hrName || `HR #${log.hrId}`}
-                            className="rec-cell-subtext rec-cell-ellipsis"
-                          />
-                        </td>
-                        <td>
-                          <strong>
-                            <TruncatedCellText
-                              text={log.candidateName || `Ứng viên #${log.userId}`}
-                              className="rec-cell-subtext rec-cell-ellipsis"
-                            />
-                          </strong>
-                          <span className="rj-cand-meta"> (#{log.userId})</span>
-                        </td>
-                        <td>
-                          <span
-                            className={`rj-badge ${
-                              log.via === 'APPLICATION' ? 'rj-badge-brand' : 'rj-badge-success'
-                            }`}
-                          >
-                            <Icon
-                              name={log.via === 'APPLICATION' ? 'briefcase' : 'check-circle'}
-                              size={14}
-                            />
-                            <span>
-                              {log.via} ({getContactAccessViaLabel(log.via)})
-                            </span>
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </section>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
-        {data && data.totalPages > 1 && (
-          <Pagination
-            currentPage={data.page}
-            totalPages={data.totalPages}
-            totalItems={data.totalItems}
-            onPageChange={(nextPage) => setPage(nextPage)}
-          />
-        )}
-      </div>
-    </RoleHomeLayout>
+      {data && data.totalPages > 1 && (
+        <Pagination
+          currentPage={data.page}
+          totalPages={data.totalPages}
+          totalItems={data.totalItems}
+          onPageChange={(nextPage) => setPage(nextPage)}
+        />
+      )}
+    </section>
   );
 };
 

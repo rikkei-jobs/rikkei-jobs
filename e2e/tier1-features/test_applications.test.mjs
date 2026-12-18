@@ -480,35 +480,65 @@ describe('Tier 1: UT-01 Candidate CV Application & Status Tracking', () => {
     assertErrorResponse(dupRes, 409, 'DUPLICATE_APPLICATION', 'Duplicate open application on jobId=3');
   });
 
-  it('TC-T1-UT01-11: Should return 503 CV_SERVICE_UNAVAILABLE before Phase 2 HS-04 merge and emit zero HR emails', async () => {
+  // Updated for DN-03 (T0232EA): real Hs04CvPort replaces placeholder 503; cand2 owned CV -> jobId=2 (201) + Mailpit HR notification + cand1 owned CV re-apply on jobId=5 (201), cleaned up in finally
+  it('TC-T1-UT01-11: Should submit real Hs04CvPort applications (cand2 owned CV on jobId=2 and cand1 re-apply owned CV on jobId=5) and dispatch HR Mailpit email', async () => {
+    const cand2Cvs = await http.get(`${BACKEND_BASE_URL}/api/v1/cvs`, { headers: authHeaders(cand2.token) });
+    assert.strictEqual(cand2Cvs.status, 200, `cand2 GET /api/v1/cvs failed: ${cand2Cvs.rawText}`);
+    assert.ok(Array.isArray(cand2Cvs.body) && cand2Cvs.body.length > 0, `cand2 must have at least one seeded CV: ${cand2Cvs.rawText}`);
+    const cand2CvId = cand2Cvs.body[0].id;
+
+    const cand1Cvs = await http.get(`${BACKEND_BASE_URL}/api/v1/cvs`, { headers: authHeaders(cand1.token) });
+    assert.strictEqual(cand1Cvs.status, 200, `cand1 GET /api/v1/cvs failed: ${cand1Cvs.rawText}`);
+    assert.ok(Array.isArray(cand1Cvs.body) && cand1Cvs.body.length > 0, `cand1 must have at least one seeded CV: ${cand1Cvs.rawText}`);
+    const cand1CvId = cand1Cvs.body[0].id;
+
     const beforeMsgs = await fetchMailpitMessagesWithRetry(MAILPIT_BASE_URL, 'hr2@rikkeijobs.test', {
       minCount: 0,
       maxRetries: 2
     });
     const beforeCount = Array.isArray(beforeMsgs?.messages) ? beforeMsgs.messages.length : 0;
+    const createdAppIds = [];
 
-    const resCand2 = await http.post(
-      `${BACKEND_BASE_URL}/api/v1/jobs/2/apply`,
-      { cvId: 1, coverLetter: 'Hồ sơ kiểm thử placeholder CvPort' },
-      { headers: authHeaders(cand2.token) }
-    );
-    assertErrorResponse(resCand2, 503, 'CV_SERVICE_UNAVAILABLE', 'cand2 apply to eligible jobId=2');
+    try {
+      const resCand2 = await http.post(
+        `${BACKEND_BASE_URL}/api/v1/jobs/2/apply`,
+        { cvId: cand2CvId, coverLetter: 'Hồ sơ ứng tuyển thật bằng Hs04CvPort' },
+        { headers: authHeaders(cand2.token) }
+      );
+      assert.strictEqual(resCand2.status, 201, `cand2 apply to jobId=2 failed: ${resCand2.rawText}`);
+      assert.strictEqual(resCand2.body.jobId, 2);
+      assert.strictEqual(resCand2.body.status, 'SUBMITTED');
+      createdAppIds.push(resCand2.body.id);
 
-    // Terminal REJECTED jobId=5 is eligible for re-apply and reaches CvPort placeholder -> 503
-    const resCand1Reapply = await http.post(
-      `${BACKEND_BASE_URL}/api/v1/jobs/5/apply`,
-      { cvId: 1, coverLetter: 'Ứng tuyển lại sau trạng thái REJECTED' },
-      { headers: authHeaders(cand1.token) }
-    );
-    assertErrorResponse(resCand1Reapply, 503, 'CV_SERVICE_UNAVAILABLE', 'cand1 re-apply after REJECTED on jobId=5');
+      // Terminal REJECTED jobId=5 is eligible for re-apply with owned cand1 CV
+      const resCand1Reapply = await http.post(
+        `${BACKEND_BASE_URL}/api/v1/jobs/5/apply`,
+        { cvId: cand1CvId, coverLetter: 'Ứng tuyển lại sau trạng thái REJECTED với CV thật' },
+        { headers: authHeaders(cand1.token) }
+      );
+      assert.strictEqual(resCand1Reapply.status, 201, `cand1 re-apply to jobId=5 failed: ${resCand1Reapply.rawText}`);
+      assert.strictEqual(resCand1Reapply.body.jobId, 5);
+      assert.strictEqual(resCand1Reapply.body.status, 'SUBMITTED');
+      createdAppIds.push(resCand1Reapply.body.id);
 
-    const afterMsgs = await fetchMailpitMessagesWithRetry(MAILPIT_BASE_URL, 'hr2@rikkeijobs.test', {
-      minCount: 0,
-      maxRetries: 3,
-      intervalMs: 150
-    });
-    const afterCount = Array.isArray(afterMsgs?.messages) ? afterMsgs.messages.length : 0;
-    assert.strictEqual(afterCount, beforeCount, 'Failed 503 apply must not dispatch HR notification email');
+      const afterMsgs = await fetchMailpitMessagesWithRetry(MAILPIT_BASE_URL, 'hr2@rikkeijobs.test', {
+        minCount: beforeCount + 1,
+        maxRetries: 20,
+        intervalMs: 250
+      });
+      const afterCount = Array.isArray(afterMsgs?.messages) ? afterMsgs.messages.length : 0;
+      assert.ok(afterCount >= beforeCount + 1, 'Successful jobId=2 apply must dispatch HR notification email');
+    } finally {
+      if (postgresAvailable && createdAppIds.length > 0) {
+        const ids = createdAppIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 9);
+        if (ids.length > 0) {
+          const joined = ids.join(',');
+          await execPostgres(
+            `DELETE FROM application_cv_snapshots WHERE application_id IN (${joined}); DELETE FROM application_status_history WHERE application_id IN (${joined}); DELETE FROM applications WHERE id IN (${joined});`
+          );
+        }
+      }
+    }
   });
 
   it('TC-T1-UT01-12: Should block withdraw from OFFER onward with 409 CANNOT_WITHDRAW and reject blank reason with 400', async () => {

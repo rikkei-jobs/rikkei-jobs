@@ -83,9 +83,24 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/cvs',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateInterviewPractice: {
+    id: 'candidateInterviewPractice',
+    path: '/candidate/interview-practice',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidateInterviewPracticeDetail: {
+    id: 'candidateInterviewPracticeDetail',
+    path: '/candidate/interview-practice/:practiceId',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateApplicationDetail: {
     id: 'candidateApplicationDetail',
     path: '/candidate/applications/:id',
+    allowedRoles: ['CANDIDATE'],
+  },
+  candidateInvitations: {
+    id: 'candidateInvitations',
+    path: '/candidate/invitations',
     allowedRoles: ['CANDIDATE'],
   },
   hrHome: {
@@ -96,6 +111,21 @@ export const PROTECTED_ROUTE_POLICIES = {
   hrCompany: {
     id: 'hrCompany',
     path: '/hr/company',
+    allowedRoles: ['HR'],
+  },
+  hrJobs: {
+    id: 'hrJobs',
+    path: '/hr/jobs',
+    allowedRoles: ['HR'],
+  },
+  hrJobCreate: {
+    id: 'hrJobCreate',
+    path: '/hr/jobs/new',
+    allowedRoles: ['HR'],
+  },
+  hrJobEdit: {
+    id: 'hrJobEdit',
+    path: '/hr/jobs/:jobId/edit',
     allowedRoles: ['HR'],
   },
   hrRecruitment: {
@@ -118,6 +148,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/hr/jobs/:jobId/applications',
     allowedRoles: ['HR'],
   },
+  hrJobCandidates: {
+    id: 'hrJobCandidates',
+    path: '/hr/jobs/:jobId/candidates',
+    allowedRoles: ['HR'],
+  },
   hrApplicationDetail: {
     id: 'hrApplicationDetail',
     path: '/hr/applications/:id',
@@ -126,6 +161,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   hrInterns: {
     id: 'hrInterns',
     path: '/hr/interns',
+    allowedRoles: ['HR'],
+  },
+  hrInternDetail: {
+    id: 'hrInternDetail',
+    path: '/hr/interns/:userId',
     allowedRoles: ['HR'],
   },
   hrCandidates: {
@@ -186,6 +226,16 @@ export const PROTECTED_ROUTE_POLICIES = {
   staffProfileReviews: {
     id: 'staffProfileReviews',
     path: '/staff/profile-reviews',
+    allowedRoles: ['STAFF'],
+  },
+  staffCompanies: {
+    id: 'staffCompanies',
+    path: '/staff/companies',
+    allowedRoles: ['STAFF'],
+  },
+  staffCompanyDetail: {
+    id: 'staffCompanyDetail',
+    path: '/staff/companies/:companyId',
     allowedRoles: ['STAFF'],
   },
   staffInternshipPlacements: {

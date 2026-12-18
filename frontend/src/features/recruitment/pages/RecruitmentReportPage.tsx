@@ -3,9 +3,9 @@ import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { PageHeader } from '../../../shared/components/PageHeader';
 import { Select } from '../../../shared/components/Select';
 import { useAuth } from '../../identity/context/useAuth';
-import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import { isAbortError, mapRecruitmentError, recruitmentApi } from '../api/recruitmentApi';
 import {
   RecruitmentDailyChart,
@@ -49,9 +49,10 @@ function toApiParams(draft: DraftFilters, isStaff: boolean): RecruitmentReportFi
   return {
     from: draft.from || undefined,
     to: draft.to || undefined,
-    companyId: isStaff && Number.isInteger(parsedCompanyId) && parsedCompanyId > 0
-      ? parsedCompanyId
-      : undefined,
+    companyId:
+      isStaff && Number.isInteger(parsedCompanyId) && parsedCompanyId > 0
+        ? parsedCompanyId
+        : undefined,
     jobId: Number.isInteger(parsedJobId) && parsedJobId > 0 ? parsedJobId : undefined,
     courseName: isStaff && draft.courseName.trim() ? draft.courseName.trim() : undefined,
   };
@@ -133,8 +134,7 @@ export const RecruitmentReportPage: React.FC = () => {
   }, [report?.availableCompanies]);
 
   const jobOptions = useMemo(() => {
-    const selectedCompanyId =
-      isStaff && draft.companyId ? Number(draft.companyId) : undefined;
+    const selectedCompanyId = isStaff && draft.companyId ? Number(draft.companyId) : undefined;
     const items = (report?.availableJobs ?? []).filter(
       (job) => !selectedCompanyId || job.companyId === selectedCompanyId,
     );
@@ -193,9 +193,7 @@ export const RecruitmentReportPage: React.FC = () => {
         !nextCompanyId ||
         !prev.jobId ||
         (report?.availableJobs ?? []).some(
-          (job) =>
-            String(job.id) === prev.jobId &&
-            job.companyId === selectedCompanyNum,
+          (job) => String(job.id) === prev.jobId && job.companyId === selectedCompanyNum,
         );
       return {
         ...prev,
@@ -206,6 +204,9 @@ export const RecruitmentReportPage: React.FC = () => {
   };
 
   const handleExportExcel = async () => {
+    if (exporting) {
+      return;
+    }
     setExportError(null);
     setExportMessage(null);
     setExporting(true);
@@ -236,340 +237,449 @@ export const RecruitmentReportPage: React.FC = () => {
   };
 
   return (
-    <RoleHomeLayout
-      roleTitle={isStaff ? 'Cán bộ (Staff)' : 'Nhà tuyển dụng (HR)'}
-      roleBadgeClass={isStaff ? 'rj-role-staff' : 'rj-role-hr'}
-      roleIcon={isStaff ? 'briefcase' : 'building'}
-      description={
-        isStaff
-          ? 'Theo dõi lượt xem, ứng tuyển, phỏng vấn, offer và tỷ lệ chuyển đổi toàn hệ thống.'
-          : 'Theo dõi hiệu quả tuyển dụng các tin đăng thuộc doanh nghiệp của bạn.'
-      }
-    >
-      <div className="rj-stack-lg">
-        <div className="rj-stack-xs">
-          <h1 className="rj-page-title">Báo cáo tuyển dụng</h1>
-          <p className="rec-total-summary">
-            {isStaff
-              ? 'Tổng hợp lượt xem JD, ứng tuyển, phỏng vấn, offer và nhận việc theo thời gian, JD, doanh nghiệp và khóa học.'
-              : 'Tổng hợp lượt xem JD, ứng tuyển, phỏng vấn, offer và nhận việc thuộc doanh nghiệp của bạn.'}
-          </p>
+    <section className="rj-page rj-stack-lg" aria-label="Báo cáo tuyển dụng">
+      <PageHeader
+        headingLevel={1}
+        kicker={isStaff ? 'Cán bộ phụ trách' : 'Doanh nghiệp (HR)'}
+        title="Báo cáo tuyển dụng"
+        subtitle={
+          isStaff
+            ? 'Tổng hợp lượt xem JD, ứng tuyển, phỏng vấn, offer và nhận việc theo thời gian, JD, doanh nghiệp và khóa học.'
+            : 'Tổng hợp lượt xem JD, ứng tuyển, phỏng vấn, offer và nhận việc thuộc doanh nghiệp của bạn.'
+        }
+        actions={
+          <button
+            type="button"
+            className="rj-btn rj-btn-primary rj-btn-sm"
+            disabled={loading || exporting || Boolean(error)}
+            onClick={() => void handleExportExcel()}
+          >
+            <Icon name="download" size={16} />
+            <span>{exporting ? 'Đang xuất Excel...' : 'Xuất Excel'}</span>
+          </button>
+        }
+      />
+
+      <section className="rj-docked-panel" aria-labelledby="report-filter-heading">
+        <div className="rj-docked-panel-head">
+          <div>
+            <h2 id="report-filter-heading" className="rj-docked-panel-title">
+              Bộ lọc báo cáo
+            </h2>
+            <p className="rj-cmd-sub">
+              Mặc định 30 ngày gần nhất. Điều chỉnh bộ lọc và nhấn Áp dụng để cập nhật số liệu.
+            </p>
+          </div>
         </div>
 
-        <section className="rj-docked-panel" aria-labelledby="report-filter-heading">
-          <div className="rj-docked-panel-head">
-            <div>
-              <h2 id="report-filter-heading" className="rj-docked-panel-title">
-                Bộ lọc báo cáo
-              </h2>
-              <p className="rj-cmd-sub">
-                Mặc định 30 ngày gần nhất. Điều chỉnh bộ lọc và nhấn Áp dụng để cập nhật số liệu.
-              </p>
+        <div className="rj-docked-panel-body rj-stack-sm">
+          <form
+            onSubmit={handleApplyFilters}
+            noValidate
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
+              gap: 'var(--rj-primitive-space-3)',
+              alignItems: 'end',
+            }}
+          >
+            <div className="rj-form-group">
+              <label htmlFor="report-from-date" className="rj-label">
+                Từ ngày
+              </label>
+              <input
+                id="report-from-date"
+                type="date"
+                className="rj-input"
+                value={draft.from}
+                onChange={(e) => setDraft((prev) => ({ ...prev, from: e.target.value }))}
+              />
             </div>
-            <button
-              type="button"
-              className="rj-btn rj-btn-primary rj-btn-sm"
-              disabled={loading || exporting || Boolean(error)}
-              onClick={() => void handleExportExcel()}
-            >
-              <Icon name="download" size={16} />
-              <span>{exporting ? 'Đang xuất Excel...' : 'Xuất Excel'}</span>
-            </button>
-          </div>
 
-          <div className="rj-docked-panel-body rj-stack-sm">
-            <form className="rec-report-filter-grid" onSubmit={handleApplyFilters} noValidate>
-              <div className="rj-field">
-                <label htmlFor="report-from-date" className="rj-label">
-                  Từ ngày
-                </label>
-                <input
-                  id="report-from-date"
-                  type="date"
-                  className="rj-input"
-                  value={draft.from}
-                  onChange={(e) => setDraft((prev) => ({ ...prev, from: e.target.value }))}
-                />
-              </div>
+            <div className="rj-form-group">
+              <label htmlFor="report-to-date" className="rj-label">
+                Đến ngày
+              </label>
+              <input
+                id="report-to-date"
+                type="date"
+                className="rj-input"
+                value={draft.to}
+                onChange={(e) => setDraft((prev) => ({ ...prev, to: e.target.value }))}
+              />
+            </div>
 
-              <div className="rj-field">
-                <label htmlFor="report-to-date" className="rj-label">
-                  Đến ngày
-                </label>
-                <input
-                  id="report-to-date"
-                  type="date"
-                  className="rj-input"
-                  value={draft.to}
-                  onChange={(e) => setDraft((prev) => ({ ...prev, to: e.target.value }))}
-                />
-              </div>
-
-              {isStaff && (
-                <div className="rj-field">
-                  <label htmlFor="report-company-select" className="rj-label">
-                    Doanh nghiệp
-                  </label>
-                  <Select
-                    id="report-company-select"
-                    value={draft.companyId}
-                    onChange={(e) => handleCompanyChange(e.target.value)}
-                  >
-                    {companyOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              )}
-
-              <div className="rj-field">
-                <label htmlFor="report-job-select" className="rj-label">
-                  Tin tuyển dụng (JD)
+            {isStaff && (
+              <div className="rj-form-group">
+                <label htmlFor="report-company-select" className="rj-label">
+                  Doanh nghiệp
                 </label>
                 <Select
-                  id="report-job-select"
-                  value={draft.jobId}
-                  onChange={(e) => setDraft((prev) => ({ ...prev, jobId: e.target.value }))}
+                  id="report-company-select"
+                  value={draft.companyId}
+                  onChange={(e) => handleCompanyChange(e.target.value)}
                 >
-                  {jobOptions.map((option) => (
+                  {companyOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
                 </Select>
               </div>
-
-              {isStaff && (
-                <div className="rj-field">
-                  <label htmlFor="report-course-select" className="rj-label">
-                    Khóa học ứng viên
-                  </label>
-                  <Select
-                    id="report-course-select"
-                    value={draft.courseName}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, courseName: e.target.value }))}
-                  >
-                    {courseOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              )}
-
-              <div className="rj-row">
-                <button type="submit" className="rj-btn rj-btn-primary" disabled={loading}>
-                  <Icon name="sliders" size={16} />
-                  <span>Áp dụng bộ lọc</span>
-                </button>
-                <button
-                  type="button"
-                  className="rj-btn rj-btn-secondary"
-                  disabled={loading}
-                  onClick={handleResetFilters}
-                >
-                  <Icon name="refresh" size={16} />
-                  <span>Đặt lại bộ lọc</span>
-                </button>
-              </div>
-            </form>
-
-            {validationError && (
-              <div className="rj-alert rj-alert-danger" role="alert">
-                <Icon name="alert-circle" size={16} />
-                <span>{validationError}</span>
-              </div>
             )}
 
-            {exportMessage && (
-              <div className="rj-alert rj-alert-success" role="status">
-                <Icon name="check-circle" size={16} />
-                <span>{exportMessage}</span>
-              </div>
-            )}
-
-            {exportError && (
-              <div className="rj-alert rj-alert-danger" role="alert">
-                <Icon name="alert-circle" size={16} />
-                <span>{exportError}</span>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {loading && !report ? (
-          <ListSkeleton
-            variant="table-row"
-            count={6}
-            columns={5}
-            label="Đang tải dữ liệu báo cáo tuyển dụng"
-          />
-        ) : error ? (
-          <ErrorState
-            title="Không thể tải báo cáo tuyển dụng"
-            message={error}
-            onRetry={() => {
-              setLoading(true);
-              setError(null);
-              setReloadNonce((prev) => prev + 1);
-            }}
-          />
-        ) : report ? (
-          <>
-            <section className="rj-metrics-strip" aria-label="Chỉ số tổng quan tuyển dụng">
-              <div className="rj-kpi-cell" data-testid="kpi-views">
-                <span className="rj-kpi-label">Tổng lượt xem JD</span>
-                <strong className="rj-kpi-val rj-tabular-nums">
-                  {totals.views.toLocaleString('vi-VN')}
-                </strong>
-                <span className="rj-kpi-meta">Từ {report.from} đến {report.to}</span>
-              </div>
-
-              <div className="rj-kpi-cell" data-testid="kpi-applied">
-                <span className="rj-kpi-label">Ứng tuyển</span>
-                <strong className="rj-kpi-val rj-tabular-nums">
-                  {totals.applied.toLocaleString('vi-VN')}
-                </strong>
-                <span className="rj-kpi-meta rj-tabular-nums">
-                  Xem sang Nộp: {totals.viewToApplyRate.toFixed(2)}%
-                </span>
-              </div>
-
-              <div className="rj-kpi-cell" data-testid="kpi-interview">
-                <span className="rj-kpi-label">Vào phỏng vấn</span>
-                <strong className="rj-kpi-val rj-tabular-nums">
-                  {totals.interview.toLocaleString('vi-VN')}
-                </strong>
-                <span className="rj-kpi-meta rj-tabular-nums">
-                  Nộp sang PV: {totals.applyToInterviewRate.toFixed(2)}%
-                </span>
-              </div>
-
-              <div className="rj-kpi-cell" data-testid="kpi-offer">
-                <span className="rj-kpi-label">Offer đã gửi</span>
-                <strong className="rj-kpi-val rj-tabular-nums">
-                  {totals.offer.toLocaleString('vi-VN')}
-                </strong>
-                <span className="rj-kpi-meta rj-tabular-nums">
-                  PV sang Offer: {totals.interviewToOfferRate.toFixed(2)}%
-                </span>
-              </div>
-
-              <div className="rj-kpi-cell" data-testid="kpi-hired">
-                <span className="rj-kpi-label">Nhận việc (HIRED)</span>
-                <strong className="rj-kpi-val rj-tabular-nums">
-                  {totals.hired.toLocaleString('vi-VN')}
-                </strong>
-                <span className="rj-kpi-meta rj-tabular-nums">
-                  Offer sang Nhận: {totals.offerToHiredRate.toFixed(2)}%
-                </span>
-              </div>
-            </section>
-
-            <div className="rec-report-charts-grid">
-              <section className="rj-docked-panel" aria-labelledby="report-funnel-heading">
-                <div className="rj-docked-panel-head">
-                  <div>
-                    <h2 id="report-funnel-heading" className="rj-docked-panel-title">
-                      Phễu tuyển dụng
-                    </h2>
-                    <p className="rj-cmd-sub">
-                      Tỷ lệ chuyển đổi từng bước do Backend tính từ dữ liệu thực tế.
-                    </p>
-                  </div>
-                </div>
-                <div className="rj-docked-panel-body">
-                  <RecruitmentFunnelChart funnel={report.funnel} />
-                </div>
-              </section>
-
-              <section className="rj-docked-panel" aria-labelledby="report-daily-heading">
-                <div className="rj-docked-panel-head">
-                  <div>
-                    <h2 id="report-daily-heading" className="rj-docked-panel-title">
-                      Diễn biến theo ngày
-                    </h2>
-                    <p className="rj-cmd-sub">
-                      Hiển thị đầy đủ từng ngày trong kỳ lọc (ngày trống hiển thị 0).
-                    </p>
-                  </div>
-                </div>
-                <div className="rj-docked-panel-body">
-                  <RecruitmentDailyChart byDay={report.byDay} />
-                </div>
-              </section>
+            <div className="rj-form-group">
+              <label htmlFor="report-job-select" className="rj-label">
+                Tin tuyển dụng (JD)
+              </label>
+              <Select
+                id="report-job-select"
+                value={draft.jobId}
+                onChange={(e) => setDraft((prev) => ({ ...prev, jobId: e.target.value }))}
+              >
+                {jobOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
             </div>
 
-            <section className="rj-docked-panel" aria-labelledby="report-by-job-heading">
+            {isStaff && (
+              <div className="rj-form-group">
+                <label htmlFor="report-course-select" className="rj-label">
+                  Khóa học ứng viên
+                </label>
+                <Select
+                  id="report-course-select"
+                  value={draft.courseName}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, courseName: e.target.value }))}
+                >
+                  {courseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+
+            <div className="rj-row" style={{ flexWrap: 'wrap' }}>
+              <button type="submit" className="rj-btn rj-btn-primary" disabled={loading}>
+                <Icon name="sliders" size={16} />
+                <span>Áp dụng bộ lọc</span>
+              </button>
+              <button
+                type="button"
+                className="rj-btn rj-btn-secondary"
+                disabled={loading}
+                onClick={handleResetFilters}
+              >
+                <Icon name="refresh" size={16} />
+                <span>Đặt lại bộ lọc</span>
+              </button>
+            </div>
+          </form>
+
+          {validationError && (
+            <div className="rj-alert rj-alert-danger" role="alert">
+              <Icon name="alert-circle" size={16} />
+              <span>{validationError}</span>
+            </div>
+          )}
+
+          {exportMessage && (
+            <div className="rj-alert rj-alert-success" role="status" aria-live="polite">
+              <Icon name="check-circle" size={16} />
+              <span>{exportMessage}</span>
+            </div>
+          )}
+
+          {exportError && (
+            <div className="rj-alert rj-alert-danger" role="alert">
+              <Icon name="alert-circle" size={16} />
+              <span>{exportError}</span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {loading && !report ? (
+        <ListSkeleton
+          variant="table-row"
+          count={6}
+          columns={5}
+          label="Đang tải dữ liệu báo cáo tuyển dụng"
+        />
+      ) : error ? (
+        <ErrorState
+          headingLevel={2}
+          title="Không thể tải báo cáo tuyển dụng"
+          message={error}
+          onRetry={() => {
+            setLoading(true);
+            setError(null);
+            setReloadNonce((prev) => prev + 1);
+          }}
+        />
+      ) : report ? (
+        <>
+          <section className="rj-kpi-ribbon" aria-label="Chỉ số tổng quan tuyển dụng">
+            <div className="rj-kpi-cell" data-testid="kpi-views">
+              <span className="rj-kpi-label">Tổng lượt xem JD</span>
+              <strong className="rj-kpi-val rj-tabular-nums">
+                {totals.views.toLocaleString('vi-VN')}
+              </strong>
+              <span className="rj-kpi-meta">
+                Từ {report.from} đến {report.to}
+              </span>
+            </div>
+
+            <div className="rj-kpi-cell" data-testid="kpi-applied">
+              <span className="rj-kpi-label">Ứng tuyển</span>
+              <strong className="rj-kpi-val rj-tabular-nums">
+                {totals.applied.toLocaleString('vi-VN')}
+              </strong>
+              <span className="rj-kpi-meta rj-tabular-nums">
+                Xem sang Nộp: {totals.viewToApplyRate.toFixed(2)}%
+              </span>
+            </div>
+
+            <div className="rj-kpi-cell" data-testid="kpi-interview">
+              <span className="rj-kpi-label">Vào phỏng vấn</span>
+              <strong className="rj-kpi-val rj-tabular-nums">
+                {totals.interview.toLocaleString('vi-VN')}
+              </strong>
+              <span className="rj-kpi-meta rj-tabular-nums">
+                Nộp sang PV: {totals.applyToInterviewRate.toFixed(2)}%
+              </span>
+            </div>
+
+            <div className="rj-kpi-cell" data-testid="kpi-offer">
+              <span className="rj-kpi-label">Offer đã gửi</span>
+              <strong className="rj-kpi-val rj-tabular-nums">
+                {totals.offer.toLocaleString('vi-VN')}
+              </strong>
+              <span className="rj-kpi-meta rj-tabular-nums">
+                PV sang Offer: {totals.interviewToOfferRate.toFixed(2)}%
+              </span>
+            </div>
+
+            <div className="rj-kpi-cell" data-testid="kpi-hired">
+              <span className="rj-kpi-label">Nhận việc</span>
+              <strong className="rj-kpi-val rj-tabular-nums">
+                {totals.hired.toLocaleString('vi-VN')}
+              </strong>
+              <span className="rj-kpi-meta rj-tabular-nums">
+                Offer sang Nhận: {totals.offerToHiredRate.toFixed(2)}%
+              </span>
+            </div>
+          </section>
+
+          <div className="rj-grid-8-4">
+            <section className="rj-docked-panel" aria-labelledby="report-daily-heading">
               <div className="rj-docked-panel-head">
                 <div>
-                  <h2 id="report-by-job-heading" className="rj-docked-panel-title">
-                    Báo cáo theo tin tuyển dụng ({report.byJob.length})
+                  <h2 id="report-daily-heading" className="rj-docked-panel-title">
+                    Diễn biến theo ngày
                   </h2>
                   <p className="rj-cmd-sub">
-                    Số liệu tổng hợp theo từng vị trí tuyển dụng trong phạm vi bộ lọc.
+                    Hiển thị đầy đủ từng ngày trong kỳ lọc (ngày trống hiển thị 0).
                   </p>
                 </div>
               </div>
               <div className="rj-docked-panel-body">
-                {report.byJob.length === 0 ? (
+                <RecruitmentDailyChart byDay={report.byDay} />
+              </div>
+            </section>
+
+            <section className="rj-docked-panel" aria-labelledby="report-funnel-heading">
+              <div className="rj-docked-panel-head">
+                <div>
+                  <h2 id="report-funnel-heading" className="rj-docked-panel-title">
+                    Phễu tuyển dụng
+                  </h2>
+                  <p className="rj-cmd-sub">Tỷ lệ chuyển đổi từng bước từ dữ liệu thực tế.</p>
+                </div>
+              </div>
+              <div className="rj-docked-panel-body">
+                <RecruitmentFunnelChart funnel={report.funnel} />
+              </div>
+            </section>
+          </div>
+
+          <section className="rj-docked-panel" aria-labelledby="report-by-job-heading">
+            <div className="rj-docked-panel-head">
+              <div>
+                <h2 id="report-by-job-heading" className="rj-docked-panel-title">
+                  Báo cáo theo tin tuyển dụng ({report.byJob.length})
+                </h2>
+                <p className="rj-cmd-sub">
+                  Số liệu tổng hợp theo từng vị trí tuyển dụng trong phạm vi bộ lọc.
+                </p>
+              </div>
+            </div>
+            <div className="rj-docked-panel-body">
+              {report.byJob.length === 0 ? (
+                <EmptyState
+                  compact
+                  headingLevel={3}
+                  icon="briefcase"
+                  title="Chưa có dữ liệu theo JD trong kỳ lọc"
+                  description="Thử mở rộng khoảng ngày hoặc đặt lại bộ lọc để xem các vị trí khác."
+                />
+              ) : (
+                <div className="rj-table-wrap">
+                  <table className="rj-data-table rj-data-table--compact">
+                    <thead>
+                      <tr>
+                        <th scope="col">Tin tuyển dụng</th>
+                        <th scope="col">Doanh nghiệp</th>
+                        <th scope="col" className="is-numeric">
+                          Lượt xem
+                        </th>
+                        <th scope="col" className="is-numeric">
+                          Ứng tuyển
+                        </th>
+                        <th scope="col" className="is-numeric">
+                          Phỏng vấn
+                        </th>
+                        <th scope="col" className="is-numeric">
+                          Offer
+                        </th>
+                        <th scope="col" className="is-numeric">
+                          Nhận việc
+                        </th>
+                        <th scope="col" className="is-numeric">
+                          Xem sang Nộp
+                        </th>
+                        <th scope="col" className="is-numeric">
+                          Nhận / Nộp
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.byJob.map((row) => (
+                        <tr key={row.jobId}>
+                          <td>
+                            <TruncatedCellText text={row.jobTitle} className="rec-cell-ellipsis" />
+                          </td>
+                          <td>
+                            <TruncatedCellText
+                              text={row.companyName}
+                              className="rec-cell-ellipsis"
+                            />
+                          </td>
+                          <td className="is-numeric rj-tabular-nums">
+                            {row.views.toLocaleString('vi-VN')}
+                          </td>
+                          <td className="is-numeric rj-tabular-nums">
+                            {row.applied.toLocaleString('vi-VN')}
+                          </td>
+                          <td className="is-numeric rj-tabular-nums">
+                            {row.interview.toLocaleString('vi-VN')}
+                          </td>
+                          <td className="is-numeric rj-tabular-nums">
+                            {row.offer.toLocaleString('vi-VN')}
+                          </td>
+                          <td className="is-numeric rj-tabular-nums">
+                            {row.hired.toLocaleString('vi-VN')}
+                          </td>
+                          <td className="is-numeric rj-tabular-nums">
+                            {row.viewToApplyRate.toFixed(2)}%
+                          </td>
+                          <td className="is-numeric rj-tabular-nums">
+                            {row.conversionRate.toFixed(2)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {isStaff && (
+            <section className="rj-docked-panel" aria-labelledby="report-by-company-heading">
+              <div className="rj-docked-panel-head">
+                <div>
+                  <h2 id="report-by-company-heading" className="rj-docked-panel-title">
+                    Báo cáo theo doanh nghiệp ({report.byCompany.length})
+                  </h2>
+                  <p className="rj-cmd-sub">
+                    So sánh hiệu quả thu hút và tuyển dụng giữa các doanh nghiệp.
+                  </p>
+                </div>
+              </div>
+              <div className="rj-docked-panel-body">
+                {report.byCompany.length === 0 ? (
                   <EmptyState
                     compact
-                    icon="briefcase"
-                    title="Chưa có dữ liệu theo JD trong kỳ lọc"
-                    description="Thử mở rộng khoảng ngày hoặc đặt lại bộ lọc để xem các vị trí khác."
+                    headingLevel={3}
+                    icon="building"
+                    title="Chưa có dữ liệu theo doanh nghiệp"
+                    description="Không ghi nhận lượt xem hoặc hồ sơ trong khoảng thời gian đã chọn."
                   />
                 ) : (
-                  <div className="rec-table-scroll">
-                    <table className="rec-dense-table">
+                  <div className="rj-table-wrap">
+                    <table className="rj-data-table rj-data-table--compact">
                       <thead>
                         <tr>
-                          <th scope="col">Tin tuyển dụng</th>
                           <th scope="col">Doanh nghiệp</th>
-                          <th scope="col">Lượt xem</th>
-                          <th scope="col">Ứng tuyển</th>
-                          <th scope="col">Phỏng vấn</th>
-                          <th scope="col">Offer</th>
-                          <th scope="col">Nhận việc</th>
-                          <th scope="col">Xem sang Nộp</th>
-                          <th scope="col">Nhận / Nộp</th>
+                          <th scope="col" className="is-numeric">
+                            Lượt xem
+                          </th>
+                          <th scope="col" className="is-numeric">
+                            Ứng tuyển
+                          </th>
+                          <th scope="col" className="is-numeric">
+                            Phỏng vấn
+                          </th>
+                          <th scope="col" className="is-numeric">
+                            Offer
+                          </th>
+                          <th scope="col" className="is-numeric">
+                            Nhận việc
+                          </th>
+                          <th scope="col" className="is-numeric">
+                            Xem sang Nộp
+                          </th>
+                          <th scope="col" className="is-numeric">
+                            Nhận / Nộp
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
-                        {report.byJob.map((row) => (
-                          <tr key={row.jobId}>
-                            <td className="rec-cell-two-line">
-                              <TruncatedCellText
-                                text={row.jobTitle}
-                                className="rec-cell-ellipsis"
-                              />
-                            </td>
+                        {report.byCompany.map((row) => (
+                          <tr key={row.companyId}>
                             <td>
                               <TruncatedCellText
                                 text={row.companyName}
                                 className="rec-cell-ellipsis"
                               />
                             </td>
-                            <td className="rj-tabular-nums">
+                            <td className="is-numeric rj-tabular-nums">
                               {row.views.toLocaleString('vi-VN')}
                             </td>
-                            <td className="rj-tabular-nums">
+                            <td className="is-numeric rj-tabular-nums">
                               {row.applied.toLocaleString('vi-VN')}
                             </td>
-                            <td className="rj-tabular-nums">
+                            <td className="is-numeric rj-tabular-nums">
                               {row.interview.toLocaleString('vi-VN')}
                             </td>
-                            <td className="rj-tabular-nums">
+                            <td className="is-numeric rj-tabular-nums">
                               {row.offer.toLocaleString('vi-VN')}
                             </td>
-                            <td className="rj-tabular-nums">
+                            <td className="is-numeric rj-tabular-nums">
                               {row.hired.toLocaleString('vi-VN')}
                             </td>
-                            <td className="rj-tabular-nums">{row.viewToApplyRate.toFixed(2)}%</td>
-                            <td className="rj-tabular-nums">{row.conversionRate.toFixed(2)}%</td>
+                            <td className="is-numeric rj-tabular-nums">
+                              {row.viewToApplyRate.toFixed(2)}%
+                            </td>
+                            <td className="is-numeric rj-tabular-nums">
+                              {row.conversionRate.toFixed(2)}%
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -578,81 +688,10 @@ export const RecruitmentReportPage: React.FC = () => {
                 )}
               </div>
             </section>
-
-            {isStaff && (
-              <section className="rj-docked-panel" aria-labelledby="report-by-company-heading">
-                <div className="rj-docked-panel-head">
-                  <div>
-                    <h2 id="report-by-company-heading" className="rj-docked-panel-title">
-                      Báo cáo theo doanh nghiệp ({report.byCompany.length})
-                    </h2>
-                    <p className="rj-cmd-sub">
-                      So sánh hiệu quả thu hút và tuyển dụng giữa các doanh nghiệp.
-                    </p>
-                  </div>
-                </div>
-                <div className="rj-docked-panel-body">
-                  {report.byCompany.length === 0 ? (
-                    <EmptyState
-                      compact
-                      icon="building"
-                      title="Chưa có dữ liệu theo doanh nghiệp"
-                      description="Không ghi nhận lượt xem hoặc hồ sơ trong khoảng thời gian đã chọn."
-                    />
-                  ) : (
-                    <div className="rec-table-scroll">
-                      <table className="rec-dense-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">Doanh nghiệp</th>
-                            <th scope="col">Lượt xem</th>
-                            <th scope="col">Ứng tuyển</th>
-                            <th scope="col">Phỏng vấn</th>
-                            <th scope="col">Offer</th>
-                            <th scope="col">Nhận việc</th>
-                            <th scope="col">Xem sang Nộp</th>
-                            <th scope="col">Nhận / Nộp</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {report.byCompany.map((row) => (
-                            <tr key={row.companyId}>
-                              <td>
-                                <TruncatedCellText
-                                  text={row.companyName}
-                                  className="rec-cell-ellipsis"
-                                />
-                              </td>
-                              <td className="rj-tabular-nums">
-                                {row.views.toLocaleString('vi-VN')}
-                              </td>
-                              <td className="rj-tabular-nums">
-                                {row.applied.toLocaleString('vi-VN')}
-                              </td>
-                              <td className="rj-tabular-nums">
-                                {row.interview.toLocaleString('vi-VN')}
-                              </td>
-                              <td className="rj-tabular-nums">
-                                {row.offer.toLocaleString('vi-VN')}
-                              </td>
-                              <td className="rj-tabular-nums">
-                                {row.hired.toLocaleString('vi-VN')}
-                              </td>
-                              <td className="rj-tabular-nums">{row.viewToApplyRate.toFixed(2)}%</td>
-                              <td className="rj-tabular-nums">{row.conversionRate.toFixed(2)}%</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </section>
-            )}
-          </>
-        ) : null}
-      </div>
-    </RoleHomeLayout>
+          )}
+        </>
+      ) : null}
+    </section>
   );
 };
 

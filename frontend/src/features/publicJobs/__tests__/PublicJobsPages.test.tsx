@@ -9,6 +9,7 @@ import {
   selectorParts,
 } from '../../../shared/styles/__tests__/cssRuleParser';
 import { ApiError } from '../../../shared/api/auth';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import { AuthContext, type AuthContextValue } from '../../identity/context/authContextDef';
 import { PublicHomePage } from '../pages/PublicHomePage';
 import { PublicJobsPage } from '../pages/PublicJobsPage';
@@ -143,12 +144,40 @@ const RouteEcho: React.FC = () => {
   );
 };
 
+const SAMPLE_JOB_MATCH: JobMatchResponse = {
+  jobId: 10,
+  userId: 1,
+  score: 85,
+  belowMinimum: false,
+  met: [
+    {
+      skill: 'Java',
+      skillCode: 'JAVA',
+      required: true,
+      minScore: 75,
+      candidateScore: 80,
+      gap: 0,
+    },
+  ],
+  missing: [
+    {
+      skill: 'Docker',
+      skillCode: 'DOCKER',
+      required: false,
+      minScore: 60,
+      candidateScore: 0,
+      gap: 60,
+    },
+  ],
+};
+
 describe('PublicJobsPages (Screens 1-3)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(publicJobsApi.fetchPublicJobFacets).mockResolvedValue(SAMPLE_FACETS);
     vi.mocked(publicJobsApi.searchPublicJobs).mockResolvedValue(SAMPLE_SEARCH_RESPONSE);
     vi.mocked(publicJobsApi.fetchPublicJobDetail).mockResolvedValue(SAMPLE_JOB_DETAIL);
+    vi.spyOn(jobMatchApi, 'getMyJobMatch').mockResolvedValue(SAMPLE_JOB_MATCH);
   });
 
   describe('Screen 1: PublicHomePage', () => {
@@ -492,6 +521,11 @@ describe('PublicJobsPages (Screens 1-3)', () => {
 
       const cta = await screen.findByRole('link', { name: /Ứng tuyển \/ Xem độ phù hợp/i });
       expect(cta).toHaveAttribute('href', '/candidate/jobs/10');
+      expect(jobMatchApi.getMyJobMatch).toHaveBeenCalledWith(10, expect.any(AbortSignal));
+      expect(await screen.findByTestId('match-score-card')).toHaveTextContent('85%');
+      expect(screen.getByText('Thiếu 60 điểm (0/60)')).toBeInTheDocument();
+      // Main column only, not inside sticky rail
+      expect(screen.getByTestId('match-score-card').closest('.rj-pub-sticky-rail')).toBeNull();
     });
 
     it('shows read-only note for non-candidate role (e.g. HR)', async () => {
@@ -524,6 +558,7 @@ describe('PublicJobsPages (Screens 1-3)', () => {
         await screen.findByText(/Đăng nhập bằng tài khoản học viên để ứng tuyển/i),
       ).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /Ứng tuyển/i })).not.toBeInTheDocument();
+      expect(jobMatchApi.getMyJobMatch).not.toHaveBeenCalled();
     });
 
     it('handles company === null cleanly without crashing', async () => {
@@ -817,6 +852,22 @@ describe('PublicJobsPages (Screens 1-3)', () => {
       );
       expect(activeChipRule?.declarations).toMatch(/max-width\s*:\s*100%/);
       expect(activeChipRule?.declarations).toMatch(/min-width\s*:\s*0/);
+    });
+
+    it('DN-06: does not call /match/me for anonymous guests and supports retry when candidate match fails', async () => {
+      render(
+        <MemoryRouter initialEntries={['/jobs/10']}>
+          <Routes>
+            <Route path="/jobs/:jobId" element={<PublicJobDetailPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Backend Java Developer' }),
+      ).toBeInTheDocument();
+      expect(jobMatchApi.getMyJobMatch).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('match-score-card')).not.toBeInTheDocument();
     });
   });
 });

@@ -1,11 +1,13 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import { CompanyAvatar } from '../../../shared/components/Avatar';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { ErrorState } from '../../../shared/components/ErrorState';
 import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
+import { MatchScoreCard } from '../../../shared/components/MatchScoreCard';
 import { SalaryChip } from '../../../shared/components/SalaryChip';
 import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
 import { AuthContext } from '../../identity/context/authContextDef';
@@ -56,6 +58,15 @@ export const PublicJobDetailPage: React.FC = () => {
   const [isNotFound, setIsNotFound] = useState<boolean>(!isValidJobId);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [matchReloadToken, setMatchReloadToken] = useState(0);
+  const [matchResult, setMatchResult] = useState<{
+    readonly key: string;
+    readonly data: JobMatchResponse;
+  } | null>(null);
+  const [matchErrorState, setMatchErrorState] = useState<{
+    readonly key: string;
+    readonly message: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!isValidJobId) {
@@ -108,9 +119,58 @@ export const PublicJobDetailPage: React.FC = () => {
   const activeError = isValidJobId ? loadError : null;
   const userRole = auth?.user?.role?.toUpperCase() ?? null;
   const isAuthenticated = Boolean(auth?.isAuthenticated && auth.user);
+  const canShowCandidateMatch = Boolean(isAuthenticated && userRole === 'CANDIDATE' && detail);
+  const currentMatchKey = detail ? `${detail.id}:${matchReloadToken}` : '';
+  const matchLoading =
+    canShowCandidateMatch &&
+    matchResult?.key !== currentMatchKey &&
+    matchErrorState?.key !== currentMatchKey;
+  const activeMatch =
+    canShowCandidateMatch && matchResult?.key === currentMatchKey ? matchResult.data : null;
+  const activeMatchError =
+    canShowCandidateMatch && matchErrorState?.key === currentMatchKey
+      ? matchErrorState.message
+      : null;
   const candidateJobPath = detail ? `/candidate/jobs/${detail.id}` : '/candidate';
   const loginRedirectUrl = `/login?redirect=${encodeURIComponent(candidateJobPath)}`;
   const companyWebsite = getSafeExternalUrl(detail?.company?.website);
+
+  useEffect(() => {
+    if (!canShowCandidateMatch || !detail) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    let isActive = true;
+    const key = `${detail.id}:${matchReloadToken}`;
+
+    jobMatchApi
+      .getMyJobMatch(detail.id, controller.signal)
+      .then((res) => {
+        if (!isActive) {
+          return;
+        }
+        setMatchErrorState(null);
+        setMatchResult({ key, data: res });
+      })
+      .catch((err: unknown) => {
+        if (!isActive || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        const message =
+          err instanceof ApiError && err.message.trim()
+            ? err.message
+            : err instanceof Error && err.message.trim()
+              ? err.message
+              : 'Không thể tải phân tích khớp kỹ năng lúc này.';
+        setMatchErrorState({ key, message });
+      });
+
+    return () => {
+      isActive = false;
+      controller.abort();
+    };
+  }, [canShowCandidateMatch, detail, matchReloadToken]);
 
   return (
     <div className="rj-pub-shell">
@@ -288,6 +348,18 @@ export const PublicJobDetailPage: React.FC = () => {
                     </div>
                   )}
                 </section>
+
+                {canShowCandidateMatch && (
+                  <div style={{ marginTop: 'var(--rj-primitive-space-4)' }}>
+                    <MatchScoreCard
+                      match={activeMatch}
+                      loading={matchLoading}
+                      error={activeMatchError}
+                      onRetry={() => setMatchReloadToken((prev) => prev + 1)}
+                      headingLevel={2}
+                    />
+                  </div>
+                )}
               </div>
 
               <aside

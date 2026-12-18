@@ -77,6 +77,7 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
+  overflow-x: auto;
   background: var(--rj-color-surface-card);
   border: 1px solid var(--rj-color-border-subtle);
   border-radius: var(--rj-radius-card);
@@ -910,10 +911,6 @@
   color: var(--rj-color-brand-primary);
   border-bottom-color: var(--rj-color-brand-primary);
   font-weight: 700;
-}
-
-.rj-table-wrap {
-  overflow-x: auto;
 }
 
 .rj-data-table,

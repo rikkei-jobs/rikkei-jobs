@@ -5,20 +5,20 @@ export interface RecruitmentFunnelChartProps {
   readonly funnel: readonly RecruitmentFunnelStep[];
 }
 
-function getFunnelBarClass(step: string): string {
+function getFunnelBarColor(step: string): string {
   switch (step) {
     case 'VIEWS':
-      return 'rec-funnel-bar rec-funnel-bar--views';
+      return 'var(--rj-color-status-info-text)';
     case 'APPLIED':
-      return 'rec-funnel-bar rec-funnel-bar--applied';
+      return 'var(--rj-color-brand-primary)';
     case 'INTERVIEW':
-      return 'rec-funnel-bar rec-funnel-bar--interview';
+      return 'var(--rj-color-status-warning-text)';
     case 'OFFER':
-      return 'rec-funnel-bar rec-funnel-bar--offer';
+      return 'var(--rj-color-role-mentor-text)';
     case 'HIRED':
-      return 'rec-funnel-bar rec-funnel-bar--hired';
+      return 'var(--rj-color-status-success-text)';
     default:
-      return 'rec-funnel-bar rec-funnel-bar--applied';
+      return 'var(--rj-color-brand-primary)';
   }
 }
 
@@ -26,34 +26,46 @@ export const RecruitmentFunnelChart: React.FC<RecruitmentFunnelChartProps> = ({ 
   const maxCount = funnel.reduce((max, item) => Math.max(max, item.count), 0);
 
   return (
-    <div className="rec-funnel-list" data-testid="recruitment-funnel-chart">
+    <div className="rj-stack-sm" data-testid="recruitment-funnel-chart">
       {funnel.map((item) => {
         const widthPct =
           maxCount > 0 && item.count > 0
             ? Math.max(4, Math.min(100, Math.round((item.count * 100) / maxCount)))
             : 0;
+        const barColor = getFunnelBarColor(item.step);
 
         return (
-          <div
-            key={item.step}
-            className="rec-funnel-item"
-            data-testid={`funnel-step-${item.step}`}
-          >
+          <div key={item.step} className="rj-stack-xs" data-testid={`funnel-step-${item.step}`}>
             <div className="rj-row-between">
-              <span className="rj-strong">{item.label}</span>
-              <span className="rj-tabular-nums rec-cell-subtext">
+              <span style={{ fontWeight: 600 }}>{item.label}</span>
+              <span className="rj-tabular-nums rj-cand-meta">
                 {item.count.toLocaleString('vi-VN')} ({item.rate.toFixed(2)}%)
               </span>
             </div>
             <div
-              className="rec-funnel-track"
               role="progressbar"
               aria-label={item.label}
               aria-valuenow={item.count}
               aria-valuemin={0}
               aria-valuemax={Math.max(maxCount, 1)}
+              style={{
+                width: '100%',
+                height: '1.25rem',
+                borderRadius: 'var(--rj-radius-sm)',
+                background: 'var(--rj-color-surface-subtle)',
+                border: '1px solid var(--rj-color-border-subtle)',
+                overflow: 'hidden',
+              }}
             >
-              <div className={getFunnelBarClass(item.step)} style={{ width: `${widthPct}%` }} />
+              <div
+                style={{
+                  width: `${widthPct}%`,
+                  height: '100%',
+                  borderRadius: 'var(--rj-radius-sm)',
+                  background: barColor,
+                  transition: 'width 220ms ease',
+                }}
+              />
             </div>
           </div>
         );
@@ -69,46 +81,34 @@ export interface RecruitmentDailyChartProps {
 interface SeriesDescriptor {
   readonly key: keyof Omit<RecruitmentReportDayRow, 'day'>;
   readonly label: string;
-  readonly lineClass: string;
-  readonly dotClass: string;
-  readonly swatchClass: string;
+  readonly color: string;
 }
 
 const DAILY_SERIES: readonly SeriesDescriptor[] = [
   {
     key: 'views',
-    label: 'Lượt xem',
-    lineClass: 'rec-chart-line rec-chart-line--views',
-    dotClass: 'rec-chart-dot--views',
-    swatchClass: 'rec-legend-swatch rec-legend-swatch--views',
+    label: 'Lượt xem JD',
+    color: 'var(--rj-color-status-info-text)',
   },
   {
     key: 'applied',
     label: 'Ứng tuyển',
-    lineClass: 'rec-chart-line rec-chart-line--applied',
-    dotClass: 'rec-chart-dot--applied',
-    swatchClass: 'rec-legend-swatch rec-legend-swatch--applied',
+    color: 'var(--rj-color-brand-primary)',
   },
   {
     key: 'interview',
     label: 'Phỏng vấn',
-    lineClass: 'rec-chart-line rec-chart-line--interview',
-    dotClass: 'rec-chart-dot--interview',
-    swatchClass: 'rec-legend-swatch rec-legend-swatch--interview',
+    color: 'var(--rj-color-status-warning-text)',
   },
   {
     key: 'offer',
     label: 'Offer',
-    lineClass: 'rec-chart-line rec-chart-line--offer',
-    dotClass: 'rec-chart-dot--offer',
-    swatchClass: 'rec-legend-swatch rec-legend-swatch--offer',
+    color: 'var(--rj-color-role-mentor-text)',
   },
   {
     key: 'hired',
     label: 'Nhận việc',
-    lineClass: 'rec-chart-line rec-chart-line--hired',
-    dotClass: 'rec-chart-dot--hired',
-    swatchClass: 'rec-legend-swatch rec-legend-swatch--hired',
+    color: 'var(--rj-color-status-success-text)',
   },
 ];
 
@@ -156,21 +156,44 @@ export const RecruitmentDailyChart: React.FC<RecruitmentDailyChartProps> = ({ by
 
   return (
     <div className="rj-stack-sm" data-testid="recruitment-daily-chart">
-      <div className="rec-legend-row" aria-label="Chú giải biểu đồ theo ngày">
+      <div
+        className="rj-row"
+        style={{ flexWrap: 'wrap', gap: 'var(--rj-primitive-space-3)' }}
+        aria-label="Chú giải biểu đồ theo ngày"
+      >
         {DAILY_SERIES.map((series) => (
-          <span key={series.key} className="rec-legend-item">
-            <span className={series.swatchClass} aria-hidden="true" />
+          <span
+            key={series.key}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.375rem',
+              fontSize: 'var(--rj-text-xs)',
+              color: 'var(--rj-color-text-secondary)',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: '0.625rem',
+                height: '0.625rem',
+                borderRadius: '999px',
+                display: 'inline-block',
+                background: series.color,
+              }}
+            />
             <span>{series.label}</span>
           </span>
         ))}
       </div>
 
-      <div className="rec-chart-svg-wrap">
+      <div style={{ width: '100%' }}>
         <svg
-          className="rec-chart-svg"
+          width="100%"
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label="Biểu đồ hiệu quả tuyển dụng theo ngày"
+          style={{ width: '100%', height: 'auto', maxHeight: '16rem', display: 'block' }}
         >
           {gridTicks.map((tick) => (
             <g key={tick.value}>
@@ -179,9 +202,11 @@ export const RecruitmentDailyChart: React.FC<RecruitmentDailyChartProps> = ({ by
                 y1={tick.y}
                 x2={width - padRight}
                 y2={tick.y}
-                className="rec-chart-gridline"
+                stroke="var(--rj-color-border-subtle)"
+                strokeWidth={1}
+                strokeDasharray="3 3"
               />
-              <text x={4} y={tick.y + 4} className="rec-chart-axis-text">
+              <text x={4} y={tick.y + 4} fill="var(--rj-color-text-secondary)" fontSize={11}>
                 {tick.value}
               </text>
             </g>
@@ -196,14 +221,24 @@ export const RecruitmentDailyChart: React.FC<RecruitmentDailyChartProps> = ({ by
               .join(' ');
             return (
               <g key={series.key}>
-                {byDay.length > 1 && <polyline points={points} className={series.lineClass} />}
+                {byDay.length > 1 && (
+                  <polyline
+                    points={points}
+                    fill="none"
+                    stroke={series.color}
+                    strokeWidth={2.25}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
                 {byDay.map((row, idx) => (
                   <circle
                     key={`${series.key}-${row.day}`}
                     cx={toX(idx)}
                     cy={toY(row[series.key])}
-                    r={byDay.length > 20 ? 2 : 3}
-                    className={series.dotClass}
+                    r={byDay.length > 20 ? 2.5 : 3.5}
+                    fill={series.color}
+                    stroke={series.color}
                   >
                     <title>{`${row.day} - ${series.label}: ${row[series.key]}`}</title>
                   </circle>
@@ -223,7 +258,8 @@ export const RecruitmentDailyChart: React.FC<RecruitmentDailyChartProps> = ({ by
                 x={toX(idx)}
                 y={height - 8}
                 textAnchor="middle"
-                className="rec-chart-axis-text"
+                fill="var(--rj-color-text-secondary)"
+                fontSize={11}
               >
                 {formatShortDay(row.day)}
               </text>

@@ -63,7 +63,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(28, flyway.migrate().migrationsExecuted);
+            assertEquals(36, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM ai_drafts", Integer.class));
@@ -94,7 +94,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(52, flyway.migrate().migrationsExecuted);
+            assertEquals(65, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM ai_drafts", Integer.class));
@@ -192,7 +192,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(8, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(16, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
         }
 
@@ -214,7 +214,7 @@ public class AiCvDraftMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(16, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(29, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             JdbcTemplate jdbc = new JdbcTemplate(devDataSource);

@@ -49,6 +49,7 @@ public class RecruitmentReportServiceImpl implements RecruitmentReportService {
     private static final ZoneId REPORT_ZONE = ZoneId.of(REPORT_ZONE_ID);
     private static final int DEFAULT_RANGE_DAYS = 30;
     private static final int MAX_RANGE_DAYS = 366;
+    private static final int MAX_COURSE_NAME_LENGTH = 120;
 
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
@@ -105,6 +106,7 @@ public class RecruitmentReportServiceImpl implements RecruitmentReportService {
         if (jobId != null && jobId <= 0) {
             throw new ValidationException("ID tin tuyển dụng phải là số nguyên dương.");
         }
+        String normalizedCourse = validateAndNormalizeCourseName(courseName);
 
         LocalDate today = LocalDate.now(clock.withZone(REPORT_ZONE));
         LocalDate resolvedTo = to != null ? to : today;
@@ -119,7 +121,7 @@ public class RecruitmentReportServiceImpl implements RecruitmentReportService {
                     "Khoảng thời gian báo cáo tối đa " + MAX_RANGE_DAYS + " ngày.");
         }
 
-        String effectiveCourse = isStaff ? trimToNull(courseName) : null;
+        String effectiveCourse = isStaff ? normalizedCourse : null;
         List<ReportJobMetadataDto> optionJobs =
                 jobViewQueryService.findJobsForReport(effectiveCompanyId, null);
         List<ReportJobMetadataDto> scopedJobs =
@@ -541,12 +543,29 @@ public class RecruitmentReportServiceImpl implements RecruitmentReportService {
         return LocalDate.parse(String.valueOf(value));
     }
 
-    private static String trimToNull(String value) {
-        if (value == null) {
+    private static String validateAndNormalizeCourseName(String courseName) {
+        if (courseName == null) {
             return null;
         }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        for (int i = 0; i < courseName.length(); i++) {
+            char ch = courseName.charAt(i);
+            if (Character.isISOControl(ch)
+                    || (Character.isWhitespace(ch) && ch != ' ')
+                    || Character.getType(ch) == Character.FORMAT
+                    || Character.getType(ch) == Character.LINE_SEPARATOR
+                    || Character.getType(ch) == Character.PARAGRAPH_SEPARATOR) {
+                throw new ValidationException("Tên khóa học chứa ký tự điều khiển không hợp lệ.");
+            }
+        }
+        String trimmed = courseName.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() > MAX_COURSE_NAME_LENGTH) {
+            throw new ValidationException(
+                    "Tên khóa học không được vượt quá " + MAX_COURSE_NAME_LENGTH + " ký tự.");
+        }
+        return trimmed;
     }
 
     private static final class CompanyAccumulator {

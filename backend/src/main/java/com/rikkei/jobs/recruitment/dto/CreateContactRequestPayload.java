@@ -1,5 +1,6 @@
 package com.rikkei.jobs.recruitment.dto;
 
+import com.rikkei.jobs.common.validation.NoControlCharacters;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,5 +19,9 @@ public record CreateContactRequestPayload(
                         example =
                                 "Ứng viên phù hợp vị trí Backend Java Developer, cần liên hệ mời phỏng vấn.")
                 @NotBlank(message = "Vui lòng nhập lý do xin mở liên hệ")
+                @NoControlCharacters(
+                        allowNewlines = true,
+                        message =
+                                "Lý do xin mở liên hệ không được chứa ký tự điều khiển không hợp lệ")
                 @Size(max = 500, message = "Lý do xin mở liên hệ tối đa 500 ký tự")
                 String reason) {}

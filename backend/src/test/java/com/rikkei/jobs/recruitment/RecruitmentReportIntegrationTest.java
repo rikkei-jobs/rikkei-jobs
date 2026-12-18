@@ -82,8 +82,8 @@ class RecruitmentReportIntegrationTest {
         jdbcTemplate.update(
                 "DELETE FROM application_status_history WHERE application_id BETWEEN 9501 AND 9505");
         jdbcTemplate.update("DELETE FROM applications WHERE id BETWEEN 9501 AND 9505");
-        jdbcTemplate.update("DELETE FROM job_views WHERE job_id = 9501");
-        jdbcTemplate.update("DELETE FROM jobs WHERE id = 9501");
+        jdbcTemplate.update("DELETE FROM job_views WHERE job_id IN (9501, 9502)");
+        jdbcTemplate.update("DELETE FROM jobs WHERE id IN (9501, 9502)");
     }
 
     private RequestPostProcessor asEmail(String email) {
@@ -229,13 +229,15 @@ class RecruitmentReportIntegrationTest {
     @Test
     @DisplayName("STAFF sees multi-company data and can filter by courseName")
     void staffCanFilterByCourseAndViewAllCompanies() throws Exception {
+        // V22 seeded 7 applications (candidate1) + V70 seeded 2 HIRED applications (id=8,9 for
+        // candidate3), both with course_name = 'K25' -> 9 applied total and 45 V85 views.
         mockMvc.perform(
                         get("/api/v1/reports/recruitment")
                                 .param("courseName", "K25")
                                 .with(asEmail("staff1@rikkeijobs.test")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableCourses", hasItem("K25")))
-                .andExpect(jsonPath("$.totals.applied").value(7))
+                .andExpect(jsonPath("$.totals.applied").value(9))
                 .andExpect(jsonPath("$.totals.views").value(45));
 
         mockMvc.perform(
@@ -274,6 +276,50 @@ class RecruitmentReportIntegrationTest {
                         get("/api/v1/reports/recruitment")
                                 .with(asEmail("candidate1@rikkeijobs.test")))
                 .andExpect(status().isForbidden());
+
+        // Control chars or > 120 chars in courseName -> 400 VALIDATION_ERROR before DB/AI
+        mockMvc.perform(
+                        get("/api/v1/reports/recruitment")
+                                .param("courseName", "K25\u0000")
+                                .with(asEmail("staff1@rikkeijobs.test")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(
+                        get("/api/v1/reports/recruitment")
+                                .param("courseName", "K".repeat(121))
+                                .with(asEmail("staff1@rikkeijobs.test")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // HR1 querying foreign Company 2 jobId=2 gets zero metrics and zero Company 2 leakage
+        mockMvc.perform(
+                        get("/api/v1/reports/recruitment")
+                                .param("jobId", "2")
+                                .with(asEmail("hr1@rikkeijobs.test")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.views").value(0))
+                .andExpect(jsonPath("$.totals.applied").value(0))
+                .andExpect(jsonPath("$.byJob.length()").value(0))
+                .andExpect(jsonPath("$.byCompany.length()").value(0));
+
+        // Leading-whitespace formula JD title is neutralized in exported .xlsx
+        jdbcTemplate.update(
+                """
+                INSERT INTO jobs (id, title, company_id, company_name, location, salary_range, status, deadline, description)
+                VALUES (9502, ' =CMD(\"calc\")', 1, 'Nam Phuong Tech', 'Hà Nội', '20-30tr', 'APPROVED', NOW() + INTERVAL '30 days', 'Desc')
+                ON CONFLICT (id) DO NOTHING
+                """);
+        jdbcTemplate.update(
+                "INSERT INTO job_views (job_id, viewer_user_id, viewed_at) VALUES (9502, NULL, NOW())");
+        MvcResult formulaExport =
+                mockMvc.perform(
+                                get("/api/v1/reports/recruitment/export")
+                                        .param("jobId", "9502")
+                                        .with(asEmail("hr1@rikkeijobs.test")))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        Map<String, String> formulaZip = unzip(formulaExport.getResponse().getContentAsByteArray());
+        assertTrue(formulaZip.get("xl/worksheets/sheet2.xml").contains("&apos; =CMD"));
     }
 
     private static Map<String, String> unzip(byte[] bytes) throws Exception {

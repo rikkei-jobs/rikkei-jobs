@@ -1,4 +1,5 @@
 /** HS-04 CV builder contracts mirroring the backend records. */
+import type { InternshipMentorComment, InternshipTask, WeeklyAcceptedTask } from '../../internship';
 
 export type CvSectionName =
   'SUMMARY' | 'SKILLS' | 'EDUCATION' | 'PROJECTS' | 'CERTIFICATES' | 'INTERNSHIP';
@@ -79,10 +80,20 @@ export interface PublicVerifiedSkill {
 }
 
 export interface PublicInternship {
+  readonly id?: number;
+  readonly batchId?: string;
   readonly batchName: string;
   readonly topicName: string | null;
   readonly groupName: string | null;
   readonly period: string | null;
+  readonly mentorDisplay?: string | null;
+  readonly finalScore?: number | null;
+  readonly averageAcceptedScore?: number | null;
+  readonly acceptedTaskCount?: number;
+  readonly inProgress?: boolean;
+  readonly weeklyAcceptedTasks?: readonly WeeklyAcceptedTask[];
+  readonly tasks?: readonly InternshipTask[];
+  readonly mentorComments?: readonly InternshipMentorComment[];
 }
 
 export interface PublicProfile {

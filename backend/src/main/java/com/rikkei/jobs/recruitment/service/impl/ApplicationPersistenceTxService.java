@@ -11,12 +11,14 @@ import com.rikkei.jobs.recruitment.model.ApplicationStatus;
 import com.rikkei.jobs.recruitment.model.ApplicationStatusHistory;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.ApplicationStatusHistoryRepository;
+import com.rikkei.jobs.recruitment.repository.JobInvitationRepository;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -42,18 +44,38 @@ public class ApplicationPersistenceTxService {
     private final CvSnapshotService cvSnapshotService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final JobInvitationRepository jobInvitationRepository;
 
+    // Preserved for unit tests instantiated without job invitation repository.
     public ApplicationPersistenceTxService(
             ApplicationRepository applicationRepository,
             ApplicationStatusHistoryRepository historyRepository,
             CvSnapshotService cvSnapshotService,
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
+        this(
+                applicationRepository,
+                historyRepository,
+                cvSnapshotService,
+                eventPublisher,
+                clock,
+                null);
+    }
+
+    @Autowired
+    public ApplicationPersistenceTxService(
+            ApplicationRepository applicationRepository,
+            ApplicationStatusHistoryRepository historyRepository,
+            CvSnapshotService cvSnapshotService,
+            ApplicationEventPublisher eventPublisher,
+            Clock clock,
+            JobInvitationRepository jobInvitationRepository) {
         this.applicationRepository = applicationRepository;
         this.historyRepository = historyRepository;
         this.cvSnapshotService = cvSnapshotService;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.jobInvitationRepository = jobInvitationRepository;
     }
 
     /**
@@ -96,6 +118,10 @@ public class ApplicationPersistenceTxService {
         }
 
         cvSnapshotService.saveSnapshot(application.getId(), cvSnapshot, now);
+
+        if (jobInvitationRepository != null) {
+            jobInvitationRepository.markSentInvitationAsApplied(jobId, candidateUserId, now);
+        }
 
         ApplicationStatusHistory initialHistory =
                 new ApplicationStatusHistory(

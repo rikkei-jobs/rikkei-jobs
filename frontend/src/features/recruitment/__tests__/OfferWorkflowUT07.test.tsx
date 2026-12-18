@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
+import { jobMatchApi, type JobMatchResponse } from '../../../shared/api/jobMatch';
 import {
   resetAuthSessionState,
   setAuthSessionHandlers,
@@ -12,7 +13,16 @@ import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
 import { AuthProvider } from '../../identity/context/AuthContext';
 import type { UserDto } from '../../identity/types';
 import { portfolioApi } from '../../candidate/api/portfolioApi';
+import { fetchCandidateInternships } from '../../internship/api/candidateInternships';
 import { recruitmentApi } from '../api/recruitmentApi';
+
+vi.mock('../../internship/api/candidateInternships', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../internship/api/candidateInternships')>();
+  return {
+    ...actual,
+    fetchCandidateInternships: vi.fn(),
+  };
+});
 import { CandidateWorkExperienceSection } from '../components/CandidateWorkExperienceSection';
 import { OfferCountdown } from '../components/OfferCountdown';
 import { ApplicationDetailPage } from '../pages/ApplicationDetailPage';
@@ -108,6 +118,24 @@ describe('UT-07 Offer Workflow, Direction A & Accessibility Tests', () => {
     setAuthToken('test-jwt');
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(portfolioApi, 'getCandidatePortfolio').mockResolvedValue([]);
+    vi.mocked(fetchCandidateInternships).mockResolvedValue([]);
+    vi.spyOn(jobMatchApi, 'getCandidateJobMatch').mockImplementation(
+      (_jobId, _userId, signal) =>
+        new Promise<JobMatchResponse>((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          resolve({
+            jobId: 1,
+            userId: 1,
+            score: 88,
+            belowMinimum: false,
+            met: [],
+            missing: [],
+          });
+        }),
+    );
   });
 
   afterEach(() => {

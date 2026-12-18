@@ -3,6 +3,7 @@ package com.rikkei.jobs.company.controller;
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.company.dto.JobDetailDto;
 import com.rikkei.jobs.company.service.JobQueryService;
+import com.rikkei.jobs.identity.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,6 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,11 +33,12 @@ public class JobController {
     }
 
     @Operation(
-            summary = "Chi tiết một JD đang tuyển dụng",
+            summary = "Chi tiết một JD",
             description =
-                    "Chính sách authenticated-any (D6): chỉ trả về JD có trạng thái APPROVED và còn"
-                            + " hạn cho mọi vai trò đã đăng nhập. Các endpoint xem JD nháp hoặc theo"
-                            + " công ty trong tương lai bắt buộc dùng OwnershipGuard.",
+                    "Trả về JD có trạng thái APPROVED và còn hạn cho mọi vai trò đã đăng nhập;"
+                            + " riêng HR thuộc đúng doanh nghiệp sở hữu JD có thể xem tất cả trạng"
+                            + " thái (DRAFT, PENDING, APPROVED, REJECTED, CLOSED, EXPIRED) kèm"
+                            + " rejectionReason và createdBy.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",
@@ -52,13 +55,15 @@ public class JobController {
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                 @ApiResponse(
                         responseCode = "404",
-                        description = "JD không tồn tại, chưa duyệt hoặc đã hết hạn: NOT_FOUND",
+                        description =
+                                "JD không tồn tại, chưa duyệt, đã hết hạn hoặc không thuộc doanh nghiệp của HR: NOT_FOUND",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{jobId}")
-    public JobDetailDto jobDetail(@PathVariable Long jobId) {
-        return jobQueryService.getOpenJob(jobId);
+    public JobDetailDto jobDetail(
+            @PathVariable Long jobId, @AuthenticationPrincipal UserPrincipal principal) {
+        return jobQueryService.getJobDetail(jobId, principal);
     }
 }

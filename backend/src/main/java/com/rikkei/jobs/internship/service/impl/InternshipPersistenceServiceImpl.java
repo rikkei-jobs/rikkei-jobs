@@ -19,6 +19,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -187,6 +190,28 @@ public class InternshipPersistenceServiceImpl implements InternshipPersistenceSe
         return internshipRepository.findAllByUserIdOrderBySyncedAtDesc(userId).stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<InternshipResponse> getStoredInternship(Long userId, Long internshipId) {
+        if (userId == null || userId <= 0 || internshipId == null || internshipId <= 0) {
+            return Optional.empty();
+        }
+        return internshipRepository.findByIdAndUserId(internshipId, userId).map(this::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<String> getStoredBatchIds(Long userId) {
+        if (userId == null || userId <= 0) {
+            return Set.of();
+        }
+        return internshipRepository.findBatchIdsByUserId(userId).stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(batchId -> !batchId.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private InternshipResponse toResponse(Internship internship) {

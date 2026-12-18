@@ -30,6 +30,7 @@ import { SkillItem } from './SkillItem';
 import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
 import { CandidateSkillAssessment } from './CandidateSkillAssessment';
+import { CandidateInternships } from '../../internship';
 import '../skillProfile.css';
 
 export interface SkillProfilePageProps {
@@ -44,6 +45,8 @@ export interface SkillProfilePageProps {
   readonly showEvaluations?: boolean;
   /** Heading level for the primary section title; defaults to 2 for embedded use. */
   readonly headingLevel?: 1 | 2;
+  /** Show the candidate's IOC internship history on the profile. */
+  readonly showInternships?: boolean;
 }
 
 type ExtrasState = {
@@ -95,6 +98,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
   candidateName,
   showEvaluations = true,
   headingLevel = 2,
+  showInternships = false,
 }) => {
   const authContext = useContext(AuthContext);
   const handleLogout = onLogout ?? authContext?.logout ?? (() => {});
@@ -296,7 +300,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
 
   return (
     <section className="sp-page" aria-labelledby="sp-heading">
-      <div className="rj-surface-card rj-card-accent-top rj-sp-identity-banner">
+      <div className="rj-surface-card rj-card-accent-top rj-stack-md rj-sp-identity-banner">
         <div className="rj-row-between rj-items-start">
           <div>
             <HeadingTag id="sp-heading" className="rj-page-title rj-mb-0">
@@ -486,7 +490,10 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
             </div>
           )}
 
-          <section className="rj-surface-card rj-sp-scale-bar" aria-label="Thang bậc và chú giải">
+          <section
+            className="rj-surface-card rj-stack-sm rj-sp-scale-bar"
+            aria-label="Thang bậc và chú giải"
+          >
             <div className="rj-row-between">
               <SectionHeadingTag className="rj-role-card-title">Thang bậc</SectionHeadingTag>
               <div className="rj-sp-scale-legend">
@@ -559,6 +566,17 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
               userId={resolvedUserId}
               candidateName={resolvedCandidateName}
               headingLevel={2}
+            />
+          )}
+
+          {showInternships && resolvedUserId != null && (
+            <CandidateInternships
+              userId={isOwnProfile ? undefined : resolvedUserId}
+              useMe={isOwnProfile}
+              selfUserId={resolvedUserId}
+              candidateName={resolvedCandidateName}
+              headingLevel={headingLevel === 1 ? 2 : 3}
+              quietNotFound
             />
           )}
         </div>

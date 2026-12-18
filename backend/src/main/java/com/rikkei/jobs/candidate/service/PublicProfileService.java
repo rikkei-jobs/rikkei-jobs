@@ -88,19 +88,7 @@ public class PublicProfileService {
 
         List<CandidateInternshipView> internships = internshipProvider.findInternships(userId);
         List<PublicProfileResponse.InternshipItem> internshipItems =
-                internships.stream()
-                        .map(
-                                internship ->
-                                        new PublicProfileResponse.InternshipItem(
-                                                internship.batchName() == null
-                                                        ? internship.batchId()
-                                                        : internship.batchName(),
-                                                internship.topicName(),
-                                                internship.groupName(),
-                                                period(
-                                                        internship.startDate(),
-                                                        internship.endDate())))
-                        .toList();
+                internships.stream().map(PublicProfileService::toInternshipItem).toList();
 
         return new PublicProfileResponse(
                 true,
@@ -109,6 +97,64 @@ public class PublicProfileService {
                 profile.getSummary(),
                 skills,
                 internshipItems);
+    }
+
+    private static PublicProfileResponse.InternshipItem toInternshipItem(
+            CandidateInternshipView internship) {
+        List<PublicProfileResponse.WeeklyAcceptedTaskView> weekly =
+                internship.weeklyAcceptedTasks().stream()
+                        .map(
+                                item ->
+                                        new PublicProfileResponse.WeeklyAcceptedTaskView(
+                                                item.weekStart(),
+                                                item.weekLabel(),
+                                                item.acceptedCount()))
+                        .toList();
+        List<PublicProfileResponse.AcceptedTaskView> tasks =
+                internship.tasks().stream()
+                        .map(
+                                task ->
+                                        new PublicProfileResponse.AcceptedTaskView(
+                                                task.id(),
+                                                task.title(),
+                                                task.acceptedScore(),
+                                                task.acceptedAt()))
+                        .toList();
+        List<PublicProfileResponse.MentorCommentView> comments =
+                internship.mentorComments().stream()
+                        .map(
+                                comment ->
+                                        new PublicProfileResponse.MentorCommentView(
+                                                comment.evaluationId(),
+                                                comment.mentorId(),
+                                                sanitizeDisplayName(
+                                                        comment.mentorName(), "Mentor IOC"),
+                                                comment.batchId(),
+                                                comment.overallComment(),
+                                                comment.submittedAt()))
+                        .toList();
+        return new PublicProfileResponse.InternshipItem(
+                internship.id(),
+                internship.batchId(),
+                internship.batchName() == null ? internship.batchId() : internship.batchName(),
+                internship.topicName(),
+                internship.groupName(),
+                period(internship.startDate(), internship.endDate()),
+                sanitizeDisplayName(internship.mentorDisplay(), "Mentor IOC"),
+                internship.finalScore(),
+                internship.averageAcceptedScore(),
+                internship.acceptedTaskCount(),
+                internship.inProgress(),
+                weekly,
+                tasks,
+                comments);
+    }
+
+    private static String sanitizeDisplayName(String candidate, String fallback) {
+        if (candidate == null || candidate.isBlank() || candidate.contains("@")) {
+            return fallback;
+        }
+        return candidate.trim();
     }
 
     private static PublicProfileResponse.VerifiedSkillItem toSkill(

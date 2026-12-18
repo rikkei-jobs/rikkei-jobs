@@ -5,30 +5,47 @@ import { Select } from '../../../shared/components/Select';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
 import { handleDialogTabTrap } from '../components/dialogFocusUtils';
 import { isAbortError, mapRecruitmentError, recruitmentApi } from '../api/recruitmentApi';
-import type {
-  ContactRequestResponse,
-  HrCandidateSummaryResponse,
-  HrJobSummaryResponse,
-} from '../types';
+import type { ContactRequestResponse, HrJobSummaryResponse } from '../types';
+
+export interface RequestContactTarget {
+  readonly userId: number;
+  readonly fullName: string;
+}
 
 export interface RequestContactModalProps {
   readonly open: boolean;
-  readonly candidate: HrCandidateSummaryResponse | null;
+  readonly candidate: RequestContactTarget | null;
+  readonly defaultJobId?: number | null;
   readonly onClose: () => void;
   readonly onSuccess: (created: ContactRequestResponse) => void;
 }
 
 const MAX_REASON_LENGTH = 500;
 
+function isEligibleApprovedJob(job: HrJobSummaryResponse): boolean {
+  if (job.status !== 'APPROVED' || job.expired) {
+    return false;
+  }
+  if (job.deadline) {
+    const deadlineMs = Date.parse(job.deadline);
+    if (!Number.isNaN(deadlineMs) && deadlineMs <= Date.now()) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export const RequestContactModal: React.FC<RequestContactModalProps> = ({
   open,
   candidate,
+  defaultJobId = null,
   onClose,
   onSuccess,
 }) => {
   const titleId = useId();
   const jobFieldId = useId();
   const reasonFieldId = useId();
+  const reasonErrorId = useId();
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement | null>(null);
@@ -46,12 +63,12 @@ export const RequestContactModal: React.FC<RequestContactModalProps> = ({
 
   useLayoutEffect(() => {
     if (!open) {
-      return;
+      return undefined;
     }
     const previousFocus = document.activeElement as HTMLElement | null;
     reasonRef.current?.focus();
     return () => {
-      if (previousFocus && typeof previousFocus.focus === 'function') {
+      if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
         previousFocus.focus();
       }
     };
@@ -71,8 +88,18 @@ export const RequestContactModal: React.FC<RequestContactModalProps> = ({
         setJobsError(null);
         const page = await recruitmentApi.listHrJobs({ page: 1, size: 100 }, controller.signal);
         if (!controller.signal.aborted) {
-          setJobs(page.items);
-          setSelectedJobId(page.items.length > 0 ? String(page.items[0].id) : '');
+          const eligibleJobs = page.items.filter(isEligibleApprovedJob);
+          setJobs(eligibleJobs);
+          const hasDefault =
+            typeof defaultJobId === 'number' &&
+            eligibleJobs.some((item) => item.id === defaultJobId);
+          setSelectedJobId(
+            hasDefault
+              ? String(defaultJobId)
+              : eligibleJobs.length > 0
+                ? String(eligibleJobs[0].id)
+                : '',
+          );
         }
       } catch (err: unknown) {
         if (!isAbortError(err) && !controller.signal.aborted) {
@@ -89,13 +116,20 @@ export const RequestContactModal: React.FC<RequestContactModalProps> = ({
 
     void loadJobs();
     return () => controller.abort();
-  }, [open]);
+  }, [open, defaultJobId]);
 
   useEffect(() => {
     if (!open) {
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== dialogRef.current) {
+        return;
+      }
       if (event.key === 'Escape' && !submitting) {
         event.preventDefault();
         onClose();
@@ -115,9 +149,12 @@ export const RequestContactModal: React.FC<RequestContactModalProps> = ({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     const numericJobId = Number(selectedJobId);
     if (!Number.isInteger(numericJobId) || numericJobId <= 0) {
-      setError('Vui lòng chọn tin tuyển dụng liên quan trước khi gửi yêu cầu.');
+      setError('Vui lòng chọn tin tuyển dụng đã duyệt còn hạn trước khi gửi yêu cầu.');
       return;
     }
     const trimmedReason = reason.trim();
@@ -166,17 +203,17 @@ export const RequestContactModal: React.FC<RequestContactModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className="rec-dialog-head">
-          <div className="rj-row-gap-2">
-            <Icon name="lock" size={18} />
-            <h2 id={titleId} className="rec-dialog-title">
+        <div className="rj-dialog-header">
+          <div className="rj-dialog-header-main">
+            <h2 id={titleId} className="rj-dialog-title">
               Xin mở thông tin liên hệ
             </h2>
+            <p className="rj-dialog-subtitle">Ứng viên: {candidate.fullName}</p>
           </div>
           <button
             type="button"
-            className="rj-btn rj-btn-ghost rj-btn-sm"
-            aria-label="Đóng hộp thoại"
+            className="rj-btn rj-btn-ghost rj-btn-sm rj-dialog-close"
+            aria-label="Đóng hộp thoại xin mở liên hệ"
             disabled={submitting}
             onClick={onClose}
           >
@@ -184,71 +221,82 @@ export const RequestContactModal: React.FC<RequestContactModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={(event) => void handleSubmit(event)} className="rj-stack-md" noValidate>
-          <p className="rec-withdraw-note">
-            Ứng viên: <strong>{candidate.fullName}</strong>. Yêu cầu sẽ được gửi tới Cán bộ tuyển
-            dụng (STAFF) xét duyệt trước khi mở email và số điện thoại.
-          </p>
+        <form onSubmit={(event) => void handleSubmit(event)} noValidate>
+          <div className="rj-dialog-body rj-stack-sm">
+            <p className="rec-withdraw-note">
+              Yêu cầu sẽ được gửi tới cán bộ phụ trách xét duyệt trước khi mở email và số điện
+              thoại.
+            </p>
 
-          {error && (
-            <div className="rj-alert rj-alert-error" role="alert">
-              <Icon name="alert-circle" size={16} />
-              <span>{error}</span>
-            </div>
-          )}
+            {error && (
+              <div id={reasonErrorId} className="rj-alert rj-alert-danger" role="alert">
+                <Icon name="alert-circle" size={16} />
+                <span>{error}</span>
+              </div>
+            )}
 
-          {jobsError && (
-            <div className="rj-alert rj-alert-warning" role="alert">
-              <Icon name="alert-circle" size={16} />
-              <span>{jobsError}</span>
-            </div>
-          )}
+            {jobsError && (
+              <div className="rj-alert rj-alert-warning" role="alert">
+                <Icon name="alert-circle" size={16} />
+                <span>{jobsError}</span>
+              </div>
+            )}
 
-          <div className="rj-stack-xs">
-            <label htmlFor={jobFieldId} className="rj-field-label">
-              Tin tuyển dụng liên quan (JD) <span aria-hidden="true">*</span>
-            </label>
-            <Select
-              id={jobFieldId}
-              value={selectedJobId}
-              disabled={jobsLoading || submitting || jobs.length === 0}
-              onChange={(event) => setSelectedJobId(event.target.value)}
-            >
-              {jobs.length === 0 ? (
-                <option value="">
-                  {jobsLoading ? 'Đang tải danh sách JD...' : 'Chưa có JD thuộc doanh nghiệp'}
-                </option>
-              ) : (
-                jobs.map((job) => (
-                  <option key={job.id} value={String(job.id)}>
-                    {job.title}
+            <div className="rj-form-group">
+              <label htmlFor={jobFieldId} className="rj-label">
+                Tin tuyển dụng liên quan (JD) <span aria-hidden="true">*</span>
+              </label>
+              <Select
+                id={jobFieldId}
+                value={selectedJobId}
+                disabled={jobsLoading || submitting || jobs.length === 0}
+                onChange={(event) => setSelectedJobId(event.target.value)}
+              >
+                {jobs.length === 0 ? (
+                  <option value="">
+                    {jobsLoading
+                      ? 'Đang tải danh sách JD...'
+                      : 'Chưa có JD đã duyệt còn hạn thuộc doanh nghiệp'}
                   </option>
-                ))
-              )}
-            </Select>
+                ) : (
+                  jobs.map((job) => (
+                    <option key={job.id} value={String(job.id)}>
+                      {job.title}
+                    </option>
+                  ))
+                )}
+              </Select>
+            </div>
+
+            <div className="rj-form-group">
+              <label htmlFor={reasonFieldId} className="rj-label">
+                Lý do xin mở liên hệ <span aria-hidden="true">*</span>
+              </label>
+              <textarea
+                ref={reasonRef}
+                id={reasonFieldId}
+                className="rj-input rec-textarea"
+                rows={4}
+                maxLength={MAX_REASON_LENGTH}
+                value={reason}
+                disabled={submitting}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? reasonErrorId : undefined}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  if (error) {
+                    setError(null);
+                  }
+                }}
+                placeholder="Ví dụ: Hồ sơ kỹ năng phù hợp vị trí tuyển dụng của công ty, cần liên hệ mời tham gia phỏng vấn..."
+              />
+              <span className="rj-form-hint rj-tabular-nums">
+                {reason.trim().length}/{MAX_REASON_LENGTH} ký tự
+              </span>
+            </div>
           </div>
 
-          <div className="rj-stack-xs">
-            <label htmlFor={reasonFieldId} className="rj-field-label">
-              Lý do xin mở liên hệ <span aria-hidden="true">*</span>
-            </label>
-            <textarea
-              ref={reasonRef}
-              id={reasonFieldId}
-              className="rj-input rec-textarea"
-              rows={4}
-              maxLength={MAX_REASON_LENGTH}
-              value={reason}
-              disabled={submitting}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="Ví dụ: Hồ sơ kỹ năng phù hợp vị trí tuyển dụng của công ty, cần liên hệ mời tham gia phỏng vấn..."
-            />
-            <span className="rec-field-hint">
-              {reason.trim().length}/{MAX_REASON_LENGTH} ký tự
-            </span>
-          </div>
-
-          <div className="rec-dialog-actions">
+          <div className="rj-dialog-actions">
             <button
               type="button"
               className="rj-btn rj-btn-secondary"

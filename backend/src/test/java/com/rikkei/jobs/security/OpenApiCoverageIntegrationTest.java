@@ -621,6 +621,39 @@ class OpenApiCoverageIntegrationTest {
             assertTrue(schemas.has("CreateAiDraftRequest"));
             assertTrue(schemas.has("PageResponseAiDraftResponse"));
 
+            // Spot-check AI-03 Interview Practice endpoints & schemas
+            JsonNode practicePost = paths.path("/api/v1/me/interview-practices").path("post");
+            assertErrorResponsesAnd403(
+                    practicePost, "CANDIDATE", "400", "401", "403", "404", "409", "429", "502");
+            assertTrue(practicePost.path("responses").has("201"));
+
+            JsonNode practiceListGet = paths.path("/api/v1/me/interview-practices").path("get");
+            assertErrorResponsesAnd403(practiceListGet, "CANDIDATE", "400", "401", "403");
+            assertTrue(practiceListGet.path("responses").has("200"));
+
+            JsonNode practiceGet = paths.path("/api/v1/me/interview-practices/{id}").path("get");
+            assertErrorResponsesAnd403(practiceGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(practiceGet.path("responses").has("200"));
+
+            JsonNode answerPost =
+                    paths.path("/api/v1/me/interview-practices/{id}/questions/{qid}/answer")
+                            .path("post");
+            assertErrorResponsesAnd403(
+                    answerPost, "CANDIDATE", "400", "401", "403", "404", "409", "429", "502");
+            assertTrue(answerPost.path("responses").has("200"));
+
+            JsonNode finishPost =
+                    paths.path("/api/v1/me/interview-practices/{id}/finish").path("post");
+            assertErrorResponsesAnd403(finishPost, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(finishPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("InterviewPracticeResponse"));
+            assertTrue(schemas.has("InterviewPracticeQuestionResponse"));
+            assertTrue(schemas.has("InterviewPracticeSummaryResponse"));
+            assertTrue(schemas.has("CreateInterviewPracticeRequest"));
+            assertTrue(schemas.has("SubmitPracticeAnswerRequest"));
+            assertTrue(schemas.has("PageResponseInterviewPracticeSummaryResponse"));
+
             JsonNode suggestionsGet = paths.path("/api/v1/me/course-suggestions").path("get");
             assertErrorResponsesAnd403(suggestionsGet, "CANDIDATE", "401", "403");
             assertTrue(suggestionsGet.path("responses").has("200"));
@@ -800,20 +833,217 @@ class OpenApiCoverageIntegrationTest {
             assertErrorResponsesAnd403(companyInternsGet, "HR", "401", "403", "404");
             assertTrue(companyInternsGet.path("responses").has("200"));
 
+            // Spot-check TT-03 Internship Detail endpoints and schemas
+            JsonNode userInternshipDetailGet =
+                    paths.path("/api/v1/profiles/{userId}/internships/{id}").path("get");
+            assertErrorResponsesAnd403(
+                    userInternshipDetailGet, "CANDIDATE", "400", "401", "403", "404");
+            assertErrorResponsesAnd403(userInternshipDetailGet, "HR", "400", "401", "403", "404");
+            assertTrue(userInternshipDetailGet.path("responses").has("200"));
+
+            JsonNode companyInternDetailGet =
+                    paths.path("/api/v1/companies/me/interns/{userId}").path("get");
+            assertErrorResponsesAnd403(companyInternDetailGet, "HR", "400", "401", "403", "404");
+            assertTrue(companyInternDetailGet.path("responses").has("200"));
+
             assertTrue(schemas.has("InternshipDemandResponse"));
             assertTrue(schemas.has("ActivePlacementSummaryDto"));
             assertTrue(schemas.has("CreateInternshipPlacementRequest"));
             assertTrue(schemas.has("InternshipPlacementResponse"));
             assertTrue(schemas.has("CompanyInternResponse"));
+            assertTrue(schemas.has("InternshipDetailResponse"));
+            assertTrue(schemas.has("WeeklyAcceptedTaskResponse"));
+            assertTrue(schemas.has("InternshipMentorCommentResponse"));
+            assertTrue(schemas.has("CompanyInternDetailResponse"));
+            assertTrue(schemas.has("CompanyInternBatchDetailResponse"));
+            assertFalse(schemas.has("InternshipItem"));
+            assertFalse(schemas.has("WeeklyAcceptedTaskView"));
+            assertFalse(schemas.has("AcceptedTaskView"));
+            assertFalse(schemas.has("MentorCommentView"));
+
+            // Spot-check TT-04 PM Mentor Evaluation Link endpoints and schemas
+            JsonNode createEvalLinkPost =
+                    paths.path("/api/v1/integrations/pm/evaluation-links").path("post");
+            assertTrue(createEvalLinkPost.path("security").isMissingNode());
+            for (String code : new String[] {"201", "400", "401", "404"}) {
+                assertTrue(
+                        createEvalLinkPost.path("responses").has(code),
+                        "Missing response code " + code + " on POST /evaluation-links");
+            }
+            for (String code : new String[] {"400", "401", "404"}) {
+                assertEquals(
+                        "#/components/schemas/ErrorResponse",
+                        responseSchema(createEvalLinkPost.path("responses").path(code))
+                                .path("$ref")
+                                .asText());
+            }
+
+            JsonNode resolveEvalLinkGet = paths.path("/api/v1/evaluate/{token}").path("get");
+            assertTrue(resolveEvalLinkGet.path("security").isMissingNode());
+            for (String code : new String[] {"200", "400", "404", "409", "410"}) {
+                assertTrue(
+                        resolveEvalLinkGet.path("responses").has(code),
+                        "Missing response code " + code + " on GET /evaluate/{token}");
+            }
+            for (String code : new String[] {"400", "404", "409", "410"}) {
+                assertEquals(
+                        "#/components/schemas/ErrorResponse",
+                        responseSchema(resolveEvalLinkGet.path("responses").path(code))
+                                .path("$ref")
+                                .asText());
+            }
+
+            assertTrue(schemas.has("CreateEvaluationLinkRequest"));
+            assertTrue(schemas.has("CreateEvaluationLinkResponse"));
+            assertTrue(schemas.has("ResolveEvaluationLinkResponse"));
+            assertTrue(schemas.has("EvaluationLinkUserResponse"));
+            assertTrue(
+                    schemas.path("ResolveEvaluationLinkResponse").path("properties").has("batchId"),
+                    "ResolveEvaluationLinkResponse schema must expose batchId string");
+            assertTrue(
+                    schemas.path("ResolveEvaluationLinkResponse")
+                            .path("properties")
+                            .has("readOnly"),
+                    "ResolveEvaluationLinkResponse schema must expose readOnly boolean");
+
+            // Spot-check DN-02 HR JD Management & Skill Catalogue endpoints and schemas
+            JsonNode skillsGet = paths.path("/api/v1/skills").path("get");
+            assertTrue(skillsGet.path("security").toString().contains("bearerAuth"));
+            assertTrue(skillsGet.path("responses").has("200"));
+            assertTrue(skillsGet.path("responses").has("401"));
+            assertTrue(skillsGet.path("responses").has("403"));
+            assertTrue(
+                    skillsGet
+                            .path("responses")
+                            .path("403")
+                            .path("description")
+                            .asText()
+                            .contains("MUST_CHANGE_PASSWORD"));
+
+            JsonNode jobsPost = paths.path("/api/v1/jobs").path("post");
+            assertErrorResponsesAnd403(jobsPost, "HR", "400", "401", "403", "404");
+            assertTrue(jobsPost.path("responses").has("201"));
+
+            JsonNode jobPut = paths.path("/api/v1/jobs/{jobId}").path("put");
+            assertErrorResponsesAnd403(jobPut, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobPut.path("responses").has("200"));
+
+            JsonNode jobSkillsPut = paths.path("/api/v1/jobs/{jobId}/skills").path("put");
+            assertErrorResponsesAnd403(jobSkillsPut, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobSkillsPut.path("responses").has("200"));
+
+            JsonNode companyMeJobsGet = paths.path("/api/v1/companies/me/jobs").path("get");
+            assertErrorResponsesAnd403(companyMeJobsGet, "HR", "400", "401", "403", "404");
+            assertTrue(companyMeJobsGet.path("responses").has("200"));
+
+            JsonNode jobSubmitPost = paths.path("/api/v1/jobs/{jobId}/submit").path("post");
+            assertErrorResponsesAnd403(jobSubmitPost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobSubmitPost.path("responses").has("200"));
+
+            JsonNode jobClosePost = paths.path("/api/v1/jobs/{jobId}/close").path("post");
+            assertErrorResponsesAnd403(jobClosePost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(jobClosePost.path("responses").has("200"));
+
+            assertTrue(schemas.has("SkillDto"));
+            assertTrue(schemas.has("CreateJobRequest"));
+            assertTrue(schemas.has("UpdateJobRequest"));
+            assertTrue(schemas.has("JobSkillRequest"));
+            assertTrue(schemas.has("JobDetailDto"));
+            assertTrue(schemas.has("JobSkillDetailDto"));
+            assertTrue(schemas.has("CompanyJobItemDto"));
+            assertTrue(schemas.has("PageResponseCompanyJobItemDto"));
+
+            // Spot-check DN-05 Staff Company Detail & HR Account Lock/Unlock endpoints and schemas
+            JsonNode staffCompanyDetailGet = paths.path("/api/v1/staff/companies/{id}").path("get");
+            assertErrorResponsesAnd403(staffCompanyDetailGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(staffCompanyDetailGet.path("responses").has("200"));
+
+            JsonNode hrLockPost = paths.path("/api/v1/staff/hr-accounts/{id}/lock").path("post");
+            assertErrorResponsesAnd403(hrLockPost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(hrLockPost.path("responses").has("200"));
+
+            JsonNode hrUnlockPost =
+                    paths.path("/api/v1/staff/hr-accounts/{id}/unlock").path("post");
+            assertErrorResponsesAnd403(hrUnlockPost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(hrUnlockPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("StaffCompanyDetailResponse"));
+            assertTrue(schemas.has("HrAccountDetailResponse"));
+            assertTrue(schemas.has("LockHrAccountRequest"));
+            assertTrue(
+                    schemas.path("CompanyResponse").path("properties").has("hrCount"),
+                    "CompanyResponse schema must expose hrCount");
+            assertTrue(
+                    schemas.path("CompanyResponse").path("properties").has("jobCount"),
+                    "CompanyResponse schema must expose jobCount");
+
+            // Spot-check DN-06 Job Skill Match endpoints and schemas
+            JsonNode matchMeGet = paths.path("/api/v1/jobs/{id}/match/me").path("get");
+            assertErrorResponsesAnd403(matchMeGet, "CANDIDATE", "400", "401", "403", "404");
+            assertTrue(matchMeGet.path("responses").has("200"));
+
+            JsonNode matchCandidateGet = paths.path("/api/v1/jobs/{id}/match/{userId}").path("get");
+            assertErrorResponsesAnd403(matchCandidateGet, "HR", "400", "401", "403", "404");
+            assertErrorResponsesAnd403(matchCandidateGet, "STAFF", "400", "401", "403", "404");
+            assertTrue(matchCandidateGet.path("responses").has("200"));
+
+            assertTrue(schemas.has("JobMatchResponse"));
+            assertTrue(schemas.has("JobMatchSkillItemDto"));
+
+            // Spot-check DN-03 HR Sourcing, Shortlist, Job Invitation & Candidate Invitation
+            // endpoints
+            JsonNode jobsSummaryGet = paths.path("/api/v1/companies/me/jobs/summary").path("get");
+            assertErrorResponsesAnd403(jobsSummaryGet, "HR", "400", "401", "403", "404");
+            assertTrue(jobsSummaryGet.path("responses").has("200"));
+
+            JsonNode jobCandidatesGet = paths.path("/api/v1/jobs/{id}/candidates").path("get");
+            assertErrorResponsesAnd403(jobCandidatesGet, "HR", "400", "401", "403", "404");
+            assertTrue(jobCandidatesGet.path("responses").has("200"));
+
+            JsonNode shortlistGet = paths.path("/api/v1/jobs/{id}/shortlist").path("get");
+            assertErrorResponsesAnd403(shortlistGet, "HR", "400", "401", "403", "404");
+            assertTrue(shortlistGet.path("responses").has("200"));
+
+            JsonNode shortlistPost =
+                    paths.path("/api/v1/jobs/{id}/shortlist/{userId}").path("post");
+            assertErrorResponsesAnd403(shortlistPost, "HR", "400", "401", "403", "404");
+            assertTrue(shortlistPost.path("responses").has("201"));
+
+            JsonNode shortlistDelete =
+                    paths.path("/api/v1/jobs/{id}/shortlist/{userId}").path("delete");
+            assertErrorResponsesAnd403(shortlistDelete, "HR", "400", "401", "403", "404");
+            assertTrue(shortlistDelete.path("responses").has("204"));
+
+            JsonNode invitePost = paths.path("/api/v1/jobs/{id}/invite/{userId}").path("post");
+            assertErrorResponsesAnd403(invitePost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(invitePost.path("responses").has("201"));
+
+            JsonNode myInvitationsGet = paths.path("/api/v1/me/invitations").path("get");
+            assertErrorResponsesAnd403(myInvitationsGet, "CANDIDATE", "401", "403");
+            assertTrue(myInvitationsGet.path("responses").has("200"));
+
+            JsonNode declineInvitationPost =
+                    paths.path("/api/v1/me/invitations/{id}/decline").path("post");
+            assertErrorResponsesAnd403(
+                    declineInvitationPost, "CANDIDATE", "400", "401", "403", "404", "409");
+            assertTrue(declineInvitationPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("HrJobApplicationSummaryDto"));
+            assertTrue(schemas.has("JobApplicationStatusCountsDto"));
+            assertTrue(schemas.has("SourcedCandidateDto"));
+            assertTrue(schemas.has("ShortlistCandidateDto"));
+            assertTrue(schemas.has("JobInvitationDto"));
+            assertTrue(schemas.has("CandidateInvitationDto"));
 
             int pathCount = paths.size();
             int operationCount = 0;
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 124 paths / 142 operations before UT-05; UT-05 adds 2 paths and 2 operations.
-            assertEquals(126, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(144, operationCount, "Default /api/api-docs operation count mismatch");
+            // 150 paths / 171 operations on origin/develop (incl. UT-03); UT-05 adds 2 paths and 2
+            // operations.
+            assertEquals(152, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(173, operationCount, "Default /api/api-docs operation count mismatch");
 
             // Spot-check UT-05 Recruitment Reports & Excel Export endpoints & schemas
             JsonNode reportGet = paths.path("/api/v1/reports/recruitment").path("get");

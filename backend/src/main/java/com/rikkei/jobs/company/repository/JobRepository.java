@@ -2,6 +2,7 @@ package com.rikkei.jobs.company.repository;
 
 import com.rikkei.jobs.company.dto.JobApplicationInfoDto;
 import com.rikkei.jobs.company.model.Job;
+import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -11,17 +12,47 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificationExecutor<Job> {
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT j FROM Job j WHERE j.id = :id")
+    Optional<Job> findByIdForUpdate(@Param("id") Long id);
+
     List<Job> findByStatusAndDeadlineAfter(String status, OffsetDateTime now);
 
     Page<Job> findByCompanyId(Long companyId, Pageable pageable);
 
+    Page<Job> findByCompanyIdAndStatus(Long companyId, String status, Pageable pageable);
+
+    @Query(
+            "SELECT j FROM Job j WHERE j.companyId = :companyId "
+                    + "AND j.status = 'APPROVED' AND j.deadline > :now")
+    Page<Job> findActiveApprovedByCompanyId(
+            @Param("companyId") Long companyId,
+            @Param("now") OffsetDateTime now,
+            Pageable pageable);
+
+    @Query(
+            "SELECT j FROM Job j WHERE j.companyId = :companyId "
+                    + "AND j.status = 'APPROVED' AND j.deadline <= :now")
+    Page<Job> findExpiredByCompanyId(
+            @Param("companyId") Long companyId,
+            @Param("now") OffsetDateTime now,
+            Pageable pageable);
+
     @Query("SELECT j.id FROM Job j WHERE j.companyId = :companyId")
     Set<Long> findIdsByCompanyId(@Param("companyId") Long companyId);
+
+    @Query(
+            "SELECT j.companyId, COUNT(j) FROM Job j "
+                    + "WHERE j.companyId IN :companyIds GROUP BY j.companyId")
+    List<Object[]> countJobsByCompanyIds(@Param("companyIds") Set<Long> companyIds);
+
+    long countByCompanyId(Long companyId);
 
     @Query("SELECT MAX(j.updatedAt) FROM Job j")
     Optional<OffsetDateTime> findLatestUpdatedAt();

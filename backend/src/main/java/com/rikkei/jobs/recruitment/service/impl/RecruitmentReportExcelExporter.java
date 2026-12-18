@@ -348,8 +348,19 @@ public class RecruitmentReportExcelExporter {
                 || first == '-'
                 || first == '@'
                 || first == '\t'
-                || first == '\r') {
+                || first == '\r'
+                || first == '\n') {
             return "'" + input;
+        }
+        String trimmed = input.trim();
+        if (!trimmed.isEmpty()) {
+            char trimmedFirst = trimmed.charAt(0);
+            if (trimmedFirst == '='
+                    || trimmedFirst == '+'
+                    || trimmedFirst == '-'
+                    || trimmedFirst == '@') {
+                return "'" + input;
+            }
         }
         return input;
     }

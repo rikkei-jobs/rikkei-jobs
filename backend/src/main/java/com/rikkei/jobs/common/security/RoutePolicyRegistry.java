@@ -95,6 +95,22 @@ public class RoutePolicyRegistry {
                             false,
                             "Public approved non-expired job detail (methodScoped=false preserves 405)"),
 
+                    // 1c. PM Mentor Evaluation Links (TT-04; methodScoped=false preserves 405)
+                    RoutePolicy.publicRoute(
+                            HttpMethod.POST,
+                            "/api/v1/integrations/pm/evaluation-links",
+                            false,
+                            false,
+                            false,
+                            "LMS-PM evaluation link creation; controller validates X-Service-Key (methodScoped=false preserves 405)"),
+                    RoutePolicy.publicRoute(
+                            HttpMethod.GET,
+                            "/api/v1/evaluate/{token}",
+                            false,
+                            false,
+                            false,
+                            "Public one-time entry point for mentor evaluation link (methodScoped=false preserves 405)"),
+
                     // 2. OpenAPI & Swagger UI (dev serves docs; prod disables springdoc so paths
                     // fall through to DispatcherServlet -> 404 NOT_FOUND)
                     RoutePolicy.publicRoute(
@@ -264,8 +280,25 @@ public class RoutePolicyRegistry {
                             "authenticated-any (D6): reference target position catalog readable by all authenticated roles"),
                     RoutePolicy.authenticatedAny(
                             HttpMethod.GET,
+                            "/api/v1/skills",
+                            "authenticated-any (D6): standard skill catalog readable by all authenticated roles (DN-02)"),
+                    RoutePolicy.authenticatedAny(
+                            HttpMethod.GET,
                             "/api/v1/jobs/{jobId}",
-                            "authenticated-any (D6): approved, non-expired JD readable by all authenticated roles; future draft or company-scoped JD endpoints MUST use OwnershipGuard"),
+                            "authenticated-any (D6): approved, non-expired JD readable by all authenticated roles; owning HR reads own-company JDs in any status (DN-02)"),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/match/me",
+                            true,
+                            "DN-06: candidate reads personal 70/30 skill match score for an open public JD",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/match/{userId}",
+                            true,
+                            "DN-06: owning HR (public or applicant only) and STAFF inspect candidate 70/30 skill match score for a JD",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF),
 
                     // 5. Candidate Profile & Gap Analysis & AI Recommendations (literal /me BEFORE
                     // parameterized /{userId})
@@ -517,6 +550,13 @@ public class RoutePolicyRegistry {
                             OwnershipGuard.ROLE_CANDIDATE,
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/profiles/{userId}/internships/{id}",
+                            true,
+                            "CANDIDATE (own only -> else 404) and HR (public only -> else 404): view one internship batch",
+                            OwnershipGuard.ROLE_CANDIDATE,
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
                             HttpMethod.PUT,
                             "/api/v1/me/target",
                             true,
@@ -644,7 +684,13 @@ public class RoutePolicyRegistry {
                             HttpMethod.GET,
                             "/api/v1/staff/companies",
                             true,
-                            "Staff lists paginated companies to open read-only Kanban boards (UT-04)",
+                            "Staff lists paginated companies with search/status filters and counts (UT-04 / DN-05)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/companies/{id}",
+                            true,
+                            "Staff reads company detail and its HR account list (DN-05)",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.POST,
@@ -663,6 +709,18 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/companies/{id}/hr-accounts",
                             true,
                             "Staff provisions an HR account for a company",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/hr-accounts/{id}/lock",
+                            true,
+                            "Staff locks an HR account with mandatory reason (DN-05)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/staff/hr-accounts/{id}/unlock",
+                            true,
+                            "Staff unlocks an HR account (DN-05)",
                             OwnershipGuard.ROLE_STAFF),
                     RoutePolicy.roles(
                             HttpMethod.GET,
@@ -693,6 +751,24 @@ public class RoutePolicyRegistry {
                             "/api/v1/companies/me/interns",
                             true,
                             "HR retrieves interns and progress belonging to own company (TT-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/companies/me/interns/{userId}",
+                            true,
+                            "HR retrieves detailed internship progress only for interns belonging to own company (TT-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/companies/me/jobs/summary",
+                            true,
+                            "HR lists own-company JDs with per-status pipeline applicant counts and shortlist count (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/companies/me/jobs",
+                            true,
+                            "HR lists own-company JDs with optional status filter and pagination (DN-02)",
                             OwnershipGuard.ROLE_HR),
                     RoutePolicy.roles(
                             HttpMethod.GET,
@@ -984,6 +1060,38 @@ public class RoutePolicyRegistry {
                             "AI-02: candidate discards an own AI draft; CV stays unchanged",
                             OwnershipGuard.ROLE_CANDIDATE),
 
+                    // 12b. AI-03 AI interview practice (owner-scoped; foreign IDs -> 404)
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/interview-practices",
+                            true,
+                            "AI-03: candidate starts a JD-based AI interview practice",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/interview-practices",
+                            true,
+                            "AI-03: candidate lists own interview practice history",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/interview-practices/{id}",
+                            true,
+                            "AI-03: candidate reads own interview practice detail (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/interview-practices/{id}/questions/{qid}/answer",
+                            true,
+                            "AI-03: candidate submits an answer for AI scoring (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/interview-practices/{id}/finish",
+                            true,
+                            "AI-03: candidate finishes own interview practice (else 404)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+
                     // 13. DG-03 Admin Score Adjustments
                     RoutePolicy.roles(
                             HttpMethod.PUT,
@@ -1029,7 +1137,83 @@ public class RoutePolicyRegistry {
                             "STAFF cancels an internship placement (TT-02)",
                             OwnershipGuard.ROLE_STAFF),
 
-                    // 16. Candidate Contact Protection & Unlock Oversight (UT-03)
+                    // 16. HR Job Description Management (DN-02)
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs",
+                            true,
+                            "HR creates a DRAFT JD for own company (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/jobs/{jobId}",
+                            true,
+                            "HR updates own company JD (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/jobs/{jobId}/skills",
+                            true,
+                            "HR replaces required skill matrix of own company JD (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{jobId}/submit",
+                            true,
+                            "HR submits own company DRAFT or REJECTED JD for approval (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{jobId}/close",
+                            true,
+                            "HR closes own company JD (DN-02)",
+                            OwnershipGuard.ROLE_HR),
+
+                    // 17. HR Candidate Sourcing, Shortlists & Job Invitations (DN-03)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/candidates",
+                            true,
+                            "HR searches HS-05 public ACTIVE candidates ranked by DN-06 match score for own JD (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/jobs/{id}/shortlist",
+                            true,
+                            "HR lists shortlisted public ACTIVE candidates for own JD (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{id}/shortlist/{userId}",
+                            true,
+                            "HR adds or updates shortlist note for a public ACTIVE candidate on own JD (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/jobs/{id}/shortlist/{userId}",
+                            true,
+                            "HR removes a candidate from own JD shortlist (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/jobs/{id}/invite/{userId}",
+                            true,
+                            "HR invites a public ACTIVE candidate to an open APPROVED JD (409 on duplicate) (DN-03)",
+                            OwnershipGuard.ROLE_HR),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/invitations",
+                            true,
+                            "Candidate lists personal job invitations with JD apply eligibility (DN-03)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/invitations/{id}/decline",
+                            true,
+                            "Candidate declines an own SENT job invitation (DN-03)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+
+                    // 18. Candidate Contact Protection & Unlock Oversight (UT-03)
                     RoutePolicy.roles(
                             HttpMethod.GET,
                             "/api/v1/me/contact-access-logs",
@@ -1085,7 +1269,7 @@ public class RoutePolicyRegistry {
                             "STAFF filters and audits candidate contact access logs (UT-03)",
                             OwnershipGuard.ROLE_STAFF),
 
-                    // 17. Recruitment Analytics & Excel Export (UT-05)
+                    // 19. Recruitment Analytics & Excel Export (UT-05)
                     RoutePolicy.roles(
                             HttpMethod.GET,
                             "/api/v1/reports/recruitment/export",

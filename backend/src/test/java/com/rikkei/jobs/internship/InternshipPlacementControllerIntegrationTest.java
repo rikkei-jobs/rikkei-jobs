@@ -281,8 +281,8 @@ class InternshipPlacementControllerIntegrationTest {
     @AfterEach
     void tearDown() {
         ((MutableClock) clock).setInstant(BASE_INSTANT);
-        jdbcTemplate.update("DELETE FROM internship_tasks WHERE internship_id > 1");
-        jdbcTemplate.update("DELETE FROM internships WHERE id > 1");
+        jdbcTemplate.update("DELETE FROM internship_tasks WHERE internship_id > 2");
+        jdbcTemplate.update("DELETE FROM internships WHERE id > 2");
         jdbcTemplate.update("DELETE FROM internship_placements WHERE id > 1");
         jdbcTemplate.update("UPDATE internship_placements SET status = 'PLACED' WHERE id = 1");
         jdbcTemplate.update("DELETE FROM applications WHERE id > 9");
@@ -658,6 +658,167 @@ class InternshipPlacementControllerIntegrationTest {
         assertTrue(
                 queryCount <= 6L,
                 "Expected O(1) <= 6 SQL statements across >= 20 interns/tasks, actual="
+                        + queryCount);
+    }
+
+    @Test
+    @DisplayName(
+            "TT-03 GET /companies/me/interns/{userId}: RBAC, 400, hr2 -> 404, V72 candidate3 in-progress, DRAFT excluded, O(1) <= 6 SQL across >= 25 tasks")
+    void companyInternDetailRbacV72SeedDraftExclusionAndO1Queries() throws Exception {
+        // 1. RBAC & validation guards
+        mockMvc.perform(get("/api/v1/companies/me/interns/3"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        for (String nonHr :
+                new String[] {
+                    "candidate1@rikkeijobs.test",
+                    "staff1@rikkeijobs.test",
+                    "mentor1@rikkeijobs.test",
+                    "admin1@rikkeijobs.test"
+                }) {
+            mockMvc.perform(get("/api/v1/companies/me/interns/3").with(asEmail(nonHr)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+
+        mockMvc.perform(get("/api/v1/companies/me/interns/3").with(asEmail("hr1@rikkeijobs.test")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MUST_CHANGE_PASSWORD"));
+
+        mockMvc.perform(get("/api/v1/companies/me/interns/3").with(asUser(hrWithoutCompany)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        for (String badId : new String[] {"0", "-5", "abc"}) {
+            mockMvc.perform(get("/api/v1/companies/me/interns/" + badId).with(asUser(activeHrCo1)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+
+        // 2. Tenant isolation: hr2 (Company 2) opening Company 1's candidate3 -> identical 404 to
+        // missing user 999999
+        String hr2CrossCompanyBody =
+                mockMvc.perform(
+                                get("/api/v1/companies/me/interns/3")
+                                        .with(asEmail("hr2@rikkeijobs.test")))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8);
+
+        String missingUserBody =
+                mockMvc.perform(
+                                get("/api/v1/companies/me/interns/999999")
+                                        .with(asEmail("hr2@rikkeijobs.test")))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8);
+        assertEquals(missingUserBody, hr2CrossCompanyBody);
+
+        // 3. Company 1 HR reads V72 candidate3 (visibility=REJECTED, is_public=false!) -> 200 OK
+        //    with inProgress=true, finalScore=null, 3 tasks across 2 weeks, and DRAFT excluded!
+        mockMvc.perform(get("/api/v1/companies/me/interns/3").with(asUser(activeHrCo1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(3))
+                .andExpect(jsonPath("$.fullName").value("Lê Minh Châu"))
+                .andExpect(jsonPath("$.email").value("candidate3@rikkeijobs.test"))
+                .andExpect(jsonPath("$.lmsUserId").value("lms-sv-003"))
+                .andExpect(jsonPath("$.companyId").value(1))
+                .andExpect(jsonPath("$.batches", hasSize(1)))
+                .andExpect(jsonPath("$.batches[0].batchId").value("IOC-JB-2026-09"))
+                .andExpect(jsonPath("$.batches[0].placementStatus").value("PLACED"))
+                .andExpect(jsonPath("$.batches[0].inProgress").value(true))
+                .andExpect(jsonPath("$.batches[0].finalScore").doesNotExist())
+                .andExpect(jsonPath("$.batches[0].acceptedTaskCount").value(3))
+                .andExpect(jsonPath("$.batches[0].averageAcceptedScore").value(8.5))
+                .andExpect(jsonPath("$.batches[0].tasks", hasSize(3)))
+                .andExpect(jsonPath("$.batches[0].weeklyAcceptedTasks", hasSize(2)))
+                .andExpect(
+                        jsonPath("$.batches[0].weeklyAcceptedTasks[0].weekStart")
+                                .value("2026-10-12"))
+                .andExpect(jsonPath("$.batches[0].weeklyAcceptedTasks[0].weekLabel").value("12/10"))
+                .andExpect(jsonPath("$.batches[0].weeklyAcceptedTasks[0].acceptedCount").value(2))
+                .andExpect(
+                        jsonPath("$.batches[0].weeklyAcceptedTasks[1].weekStart")
+                                .value("2026-10-19"))
+                .andExpect(jsonPath("$.batches[0].weeklyAcceptedTasks[1].weekLabel").value("19/10"))
+                .andExpect(jsonPath("$.batches[0].weeklyAcceptedTasks[1].acceptedCount").value(1))
+                .andExpect(jsonPath("$.batches[0].mentorComments", hasSize(0)));
+
+        // 4. Cancelling placement excludes intern -> 404 NOT_FOUND
+        jdbcTemplate.update("UPDATE internship_placements SET status = 'CANCELLED' WHERE id = 1");
+        mockMvc.perform(get("/api/v1/companies/me/interns/3").with(asUser(activeHrCo1)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        jdbcTemplate.update("UPDATE internship_placements SET status = 'PLACED' WHERE id = 1");
+
+        // 5. O(1) <= 6 SQL statements check with >= 25 tasks across 3 active batches for one intern
+        Role candidateRole = roleRepository.findByName(Role.CANDIDATE).orElseThrow();
+        OffsetDateTime now = OffsetDateTime.ofInstant(BASE_INSTANT, ZoneOffset.UTC);
+        User multiBatchIntern =
+                new User(
+                        "tt03-o1-" + UUID.randomUUID() + "@rikkeijobs.test",
+                        passwordEncoder.encode("Pass#123"),
+                        "Multi Batch Intern",
+                        "lms-tt03-o1",
+                        candidateRole,
+                        null);
+        multiBatchIntern.setMustChangePassword(false);
+        multiBatchIntern.setStatus(UserStatus.ACTIVE);
+        multiBatchIntern.setCreatedAt(now);
+        multiBatchIntern.setUpdatedAt(now);
+        multiBatchIntern = userRepository.saveAndFlush(multiBatchIntern);
+
+        for (int b = 1; b <= 3; b++) {
+            String batchId = "IOC-TT03-O1-" + b;
+            Long appId =
+                    jdbcTemplate.queryForObject(
+                            "INSERT INTO applications (job_id, user_id, cv_id, cv_snapshot_url, status)"
+                                    + " VALUES (14, ?, 1, '/api/v1/me/applications/tmp/cv-snapshot', 'HIRED') RETURNING id",
+                            Long.class,
+                            multiBatchIntern.getId());
+            jdbcTemplate.update(
+                    "INSERT INTO internship_placements (job_id, user_id, application_id, batch_id, status, placed_by)"
+                            + " VALUES (14, ?, ?, ?, 'PLACED', 7)",
+                    multiBatchIntern.getId(),
+                    appId,
+                    batchId);
+            Long internshipId =
+                    jdbcTemplate.queryForObject(
+                            "INSERT INTO internships (user_id, batch_id, batch_name, mentor_email, final_score, synced_at)"
+                                    + " VALUES (?, ?, ?, 'mentor1@rikkeijobs.test', NULL, NOW()) RETURNING id",
+                            Long.class,
+                            multiBatchIntern.getId(),
+                            batchId,
+                            "Batch " + b);
+            for (int t = 1; t <= 9; t++) {
+                jdbcTemplate.update(
+                        "INSERT INTO internship_tasks (internship_id, title, accepted_score, accepted_at)"
+                                + " VALUES (?, ?, 8.50, ?)",
+                        internshipId,
+                        "Task " + b + "-" + t,
+                        OffsetDateTime.parse("2026-10-05T10:00:00+07:00").plusDays(t));
+            }
+        }
+
+        SessionFactory sessionFactory = entityManagerFactory.unwrap(SessionFactory.class);
+        Statistics stats = sessionFactory.getStatistics();
+        stats.setStatisticsEnabled(true);
+        stats.clear();
+
+        long before = stats.getPrepareStatementCount();
+        var internDetail = placementService.getCompanyInternDetail(1L, multiBatchIntern.getId());
+        long queryCount = stats.getPrepareStatementCount() - before;
+
+        assertEquals(3, internDetail.batches().size());
+        assertEquals(9, internDetail.batches().get(0).acceptedTaskCount());
+        assertTrue(
+                queryCount <= 6L,
+                "Expected O(1) <= 6 SQL statements across 3 batches & 27 tasks, actual="
                         + queryCount);
     }
 }

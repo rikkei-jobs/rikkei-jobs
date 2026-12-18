@@ -6,7 +6,9 @@ import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
 import com.rikkei.jobs.company.dto.request.UpdateCompanyRequest;
 import com.rikkei.jobs.company.dto.response.CompanyPublicSummaryDto;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
+import com.rikkei.jobs.company.dto.response.HrAccountDetailResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
+import com.rikkei.jobs.company.dto.response.StaffCompanyDetailResponse;
 import com.rikkei.jobs.identity.UserPrincipal;
 import java.util.Map;
 import java.util.Set;
@@ -20,6 +22,15 @@ public interface CompanyService {
     PageResponse<CompanyResponse> listCompaniesForStaff(int page, int size);
 
     Map<Long, CompanyPublicSummaryDto> findCompanySummariesByIds(Set<Long> companyIds);
+
+    PageResponse<CompanyResponse> listCompaniesForStaff(
+            String q, String status, int page, int size);
+
+    StaffCompanyDetailResponse getCompanyDetailForStaff(Long companyId);
+
+    HrAccountDetailResponse lockHrAccount(Long userId, String reason);
+
+    HrAccountDetailResponse unlockHrAccount(Long userId);
 
     HrAccountResponse createHrAccount(Long companyId, CreateHrAccountRequest request);
 
