@@ -1,3 +1,4 @@
+/* cspell:words openxmlformats officedocument spreadsheetml */
 import { ApiError } from '../../../shared/api/auth';
 import { httpClient, type BlobResponse } from '../../../shared/api/httpClient';
 import type { IconName } from '../../../shared/components/Icon';
@@ -46,6 +47,8 @@ import type {
   PageResponse,
   PickInterviewSlotPayload,
   ProposeInterviewSlotsPayload,
+  RecruitmentReportData,
+  RecruitmentReportFilterParams,
   RejectContactRequestPayload,
   StaffApplicationSummaryResponse,
   StaffContactAccessLogResponse,
@@ -1216,7 +1219,65 @@ export async function getMyContactAccessLogs(
   );
 }
 
-export type { BoardCardItem, BoardColumn, CompanySummaryOption, JobBoardData };
+function buildRecruitmentReportQuery(params: RecruitmentReportFilterParams = {}): string {
+  const query = new URLSearchParams();
+  if (params.from) {
+    query.set('from', params.from);
+  }
+  if (params.to) {
+    query.set('to', params.to);
+  }
+  if (
+    typeof params.companyId === 'number' &&
+    Number.isInteger(params.companyId) &&
+    params.companyId > 0
+  ) {
+    query.set('companyId', String(params.companyId));
+  }
+  if (typeof params.jobId === 'number' && Number.isInteger(params.jobId) && params.jobId > 0) {
+    query.set('jobId', String(params.jobId));
+  }
+  if (params.courseName && params.courseName.trim()) {
+    query.set('courseName', params.courseName.trim());
+  }
+  const serialized = query.toString();
+  return serialized ? `?${serialized}` : '';
+}
+
+export async function getRecruitmentReport(
+  params: RecruitmentReportFilterParams = {},
+  signal?: AbortSignal,
+): Promise<RecruitmentReportData> {
+  return httpClient.request<RecruitmentReportData>(
+    `/api/v1/reports/recruitment${buildRecruitmentReportQuery(params)}`,
+    { method: 'GET', signal },
+  );
+}
+
+export async function exportRecruitmentReport(
+  params: RecruitmentReportFilterParams = {},
+  signal?: AbortSignal,
+): Promise<BlobResponse> {
+  return httpClient.requestBlob(
+    `/api/v1/reports/recruitment/export${buildRecruitmentReportQuery(params)}`,
+    {
+      method: 'GET',
+      headers: {
+        Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+      signal,
+    },
+  );
+}
+
+export type {
+  BoardCardItem,
+  BoardColumn,
+  CompanySummaryOption,
+  JobBoardData,
+  RecruitmentReportData,
+  RecruitmentReportFilterParams,
+};
 
 export const recruitmentApi = {
   applyToJob,
@@ -1257,6 +1318,8 @@ export const recruitmentApi = {
   rejectStaffContactRequest,
   listStaffContactAccessLogs,
   getMyContactAccessLogs,
+  getRecruitmentReport,
+  exportRecruitmentReport,
   isRecruitmentConflictError,
   mapRecruitmentError,
 };

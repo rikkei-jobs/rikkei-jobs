@@ -147,6 +147,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'search',
       path: '/hr/candidates',
     },
+    {
+      id: 'hr-reports',
+      label: 'Báo cáo',
+      icon: 'badge-check',
+      path: '/hr/reports',
+    },
   ],
   MENTOR: [
     {
@@ -215,9 +221,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'staff-reports',
       label: 'Báo cáo',
+      path: '/staff/reports',
       icon: 'badge-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
   ],
   ADMIN: [

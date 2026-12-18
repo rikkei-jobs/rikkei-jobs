@@ -468,3 +468,92 @@ export interface ListStaffContactAccessLogsParams {
   readonly page?: number;
   readonly size?: number;
 }
+
+export interface RecruitmentReportTotals {
+  readonly views: number;
+  readonly applied: number;
+  readonly interview: number;
+  readonly offer: number;
+  readonly hired: number;
+  readonly viewToApplyRate: number;
+  readonly applyToInterviewRate: number;
+  readonly interviewToOfferRate: number;
+  readonly offerToHiredRate: number;
+  readonly overallConversionRate: number;
+}
+
+export interface RecruitmentFunnelStep {
+  readonly step: string;
+  readonly label: string;
+  readonly count: number;
+  readonly rate: number;
+}
+
+export interface RecruitmentReportJobRow {
+  readonly jobId: number;
+  readonly jobTitle: string;
+  readonly companyId: number | null;
+  readonly companyName: string;
+  readonly status: string;
+  readonly views: number;
+  readonly applied: number;
+  readonly interview: number;
+  readonly offer: number;
+  readonly hired: number;
+  readonly viewToApplyRate: number;
+  readonly conversionRate: number;
+}
+
+export interface RecruitmentReportCompanyRow {
+  readonly companyId: number;
+  readonly companyName: string;
+  readonly views: number;
+  readonly applied: number;
+  readonly interview: number;
+  readonly offer: number;
+  readonly hired: number;
+  readonly viewToApplyRate: number;
+  readonly conversionRate: number;
+}
+
+export interface RecruitmentReportDayRow {
+  readonly day: string;
+  readonly views: number;
+  readonly applied: number;
+  readonly interview: number;
+  readonly offer: number;
+  readonly hired: number;
+}
+
+export interface RecruitmentReportJobOption {
+  readonly id: number;
+  readonly title: string;
+  readonly companyId: number | null;
+  readonly companyName: string;
+}
+
+export interface RecruitmentReportCompanyOption {
+  readonly id: number;
+  readonly name: string;
+}
+
+export interface RecruitmentReportData {
+  readonly from: string;
+  readonly to: string;
+  readonly totals: RecruitmentReportTotals;
+  readonly funnel: readonly RecruitmentFunnelStep[];
+  readonly byJob: readonly RecruitmentReportJobRow[];
+  readonly byCompany: readonly RecruitmentReportCompanyRow[];
+  readonly byDay: readonly RecruitmentReportDayRow[];
+  readonly availableJobs: readonly RecruitmentReportJobOption[];
+  readonly availableCompanies: readonly RecruitmentReportCompanyOption[];
+  readonly availableCourses: readonly string[];
+}
+
+export interface RecruitmentReportFilterParams {
+  readonly from?: string;
+  readonly to?: string;
+  readonly companyId?: number;
+  readonly jobId?: number;
+  readonly courseName?: string;
+}
