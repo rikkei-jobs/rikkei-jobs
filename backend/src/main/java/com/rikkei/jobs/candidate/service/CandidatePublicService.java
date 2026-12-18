@@ -1,8 +1,10 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateContactInfoDto;
 import com.rikkei.jobs.candidate.dto.CandidateCvSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
+import com.rikkei.jobs.candidate.dto.CandidatePublicSummaryDto;
 import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
@@ -13,6 +15,7 @@ import com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto;
 import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import com.rikkei.jobs.candidate.dto.TargetKey;
 import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
+import com.rikkei.jobs.common.dto.PageResponse;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -126,6 +129,22 @@ public interface CandidatePublicService {
             String courseName,
             BigDecimal rawScore,
             OffsetDateTime recordedAt);
+
+    /**
+     * UT-03 / HS-05: paginated search of public, review-approved, active candidate profiles without
+     * exposing contact fields (email, phone, address). Never searches on email or phone.
+     */
+    PageResponse<CandidatePublicSummaryDto> searchPublicCandidates(
+            String keyword, int page, int size);
+
+    /** UT-03: reads non-contact summary info of one candidate profile across module boundaries. */
+    Optional<CandidatePublicSummaryDto> getCandidateSummary(Long candidateUserId);
+
+    /**
+     * UT-03: reads email and phone for {@code candidateUserId}; callers MUST verify {@code
+     * canSeeContact(companyId, candidateUserId)} before invoking or returning these values.
+     */
+    Optional<CandidateContactInfoDto> getCandidateContactInfo(Long candidateUserId);
 
     Optional<CandidateCvSnapshotDto> getOwnedCvSnapshot(Long cvId, Long candidateUserId);
 

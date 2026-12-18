@@ -398,4 +398,167 @@ describe('HrJobCandidateSearchPage (DN-03)', () => {
     });
     expect(abortedSignal?.aborted).toBe(true);
   });
+
+  it('integrates CandidateContactPanel on DN-03 candidates and shortlist tabs with defaultJobId selection and reveal', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/v1/jobs/12')) {
+        return Promise.resolve(okJson(JOB_DETAIL));
+      }
+      if (url.endsWith('/api/v1/skills')) {
+        return Promise.resolve(okJson(SKILL_CATALOG));
+      }
+      if (url.includes('/api/v1/jobs/12/candidates')) {
+        return Promise.resolve(
+          okJson({
+            items: [
+              {
+                ...CANDIDATE_101,
+                canSeeContact: false,
+                accessVia: null,
+                latestContactRequest: null,
+              },
+              {
+                ...CANDIDATE_102,
+                canSeeContact: true,
+                accessVia: 'APPROVED_REQUEST',
+                latestContactRequest: null,
+              },
+            ],
+            page: 1,
+            size: 12,
+            totalItems: 2,
+            totalPages: 1,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/jobs/12/shortlist')) {
+        return Promise.resolve(
+          okJson([
+            {
+              ...CANDIDATE_102,
+              note: 'Ưu tiên phỏng vấn',
+              shortlistedAt: '2026-12-16T08:00:00Z',
+              canSeeContact: true,
+              accessVia: 'APPROVED_REQUEST',
+              latestContactRequest: null,
+            },
+          ]),
+        );
+      }
+      if (url.includes('/api/v1/hr/jobs')) {
+        return Promise.resolve(
+          okJson({
+            items: [
+              {
+                id: 9,
+                title: 'JD Khác Đã Duyệt',
+                companyId: 5,
+                companyName: 'Rikkei Tech',
+                status: 'APPROVED',
+                expired: false,
+                deadline: '2028-12-31T23:59:59+07:00',
+                createdAt: '2026-12-01T00:00:00Z',
+                updatedAt: '2026-12-01T00:00:00Z',
+              },
+              {
+                id: 12,
+                title: 'Kỹ sư Java Spring Boot',
+                companyId: 5,
+                companyName: 'Rikkei Tech',
+                status: 'APPROVED',
+                expired: false,
+                deadline: '2028-12-31T23:59:59+07:00',
+                createdAt: '2026-12-01T00:00:00Z',
+                updatedAt: '2026-12-01T00:00:00Z',
+              },
+            ],
+            page: 1,
+            size: 100,
+            totalItems: 2,
+            totalPages: 1,
+          }),
+        );
+      }
+      if (url.endsWith('/api/v1/candidates/101/contact-requests') && init?.method === 'POST') {
+        return Promise.resolve(
+          okJson(
+            {
+              id: 77,
+              companyId: 5,
+              companyName: 'Rikkei Tech',
+              userId: 101,
+              candidateName: 'Trần Quốc Bảo',
+              jobId: 12,
+              jobTitle: 'Kỹ sư Java Spring Boot',
+              requestedBy: 10,
+              requestedByName: 'HR Rikkei',
+              reason: 'Phù hợp yêu cầu Java của JD 12',
+              status: 'PENDING',
+              rejectReason: null,
+              reviewedBy: null,
+              reviewedByName: null,
+              reviewedAt: null,
+              createdAt: '2026-12-17T10:00:00Z',
+              updatedAt: '2026-12-17T10:00:00Z',
+            },
+            201,
+          ),
+        );
+      }
+      if (url.endsWith('/api/v1/candidates/102/contact')) {
+        return Promise.resolve(
+          okJson({
+            userId: 102,
+            fullName: 'Lê Thu Hà',
+            email: 'thuha@rikkei.example.vn',
+            phone: '0988777666',
+            via: 'APPROVED_REQUEST',
+            accessedAt: '2026-12-17T10:05:00Z',
+          }),
+        );
+      }
+      return Promise.resolve(okJson({}));
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    render(
+      <MemoryRouter initialEntries={['/hr/jobs/12/candidates']}>
+        <Routes>
+          <Route path="/hr/jobs/:jobId/candidates" element={<HrJobCandidateSearchPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const card101 = await screen.findByRole('article', { name: 'Ứng viên Trần Quốc Bảo' });
+    expect(within(card101).getByText('Liên hệ: đã ẩn')).toBeInTheDocument();
+
+    fireEvent.click(within(card101).getByRole('button', { name: /Xin mở liên hệ/i }));
+    const requestDialog = await screen.findByRole('dialog');
+    const jobCombobox = await within(requestDialog).findByRole('combobox', {
+      name: /Tin tuyển dụng liên quan/i,
+    });
+    await waitFor(() => {
+      expect(jobCombobox).toHaveTextContent('Kỹ sư Java Spring Boot');
+    });
+
+    fireEvent.change(within(requestDialog).getByLabelText(/Lý do xin mở liên hệ/i), {
+      target: { value: 'Phù hợp yêu cầu Java của JD 12' },
+    });
+    fireEvent.click(within(requestDialog).getByRole('button', { name: /Gửi yêu cầu mở liên hệ/i }));
+
+    expect(
+      await screen.findByText('Đã gửi yêu cầu mở liên hệ cho "Trần Quốc Bảo".'),
+    ).toBeInTheDocument();
+    expect(within(card101).getByText(/Trạng thái yêu cầu: Chờ duyệt/)).toBeInTheDocument();
+
+    // Switch to Shortlist tab and verify reveal contact works there as well
+    fireEvent.click(screen.getByRole('tab', { name: 'Danh sách quan tâm (1)' }));
+    const shortlistCard102 = await screen.findByRole('article', { name: 'Ứng viên Lê Thu Hà' });
+    fireEvent.click(within(shortlistCard102).getByRole('button', { name: /Xem liên hệ/i }));
+
+    expect(
+      await within(shortlistCard102).findByText('thuha@rikkei.example.vn'),
+    ).toBeInTheDocument();
+    expect(within(shortlistCard102).getByText('0988777666')).toBeInTheDocument();
+  });
 });

@@ -361,3 +361,110 @@ export interface CompanySummaryOption {
   readonly taxCode: string;
   readonly status: string;
 }
+
+export type ContactRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export type ContactAccessVia = 'APPLICATION' | 'APPROVED_REQUEST';
+
+export interface CreateContactRequestPayload {
+  readonly jobId: number;
+  readonly reason: string;
+}
+
+export interface RejectContactRequestPayload {
+  readonly reason: string;
+}
+
+export interface ContactRequestResponse {
+  readonly id: number;
+  readonly companyId: number;
+  readonly companyName: string;
+  readonly userId: number;
+  readonly candidateName: string;
+  readonly jobId: number;
+  readonly jobTitle: string;
+  readonly requestedBy: number;
+  readonly requestedByName: string;
+  readonly reason: string;
+  readonly status: ContactRequestStatus;
+  readonly rejectReason: string | null;
+  readonly reviewedBy: number | null;
+  readonly reviewedByName: string | null;
+  readonly reviewedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CandidateSkillItem {
+  readonly skillCode: string;
+  readonly score: number | null;
+}
+
+export interface HrCandidateSummaryResponse {
+  readonly userId: number;
+  readonly fullName: string;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly headline: string | null;
+  readonly summary: string | null;
+  readonly program: string | null;
+  readonly classCode: string | null;
+  readonly courseName: string | null;
+  readonly avatarUrl: string | null;
+  readonly visibleToRecruiters: boolean;
+  readonly canSeeContact: boolean;
+  readonly accessVia: ContactAccessVia | null;
+  readonly latestContactRequest: ContactRequestResponse | null;
+  readonly verifiedSkills: readonly CandidateSkillItem[];
+}
+
+export interface CandidateContactResponse {
+  readonly userId: number;
+  readonly fullName: string;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly via: ContactAccessVia;
+  readonly accessedAt: string;
+}
+
+export interface StaffContactAccessLogResponse {
+  readonly id: number;
+  readonly companyId: number;
+  readonly companyName: string;
+  readonly hrId: number;
+  readonly hrName: string;
+  readonly userId: number;
+  readonly candidateName: string;
+  readonly via: ContactAccessVia;
+  readonly createdAt: string;
+}
+
+export interface CandidateContactAccessLogResponse {
+  readonly id: number;
+  readonly companyId: number;
+  readonly companyName: string;
+  readonly companyCity: string | null;
+  readonly via: ContactAccessVia;
+  readonly createdAt: string;
+}
+
+export interface ListHrCandidatesParams {
+  readonly q?: string;
+  readonly page?: number;
+  readonly size?: number;
+}
+
+export interface ListStaffContactRequestsParams {
+  readonly status?: ContactRequestStatus | '';
+  readonly page?: number;
+  readonly size?: number;
+}
+
+export interface ListStaffContactAccessLogsParams {
+  readonly companyId?: number;
+  readonly userId?: number;
+  readonly from?: string;
+  readonly to?: string;
+  readonly page?: number;
+  readonly size?: number;
+}

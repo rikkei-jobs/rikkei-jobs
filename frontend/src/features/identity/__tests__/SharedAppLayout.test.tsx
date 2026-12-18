@@ -209,6 +209,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Thực tập IOC', path: '/candidate/internships', disabled: false },
         { label: 'Lời mời ứng tuyển', path: '/candidate/invitations', disabled: false },
         { label: 'Luyện phỏng vấn', path: '/candidate/interview-practice', disabled: false },
+        { label: 'Ai đã xem liên hệ', path: '/candidate/contact-logs', disabled: false },
         { label: 'Trợ lý AI', path: undefined, disabled: true },
       ]);
 
@@ -225,6 +226,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Bảng Kanban', path: '/hr/board', disabled: false },
         { label: 'Lịch phỏng vấn', path: '/hr/interviews', disabled: false },
         { label: 'Thực tập sinh', path: '/hr/interns', disabled: false },
+        { label: 'Ứng viên', path: '/hr/candidates', disabled: false },
       ]);
 
       expect(
@@ -245,6 +247,8 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Duyệt JD', path: undefined, disabled: true },
         { label: 'Doanh nghiệp', path: '/staff/companies', disabled: false },
         { label: 'Ghép thực tập', path: '/staff/internship-placements', disabled: false },
+        { label: 'Mở liên hệ', path: '/staff/contact-requests', disabled: false },
+        { label: 'Nhật ký liên hệ', path: '/staff/contact-logs', disabled: false },
         { label: 'Báo cáo', path: undefined, disabled: true },
       ]);
 
@@ -283,6 +287,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           'Thực tập IOC',
           'Lời mời ứng tuyển',
           'Luyện phỏng vấn',
+          'Ai đã xem liên hệ',
           'Trợ lý AI',
         ],
         forbiddenItems: ['Công ty', 'Duyệt hồ sơ', 'Quản trị', 'Cần đánh giá'],
@@ -300,6 +305,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           'Bảng Kanban',
           'Lịch phỏng vấn',
           'Thực tập sinh',
+          'Ứng viên',
         ],
         forbiddenItems: [
           'Hồ sơ',
@@ -333,6 +339,8 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           'Duyệt JD',
           'Doanh nghiệp',
           'Ghép thực tập',
+          'Mở liên hệ',
+          'Nhật ký liên hệ',
           'Báo cáo',
         ],
         forbiddenItems: ['Việc làm', 'Thực tập IOC', 'Công ty', 'Quản trị', 'Cần đánh giá'],
@@ -1202,7 +1210,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       // Focus trap: Shift+Tab from first element wraps to last link; Tab from last wraps to first
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-      const lastNavLink = screen.getByRole('link', { name: 'Thực tập sinh' });
+      const lastNavLink = screen.getByRole('link', { name: 'Ứng viên' });
       expect(lastNavLink).toHaveFocus();
 
       fireEvent.keyDown(document, { key: 'Tab' });

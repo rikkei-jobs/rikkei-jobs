@@ -719,6 +719,51 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("UT-03 contact protection route policies enforce strict RBAC and ordering")
+    void ut03ContactProtectionPoliciesAreDeclared() {
+        List<RoutePolicy> policies = registry.policies();
+        int candidatesList = indexOf(policies, HttpMethod.GET, "/api/v1/candidates");
+        int candidateDetail = indexOf(policies, HttpMethod.GET, "/api/v1/candidates/{userId}");
+        int myLogs = indexOf(policies, HttpMethod.GET, "/api/v1/me/contact-access-logs");
+        assertTrue(candidatesList >= 0 && candidateDetail >= 0 && myLogs >= 0);
+        assertTrue(candidatesList < candidateDetail);
+
+        assertEquals(
+                Set.of("CANDIDATE"),
+                registry.findExactPolicy(HttpMethod.GET, "/api/v1/me/contact-access-logs")
+                        .orElseThrow()
+                        .allowedRoles());
+
+        for (String hrRoute :
+                List.of(
+                        "GET /api/v1/candidates",
+                        "GET /api/v1/candidates/{userId}",
+                        "POST /api/v1/candidates/{userId}/contact-requests",
+                        "GET /api/v1/candidates/{userId}/contact")) {
+            String[] parts = hrRoute.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("HR"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+        }
+
+        for (String staffRoute :
+                List.of(
+                        "GET /api/v1/staff/contact-requests",
+                        "POST /api/v1/staff/contact-requests/{id}/approve",
+                        "POST /api/v1/staff/contact-requests/{id}/reject",
+                        "GET /api/v1/staff/contact-access-logs")) {
+            String[] parts = staffRoute.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("STAFF"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+        }
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

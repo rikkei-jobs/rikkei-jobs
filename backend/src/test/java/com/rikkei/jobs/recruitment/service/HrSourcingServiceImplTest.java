@@ -24,6 +24,8 @@ import com.rikkei.jobs.company.service.JobQueryService;
 import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.recruitment.dto.CandidateContactStatusDto;
+import com.rikkei.jobs.recruitment.dto.ContactRequestResponse;
 import com.rikkei.jobs.recruitment.dto.HrJobApplicationSummaryDto;
 import com.rikkei.jobs.recruitment.dto.JobInvitationDto;
 import com.rikkei.jobs.recruitment.dto.SendJobInvitationRequest;
@@ -32,6 +34,8 @@ import com.rikkei.jobs.recruitment.dto.ShortlistNoteRequest;
 import com.rikkei.jobs.recruitment.dto.SourcedCandidateDto;
 import com.rikkei.jobs.recruitment.integration.JobInvitationSentEvent;
 import com.rikkei.jobs.recruitment.model.ApplicationStatus;
+import com.rikkei.jobs.recruitment.model.ContactAccessVia;
+import com.rikkei.jobs.recruitment.model.ContactRequestStatus;
 import com.rikkei.jobs.recruitment.model.JobInvitation;
 import com.rikkei.jobs.recruitment.model.Shortlist;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
@@ -73,6 +77,7 @@ class HrSourcingServiceImplTest {
     @Mock private ShortlistRepository shortlistRepository;
     @Mock private JobInvitationRepository jobInvitationRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private ContactAccessService contactAccessService;
 
     private HrSourcingServiceImpl service;
     private UserPrincipal hrPrincipal;
@@ -388,6 +393,78 @@ class HrSourcingServiceImplTest {
                 () ->
                         service.inviteCandidate(
                                 hrPrincipal, 1L, 1L, new SendJobInvitationRequest("Hi")));
+    }
+
+    @Test
+    @DisplayName(
+            "10-arg constructor decorates sourced & shortlisted candidates with UT-03 canSeeContact/accessVia/latestContactRequest in O(1)")
+    void testDecoratesSourcedAndShortlistedWithContactStatus() {
+        HrSourcingServiceImpl unifiedService =
+                new HrSourcingServiceImpl(
+                        jobQueryService,
+                        candidatePublicService,
+                        identityPublicService,
+                        applicationRepository,
+                        shortlistRepository,
+                        jobInvitationRepository,
+                        eventPublisher,
+                        Clock.fixed(NOW_INSTANT, ZoneOffset.UTC),
+                        null,
+                        contactAccessService);
+        when(jobQueryService.findOwnedJob(1L, 1L))
+                .thenReturn(Optional.of(ownedJob(1L, "APPROVED", NOW.plusDays(7), false)));
+        PublicCandidateSummaryDto cand2 =
+                new PublicCandidateSummaryDto(2L, "Tran B", "KS25", "Java", "Backend Dev", null);
+        when(candidatePublicService.findAllPublicCandidates()).thenReturn(List.of(cand2));
+        when(candidatePublicService.getVerifiedSkillScoresByUserIds(Set.of(2L)))
+                .thenReturn(Map.of(2L, List.of(new CandidateSkillScoreDto("JAVA", 90))));
+        when(jobQueryService.getJobRequiredSkills(1L))
+                .thenReturn(List.of(new JobSkillRequirementDto("JAVA", "Java", 80, true)));
+        when(shortlistRepository.findUserIdsByJobIdAndUserIdIn(1L, Set.of(2L)))
+                .thenReturn(Set.of(2L));
+        when(jobInvitationRepository.findByJobIdAndUserIdIn(1L, Set.of(2L))).thenReturn(List.of());
+        ContactRequestResponse reqDto =
+                new ContactRequestResponse(
+                        1L,
+                        1L,
+                        "RikkeiSoft",
+                        2L,
+                        "Tran B",
+                        1L,
+                        "Java Backend",
+                        4L,
+                        "HR",
+                        "Moi PV",
+                        ContactRequestStatus.APPROVED,
+                        null,
+                        7L,
+                        "Staff",
+                        NOW.minusHours(1),
+                        NOW.minusHours(2),
+                        NOW.minusHours(1));
+        when(contactAccessService.getCandidateContactStatuses(1L, Set.of(2L)))
+                .thenReturn(
+                        Map.of(
+                                2L,
+                                new CandidateContactStatusDto(
+                                        true, ContactAccessVia.APPROVED_REQUEST, reqDto)));
+
+        PageResponse<SourcedCandidateDto> sourced =
+                unifiedService.searchCandidatesForJob(hrPrincipal, 1L, null, null, 1, 20);
+        assertEquals(1, sourced.items().size());
+        assertTrue(sourced.items().getFirst().canSeeContact());
+        assertEquals(ContactAccessVia.APPROVED_REQUEST, sourced.items().getFirst().accessVia());
+        assertEquals(1L, sourced.items().getFirst().latestContactRequest().id());
+
+        Shortlist sl = new Shortlist(1L, 2L, "Uu tien", 4L, NOW.minusHours(1));
+        when(shortlistRepository.findByJobIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of(sl));
+        when(candidatePublicService.findPublicCandidatesByUserIds(Set.of(2L)))
+                .thenReturn(Map.of(2L, cand2));
+        List<ShortlistCandidateDto> shortlisted = unifiedService.getShortlist(hrPrincipal, 1L);
+        assertEquals(1, shortlisted.size());
+        assertTrue(shortlisted.getFirst().canSeeContact());
+        assertEquals(ContactAccessVia.APPROVED_REQUEST, shortlisted.getFirst().accessVia());
+        assertEquals(1L, shortlisted.getFirst().latestContactRequest().id());
     }
 
     private static OwnedJobSummaryDto ownedJob(

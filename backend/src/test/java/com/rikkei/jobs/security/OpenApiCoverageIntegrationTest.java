@@ -1040,10 +1040,67 @@ class OpenApiCoverageIntegrationTest {
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 137 paths / 157 operations on origin/develop (incl. DN-03); AI-03 adds 4 paths and
-            // 5 operations.
-            assertEquals(141, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(162, operationCount, "Default /api/api-docs operation count mismatch");
+            // 141 paths / 162 operations on origin/develop (incl. DN-03 & AI-03); UT-03 adds 9
+            // paths and 9 operations.
+            assertEquals(150, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(171, operationCount, "Default /api/api-docs operation count mismatch");
+
+            // Spot-check UT-03 Contact Protection endpoints & schemas
+            JsonNode candidatesSearchGet = paths.path("/api/v1/candidates").path("get");
+            assertErrorResponsesAnd403(candidatesSearchGet, "HR", "400", "401", "403");
+            assertTrue(candidatesSearchGet.path("responses").has("200"));
+
+            JsonNode candidateDetailGet = paths.path("/api/v1/candidates/{userId}").path("get");
+            assertErrorResponsesAnd403(candidateDetailGet, "HR", "400", "401", "403", "404");
+            assertTrue(candidateDetailGet.path("responses").has("200"));
+
+            JsonNode contactRequestPost =
+                    paths.path("/api/v1/candidates/{userId}/contact-requests").path("post");
+            assertErrorResponsesAnd403(contactRequestPost, "HR", "400", "401", "403", "404", "409");
+            assertTrue(contactRequestPost.path("responses").has("201"));
+
+            JsonNode candidateContactGet =
+                    paths.path("/api/v1/candidates/{userId}/contact").path("get");
+            assertErrorResponsesAnd403(candidateContactGet, "HR", "400", "401", "403", "404");
+            assertTrue(candidateContactGet.path("responses").has("200"));
+            assertTrue(
+                    candidateContactGet
+                            .path("responses")
+                            .path("403")
+                            .path("description")
+                            .asText()
+                            .contains("CONTACT_LOCKED"));
+
+            JsonNode myContactLogsGet = paths.path("/api/v1/me/contact-access-logs").path("get");
+            assertErrorResponsesAnd403(myContactLogsGet, "CANDIDATE", "400", "401", "403");
+            assertTrue(myContactLogsGet.path("responses").has("200"));
+
+            JsonNode staffContactReqGet = paths.path("/api/v1/staff/contact-requests").path("get");
+            assertErrorResponsesAnd403(staffContactReqGet, "STAFF", "400", "401", "403");
+            assertTrue(staffContactReqGet.path("responses").has("200"));
+
+            JsonNode ut03ContactApprovePost =
+                    paths.path("/api/v1/staff/contact-requests/{id}/approve").path("post");
+            assertErrorResponsesAnd403(
+                    ut03ContactApprovePost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(ut03ContactApprovePost.path("responses").has("200"));
+
+            JsonNode ut03ContactRejectPost =
+                    paths.path("/api/v1/staff/contact-requests/{id}/reject").path("post");
+            assertErrorResponsesAnd403(
+                    ut03ContactRejectPost, "STAFF", "400", "401", "403", "404", "409");
+            assertTrue(ut03ContactRejectPost.path("responses").has("200"));
+
+            JsonNode staffContactLogsGet =
+                    paths.path("/api/v1/staff/contact-access-logs").path("get");
+            assertErrorResponsesAnd403(staffContactLogsGet, "STAFF", "400", "401", "403");
+            assertTrue(staffContactLogsGet.path("responses").has("200"));
+
+            assertTrue(schemas.has("HrCandidateSummaryResponse"));
+            assertTrue(schemas.has("ContactRequestResponse"));
+            assertTrue(schemas.has("CandidateContactResponse"));
+            assertTrue(schemas.has("StaffContactAccessLogResponse"));
+            assertTrue(schemas.has("CandidateContactAccessLogResponse"));
 
             int publicPathCount = publicPaths.size();
             int publicOperationCount = 0;

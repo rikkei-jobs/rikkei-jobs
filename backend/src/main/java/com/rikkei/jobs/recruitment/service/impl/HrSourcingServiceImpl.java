@@ -15,6 +15,7 @@ import com.rikkei.jobs.company.service.JobQueryService;
 import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.recruitment.dto.CandidateContactStatusDto;
 import com.rikkei.jobs.recruitment.dto.HrJobApplicationSummaryDto;
 import com.rikkei.jobs.recruitment.dto.JobApplicationStatusCountsDto;
 import com.rikkei.jobs.recruitment.dto.JobInvitationDto;
@@ -30,6 +31,7 @@ import com.rikkei.jobs.recruitment.model.Shortlist;
 import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.JobInvitationRepository;
 import com.rikkei.jobs.recruitment.repository.ShortlistRepository;
+import com.rikkei.jobs.recruitment.service.ContactAccessService;
 import com.rikkei.jobs.recruitment.service.HrSourcingService;
 import com.rikkei.jobs.recruitment.service.MatchScoreFormula;
 import java.time.Clock;
@@ -83,6 +85,7 @@ public class HrSourcingServiceImpl implements HrSourcingService {
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
     private final TransactionTemplate writeTxTemplate;
+    private final ContactAccessService contactAccessService;
 
     public HrSourcingServiceImpl(
             JobQueryService jobQueryService,
@@ -102,6 +105,30 @@ public class HrSourcingServiceImpl implements HrSourcingService {
                 jobInvitationRepository,
                 eventPublisher,
                 clock,
+                null,
+                null);
+    }
+
+    public HrSourcingServiceImpl(
+            JobQueryService jobQueryService,
+            CandidatePublicService candidatePublicService,
+            IdentityPublicService identityPublicService,
+            ApplicationRepository applicationRepository,
+            ShortlistRepository shortlistRepository,
+            JobInvitationRepository jobInvitationRepository,
+            ApplicationEventPublisher eventPublisher,
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
+        this(
+                jobQueryService,
+                candidatePublicService,
+                identityPublicService,
+                applicationRepository,
+                shortlistRepository,
+                jobInvitationRepository,
+                eventPublisher,
+                clock,
+                transactionManager,
                 null);
     }
 
@@ -115,7 +142,8 @@ public class HrSourcingServiceImpl implements HrSourcingService {
             JobInvitationRepository jobInvitationRepository,
             ApplicationEventPublisher eventPublisher,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            ContactAccessService contactAccessService) {
         this.jobQueryService = jobQueryService;
         this.candidatePublicService = candidatePublicService;
         this.identityPublicService = identityPublicService;
@@ -126,6 +154,7 @@ public class HrSourcingServiceImpl implements HrSourcingService {
         this.clock = clock;
         this.writeTxTemplate =
                 transactionManager != null ? new TransactionTemplate(transactionManager) : null;
+        this.contactAccessService = contactAccessService;
     }
 
     @Override
@@ -308,6 +337,10 @@ public class HrSourcingServiceImpl implements HrSourcingService {
         Set<Long> shortlistedIds =
                 shortlistRepository.findUserIdsByJobIdAndUserIdIn(jobId, pageUserIds);
         Map<Long, String> invitationStatuses = loadInvitationStatuses(jobId, pageUserIds);
+        Map<Long, CandidateContactStatusDto> contactStatuses =
+                contactAccessService == null
+                        ? Map.of()
+                        : contactAccessService.getCandidateContactStatuses(companyId, pageUserIds);
 
         List<SourcedCandidateDto> items =
                 pageSlice.stream()
@@ -315,6 +348,9 @@ public class HrSourcingServiceImpl implements HrSourcingService {
                                 sc -> {
                                     PublicCandidateSummaryDto p = sc.profile();
                                     MatchScoreFormula.ComputedMatch m = sc.match();
+                                    CandidateContactStatusDto contactStatus =
+                                            contactStatuses.getOrDefault(
+                                                    p.userId(), CandidateContactStatusDto.LOCKED);
                                     return new SourcedCandidateDto(
                                             p.userId(),
                                             p.fullName(),
@@ -327,7 +363,10 @@ public class HrSourcingServiceImpl implements HrSourcingService {
                                             m.met(),
                                             m.missing(),
                                             shortlistedIds.contains(p.userId()),
-                                            invitationStatuses.get(p.userId()));
+                                            invitationStatuses.get(p.userId()),
+                                            contactStatus.canSeeContact(),
+                                            contactStatus.accessVia(),
+                                            contactStatus.latestContactRequest());
                                 })
                         .toList();
 
@@ -359,6 +398,11 @@ public class HrSourcingServiceImpl implements HrSourcingService {
                 candidatePublicService.getVerifiedSkillScoresByUserIds(visibleUserIds);
         List<JobSkillRequirementDto> jdRequirements = jobQueryService.getJobRequiredSkills(jobId);
         Map<Long, String> invitationStatuses = loadInvitationStatuses(jobId, visibleUserIds);
+        Map<Long, CandidateContactStatusDto> contactStatuses =
+                contactAccessService == null
+                        ? Map.of()
+                        : contactAccessService.getCandidateContactStatuses(
+                                companyId, visibleUserIds);
 
         List<ShortlistCandidateDto> result = new ArrayList<>();
         for (Shortlist row : rows) {
@@ -369,6 +413,8 @@ public class HrSourcingServiceImpl implements HrSourcingService {
             MatchScoreFormula.ComputedMatch match =
                     MatchScoreFormula.compute(
                             jdRequirements, scoresByUser.getOrDefault(row.getUserId(), List.of()));
+            CandidateContactStatusDto contactStatus =
+                    contactStatuses.getOrDefault(row.getUserId(), CandidateContactStatusDto.LOCKED);
             result.add(
                     new ShortlistCandidateDto(
                             profile.userId(),
@@ -383,7 +429,10 @@ public class HrSourcingServiceImpl implements HrSourcingService {
                             match.missing(),
                             row.getNote(),
                             row.getCreatedAt(),
-                            invitationStatuses.get(row.getUserId())));
+                            invitationStatuses.get(row.getUserId()),
+                            contactStatus.canSeeContact(),
+                            contactStatus.accessVia(),
+                            contactStatus.latestContactRequest()));
         }
         return result;
     }

@@ -37,16 +37,24 @@ export {
 export { HrOfferSection, type HrOfferSectionProps } from './components/HrOfferSection';
 export { SendOfferModal, type SendOfferModalProps } from './components/SendOfferModal';
 export { DeclineOfferModal, type DeclineOfferModalProps } from './components/DeclineOfferModal';
+export {
+  RequestContactModal,
+  type RequestContactModalProps,
+} from './components/RequestContactModal';
 export { OfferCountdown, type OfferCountdownProps } from './components/OfferCountdown';
 export { CandidateWorkExperienceSection } from './components/CandidateWorkExperienceSection';
 export { TruncatedCellText, type TruncatedCellTextProps } from './components/TruncatedCellText';
 export { MyApplicationsPage } from './pages/MyApplicationsPage';
 export { CandidateInterviewsPage } from './pages/CandidateInterviewsPage';
 export { CandidateOffersPage } from './pages/CandidateOffersPage';
+export { CandidateContactLogsPage } from './pages/CandidateContactLogsPage';
+export { HrCandidatesPage } from './pages/HrCandidatesPage';
 export { HrRecruitmentPage } from './pages/HrRecruitmentPage';
 export { HrInterviewCalendarPage } from './pages/HrInterviewCalendarPage';
 export { RecruitmentBoardPage } from './pages/RecruitmentBoardPage';
 export { StaffApplicationsPage } from './pages/StaffApplicationsPage';
+export { StaffContactRequestsPage } from './pages/StaffContactRequestsPage';
+export { StaffContactLogsPage } from './pages/StaffContactLogsPage';
 export {
   ApplicationDetailPage,
   type ApplicationDetailPageProps,
@@ -59,17 +67,24 @@ export {
   INTERVIEW_SCHEDULE_STATUS_META,
   INTERVIEW_SLOT_STATUS_META,
   OFFER_STATUS_META,
+  CONTACT_REQUEST_STATUS_META,
   acceptMyOffer,
+  approveStaffContactRequest,
   confirmOfferOnboard,
+  createContactRequest,
   declineMyOffer,
   formatApplicationDate,
   formatApplicationDateTime,
   formatApplicationTime,
+  getContactAccessViaLabel,
+  getContactRequestStatusMeta,
+  getHrCandidateDetail,
   getHrCompanyInterviews,
   getInterviewResultMeta,
   getInterviewScheduleStatusMeta,
   getInterviewSlotStatusMeta,
   getJobBoard,
+  getMyContactAccessLogs,
   getMyEmploymentRecords,
   getMyInterviews,
   getMyOfferDetail,
@@ -79,11 +94,16 @@ export {
   getStaffCompanyJobs,
   getStatusMeta,
   isRecruitmentConflictError,
+  listStaffContactAccessLogs,
+  listStaffContactRequests,
   mapRecruitmentError,
   pickInterviewSlot,
   proposeInterviewSlots,
   recruitmentApi,
+  rejectStaffContactRequest,
   rescheduleInterviewRound,
+  revealCandidateContact,
+  searchHrCandidates,
   sendOffer,
 } from './api/recruitmentApi';
 export type {
@@ -95,15 +115,23 @@ export type {
   ApplyJobRequest,
   BoardCardItem,
   BoardColumn,
+  CandidateContactAccessLogResponse,
+  CandidateContactResponse,
   CandidateCvItem,
   CandidateCvListResult,
   CandidateInterviewInvitationResponse,
+  CandidateSkillItem,
   CompanySummaryOption,
+  ContactAccessVia,
+  ContactRequestResponse,
+  ContactRequestStatus,
+  CreateContactRequestPayload,
   CreateInterviewRoundRequest,
   CreateOfferRequest,
   DeclineOfferRequest,
   EmploymentRecordResponse,
   HrApplicationSummaryResponse,
+  HrCandidateSummaryResponse,
   HrInterviewCalendarItemResponse,
   HrJobSummaryResponse,
   InterviewResult,
@@ -115,16 +143,21 @@ export type {
   InterviewSlotStatus,
   JobApplyTarget,
   JobBoardData,
+  ListHrCandidatesParams,
   ListHrJobApplicationsParams,
   ListHrJobsParams,
   ListMyApplicationsParams,
   ListStaffApplicationsParams,
+  ListStaffContactAccessLogsParams,
+  ListStaffContactRequestsParams,
   OfferResponse,
   OfferStatus,
   PageResponse,
   PickInterviewSlotPayload,
   ProposeInterviewSlotsPayload,
+  RejectContactRequestPayload,
   StaffApplicationSummaryResponse,
+  StaffContactAccessLogResponse,
   TransitionApplicationRequest,
   UpdateInterviewRoundRequest,
   WithdrawApplicationRequest,

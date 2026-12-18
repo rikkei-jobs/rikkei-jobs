@@ -96,6 +96,9 @@ const CandidateOffersPage = lazyRoute(
 const CandidateInvitationsPage = lazyRoute(
   () => import('./features/recruitment/pages/CandidateInvitationsPage'),
 );
+const CandidateContactLogsPage = lazyRoute(
+  () => import('./features/recruitment/pages/CandidateContactLogsPage'),
+);
 const MyCvsPage = lazyRoute(async () => {
   const m = await import('./features/candidate/pages/MyCvsPage');
   return { default: m.MyCvsPage };
@@ -129,8 +132,15 @@ const RecruitmentBoardPage = lazyRoute(
 const HrInterviewCalendarPage = lazyRoute(
   () => import('./features/recruitment/pages/HrInterviewCalendarPage'),
 );
+const HrCandidatesPage = lazyRoute(() => import('./features/recruitment/pages/HrCandidatesPage'));
 const StaffApplicationsPage = lazyRoute(
   () => import('./features/recruitment/pages/StaffApplicationsPage'),
+);
+const StaffContactRequestsPage = lazyRoute(
+  () => import('./features/recruitment/pages/StaffContactRequestsPage'),
+);
+const StaffContactLogsPage = lazyRoute(
+  () => import('./features/recruitment/pages/StaffContactLogsPage'),
 );
 const StaffDataSyncPage = lazyRoute(() => import('./features/candidate/pages/StaffDataSyncPage'));
 const StaffProfileReviewPage = lazyRoute(
@@ -247,6 +257,11 @@ registerRoutePreloader(
   CandidateOffersPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateContactLogs.path,
+  CandidateContactLogsPage.preload,
+  CandidateContactLogsPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.candidateInterviews.path,
   CandidateInterviewsPage.preload,
   CandidateInterviewsPage.isLoaded,
@@ -340,6 +355,11 @@ registerPrefixRoutePreloader(
   CompanyInternDetailPage.isLoaded,
 );
 registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.hrCandidates.path,
+  HrCandidatesPage.preload,
+  HrCandidatesPage.isLoaded,
+);
+registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.mentorHome.path,
   MentorHomePage.preload,
   MentorHomePage.isLoaded,
@@ -403,6 +423,16 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffInternshipPlacements.path,
   StaffInternshipPlacementsPage.preload,
   StaffInternshipPlacementsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffContactRequests.path,
+  StaffContactRequestsPage.preload,
+  StaffContactRequestsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffContactLogs.path,
+  StaffContactLogsPage.preload,
+  StaffContactLogsPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
@@ -671,6 +701,16 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateContactLogs.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.candidateContactLogs.allowedRoles}
+                >
+                  <CandidateContactLogsPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.candidateCvs.path}
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateCvs.allowedRoles}>
@@ -829,6 +869,14 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={PROTECTED_ROUTE_POLICIES.hrCandidates.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.hrCandidates.allowedRoles}>
+                  <HrCandidatesPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path={PROTECTED_ROUTE_POLICIES.mentorHome.path}
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.mentorHome.allowedRoles}>
@@ -942,6 +990,24 @@ export const AppRoutes: React.FC = () => {
                   allowedRoles={PROTECTED_ROUTE_POLICIES.staffInternshipPlacements.allowedRoles}
                 >
                   <StaffInternshipPlacementsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffContactRequests.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.staffContactRequests.allowedRoles}
+                >
+                  <StaffContactRequestsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffContactLogs.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffContactLogs.allowedRoles}>
+                  <StaffContactLogsPage />
                 </RequireRole>
               }
             />

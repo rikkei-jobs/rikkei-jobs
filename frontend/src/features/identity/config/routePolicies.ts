@@ -73,6 +73,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/candidate/offers',
     allowedRoles: ['CANDIDATE'],
   },
+  candidateContactLogs: {
+    id: 'candidateContactLogs',
+    path: '/candidate/contact-logs',
+    allowedRoles: ['CANDIDATE'],
+  },
   candidateCvs: {
     id: 'candidateCvs',
     path: '/candidate/cvs',
@@ -163,6 +168,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/hr/interns/:userId',
     allowedRoles: ['HR'],
   },
+  hrCandidates: {
+    id: 'hrCandidates',
+    path: '/hr/candidates',
+    allowedRoles: ['HR'],
+  },
   mentorHome: {
     id: 'mentorHome',
     path: '/mentor',
@@ -226,6 +236,16 @@ export const PROTECTED_ROUTE_POLICIES = {
   staffInternshipPlacements: {
     id: 'staffInternshipPlacements',
     path: '/staff/internship-placements',
+    allowedRoles: ['STAFF'],
+  },
+  staffContactRequests: {
+    id: 'staffContactRequests',
+    path: '/staff/contact-requests',
+    allowedRoles: ['STAFF'],
+  },
+  staffContactLogs: {
+    id: 'staffContactLogs',
+    path: '/staff/contact-logs',
     allowedRoles: ['STAFF'],
   },
   adminHome: {

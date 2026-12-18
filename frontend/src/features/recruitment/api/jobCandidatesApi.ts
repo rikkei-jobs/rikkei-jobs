@@ -7,6 +7,7 @@ import type {
   HrJobSummaryPageResponse,
   JobApplicationStatusCounts,
 } from '../../company/types/hrJob.types';
+import type { ContactAccessVia, ContactRequestResponse } from '../types';
 
 export type JobInvitationStatus = 'SENT' | 'APPLIED' | 'DECLINED';
 
@@ -23,6 +24,9 @@ export interface SourcedCandidateItem {
   readonly missing: readonly JobMatchSkillItem[];
   readonly shortlisted: boolean;
   readonly invitationStatus: JobInvitationStatus | null;
+  readonly canSeeContact?: boolean;
+  readonly accessVia?: ContactAccessVia | null;
+  readonly latestContactRequest?: ContactRequestResponse | null;
 }
 
 export interface SourcedCandidatesPageResponse {
@@ -47,6 +51,9 @@ export interface ShortlistCandidateItem {
   readonly note: string | null;
   readonly shortlistedAt: string;
   readonly invitationStatus: JobInvitationStatus | null;
+  readonly canSeeContact?: boolean;
+  readonly accessVia?: ContactAccessVia | null;
+  readonly latestContactRequest?: ContactRequestResponse | null;
 }
 
 export interface ShortlistMutationResponse {
@@ -119,6 +126,9 @@ function normalizeSourcedCandidate(raw: SourcedCandidateItem): SourcedCandidateI
     missing: Array.isArray(raw.missing) ? raw.missing : [],
     shortlisted: Boolean(raw.shortlisted),
     invitationStatus: raw.invitationStatus ?? null,
+    canSeeContact: Boolean(raw.canSeeContact),
+    accessVia: raw.accessVia ?? null,
+    latestContactRequest: raw.latestContactRequest ?? null,
   };
 }
 
@@ -128,6 +138,9 @@ function normalizeShortlistCandidate(raw: ShortlistCandidateItem): ShortlistCand
     met: Array.isArray(raw.met) ? raw.met : [],
     missing: Array.isArray(raw.missing) ? raw.missing : [],
     invitationStatus: raw.invitationStatus ?? null,
+    canSeeContact: Boolean(raw.canSeeContact),
+    accessVia: raw.accessVia ?? null,
+    latestContactRequest: raw.latestContactRequest ?? null,
   };
 }
 

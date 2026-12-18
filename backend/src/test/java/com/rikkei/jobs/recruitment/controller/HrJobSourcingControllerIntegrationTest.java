@@ -3,6 +3,7 @@ package com.rikkei.jobs.recruitment.controller;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -115,6 +116,10 @@ class HrJobSourcingControllerIntegrationTest {
     private void cleanTransientRows() {
         jdbcTemplate.update("DELETE FROM shortlists");
         jdbcTemplate.update("DELETE FROM job_invitations");
+        jdbcTemplate.update("DELETE FROM contact_requests WHERE id > 1");
+        jdbcTemplate.update(
+                "UPDATE contact_requests SET status = 'PENDING', reject_reason = NULL,"
+                        + " reviewed_by = NULL, reviewed_at = NULL WHERE id = 1");
         jdbcTemplate.update("DELETE FROM application_status_history WHERE application_id > 9");
         jdbcTemplate.update("DELETE FROM application_cv_snapshots WHERE application_id > 9");
         jdbcTemplate.update("DELETE FROM applications WHERE id > 9");
@@ -243,6 +248,14 @@ class HrJobSourcingControllerIntegrationTest {
                         .andExpect(
                                 jsonPath("$.items[?(@.userId == " + tempLocked.getId() + ")]")
                                         .value(hasSize(0)))
+                        // UT-03 + DN-03 unified contact state for company 1 (candidate2 has V83
+                        // PENDING)
+                        .andExpect(
+                                jsonPath("$.items[?(@.userId == 2)].canSeeContact")
+                                        .value(hasItem(false)))
+                        .andExpect(
+                                jsonPath("$.items[?(@.userId == 2)].latestContactRequest.status")
+                                        .value(hasItem("PENDING")))
                         .andReturn();
 
         String rawJson = result.getResponse().getContentAsString();
@@ -308,8 +321,29 @@ class HrJobSourcingControllerIntegrationTest {
                         .andExpect(jsonPath("$", hasSize(1)))
                         .andExpect(jsonPath("$[0].userId").value(2))
                         .andExpect(jsonPath("$[0].note").value("Cap nhat ghi chu"))
+                        .andExpect(jsonPath("$[0].canSeeContact").value(false))
+                        .andExpect(jsonPath("$[0].accessVia").value(nullValue()))
+                        .andExpect(jsonPath("$[0].latestContactRequest.status").value("PENDING"))
                         .andReturn();
         assertFalse(listResult.getResponse().getContentAsString().contains("\"email\""));
+
+        // STAFF approves V83 contact_request #1 -> shortlist & sourcing show canSeeContact=true
+        // with zero PII
+        jdbcTemplate.update(
+                "UPDATE contact_requests SET status = 'APPROVED', reviewed_by = 7, reviewed_at = NOW() WHERE id = 1");
+        MvcResult unlockedShortlist =
+                mockMvc.perform(
+                                get("/api/v1/jobs/1/shortlist")
+                                        .with(asEmail("hr1@rikkeijobs.test")))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$", hasSize(1)))
+                        .andExpect(jsonPath("$[0].canSeeContact").value(true))
+                        .andExpect(jsonPath("$[0].accessVia").value("APPROVED_REQUEST"))
+                        .andExpect(jsonPath("$[0].latestContactRequest.status").value("APPROVED"))
+                        .andReturn();
+        String unlockedRaw = unlockedShortlist.getResponse().getContentAsString();
+        assertFalse(unlockedRaw.contains("\"email\""));
+        assertFalse(unlockedRaw.contains("\"phone\""));
 
         // Candidate withdraws PUBLIC consent -> shortlist read hides candidate
         jdbcTemplate.update(

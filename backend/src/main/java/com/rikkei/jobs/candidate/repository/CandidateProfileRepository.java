@@ -30,6 +30,13 @@ public interface CandidateProfileRepository
     Page<CandidateProfile> findByVisibility(ProfileVisibility visibility, Pageable pageable);
 
     @Query(
+            "SELECT p.userId FROM CandidateProfile p "
+                    + "WHERE p.publicProfile = true "
+                    + "AND p.visibility = com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC "
+                    + "ORDER BY p.userId ASC")
+    List<Long> findAllPublicUserIds();
+
+    @Query(
             "SELECT new com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto("
                     + "p.userId, p.fullName, p.classCode, p.courseName, p.headline, p.avatarUrl) "
                     + "FROM CandidateProfile p "

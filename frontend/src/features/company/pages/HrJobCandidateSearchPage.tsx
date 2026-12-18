@@ -24,6 +24,8 @@ import {
   type SourcedCandidateItem,
 } from '../../recruitment/api/jobCandidatesApi';
 import { formatApplicationDateTime } from '../../recruitment/api/recruitmentApi';
+import { CandidateContactPanel } from '../../recruitment/components/CandidateContactPanel';
+import type { ContactAccessVia, ContactRequestResponse } from '../../recruitment/types';
 import { JobStatusBadge } from '../components/JobStatusBadge';
 import {
   getEffectiveJobStatus,
@@ -49,6 +51,9 @@ interface CandidateCardData {
   readonly missing: readonly JobMatchSkillItem[];
   readonly shortlisted: boolean;
   readonly invitationStatus: JobInvitationStatus | null;
+  readonly canSeeContact?: boolean;
+  readonly accessVia?: ContactAccessVia | null;
+  readonly latestContactRequest?: ContactRequestResponse | null;
   readonly note?: string | null;
   readonly shortlistedAt?: string | null;
 }
@@ -81,6 +86,9 @@ function toShortlistCardData(item: ShortlistCandidateItem): CandidateCardData {
     missing: item.missing,
     shortlisted: true,
     invitationStatus: item.invitationStatus,
+    canSeeContact: Boolean(item.canSeeContact),
+    accessVia: item.accessVia ?? null,
+    latestContactRequest: item.latestContactRequest ?? null,
     note: item.note,
     shortlistedAt: item.shortlistedAt,
   };
@@ -392,6 +400,9 @@ export const HrJobCandidateSearchPage: React.FC = () => {
             note: saved.note,
             shortlistedAt: saved.createdAt,
             invitationStatus: candidate.invitationStatus,
+            canSeeContact: Boolean(candidate.canSeeContact),
+            accessVia: candidate.accessVia ?? null,
+            latestContactRequest: candidate.latestContactRequest ?? null,
           };
           return [nextEntry, ...prev];
         });
@@ -473,6 +484,36 @@ export const HrJobCandidateSearchPage: React.FC = () => {
       setInviteSubmitError(mapJobCandidateError(error, 'Không thể gửi lời mời ứng tuyển.'));
     }
   };
+
+  const handleContactRequestSubmitted = useCallback((created: ContactRequestResponse) => {
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.userId === created.userId ? { ...item, latestContactRequest: created } : item,
+      ),
+    );
+    setShortlistItems((prev) =>
+      prev.map((item) =>
+        item.userId === created.userId ? { ...item, latestContactRequest: created } : item,
+      ),
+    );
+    setActionError(null);
+    setActionNotice(
+      `Đã gửi yêu cầu mở liên hệ cho "${created.candidateName || `ứng viên #${created.userId}`}".`,
+    );
+  }, []);
+
+  const handleContactLocked = useCallback((userId: number) => {
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.userId === userId ? { ...item, canSeeContact: false, accessVia: null } : item,
+      ),
+    );
+    setShortlistItems((prev) =>
+      prev.map((item) =>
+        item.userId === userId ? { ...item, canSeeContact: false, accessVia: null } : item,
+      ),
+    );
+  }, []);
 
   if (!isValidJobId) {
     return (
@@ -565,6 +606,17 @@ export const HrJobCandidateSearchPage: React.FC = () => {
             <p className="rj-cand-meta">Ghi chú: {candidate.note}</p>
           </div>
         )}
+
+        <CandidateContactPanel
+          userId={candidate.userId}
+          fullName={candidate.fullName}
+          canSeeContact={Boolean(candidate.canSeeContact)}
+          accessVia={candidate.accessVia}
+          latestContactRequest={candidate.latestContactRequest}
+          defaultJobId={parsedJobId}
+          onRequestSubmitted={handleContactRequestSubmitted}
+          onContactLocked={handleContactLocked}
+        />
 
         <div className="rj-row-between" style={{ flexWrap: 'wrap', gap: 'var(--rj-space-2)' }}>
           <div className="rj-row" style={{ flexWrap: 'wrap' }}>
@@ -786,7 +838,7 @@ export const HrJobCandidateSearchPage: React.FC = () => {
         </div>
       )}
 
-      <div className="rj-stack-0">
+      <div>
         <div className="rj-docked-tabs" role="tablist" aria-label="Chế độ xem ứng viên">
           <button
             type="button"

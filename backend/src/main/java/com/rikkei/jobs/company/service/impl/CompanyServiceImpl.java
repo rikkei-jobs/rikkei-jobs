@@ -8,6 +8,7 @@ import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.request.CreateCompanyRequest;
 import com.rikkei.jobs.company.dto.request.CreateHrAccountRequest;
 import com.rikkei.jobs.company.dto.request.UpdateCompanyRequest;
+import com.rikkei.jobs.company.dto.response.CompanyPublicSummaryDto;
 import com.rikkei.jobs.company.dto.response.CompanyResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountDetailResponse;
 import com.rikkei.jobs.company.dto.response.HrAccountResponse;
@@ -161,6 +162,24 @@ public class CompanyServiceImpl implements CompanyService {
                         .toList();
         return new PageResponse<>(
                 items, page, size, companies.getTotalElements(), companies.getTotalPages());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, CompanyPublicSummaryDto> findCompanySummariesByIds(Set<Long> companyIds) {
+        if (companyIds == null || companyIds.isEmpty()) {
+            return Map.of();
+        }
+        return companyRepository.findAllById(companyIds).stream()
+                .collect(
+                        Collectors.toMap(
+                                Company::getId,
+                                company ->
+                                        new CompanyPublicSummaryDto(
+                                                company.getId(),
+                                                company.getName(),
+                                                company.getCity()),
+                                (first, second) -> first));
     }
 
     @Override

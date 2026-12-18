@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
+import com.rikkei.jobs.candidate.dto.CandidateContactInfoDto;
 import com.rikkei.jobs.candidate.dto.CandidateCvSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
+import com.rikkei.jobs.candidate.dto.CandidatePublicSummaryDto;
 import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillScoreDto;
 import com.rikkei.jobs.candidate.dto.CandidateSkillSummaryDto;
@@ -17,7 +19,9 @@ import com.rikkei.jobs.candidate.dto.SelfSkillScoreCommand;
 import com.rikkei.jobs.candidate.dto.SourceSyncCounts;
 import com.rikkei.jobs.candidate.dto.TargetKey;
 import com.rikkei.jobs.candidate.dto.TargetSummaryDto;
+import com.rikkei.jobs.candidate.model.CandidateProfile;
 import com.rikkei.jobs.candidate.model.EvidenceSource;
+import com.rikkei.jobs.candidate.model.ProfileVisibility;
 import com.rikkei.jobs.candidate.model.SkillEvidence;
 import com.rikkei.jobs.candidate.model.SkillScore;
 import com.rikkei.jobs.candidate.repository.CandidateProfileRepository;
@@ -31,16 +35,20 @@ import com.rikkei.jobs.candidate.service.CvService;
 import com.rikkei.jobs.candidate.service.ExternalRecordNormalizer;
 import com.rikkei.jobs.candidate.service.GapAnalysisService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
+import com.rikkei.jobs.common.dto.PageResponse;
 import com.rikkei.jobs.common.exception.ValidationException;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -49,6 +57,10 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -615,6 +627,110 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
         if (counts.inserted() + counts.updated() > 0) {
             skillRecomputeService.recomputeSkills(candidateUserId);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<CandidatePublicSummaryDto> searchPublicCandidates(
+            String keyword, int page, int size) {
+        if (page < 1 || size < 1 || size > 100) {
+            throw new ValidationException(
+                    "Tham số phân trang không hợp lệ (page >= 1, 1 <= size <= 100)");
+        }
+        Set<Long> activeCandidateIds = null;
+        if (identityPublicService != null) {
+            List<Long> publicUserIds = candidateProfileRepository.findAllPublicUserIds();
+            if (publicUserIds.isEmpty()) {
+                return new PageResponse<>(List.of(), page, size, 0L, 0);
+            }
+            activeCandidateIds = identityPublicService.getActiveCandidateIds(publicUserIds);
+            if (activeCandidateIds.isEmpty()) {
+                return new PageResponse<>(List.of(), page, size, 0L, 0);
+            }
+        }
+        Set<Long> allowedActiveIds = activeCandidateIds;
+        String trimmedKeyword = keyword == null ? "" : keyword.trim();
+        Specification<CandidateProfile> spec =
+                (root, query, cb) -> {
+                    List<Predicate> predicates = new ArrayList<>();
+                    predicates.add(cb.isTrue(root.get("publicProfile")));
+                    predicates.add(cb.equal(root.get("visibility"), ProfileVisibility.PUBLIC));
+                    if (allowedActiveIds != null) {
+                        predicates.add(root.get("userId").in(allowedActiveIds));
+                    }
+                    if (!trimmedKeyword.isEmpty()) {
+                        String pattern =
+                                "%"
+                                        + trimmedKeyword
+                                                .toLowerCase(Locale.ROOT)
+                                                .replace("\\", "\\\\")
+                                                .replace("%", "\\%")
+                                                .replace("_", "\\_")
+                                        + "%";
+                        // Search public profile attributes only; never query email/phone/address.
+                        predicates.add(
+                                cb.or(
+                                        cb.like(cb.lower(root.get("fullName")), pattern, '\\'),
+                                        cb.like(cb.lower(root.get("headline")), pattern, '\\'),
+                                        cb.like(cb.lower(root.get("program")), pattern, '\\')));
+                    }
+                    return cb.and(predicates.toArray(Predicate[]::new));
+                };
+        Page<CandidateProfile> resultPage =
+                candidateProfileRepository.findAll(
+                        spec,
+                        PageRequest.of(
+                                page - 1,
+                                size,
+                                Sort.by(Sort.Order.asc("fullName"), Sort.Order.asc("userId"))));
+        List<CandidatePublicSummaryDto> items =
+                resultPage.getContent().stream()
+                        .map(CandidatePublicServiceImpl::toPublicSummary)
+                        .toList();
+        return new PageResponse<>(
+                items, page, size, resultPage.getTotalElements(), resultPage.getTotalPages());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CandidatePublicSummaryDto> getCandidateSummary(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            return Optional.empty();
+        }
+        return candidateProfileRepository
+                .findById(candidateUserId)
+                .map(CandidatePublicServiceImpl::toPublicSummary);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CandidateContactInfoDto> getCandidateContactInfo(Long candidateUserId) {
+        if (candidateUserId == null || candidateUserId <= 0) {
+            return Optional.empty();
+        }
+        return candidateProfileRepository
+                .findById(candidateUserId)
+                .map(
+                        profile ->
+                                new CandidateContactInfoDto(
+                                        profile.getUserId(),
+                                        profile.getEmail(),
+                                        profile.getPhone()));
+    }
+
+    private static CandidatePublicSummaryDto toPublicSummary(CandidateProfile profile) {
+        boolean visible =
+                profile.isPublicProfile() && profile.getVisibility() == ProfileVisibility.PUBLIC;
+        return new CandidatePublicSummaryDto(
+                profile.getUserId(),
+                profile.getFullName(),
+                profile.getHeadline(),
+                profile.getSummary(),
+                profile.getProgram(),
+                profile.getClassCode(),
+                profile.getCourseName(),
+                profile.getAvatarUrl(),
+                visible);
     }
 
     @Override

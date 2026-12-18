@@ -11,13 +11,20 @@ import type {
   BoardColumn,
   CandidateCvItem,
   CandidateCvListResult,
+  CandidateContactAccessLogResponse,
+  CandidateContactResponse,
   CandidateInterviewInvitationResponse,
   CompanySummaryOption,
+  ContactAccessVia,
+  ContactRequestResponse,
+  ContactRequestStatus,
+  CreateContactRequestPayload,
   CreateInterviewRoundRequest,
   CreateOfferRequest,
   DeclineOfferRequest,
   EmploymentRecordResponse,
   HrApplicationSummaryResponse,
+  HrCandidateSummaryResponse,
   HrInterviewCalendarItemResponse,
   HrJobSummaryResponse,
   InterviewResult,
@@ -27,16 +34,21 @@ import type {
   InterviewSlotResponse,
   InterviewSlotStatus,
   JobBoardData,
+  ListHrCandidatesParams,
   ListHrJobApplicationsParams,
   ListHrJobsParams,
   ListMyApplicationsParams,
   ListStaffApplicationsParams,
+  ListStaffContactAccessLogsParams,
+  ListStaffContactRequestsParams,
   OfferResponse,
   OfferStatus,
   PageResponse,
   PickInterviewSlotPayload,
   ProposeInterviewSlotsPayload,
+  RejectContactRequestPayload,
   StaffApplicationSummaryResponse,
+  StaffContactAccessLogResponse,
   TransitionApplicationRequest,
   UpdateInterviewRoundRequest,
   WithdrawApplicationRequest,
@@ -52,7 +64,8 @@ export type RecruitmentErrorContext =
   | 'round'
   | 'jobs'
   | 'offer'
-  | 'interview';
+  | 'interview'
+  | 'contact';
 
 export interface StatusMeta {
   readonly status: ApplicationStatus;
@@ -362,6 +375,10 @@ export function mapRecruitmentError(
   if (err instanceof ApiError) {
     const code = err.code?.toUpperCase() ?? '';
 
+    if (code === 'CONTACT_LOCKED') {
+      return 'Liên hệ ứng viên đang bị khóa. Cần ứng viên ứng tuyển JD của doanh nghiệp hoặc được cán bộ duyệt mở liên hệ.';
+    }
+
     if (code === 'OFFER_NOT_ELIGIBLE') {
       return 'Hồ sơ hiện chưa đủ điều kiện gửi Offer. Vui lòng tải lại dữ liệu mới nhất để kiểm tra.';
     }
@@ -424,7 +441,8 @@ export function mapRecruitmentError(
         context === 'round' ||
         context === 'transition' ||
         context === 'offer' ||
-        context === 'interview'
+        context === 'interview' ||
+        context === 'contact'
       ) {
         return 'Dữ liệu hồ sơ vừa được cập nhật ở phiên khác. Vui lòng tải lại dữ liệu mới nhất trước khi tiếp tục.';
       }
@@ -1021,6 +1039,183 @@ export async function getStaffCompanyJobs(
   );
 }
 
+export interface ContactRequestStatusMeta {
+  readonly status: ContactRequestStatus;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly toneClass: string;
+}
+
+export const CONTACT_REQUEST_STATUS_META: Readonly<
+  Record<ContactRequestStatus, ContactRequestStatusMeta>
+> = {
+  PENDING: {
+    status: 'PENDING',
+    label: 'Chờ duyệt',
+    icon: 'clock',
+    toneClass: 'rj-badge-warning',
+  },
+  APPROVED: {
+    status: 'APPROVED',
+    label: 'Đã duyệt',
+    icon: 'check-circle',
+    toneClass: 'rj-badge-success',
+  },
+  REJECTED: {
+    status: 'REJECTED',
+    label: 'Đã từ chối',
+    icon: 'x',
+    toneClass: 'rj-badge-error',
+  },
+};
+
+export function getContactRequestStatusMeta(
+  status: ContactRequestStatus,
+): ContactRequestStatusMeta {
+  return CONTACT_REQUEST_STATUS_META[status] ?? CONTACT_REQUEST_STATUS_META.PENDING;
+}
+
+export function getContactAccessViaLabel(via: ContactAccessVia): string {
+  return via === 'APPLICATION' ? 'Ứng tuyển JD' : 'Cán bộ duyệt mở liên hệ';
+}
+
+export async function searchHrCandidates(
+  params: ListHrCandidatesParams = {},
+  signal?: AbortSignal,
+): Promise<PageResponse<HrCandidateSummaryResponse>> {
+  const query = new URLSearchParams();
+  const safePage = params.page && params.page >= 1 ? Math.floor(params.page) : 1;
+  const safeSize = params.size && params.size >= 1 ? Math.min(Math.floor(params.size), 100) : 20;
+  query.set('page', String(safePage));
+  query.set('size', String(safeSize));
+  if (params.q && params.q.trim().length > 0) {
+    query.set('q', params.q.trim());
+  }
+  return httpClient.request<PageResponse<HrCandidateSummaryResponse>>(
+    `/api/v1/candidates?${query.toString()}`,
+    { method: 'GET', signal },
+  );
+}
+
+export async function getHrCandidateDetail(
+  userId: number,
+  signal?: AbortSignal,
+): Promise<HrCandidateSummaryResponse> {
+  return httpClient.request<HrCandidateSummaryResponse>(`/api/v1/candidates/${userId}`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function createContactRequest(
+  userId: number,
+  payload: CreateContactRequestPayload,
+  signal?: AbortSignal,
+): Promise<ContactRequestResponse> {
+  return httpClient.request<ContactRequestResponse>(
+    `/api/v1/candidates/${userId}/contact-requests`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal,
+    },
+  );
+}
+
+export async function revealCandidateContact(
+  userId: number,
+  signal?: AbortSignal,
+): Promise<CandidateContactResponse> {
+  return httpClient.request<CandidateContactResponse>(`/api/v1/candidates/${userId}/contact`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export async function listStaffContactRequests(
+  params: ListStaffContactRequestsParams = {},
+  signal?: AbortSignal,
+): Promise<PageResponse<ContactRequestResponse>> {
+  const query = new URLSearchParams();
+  const safePage = params.page && params.page >= 1 ? Math.floor(params.page) : 1;
+  const safeSize = params.size && params.size >= 1 ? Math.min(Math.floor(params.size), 100) : 20;
+  query.set('page', String(safePage));
+  query.set('size', String(safeSize));
+  if (params.status) {
+    query.set('status', params.status);
+  }
+  return httpClient.request<PageResponse<ContactRequestResponse>>(
+    `/api/v1/staff/contact-requests?${query.toString()}`,
+    { method: 'GET', signal },
+  );
+}
+
+export async function approveStaffContactRequest(
+  id: number,
+  signal?: AbortSignal,
+): Promise<ContactRequestResponse> {
+  return httpClient.request<ContactRequestResponse>(
+    `/api/v1/staff/contact-requests/${id}/approve`,
+    { method: 'POST', signal },
+  );
+}
+
+export async function rejectStaffContactRequest(
+  id: number,
+  payload: RejectContactRequestPayload,
+  signal?: AbortSignal,
+): Promise<ContactRequestResponse> {
+  return httpClient.request<ContactRequestResponse>(`/api/v1/staff/contact-requests/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function listStaffContactAccessLogs(
+  params: ListStaffContactAccessLogsParams = {},
+  signal?: AbortSignal,
+): Promise<PageResponse<StaffContactAccessLogResponse>> {
+  const query = new URLSearchParams();
+  const safePage = params.page && params.page >= 1 ? Math.floor(params.page) : 1;
+  const safeSize = params.size && params.size >= 1 ? Math.min(Math.floor(params.size), 100) : 20;
+  query.set('page', String(safePage));
+  query.set('size', String(safeSize));
+  if (
+    typeof params.companyId === 'number' &&
+    Number.isInteger(params.companyId) &&
+    params.companyId > 0
+  ) {
+    query.set('companyId', String(params.companyId));
+  }
+  if (typeof params.userId === 'number' && Number.isInteger(params.userId) && params.userId > 0) {
+    query.set('userId', String(params.userId));
+  }
+  if (params.from) {
+    query.set('from', params.from);
+  }
+  if (params.to) {
+    query.set('to', params.to);
+  }
+  return httpClient.request<PageResponse<StaffContactAccessLogResponse>>(
+    `/api/v1/staff/contact-access-logs?${query.toString()}`,
+    { method: 'GET', signal },
+  );
+}
+
+export async function getMyContactAccessLogs(
+  page = 1,
+  size = 20,
+  signal?: AbortSignal,
+): Promise<PageResponse<CandidateContactAccessLogResponse>> {
+  const safePage = page >= 1 ? Math.floor(page) : 1;
+  const safeSize = size >= 1 ? Math.min(Math.floor(size), 100) : 20;
+  return httpClient.request<PageResponse<CandidateContactAccessLogResponse>>(
+    `/api/v1/me/contact-access-logs?page=${safePage}&size=${safeSize}`,
+    { method: 'GET', signal },
+  );
+}
+
 export type { BoardCardItem, BoardColumn, CompanySummaryOption, JobBoardData };
 
 export const recruitmentApi = {
@@ -1053,6 +1248,15 @@ export const recruitmentApi = {
   getJobBoard,
   getStaffCompanies,
   getStaffCompanyJobs,
+  searchHrCandidates,
+  getHrCandidateDetail,
+  createContactRequest,
+  revealCandidateContact,
+  listStaffContactRequests,
+  approveStaffContactRequest,
+  rejectStaffContactRequest,
+  listStaffContactAccessLogs,
+  getMyContactAccessLogs,
   isRecruitmentConflictError,
   mapRecruitmentError,
 };
