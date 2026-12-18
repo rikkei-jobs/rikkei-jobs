@@ -80,10 +80,10 @@ class RecruitmentReportIntegrationTest {
         jdbcTemplate.update(
                 "UPDATE users SET must_change_password = true WHERE email = 'hr1@rikkeijobs.test'");
         jdbcTemplate.update(
-                "DELETE FROM application_status_history WHERE application_id BETWEEN 9501 AND 9505");
-        jdbcTemplate.update("DELETE FROM applications WHERE id BETWEEN 9501 AND 9505");
-        jdbcTemplate.update("DELETE FROM job_views WHERE job_id IN (9501, 9502)");
-        jdbcTemplate.update("DELETE FROM jobs WHERE id IN (9501, 9502)");
+                "DELETE FROM application_status_history WHERE application_id BETWEEN 9501 AND 9506");
+        jdbcTemplate.update("DELETE FROM applications WHERE id BETWEEN 9501 AND 9506");
+        jdbcTemplate.update("DELETE FROM job_views WHERE job_id IN (9501, 9502, 9503)");
+        jdbcTemplate.update("DELETE FROM jobs WHERE id IN (9501, 9502, 9503)");
     }
 
     private RequestPostProcessor asEmail(String email) {
@@ -320,6 +320,95 @@ class RecruitmentReportIntegrationTest {
                         .andReturn();
         Map<String, String> formulaZip = unzip(formulaExport.getResponse().getContentAsByteArray());
         assertTrue(formulaZip.get("xl/worksheets/sheet2.xml").contains("&apos; =CMD"));
+    }
+
+    @Test
+    @DisplayName(
+            "Half-open [from, to+1) boundary includes 23:59:59.999+07 on day to and excludes"
+                    + " 00:00:00+07 on day to+1 across views, applications, and history")
+    void enforcesHalfOpenMidnightBoundaryOnRealPostgresTimestamptz() throws Exception {
+        jdbcTemplate.update(
+                """
+                INSERT INTO jobs (id, title, company_id, company_name, location, salary_range, status, deadline, description)
+                VALUES (9503, 'UT-05 Midnight Boundary JD', 1, 'Nam Phuong Tech', 'Hà Nội', '20-30tr', 'APPROVED', NOW() + INTERVAL '30 days', 'Desc')
+                ON CONFLICT (id) DO NOTHING
+                """);
+
+        OffsetDateTime insideToEnd = OffsetDateTime.parse("2026-12-10T23:59:59.999+07:00");
+        OffsetDateTime outsideNextStart = OffsetDateTime.parse("2026-12-11T00:00:00+07:00");
+
+        jdbcTemplate.update(
+                "INSERT INTO job_views (job_id, viewer_user_id, viewed_at) VALUES (9503, NULL, ?)",
+                insideToEnd);
+        jdbcTemplate.update(
+                "INSERT INTO job_views (job_id, viewer_user_id, viewed_at) VALUES (9503, NULL, ?)",
+                outsideNextStart);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO applications (id, job_id, user_id, cv_id, cv_snapshot_url, cover_letter, status, version, created_at, updated_at)
+                VALUES (9505, 9503, 1, 1, '/snap', 'In day to', 'SUBMITTED', 0, ?, ?)
+                """,
+                insideToEnd,
+                insideToEnd);
+        jdbcTemplate.update(
+                """
+                INSERT INTO applications (id, job_id, user_id, cv_id, cv_snapshot_url, cover_letter, status, version, created_at, updated_at)
+                VALUES (9506, 9503, 2, 1, '/snap', 'Next day start', 'SUBMITTED', 0, ?, ?)
+                """,
+                outsideNextStart,
+                outsideNextStart);
+
+        for (String stage : new String[] {"INTERVIEW", "OFFER", "HIRED"}) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO application_status_history (application_id, from_status, to_status, actor_id, note, created_at)
+                    VALUES (9505, 'SUBMITTED', ?, 4, 'Inside boundary', ?)
+                    """,
+                    stage,
+                    insideToEnd);
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO application_status_history (application_id, from_status, to_status, actor_id, note, created_at)
+                    VALUES (9506, 'SUBMITTED', ?, 4, 'Outside boundary', ?)
+                    """,
+                    stage,
+                    outsideNextStart);
+        }
+
+        // Day 2026-12-10 must include 23:59:59.999+07:00 and strictly exclude 00:00:00+07:00 on
+        // 2026-12-11
+        mockMvc.perform(
+                        get("/api/v1/reports/recruitment")
+                                .param("from", "2026-12-10")
+                                .param("to", "2026-12-10")
+                                .param("jobId", "9503")
+                                .with(asEmail("hr1@rikkeijobs.test")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.views").value(1))
+                .andExpect(jsonPath("$.totals.applied").value(1))
+                .andExpect(jsonPath("$.totals.interview").value(1))
+                .andExpect(jsonPath("$.totals.offer").value(1))
+                .andExpect(jsonPath("$.totals.hired").value(1))
+                .andExpect(jsonPath("$.byDay[0].views").value(1))
+                .andExpect(jsonPath("$.byDay[0].applied").value(1))
+                .andExpect(jsonPath("$.byDay[0].interview").value(1))
+                .andExpect(jsonPath("$.byDay[0].offer").value(1))
+                .andExpect(jsonPath("$.byDay[0].hired").value(1));
+
+        // Day 2026-12-11 must include the 00:00:00+07:00 record cleanly
+        mockMvc.perform(
+                        get("/api/v1/reports/recruitment")
+                                .param("from", "2026-12-11")
+                                .param("to", "2026-12-11")
+                                .param("jobId", "9503")
+                                .with(asEmail("hr1@rikkeijobs.test")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.views").value(1))
+                .andExpect(jsonPath("$.totals.applied").value(1))
+                .andExpect(jsonPath("$.totals.interview").value(1))
+                .andExpect(jsonPath("$.totals.offer").value(1))
+                .andExpect(jsonPath("$.totals.hired").value(1));
     }
 
     private static Map<String, String> unzip(byte[] bytes) throws Exception {

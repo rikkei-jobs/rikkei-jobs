@@ -121,7 +121,7 @@ public interface ApplicationRepository
     List<Long> findDistinctUserIdsByUserIdInAndJobIdIn(
             @Param("userIds") Collection<Long> userIds, @Param("jobIds") Collection<Long> jobIds);
 
-    /** UT-05: SQL GROUP BY count of submitted applications by job_id within [fromTs, toTs]. */
+    /** UT-05: SQL GROUP BY count of submitted applications by job_id within [fromTs, toTs). */
     @Query(
             value =
                     """
@@ -129,7 +129,7 @@ public interface ApplicationRepository
                     FROM applications a
                     WHERE a.job_id IN :jobIds
                       AND a.created_at >= :fromTs
-                      AND a.created_at <= :toTs
+                      AND a.created_at < :toTs
                     GROUP BY a.job_id
                     """,
             nativeQuery = true)
@@ -139,7 +139,7 @@ public interface ApplicationRepository
             @Param("toTs") OffsetDateTime toTs);
 
     /**
-     * UT-05: course-filtered SQL GROUP BY count of applications by job_id within [fromTs, toTs].
+     * UT-05: course-filtered SQL GROUP BY count of applications by job_id within [fromTs, toTs).
      */
     @Query(
             value =
@@ -149,7 +149,7 @@ public interface ApplicationRepository
                     WHERE a.job_id IN :jobIds
                       AND a.user_id IN :userIds
                       AND a.created_at >= :fromTs
-                      AND a.created_at <= :toTs
+                      AND a.created_at < :toTs
                     GROUP BY a.job_id
                     """,
             nativeQuery = true)
@@ -159,7 +159,7 @@ public interface ApplicationRepository
             @Param("fromTs") OffsetDateTime fromTs,
             @Param("toTs") OffsetDateTime toTs);
 
-    /** UT-05: SQL GROUP BY count of applications by calendar day within [fromTs, toTs]. */
+    /** UT-05: SQL GROUP BY count of applications by calendar day within [fromTs, toTs). */
     @Query(
             value =
                     """
@@ -167,7 +167,7 @@ public interface ApplicationRepository
                     FROM applications a
                     WHERE a.job_id IN :jobIds
                       AND a.created_at >= :fromTs
-                      AND a.created_at <= :toTs
+                      AND a.created_at < :toTs
                     GROUP BY report_day
                     ORDER BY report_day ASC
                     """,
@@ -180,7 +180,7 @@ public interface ApplicationRepository
 
     /**
      * UT-05: course-filtered SQL GROUP BY count of applications by calendar day within [fromTs,
-     * toTs].
+     * toTs).
      */
     @Query(
             value =
@@ -190,7 +190,7 @@ public interface ApplicationRepository
                     WHERE a.job_id IN :jobIds
                       AND a.user_id IN :userIds
                       AND a.created_at >= :fromTs
-                      AND a.created_at <= :toTs
+                      AND a.created_at < :toTs
                     GROUP BY report_day
                     ORDER BY report_day ASC
                     """,

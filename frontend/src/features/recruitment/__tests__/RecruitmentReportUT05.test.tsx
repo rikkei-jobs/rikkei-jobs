@@ -247,4 +247,97 @@ describe('UT-05 RecruitmentReportPage', () => {
     unmount();
     expect(capturedSignal?.aborted).toBe(true);
   });
+
+  it('deduplicates Y-axis ticks without duplicate-key warnings when maxValue <= 1 and skips penultimate X label when count = 32', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const allZeroByDay = [
+      { day: '2026-12-15', views: 0, applied: 0, interview: 0, offer: 0, hired: 0 },
+      { day: '2026-12-16', views: 0, applied: 0, interview: 0, offer: 0, hired: 0 },
+    ];
+    const maxOneByDay = [
+      { day: '2026-12-15', views: 1, applied: 0, interview: 0, offer: 0, hired: 0 },
+      { day: '2026-12-16', views: 0, applied: 1, interview: 0, offer: 0, hired: 0 },
+    ];
+
+    const reportSpy = vi
+      .spyOn(recruitmentApi, 'getRecruitmentReport')
+      .mockResolvedValueOnce(buildSampleReport({ byDay: allZeroByDay }))
+      .mockResolvedValueOnce(buildSampleReport({ byDay: maxOneByDay }));
+
+    renderReportPage('HR');
+
+    const chartAllZero = await screen.findByTestId('recruitment-daily-chart');
+    const yLabelsZero = Array.from(chartAllZero.querySelectorAll('svg text[x="4"]')).map(
+      (node) => node.textContent,
+    );
+    expect(yLabelsZero).toEqual(['0', '1']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await waitFor(() => {
+      expect(reportSpy).toHaveBeenCalledTimes(2);
+    });
+
+    const chartMaxOne = screen.getByTestId('recruitment-daily-chart');
+    const yLabelsOne = Array.from(chartMaxOne.querySelectorAll('svg text[x="4"]')).map(
+      (node) => node.textContent,
+    );
+    expect(yLabelsOne).toEqual(['0', '1']);
+
+    const thirtyTwoDays = Array.from({ length: 32 }, (_, idx) => {
+      const date = new Date(Date.UTC(2026, 10, 1 + idx));
+      const iso = date.toISOString().slice(0, 10);
+      return { day: iso, views: idx === 0 ? 5 : 1, applied: 0, interview: 0, offer: 0, hired: 0 };
+    });
+    reportSpy.mockResolvedValueOnce(buildSampleReport({ byDay: thirtyTwoDays }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await waitFor(() => {
+      expect(reportSpy).toHaveBeenCalledTimes(3);
+    });
+
+    const chart32 = screen.getByTestId('recruitment-daily-chart');
+    const xLabels = Array.from(chart32.querySelectorAll('svg text[y="232"]')).map(
+      (node) => node.textContent,
+    );
+    expect(xLabels[0]).toBe('01/11');
+    expect(xLabels[xLabels.length - 1]).toBe('02/12');
+    expect(xLabels).not.toContain('01/12');
+
+    const keyWarnings = consoleErrorSpy.mock.calls.filter((args) =>
+      args.some((arg) => typeof arg === 'string' && /same key|unique "key"/i.test(arg)),
+    );
+    expect(keyWarnings).toHaveLength(0);
+  });
+
+  it('validates client-side date range > 366 days without calling API or clearing existing table/export button', async () => {
+    const getReportSpy = vi
+      .spyOn(recruitmentApi, 'getRecruitmentReport')
+      .mockResolvedValue(buildSampleReport());
+
+    renderReportPage('HR');
+
+    expect(await screen.findByRole('cell', { name: 'Backend Java Engineer' })).toBeInTheDocument();
+    const exportBtn = screen.getByRole('button', { name: 'Xuất Excel' });
+    expect(exportBtn).toBeEnabled();
+
+    const fromInput = screen.getByLabelText('Từ ngày') as HTMLInputElement;
+    const toInput = screen.getByLabelText('Đến ngày') as HTMLInputElement;
+    fireEvent.change(fromInput, { target: { value: '2025-01-01' } });
+    fireEvent.change(toInput, { target: { value: '2026-01-02' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+
+    expect(
+      await screen.findByText('Khoảng thời gian báo cáo tối đa 366 ngày.'),
+    ).toBeInTheDocument();
+    expect(getReportSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('cell', { name: 'Backend Java Engineer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeEnabled();
+
+    fireEvent.change(toInput, { target: { value: '2026-01-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await waitFor(() => {
+      expect(getReportSpy).toHaveBeenCalledTimes(2);
+    });
+  });
 });

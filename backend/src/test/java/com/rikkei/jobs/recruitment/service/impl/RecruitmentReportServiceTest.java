@@ -25,6 +25,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
@@ -291,6 +293,53 @@ class RecruitmentReportServiceTest {
         assertTrue(sheet2Xml.contains("&apos; =CMD(&quot;calc&quot;)"));
         assertTrue(sheet2Xml.contains("&apos;\n=1+1"));
         assertTrue(sheet3Xml.contains("&apos;  +Company A"));
+    }
+
+    @Test
+    @DisplayName(
+            "Uses half-open [from@00:00+07, (to+1)@00:00+07) bounds to prevent PostgreSQL sub-microsecond rounding")
+    void passesHalfOpenMidnightBoundsInHoChiMinhTimezone() {
+        LocalDate from = LocalDate.of(2026, 12, 10);
+        LocalDate to = LocalDate.of(2026, 12, 10);
+        ZoneId reportZone = ZoneId.of("Asia/Ho_Chi_Minh");
+        OffsetDateTime expectedFrom = from.atStartOfDay(reportZone).toOffsetDateTime();
+        OffsetDateTime expectedTo = to.plusDays(1).atStartOfDay(reportZone).toOffsetDateTime();
+        UserPrincipal staff = principalWithRole(7L, "STAFF", null);
+
+        when(jobViewQueryService.findJobsForReport(null, null))
+                .thenReturn(
+                        List.of(
+                                new ReportJobMetadataDto(
+                                        1L, "Java Dev", 1L, "Company A", "APPROVED")));
+        when(companyService.findCompanySummariesByIds(Set.of(1L)))
+                .thenReturn(Map.of(1L, new CompanyPublicSummaryDto(1L, "Company A", null)));
+        when(candidatePublicService.findDistinctCourseNames()).thenReturn(List.of());
+        when(jobViewQueryService.aggregateJobViewsByJob(Set.of(1L), expectedFrom, expectedTo))
+                .thenReturn(Map.of(1L, 1L));
+        when(jobViewQueryService.aggregateJobViewsByDay(
+                        Set.of(1L), expectedFrom, expectedTo, "Asia/Ho_Chi_Minh"))
+                .thenReturn(Map.of(from, 1L));
+        when(applicationRepository.countCreatedByJobBetween(Set.of(1L), expectedFrom, expectedTo))
+                .thenReturn(List.of());
+        when(applicationStatusHistoryRepository.countDistinctStageByJobBetween(
+                        Set.of(1L), expectedFrom, expectedTo))
+                .thenReturn(List.of());
+        when(applicationRepository.countCreatedByDayBetween(
+                        Set.of(1L), expectedFrom, expectedTo, "Asia/Ho_Chi_Minh"))
+                .thenReturn(List.of());
+        when(applicationStatusHistoryRepository.countDistinctStageByDayBetween(
+                        Set.of(1L), expectedFrom, expectedTo, "Asia/Ho_Chi_Minh"))
+                .thenReturn(List.of());
+
+        RecruitmentReportResponse response =
+                service.getRecruitmentReport(from, to, null, null, null, staff);
+
+        assertEquals(1L, response.totals().views());
+        verify(jobViewQueryService).aggregateJobViewsByJob(Set.of(1L), expectedFrom, expectedTo);
+        verify(applicationRepository)
+                .countCreatedByJobBetween(Set.of(1L), expectedFrom, expectedTo);
+        verify(applicationStatusHistoryRepository)
+                .countDistinctStageByJobBetween(Set.of(1L), expectedFrom, expectedTo);
     }
 
     private static UserPrincipal principalWithRole(Long id, String role, Long companyId) {

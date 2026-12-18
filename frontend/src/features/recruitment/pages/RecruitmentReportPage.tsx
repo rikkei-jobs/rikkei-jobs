@@ -23,6 +23,17 @@ interface DraftFilters {
   readonly courseName: string;
 }
 
+const MAX_REPORT_RANGE_DAYS = 366;
+
+function countInclusiveDays(fromIso: string, toIso: string): number | null {
+  const fromMs = Date.parse(`${fromIso}T00:00:00Z`);
+  const toMs = Date.parse(`${toIso}T00:00:00Z`);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+    return null;
+  }
+  return Math.floor((toMs - fromMs) / 86_400_000) + 1;
+}
+
 function formatLocalIsoDate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -167,6 +178,11 @@ export const RecruitmentReportPage: React.FC = () => {
     }
     if (draft.from > draft.to) {
       setValidationError('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+      return;
+    }
+    const inclusiveDays = countInclusiveDays(draft.from, draft.to);
+    if (inclusiveDays === null || inclusiveDays > MAX_REPORT_RANGE_DAYS) {
+      setValidationError(`Khoảng thời gian báo cáo tối đa ${MAX_REPORT_RANGE_DAYS} ngày.`);
       return;
     }
 

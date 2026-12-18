@@ -17,7 +17,7 @@ public interface ApplicationStatusHistoryRepository
 
     /**
      * UT-05: SQL GROUP BY count of distinct applications reaching INTERVIEW / OFFER / HIRED per job
-     * within [fromTs, toTs].
+     * within [fromTs, toTs).
      */
     @Query(
             value =
@@ -28,7 +28,7 @@ public interface ApplicationStatusHistoryRepository
                     WHERE a.job_id IN :jobIds
                       AND ash.to_status IN ('INTERVIEW', 'OFFER', 'HIRED')
                       AND ash.created_at >= :fromTs
-                      AND ash.created_at <= :toTs
+                      AND ash.created_at < :toTs
                     GROUP BY a.job_id, ash.to_status
                     """,
             nativeQuery = true)
@@ -39,7 +39,7 @@ public interface ApplicationStatusHistoryRepository
 
     /**
      * UT-05: course-filtered SQL GROUP BY count of distinct applications reaching INTERVIEW / OFFER
-     * / HIRED per job within [fromTs, toTs].
+     * / HIRED per job within [fromTs, toTs).
      */
     @Query(
             value =
@@ -51,7 +51,7 @@ public interface ApplicationStatusHistoryRepository
                       AND a.user_id IN :userIds
                       AND ash.to_status IN ('INTERVIEW', 'OFFER', 'HIRED')
                       AND ash.created_at >= :fromTs
-                      AND ash.created_at <= :toTs
+                      AND ash.created_at < :toTs
                     GROUP BY a.job_id, ash.to_status
                     """,
             nativeQuery = true)
@@ -63,7 +63,7 @@ public interface ApplicationStatusHistoryRepository
 
     /**
      * UT-05: SQL GROUP BY count of distinct applications reaching INTERVIEW / OFFER / HIRED by
-     * calendar day within [fromTs, toTs].
+     * calendar day within [fromTs, toTs).
      */
     @Query(
             value =
@@ -76,7 +76,7 @@ public interface ApplicationStatusHistoryRepository
                     WHERE a.job_id IN :jobIds
                       AND ash.to_status IN ('INTERVIEW', 'OFFER', 'HIRED')
                       AND ash.created_at >= :fromTs
-                      AND ash.created_at <= :toTs
+                      AND ash.created_at < :toTs
                     GROUP BY report_day, ash.to_status
                     ORDER BY report_day ASC
                     """,
@@ -89,7 +89,7 @@ public interface ApplicationStatusHistoryRepository
 
     /**
      * UT-05: course-filtered SQL GROUP BY count of distinct applications reaching INTERVIEW / OFFER
-     * / HIRED by calendar day within [fromTs, toTs].
+     * / HIRED by calendar day within [fromTs, toTs).
      */
     @Query(
             value =
@@ -103,7 +103,7 @@ public interface ApplicationStatusHistoryRepository
                       AND a.user_id IN :userIds
                       AND ash.to_status IN ('INTERVIEW', 'OFFER', 'HIRED')
                       AND ash.created_at >= :fromTs
-                      AND ash.created_at <= :toTs
+                      AND ash.created_at < :toTs
                     GROUP BY report_day, ash.to_status
                     ORDER BY report_day ASC
                     """,

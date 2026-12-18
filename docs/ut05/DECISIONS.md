@@ -48,3 +48,15 @@
 - **Decision**: Reconciled `RecruitmentReportIntegrationTest#staffCanFilterByCourseAndViewAllCompanies` (`RecruitmentReportIntegrationTest.java:232-241`) to assert `$.totals.applied = 9` and `$.totals.views = 45`, while verifying zero side effects to `UT-03` (`contact_requests` / `contact_access_logs`), `DN-03`, `AI-03`, `V22`, `V70`, and `hr1@rikkeijobs.test` (`must_change_password = TRUE`).
 
 **Tóm tắt tiếng Việt**: Cập nhật kỳ vọng `$.totals.applied` từ `7 -> 9` tại `RecruitmentReportIntegrationTest.java:232-241` để khớp đúng dữ liệu gộp `V22` (`7` đơn của `candidate1`) + `V70` (`2` đơn `HIRED` của `candidate3`, đều thuộc khóa `K25`) và `45` lượt xem `V85`, bảo toàn nguyên vẹn `UT-03`, `DN-03`, `AI-03` và `hr1`.
+
+---
+
+### Decision 5: Gate 2 Remediation (`[from, to+1)` Half-Open Window, Shared Types & Chart Polish)
+
+- **Backend Half-Open Window (`[from@00:00+07:00, (to+1)@00:00+07:00)`)**:
+  - Replaced `to.atTime(LocalTime.MAX)` (`...T23:59:59.999999999+07:00`, which PostgreSQL `TIMESTAMPTZ` microsecond precision rounds up to next-day `00:00:00`) with a strict half-open upper bound `(to + 1) @ 00:00:00+07:00` (`< :toTs` across all `10/10` queries in `JobViewQueryService`, `ApplicationRepository`, and `ApplicationStatusHistoryRepository`), verified by PostgreSQL `TIMESTAMPTZ` boundary tests.
+- **Frontend Deduplication & SVG Chart Polish**:
+  - Eliminated `6` duplicate TypeScript definition files in favor of canonical `types.ts` (`-534` lines).
+  - Deduplicated Y-axis ticks (`['0', '1']`, fixing `key="1"` React key collision warnings when `maxY = 1`), omitted the penultimate X-axis tick label whenever `(count - 1) % labelStep === 1` to avoid label overlap, and added inline `> 366`-day filter validation without clearing existing report tables or blocking `Xuất Excel`.
+
+**Tóm tắt tiếng Việt**: Chuyển toàn bộ `10/10` truy vấn thời gian sang khoảng nửa mở `[from@00:00+07:00, (to+1)@00:00+07:00)` (`< :toTs`) để tránh làm tròn `LocalTime.MAX` ở PostgreSQL `TIMESTAMPTZ`; đồng thời hợp nhất `6` bản sao `types.ts` (`-534` dòng), khử trùng tick trục Y (`['0', '1']`), giãn nhãn cuối trục X khi `(count - 1) % labelStep === 1`, và kiểm tra `> 366` ngày ngay trên UI mà không xóa bảng hay chặn nút `Xuất Excel`.

@@ -22,7 +22,6 @@ import com.rikkei.jobs.recruitment.service.RecruitmentReportService;
 import java.sql.Date;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -152,9 +151,10 @@ public class RecruitmentReportServiceImpl implements RecruitmentReportService {
         List<String> availableCourses =
                 isStaff ? candidatePublicService.findDistinctCourseNames() : List.of();
 
+        // Use half-open [fromTs, toTs) with strict '< :toTs' so sub-microsecond rounding in
+        // PostgreSQL TIMESTAMPTZ never pulls 00:00:00 of (to + 1) into the current day range.
         OffsetDateTime fromTs = resolvedFrom.atStartOfDay(REPORT_ZONE).toOffsetDateTime();
-        OffsetDateTime toTs =
-                resolvedTo.atTime(LocalTime.MAX).atZone(REPORT_ZONE).toOffsetDateTime();
+        OffsetDateTime toTs = resolvedTo.plusDays(1).atStartOfDay(REPORT_ZONE).toOffsetDateTime();
 
         Set<Long> scopedJobIds =
                 scopedJobs.stream().map(ReportJobMetadataDto::id).collect(Collectors.toSet());

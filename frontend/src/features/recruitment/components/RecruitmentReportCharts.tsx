@@ -147,10 +147,17 @@ export const RecruitmentDailyChart: React.FC<RecruitmentDailyChartProps> = ({ by
   };
   const toY = (value: number): number => padTop + plotH - (value * plotH) / maxValue;
 
-  const gridTicks = [0, 0.5, 1].map((ratio) => ({
-    value: Math.round(maxValue * ratio),
-    y: padTop + plotH - ratio * plotH,
-  }));
+  const rawTicks =
+    maxValue <= 1
+      ? [
+          { value: 0, y: padTop + plotH },
+          { value: 1, y: padTop },
+        ]
+      : [0, 0.5, 1].map((ratio) => ({
+          value: Math.round(maxValue * ratio),
+          y: padTop + plotH - ratio * plotH,
+        }));
+  const gridTicks = Array.from(new Map(rawTicks.map((tick) => [tick.value, tick])).values());
 
   const labelStep = Math.max(1, Math.ceil(count / 7));
 
@@ -250,6 +257,10 @@ export const RecruitmentDailyChart: React.FC<RecruitmentDailyChartProps> = ({ by
           {byDay.map((row, idx) => {
             const isEdge = idx === 0 || idx === count - 1;
             if (!isEdge && idx % labelStep !== 0) {
+              return null;
+            }
+            // Skip the penultimate label when the final edge label sits one step away to prevent overlap
+            if (count > 2 && idx === count - 2 && (count - 1) % labelStep === 1) {
               return null;
             }
             return (

@@ -73,14 +73,14 @@ Hoàn thiện phân hệ **UT-05 (`T023804`)** sau khi hợp nhất sạch trên
    - Lý do: Đồng bộ tổng số migration sau `V84`/`V85` (**`36` prod / `65` dev**) và mục `19` trong `RoutePolicyRegistry`.
 4. **`SharedAppLayout.test.tsx:230,253` & `roleUtils.test.ts`**:
    - Lý do: Cập nhật menu `'Báo cáo'` (`/hr/reports` cho `HR`, `/staff/reports` cho `STAFF`) và tổng **`54` protected routes** (`HR: 15`, `STAFF: 12`).
-5. **`e2e/` (`M3-E2E` — `PENDING`)**: Cập nhật kiểm thử E2E `UT-05` và `test_openapi_docs.test.mjs` (`152/173`) đang được `M3-E2E` thực hiện.
+5. **`e2e/` (`M3-E2E`)**: Bổ sung `e2e/tier1-features/test_ut05_recruitment_report.test.mjs`, cập nhật `test_openapi_docs.test.mjs` (`152/173`) và `e2e/run-all.mjs` (`53` suites); đã xác minh `53/53` suites (`493` cases) + `8/8` sequential repeatability trên `eabfcd7` (đang chờ chạy lại sau lượt vá Gate 2).
 
 ### 2.3 Checklist (Cập nhật trung thực theo Rule 04)
 
-- [x] **M1 (`UT-05` Backend & Merge)**: `V84`/`V85`, `RecruitmentReportController`/`ServiceImpl`/`ExcelExporter`, formula-injection & `courseName` hardening, OpenAPI `152/173` + `4/4`, sửa `RecruitmentReportIntegrationTest:238-241` (`7 -> 9`), bảo toàn `UT-03`/`DN-03`/`AI-03`.
-- [x] **M2 (Frontend Direction A)**: Vitest **`102/102`** files / **`1,125/1,125`** tests PASS (`30.93s`), Vite build `267` modules (`328ms`), CSS **`31,692 B` Node `zlib -9`** (`<= 31,744 B`, `+0 B` CSS mới), Entry JS **`92,710 B` Node `zlib -9`** (`<= 105,000 B`), Contrast **`149/149`**.
-- [x] **M3-Docs**: `cspell.json` hết lỗi OOXML, hoàn thiện `docs/ut05/*`, `docs/01-architecture-overview.md`, `docs/nt02/permission-matrix.md`, `docs/conventions.md`, `README.md`.
-- [ ] **M3-E2E**: Hoàn tất bổ sung/chạy E2E `UT-05` và Docker Compose `up -d --build --wait` (**PENDING**).
-- [ ] **Final Gate 1 (`.\check.ps1` / `./check.sh` / Maven + Real LSP + GNU `gzip -9` + Vitest x3)**: Chờ chạy trên commit hợp nhất hoàn chỉnh (**PENDING**).
-- [ ] **Final Gate 2 (`Reviewer` & `Challenger`)**: Đánh giá độc lập (**PENDING**).
+- [x] **M1 (`UT-05` Backend, Merge & Gate 2 Repairs)**: `V84`/`V85`, `RecruitmentReportController`/`ServiceImpl`/`ExcelExporter`, khoảng nửa mở `[from@00:00+07:00, (to+1)@00:00+07:00)` (`< :toTs` trên `10/10` queries + test PostgreSQL `TIMESTAMPTZ`), formula-injection & `courseName` hardening, OpenAPI `152/173` + `4/4`, sửa `RecruitmentReportIntegrationTest:238-241` (`7 -> 9`), bảo toàn `UT-03`/`DN-03`/`AI-03`, Full Maven **`2,088/2,088`** (`Spotless`/`SpotBugs`/Real LSP **`0/0`**).
+- [x] **M2 (Frontend Direction A & Gate 2 Repairs)**: Khử trùng `6` bản sao `types.ts` (`-534` dòng), khử trùng tick trục Y `['0', '1']` (`0` React `key` warning), giãn nhãn cuối trục X khi `(count - 1) % labelStep === 1`, validate `> 366` ngày inline; Vitest x3 **`102/102`** files / **`1,127/1,127`** tests (`0 act()`), CSS **`31,692 B` Node `zlib -9` / `31,557 B` GNU `gzip -9`** (`<= 31,744 B`, `+0 B` CSS mới), Entry JS **`92,694 B` Node / `92,486 B` GNU** (`<= 105,000 B`), Contrast **`149/149`**.
+- [x] **M3-Docs**: `cspell.json` hết lỗi OOXML (`0/1,668` file), hoàn thiện `docs/ut05/*` (cập nhật kết quả sửa Gate 2), `docs/01-architecture-overview.md`, `docs/nt02/permission-matrix.md`, `docs/conventions.md`, `README.md`.
+- [x] **M3-E2E (Baseline trên `eabfcd7`)**: Hoàn thiện `test_ut05_recruitment_report.test.mjs`, `test_openapi_docs.test.mjs`, `e2e/run-all.mjs`; đã chạy Docker Compose E2E **`53/53` suites (`493` cases)** + **`8/8`** repeatability.
+- [ ] **Final Gate 1 Re-Verify (`.\check.ps1` / `./check.sh` / Fresh Docker E2E x2)**: Chờ chạy lại trên commit hợp nhất sau sửa đổi Gate 2 (**PENDING**).
+- [ ] **Final Gate 2 Re-Verify (`Reviewer` & `Challenger`)**: Xác nhận lại sau lượt sửa Gate 2 (**PENDING**).
 - [ ] **Host `/browser` Verification (`http://127.0.0.1:3000`)**: Kiểm tra trình duyệt thực tế & Swagger UI (**PENDING**).

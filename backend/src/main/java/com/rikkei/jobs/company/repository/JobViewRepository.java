@@ -18,7 +18,7 @@ public interface JobViewRepository extends JpaRepository<JobView, Long> {
                     FROM job_views jv
                     WHERE jv.job_id IN :jobIds
                       AND jv.viewed_at >= :fromTs
-                      AND jv.viewed_at <= :toTs
+                      AND jv.viewed_at < :toTs
                     GROUP BY jv.job_id
                     """,
             nativeQuery = true)
@@ -34,7 +34,7 @@ public interface JobViewRepository extends JpaRepository<JobView, Long> {
                     FROM job_views jv
                     WHERE jv.job_id IN :jobIds
                       AND jv.viewed_at >= :fromTs
-                      AND jv.viewed_at <= :toTs
+                      AND jv.viewed_at < :toTs
                     GROUP BY report_day
                     ORDER BY report_day ASC
                     """,
