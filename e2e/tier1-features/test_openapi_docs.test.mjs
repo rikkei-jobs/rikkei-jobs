@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 141-path / 162-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 150-path / 171-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -156,6 +156,15 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/interview-practices/{id}", ["get"]],
   ["/api/v1/me/interview-practices/{id}/questions/{qid}/answer", ["post"]],
   ["/api/v1/me/interview-practices/{id}/finish", ["post"]],
+  ["/api/v1/candidates", ["get"]],
+  ["/api/v1/candidates/{userId}", ["get"]],
+  ["/api/v1/candidates/{userId}/contact-requests", ["post"]],
+  ["/api/v1/candidates/{userId}/contact", ["get"]],
+  ["/api/v1/me/contact-access-logs", ["get"]],
+  ["/api/v1/staff/contact-requests", ["get"]],
+  ["/api/v1/staff/contact-requests/{id}/approve", ["post"]],
+  ["/api/v1/staff/contact-requests/{id}/reject", ["post"]],
+  ["/api/v1/staff/contact-access-logs", ["get"]],
   ["/api/v1/profiles/me/competency", ["get"]],
   ["/api/v1/profiles/{userId}/competency", ["get"]],
   ["/api/v1/profiles/{userId}/badges", ["get"]],
@@ -425,7 +434,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 141 paths / 162 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 150 paths / 171 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -538,13 +547,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      141,
-      `Expected 141 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      150,
+      `Expected 150 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      162,
-      `Expected 162 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      171,
+      `Expected 171 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -2411,6 +2420,38 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     assert.ok(
       publicSchemas.PublicProfileResponse,
       "public-jobs OpenAPI components.schemas must include PublicProfileResponse",
+    );
+
+    for (const ut03SchemaName of [
+      "HrCandidateSummaryResponse",
+      "ContactRequestResponse",
+      "CandidateContactResponse",
+      "StaffContactAccessLogResponse",
+      "CandidateContactAccessLogResponse",
+    ]) {
+      assert.ok(
+        schemas[ut03SchemaName],
+        `OpenAPI components.schemas must include ${ut03SchemaName}`,
+      );
+    }
+
+    const candidatesSearchGet = paths["/api/v1/candidates"]?.get;
+    assertErrorResponsesAnd403(
+      candidatesSearchGet,
+      "GET /api/v1/candidates",
+      "HR",
+      ["400", "401", "403"],
+    );
+    const contactRevealGet = paths["/api/v1/candidates/{userId}/contact"]?.get;
+    assertErrorResponsesAnd403(
+      contactRevealGet,
+      "GET /api/v1/candidates/{userId}/contact",
+      "HR",
+      ["400", "401", "403", "404"],
+    );
+    assert.ok(
+      contactRevealGet.responses?.["403"]?.description?.includes("CONTACT_LOCKED"),
+      "GET /api/v1/candidates/{userId}/contact 403 must mention CONTACT_LOCKED",
     );
 
     // Legacy UT-02 PATCH status, unprefixed/stray routes, and out-of-scope UT-01/HS-04 /me/cvs routes must stay absent

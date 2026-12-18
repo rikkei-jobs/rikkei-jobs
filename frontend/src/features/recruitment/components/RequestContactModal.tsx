@@ -126,6 +126,10 @@ export const RequestContactModal: React.FC<RequestContactModalProps> = ({
       if (event.defaultPrevented) {
         return;
       }
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== dialogRef.current) {
+        return;
+      }
       if (event.key === 'Escape' && !submitting) {
         event.preventDefault();
         onClose();

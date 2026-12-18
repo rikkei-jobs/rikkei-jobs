@@ -91,6 +91,10 @@ export const HrCandidatesPage: React.FC = () => {
       if (event.defaultPrevented) {
         return;
       }
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== detailDrawerRef.current) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         setDetailCandidate(null);

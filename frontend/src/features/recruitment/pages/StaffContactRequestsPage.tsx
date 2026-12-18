@@ -261,7 +261,7 @@ export const StaffContactRequestsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="rj-stack-0">
+      <div>
         <div className="rj-docked-tabs" role="tablist" aria-label="Lọc theo trạng thái">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;

@@ -838,7 +838,7 @@ export const HrJobCandidateSearchPage: React.FC = () => {
         </div>
       )}
 
-      <div className="rj-stack-0">
+      <div>
         <div className="rj-docked-tabs" role="tablist" aria-label="Chế độ xem ứng viên">
           <button
             type="button"

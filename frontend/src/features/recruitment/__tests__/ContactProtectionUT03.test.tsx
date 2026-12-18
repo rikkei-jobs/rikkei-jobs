@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
 import { resetScrollLockForTests } from '../../../shared/utils/scrollLock';
@@ -324,5 +324,84 @@ describe('UT-03 Contact Protection Frontend Workflows', () => {
     renderWithRole('CANDIDATE', <CandidateContactLogsPage />);
     expect(await screen.findByText('Công ty B')).toBeInTheDocument();
     expect(screen.getByText('TP.HCM')).toBeInTheDocument();
+  });
+
+  it('keeps detail drawer open, confines Tab trap to RequestContactModal, and restores focus to trigger button on Escape', async () => {
+    const candidateItem = {
+      userId: 2,
+      fullName: 'Trần Thị Bình',
+      email: null,
+      phone: null,
+      headline: 'Lập trình viên Frontend',
+      summary: 'React & TypeScript',
+      program: 'Kỹ sư phần mềm',
+      classCode: 'KS25-CNTT2',
+      courseName: 'K25',
+      avatarUrl: null,
+      visibleToRecruiters: true,
+      canSeeContact: false,
+      accessVia: null,
+      latestContactRequest: null,
+      verifiedSkills: [{ skillCode: 'REACTJS', score: 85 }],
+    };
+
+    vi.spyOn(recruitmentApi, 'searchHrCandidates').mockResolvedValue({
+      items: [candidateItem],
+      page: 1,
+      size: 12,
+      totalItems: 1,
+      totalPages: 1,
+    });
+    vi.spyOn(recruitmentApi, 'getHrCandidateDetail').mockResolvedValue(candidateItem);
+    vi.spyOn(recruitmentApi, 'listHrJobs').mockResolvedValue({
+      items: [
+        {
+          id: 2,
+          title: 'Fresher React Developer',
+          companyId: 2,
+          companyName: 'Rikkei Tech',
+          status: 'APPROVED',
+          expired: false,
+          deadline: '2028-12-31T23:59:59+07:00',
+          createdAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z',
+        },
+      ],
+      page: 1,
+      size: 100,
+      totalItems: 1,
+      totalPages: 1,
+    });
+
+    renderWithRole('HR', <HrCandidatesPage />);
+
+    expect(await screen.findByText('Trần Thị Bình')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Chi tiết ứng viên/i }));
+
+    const detailDrawer = await screen.findByRole('dialog');
+    const drawerTrigger = within(detailDrawer).getByRole('button', { name: /Xin mở liên hệ/i });
+    drawerTrigger.focus();
+    fireEvent.click(drawerTrigger);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('dialog')).toHaveLength(2);
+    });
+    const dialogs = screen.getAllByRole('dialog');
+    const modal = dialogs[1];
+    expect(within(modal).getByText('Xin mở thông tin liên hệ')).toBeInTheDocument();
+
+    const modalCancelBtn = within(modal).getByRole('button', { name: 'Hủy' });
+    modalCancelBtn.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(modal.contains(document.activeElement)).toBe(true);
+    expect(detailDrawer.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    });
+    expect(screen.getByRole('dialog')).toBe(detailDrawer);
+    expect(drawerTrigger).toHaveFocus();
   });
 });
