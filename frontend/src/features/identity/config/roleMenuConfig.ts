@@ -213,6 +213,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
       icon: 'clock',
     },
     {
+      id: 'staff-upskilling',
+      label: 'Đào tạo bổ sung',
+      path: '/staff/upskilling',
+      icon: 'graduation-cap',
+    },
+    {
       id: 'staff-reports',
       label: 'Báo cáo',
       icon: 'badge-check',

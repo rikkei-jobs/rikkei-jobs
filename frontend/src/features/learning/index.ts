@@ -17,7 +17,7 @@ export const learningModuleConfig = {
   name: 'Đào tạo bổ sung (Learning)',
   description:
     'Phân tích khoảng thiếu hụt kỹ năng (Skill Gap) so với JD mục tiêu, gợi ý khóa học LMS để hoàn thiện năng lực.',
-  roleTarget: formatRoleList(['CANDIDATE', 'MENTOR']),
+  roleTarget: formatRoleList(['CANDIDATE', 'MENTOR', 'STAFF']),
   badge: 'Module 5',
 };
 
@@ -36,6 +36,14 @@ export type {
   SkillCourseSuggestion,
   SkillLevelName,
   SkillScoreDelta,
+  StaffMissingSkill,
+  StaffTopMissingSkill,
+  StaffUpskillingCandidate,
+  StaffUpskillingEnrollment,
+  StaffUpskillingFilters,
+  StaffUpskillingListPage,
+  StaffUpskillingSummary,
+  StaffUpskillingTarget,
   SuggestedCourse,
 } from './types';
 export {
@@ -45,6 +53,16 @@ export {
   refreshEnrollments,
 } from './api/enrollments';
 export { fetchLearningPath, generateLearningPath } from './api/learningPath';
+export type { SkillOption } from './api/staffUpskilling';
+export {
+  downloadStaffUpskillingExport,
+  fetchSkillOptions,
+  fetchStaffUpskilling,
+  fetchStaffUpskillingLearningPath,
+  fetchStaffUpskillingSummary,
+} from './api/staffUpskilling';
+export { StaffUpskillingPathDialog } from './components/StaffUpskillingPathDialog';
 export { CourseSuggestionsSection } from './components/CourseSuggestionsSection';
 export { LearningPathSection } from './components/LearningPathSection';
 export { CandidateLearningPage } from './pages/CandidateLearningPage';
+export { StaffUpskillingPage } from './pages/StaffUpskillingPage';

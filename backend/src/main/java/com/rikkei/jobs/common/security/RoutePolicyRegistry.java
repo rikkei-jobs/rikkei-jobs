@@ -1267,6 +1267,32 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/contact-access-logs",
                             true,
                             "STAFF filters and audits candidate contact access logs (UT-03)",
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 19. Staff Upskilling Monitoring (DT-04)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/upskilling",
+                            true,
+                            "STAFF lists candidates monitored for supplementary training by class/course (DT-04)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/upskilling/summary",
+                            true,
+                            "STAFF reads upskilling cohort totals and top missing skills (DT-04)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/upskilling/export",
+                            true,
+                            "STAFF exports the filtered upskilling cohort as XLSX (DT-04)",
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/staff/upskilling/{candidateId}/learning-path",
+                            true,
+                            "STAFF reads one candidate supplementary learning path (DT-04)",
                             OwnershipGuard.ROLE_STAFF));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();

@@ -249,6 +249,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Ghép thực tập', path: '/staff/internship-placements', disabled: false },
         { label: 'Mở liên hệ', path: '/staff/contact-requests', disabled: false },
         { label: 'Nhật ký liên hệ', path: '/staff/contact-logs', disabled: false },
+        { label: 'Đào tạo bổ sung', path: '/staff/upskilling', disabled: false },
         { label: 'Báo cáo', path: undefined, disabled: true },
       ]);
 

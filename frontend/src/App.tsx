@@ -142,6 +142,9 @@ const StaffContactRequestsPage = lazyRoute(
 const StaffContactLogsPage = lazyRoute(
   () => import('./features/recruitment/pages/StaffContactLogsPage'),
 );
+const StaffUpskillingPage = lazyRoute(
+  () => import('./features/learning/pages/StaffUpskillingPage'),
+);
 const StaffDataSyncPage = lazyRoute(() => import('./features/candidate/pages/StaffDataSyncPage'));
 const StaffProfileReviewPage = lazyRoute(
   () => import('./features/candidate/pages/StaffProfileReviewPage'),
@@ -433,6 +436,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.staffContactLogs.path,
   StaffContactLogsPage.preload,
   StaffContactLogsPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.staffUpskilling.path,
+  StaffUpskillingPage.preload,
+  StaffUpskillingPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
@@ -1008,6 +1016,14 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffContactLogs.allowedRoles}>
                   <StaffContactLogsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.staffUpskilling.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.staffUpskilling.allowedRoles}>
+                  <StaffUpskillingPage />
                 </RequireRole>
               }
             />

@@ -15,6 +15,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     List<Enrollment> findByUserIdOrderByEnrolledAtDescIdDesc(Long userId);
 
+    /** DT-04: batch cohort load for the STAFF monitoring screen (one query for a whole page). */
+    List<Enrollment> findByUserIdInOrderByEnrolledAtDescIdDesc(Collection<Long> userIds);
+
     Optional<Enrollment> findByUserIdAndLmsCourseId(Long userId, String lmsCourseId);
 
     boolean existsByUserIdAndLmsCourseId(Long userId, String lmsCourseId);

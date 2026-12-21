@@ -109,6 +109,86 @@ export interface LearningPathHistoryItem {
   archivedAt: string;
 }
 
+/** One missing skill of a candidate target, as shared with the STAFF cohort screen (DT-04). */
+export interface StaffMissingSkill {
+  skillId: number;
+  skillCode: string;
+  skillName: string;
+  required: number;
+  current: number;
+  gap: number;
+  priority: GapPriorityName;
+  currentLevel: SkillLevelName;
+  mandatory: boolean;
+}
+
+/** Saved DT-01 target of a candidate shown on the STAFF cohort screen (DT-04). */
+export interface StaffUpskillingTarget {
+  type: 'POSITION' | 'JOB';
+  id: number;
+  code: string | null;
+  name: string;
+  description: string | null;
+}
+
+/** One supplementary enrollment of a candidate on the STAFF cohort screen (DT-04). */
+export interface StaffUpskillingEnrollment {
+  lmsCourseId: string;
+  courseName: string | null;
+  skillId: number;
+  status: EnrollmentStatus;
+  progress: number;
+  score: number | null;
+}
+
+/** One candidate row of the STAFF upskilling cohort (DT-04). */
+export interface StaffUpskillingCandidate {
+  candidateId: number;
+  candidateName: string;
+  classCode: string | null;
+  courseName: string | null;
+  target: StaffUpskillingTarget | null;
+  missingSkills: StaffMissingSkill[];
+  enrollments: StaffUpskillingEnrollment[];
+  readiness: number | null;
+}
+
+/** 1-based paged cohort response of `GET /staff/upskilling` (DT-04). */
+export interface StaffUpskillingListPage {
+  items: StaffUpskillingCandidate[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+/** One ranked missing skill of the DT-04 cohort summary. */
+export interface StaffTopMissingSkill {
+  skillId: number;
+  skillCode: string;
+  skillName: string;
+  candidateCount: number;
+}
+
+/** Cohort totals of `GET /staff/upskilling/summary` (DT-04). */
+export interface StaffUpskillingSummary {
+  totalCandidates: number;
+  inProgressCandidates: number;
+  completedCandidates: number;
+  totalEnrollments: number;
+  topMissingSkills: StaffTopMissingSkill[];
+}
+
+/** Filters shared by the DT-04 list and export endpoints. */
+export interface StaffUpskillingFilters {
+  courseName?: string;
+  classCode?: string;
+  status?: EnrollmentStatus | '';
+  skillId?: number | null;
+  page?: number;
+  size?: number;
+}
+
 /** The ACTIVE supplementary learning path with readiness comparison (DT-03). */
 export interface LearningPath {
   id: number;

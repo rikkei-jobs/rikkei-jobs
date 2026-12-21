@@ -148,6 +148,22 @@ public interface CandidatePublicService {
 
     Optional<CandidateCvSnapshotDto> getOwnedCvSnapshot(Long cvId, Long candidateUserId);
 
+    /**
+     * DT-04: contact-free summaries of every candidate in a class/course cohort (exact,
+     * case-insensitive; {@code null} unconstrained), ordered by user id. Internal STAFF monitoring
+     * only — unlike {@link #searchPublicCandidates} there is no public-visibility gate, but the
+     * summaries still never carry email/phone/address.
+     */
+    List<CandidatePublicSummaryDto> findCandidateSummariesByClassAndCourse(
+            String courseName, String classCode);
+
+    /**
+     * DT-04: batch DT-01 gap snapshots (target, readiness, missing skills) keyed by candidate user
+     * id, covering only candidates whose saved target still resolves. Batch-fetched to avoid N+1
+     * queries when STAFF pages over a whole cohort.
+     */
+    Map<Long, CandidateGapSnapshotDto> getGapSnapshotsByUserIds(Collection<Long> candidateUserIds);
+
     List<PublicCandidateSummaryDto> findAllPublicCandidates();
 
     Map<Long, PublicCandidateSummaryDto> findPublicCandidatesByUserIds(Set<Long> userIds);

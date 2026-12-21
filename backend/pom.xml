@@ -24,6 +24,7 @@
         <spotless.version>3.11.0</spotless.version>
         <jjwt.version>0.12.6</jjwt.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <poi.version>5.2.5</poi.version>
         <zxing.version>3.5.4</zxing.version>
     </properties>
 
@@ -108,6 +109,13 @@
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
+        </dependency>
+
+        <!-- Staff upskilling export: XLSX workbook rendering (Apache 2.0) -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- CV export: QR code generation for the public profile link (Apache 2.0) -->

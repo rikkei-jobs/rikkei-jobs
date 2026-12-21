@@ -6,6 +6,7 @@ import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.service.SkillCatalogService;
 import com.rikkei.jobs.candidate.dto.CandidateContactInfoDto;
 import com.rikkei.jobs.candidate.dto.CandidateCvSnapshotDto;
+import com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto;
 import com.rikkei.jobs.candidate.dto.CandidateMissingSkillDto;
 import com.rikkei.jobs.candidate.dto.CandidatePublicSummaryDto;
 import com.rikkei.jobs.candidate.dto.CandidateSelfVerifiedScoreDto;
@@ -553,6 +554,52 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
     public com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto getGapSnapshot(
             Long candidateUserId) {
         return gapAnalysisService.gapSnapshot(candidateUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CandidatePublicSummaryDto> findCandidateSummariesByClassAndCourse(
+            String courseName, String classCode) {
+        String courseFilter = normalizeFilter(courseName);
+        String classFilter = normalizeFilter(classCode);
+        Specification<CandidateProfile> spec =
+                (root, query, cb) -> {
+                    List<Predicate> predicates = new ArrayList<>();
+                    if (courseFilter != null) {
+                        predicates.add(
+                                cb.equal(
+                                        cb.lower(root.get("courseName")),
+                                        courseFilter.toLowerCase(Locale.ROOT)));
+                    }
+                    if (classFilter != null) {
+                        predicates.add(
+                                cb.equal(
+                                        cb.lower(root.get("classCode")),
+                                        classFilter.toLowerCase(Locale.ROOT)));
+                    }
+                    return cb.and(predicates.toArray(Predicate[]::new));
+                };
+        return candidateProfileRepository.findAll(spec, Sort.by(Sort.Order.asc("userId"))).stream()
+                .map(CandidatePublicServiceImpl::toPublicSummary)
+                .toList();
+    }
+
+    private static String normalizeFilter(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, CandidateGapSnapshotDto> getGapSnapshotsByUserIds(
+            Collection<Long> candidateUserIds) {
+        if (candidateUserIds == null || candidateUserIds.isEmpty() || gapAnalysisService == null) {
+            return Map.of();
+        }
+        return gapAnalysisService.gapSnapshotsByUserIds(candidateUserIds);
     }
 
     @Override
