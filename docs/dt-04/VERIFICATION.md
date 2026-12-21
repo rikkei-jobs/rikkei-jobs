@@ -25,6 +25,7 @@
 
 - Fresh stack: `docker compose -p rikkei-jobs --env-file .env.example down -v` then `up -d --build --wait` (all 5 services healthy).
 - Sequential E2E on the fresh stack (same order as `e2e/run-all.mjs`, concurrency 1): `test_learning_enrollment` **5/5**, `test_learning_path` **6/6**, `test_staff_upskilling` **6/6**, `test_openapi_docs` **6/6** (154 paths / 175 operations on `:8080` and `:3000`).
+- CI run on PR #57 initially failed exactly one case, `TC-T1-DG03-01`: it asserts overall competency `(null, null)` without a DT-01 target, but V85 seeds a saved target for candidate1. The DG-03 suite now establishes that precondition itself (`DELETE FROM candidate_targets WHERE user_id = 1` at TC start; its later PUT and `after()` restore are unchanged) and passes 6/6 locally.
 - Screenshots captured with Playwright against `http://localhost:3000` (login `staff1@rikkeijobs.test`, menu "Đào tạo bổ sung"), `0` console errors / page errors:
   - `docs/images/dt04-staff-upskilling.png` — KPI ribbon (3/2/1/4), top missing skills chart, filter toolbar, cohort table.
   - `docs/images/dt04-staff-upskilling-dialog.png` — row drill-down learning path (candidate2, step DONE 100%).
