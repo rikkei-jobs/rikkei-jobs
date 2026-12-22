@@ -1040,10 +1040,28 @@ class OpenApiCoverageIntegrationTest {
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 141 paths / 162 operations on origin/develop (incl. DN-03 & AI-03); UT-03 adds 9
-            // paths and 9 operations.
-            assertEquals(150, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(171, operationCount, "Default /api/api-docs operation count mismatch");
+            // 150 paths / 171 operations on origin/develop (incl. UT-03); UT-05 adds 2 paths and 2
+            // operations.
+            assertEquals(152, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(173, operationCount, "Default /api/api-docs operation count mismatch");
+
+            // Spot-check UT-05 Recruitment Reports & Excel Export endpoints & schemas
+            JsonNode reportGet = paths.path("/api/v1/reports/recruitment").path("get");
+            assertErrorResponsesAnd403(reportGet, "HR", "400", "401", "403");
+            assertErrorResponsesAnd403(reportGet, "STAFF", "400", "401", "403");
+            assertTrue(reportGet.path("responses").has("200"));
+
+            JsonNode reportExportGet = paths.path("/api/v1/reports/recruitment/export").path("get");
+            assertErrorResponsesAnd403(reportExportGet, "HR", "400", "401", "403");
+            assertErrorResponsesAnd403(reportExportGet, "STAFF", "400", "401", "403");
+            assertTrue(reportExportGet.path("responses").has("200"));
+
+            assertTrue(schemas.has("RecruitmentReportResponse"));
+            assertTrue(schemas.has("RecruitmentReportTotalsDto"));
+            assertTrue(schemas.has("RecruitmentFunnelStepDto"));
+            assertTrue(schemas.has("RecruitmentReportJobRowDto"));
+            assertTrue(schemas.has("RecruitmentReportCompanyRowDto"));
+            assertTrue(schemas.has("RecruitmentReportDayRowDto"));
 
             // Spot-check UT-03 Contact Protection endpoints & schemas
             JsonNode candidatesSearchGet = paths.path("/api/v1/candidates").path("get");

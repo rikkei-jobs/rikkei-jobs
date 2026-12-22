@@ -104,9 +104,9 @@ describe('roleUtils', () => {
   });
 
   describe('routePolicies (SSOT)', () => {
-    it('covers all 52 protected routes (including /403) with exact allowedRoles', () => {
+    it('covers all 54 protected routes (including /403) with exact allowedRoles', () => {
       const policies = Object.values(PROTECTED_ROUTE_POLICIES);
-      expect(policies).toHaveLength(52);
+      expect(policies).toHaveLength(54);
       expect(policies.map((p) => [p.path, [...p.allowedRoles]])).toEqual([
         ['/candidate', ['CANDIDATE']],
         ['/candidate/skills', ['CANDIDATE']],
@@ -141,6 +141,7 @@ describe('roleUtils', () => {
         ['/hr/interns', ['HR']],
         ['/hr/interns/:userId', ['HR']],
         ['/hr/candidates', ['HR']],
+        ['/hr/reports', ['HR']],
         ['/mentor', ['MENTOR']],
         ['/mentor/evaluations', ['MENTOR']],
         ['/mentor/evaluations/new', ['MENTOR']],
@@ -156,6 +157,7 @@ describe('roleUtils', () => {
         ['/staff/internship-placements', ['STAFF']],
         ['/staff/contact-requests', ['STAFF']],
         ['/staff/contact-logs', ['STAFF']],
+        ['/staff/reports', ['STAFF']],
         ['/admin', ['ADMIN']],
         ['/admin/ai-config', ['ADMIN']],
         ['/admin/ai-logs', ['ADMIN']],
@@ -174,10 +176,12 @@ describe('roleUtils', () => {
       expect(getAllowedRolesForPathname('/candidate/offers')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/candidate/invitations')).toEqual(['CANDIDATE']);
       expect(getAllowedRolesForPathname('/hr/interviews')).toEqual(['HR']);
+      expect(getAllowedRolesForPathname('/hr/reports')).toEqual(['HR']);
       expect(getAllowedRolesForPathname('/hr/jobs/42/candidates')).toEqual(['HR']);
       expect(getAllowedRolesForPathname('/hr/jobs/42/candidates/extra')).toBeNull();
       expect(getAllowedRolesForPathname('/hr/board')).toEqual(['HR']);
       expect(getAllowedRolesForPathname('/staff/board')).toEqual(['STAFF']);
+      expect(getAllowedRolesForPathname('/staff/reports')).toEqual(['STAFF']);
       expect(getAllowedRolesForPathname('/staff/companies')).toEqual(['STAFF']);
       expect(getAllowedRolesForPathname('/staff/companies/12')).toEqual(['STAFF']);
       expect(getAllowedRolesForPathname('/staff/companies/12/extra')).toBeNull();
