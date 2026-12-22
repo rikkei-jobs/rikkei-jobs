@@ -258,6 +258,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/staff/reports',
     allowedRoles: ['STAFF'],
   },
+  staffUpskilling: {
+    id: 'staffUpskilling',
+    path: '/staff/upskilling',
+    allowedRoles: ['STAFF'],
+  },
   adminHome: {
     id: 'adminHome',
     path: '/admin',

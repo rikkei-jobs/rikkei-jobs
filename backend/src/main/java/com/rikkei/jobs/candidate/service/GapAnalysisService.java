@@ -37,6 +37,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -434,16 +435,84 @@ public class GapAnalysisService {
                 saved.getPositionId() != null
                         ? positionTarget(requirePosition(saved.getPositionId()))
                         : jobTarget(jobQueryService.getOpenJob(saved.getJobId()));
+        return buildSnapshot(target, verifiedScoresBySkill(userId));
+    }
 
-        Map<Integer, BigDecimal> verifiedScores =
-                skillScoreRepository.findByUserId(userId).stream()
-                        .filter(score -> score.getVerifiedScore() != null)
-                        .collect(
-                                Collectors.toMap(
-                                        SkillScore::getSkillId,
-                                        SkillScore::getVerifiedScore,
-                                        (first, second) -> first));
+    /**
+     * DT-04: batch version of {@link #gapSnapshot(Long)} for STAFF cohort monitoring. Targets are
+     * resolved once per distinct position/JD and verified scores load in a single query, so a whole
+     * cohort costs a constant number of queries instead of one snapshot per candidate. Candidates
+     * without a saved target (or whose target no longer resolves) are omitted from the result.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto> gapSnapshotsByUserIds(
+            Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<Integer, BigDecimal>> scoresByUser = new HashMap<>();
+        for (SkillScore score : skillScoreRepository.findByUserIdIn(userIds)) {
+            if (score.getVerifiedScore() != null) {
+                scoresByUser
+                        .computeIfAbsent(score.getUserId(), key -> new HashMap<>())
+                        .putIfAbsent(score.getSkillId(), score.getVerifiedScore());
+            }
+        }
 
+        Map<String, Optional<ResolvedTarget>> resolvedByKey = new HashMap<>();
+        Map<Long, com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto> snapshots =
+                new LinkedHashMap<>();
+        for (CandidateTarget saved : candidateTargetRepository.findAllById(userIds)) {
+            String type;
+            Long targetId;
+            if (saved.getPositionId() != null) {
+                type = GapTargetType.POSITION.name();
+                targetId = saved.getPositionId();
+            } else if (saved.getJobId() != null) {
+                type = GapTargetType.JOB.name();
+                targetId = saved.getJobId();
+            } else {
+                continue;
+            }
+            ResolvedTarget target =
+                    resolvedByKey
+                            .computeIfAbsent(
+                                    type + ":" + targetId,
+                                    key -> resolveTargetQuietly(type, targetId))
+                            .orElse(null);
+            if (target != null) {
+                snapshots.put(
+                        saved.getUserId(),
+                        buildSnapshot(
+                                target, scoresByUser.getOrDefault(saved.getUserId(), Map.of())));
+            }
+        }
+        return snapshots;
+    }
+
+    private Optional<ResolvedTarget> resolveTargetQuietly(String type, Long targetId) {
+        try {
+            return Optional.of(
+                    GapTargetType.JOB.name().equals(type)
+                            ? jobTarget(jobQueryService.getOpenJob(targetId))
+                            : positionTarget(requirePosition(targetId)));
+        } catch (ResourceNotFoundException ex) {
+            return Optional.empty();
+        }
+    }
+
+    private Map<Integer, BigDecimal> verifiedScoresBySkill(Long userId) {
+        return skillScoreRepository.findByUserId(userId).stream()
+                .filter(score -> score.getVerifiedScore() != null)
+                .collect(
+                        Collectors.toMap(
+                                SkillScore::getSkillId,
+                                SkillScore::getVerifiedScore,
+                                (first, second) -> first));
+    }
+
+    private com.rikkei.jobs.candidate.dto.CandidateGapSnapshotDto buildSnapshot(
+            ResolvedTarget target, Map<Integer, BigDecimal> verifiedScores) {
         GapAnalysisCalculator.Outcome outcome =
                 GapAnalysisCalculator.analyze(target.requirements(), verifiedScores);
         Map<Integer, Boolean> mandatoryBySkill = new LinkedHashMap<>();

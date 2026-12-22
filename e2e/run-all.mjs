@@ -66,7 +66,8 @@ const testTiers = [
       'test_dn06_job_matching.test.mjs',
       'test_dn03_hr_sourcing.test.mjs',
       'test_ut03_contact_protection.test.mjs',
-      'test_ut05_recruitment_report.test.mjs'
+      'test_ut05_recruitment_report.test.mjs',
+      'test_staff_upskilling.test.mjs'
     ]
   },
   {

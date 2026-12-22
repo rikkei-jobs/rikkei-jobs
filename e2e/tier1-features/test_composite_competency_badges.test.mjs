@@ -165,6 +165,13 @@ describe('Tier 1: DG-03 Composite Competency & Verified Badges (Opaque-Box)', ()
   it('TC-T1-DG03-01: Should match hand-calculated 3-source JAVA (80.33), sourceContributions, and OverallCompetency for POSITION 1 across :8080 and :3000', async () => {
     assert.ok(backendOnline && frontendOnline, 'Backend and frontend proxy must be reachable');
 
+    // Establish the no-target precondition explicitly: DT-04 (V85) seeds a saved target for
+    // candidate1, and restoreSeedState() in before() puts that initial target back. The PUT to
+    // POSITION 1 later in this test (and restoreSeedState() in after()) re-establish it.
+    if (postgresAvailable) {
+      await execPostgres('DELETE FROM candidate_targets WHERE user_id = 1;');
+    }
+
     // Without a DT-01 target selected, overall competency returns (null, null) on both :8080 and :3000
     const [empty8080, empty3000] = await Promise.all([
       http.get(`${BACKEND_BASE_URL}/api/v1/profiles/me/competency`, { headers: authHeaders(cand1.token) }),
