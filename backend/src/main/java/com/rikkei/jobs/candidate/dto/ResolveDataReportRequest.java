@@ -15,5 +15,5 @@ public record ResolveDataReportRequest(
                 @NotNull
                 DataReportStatus status,
         @Schema(description = "Nội dung xử lý (bắt buộc)", example = "Đã xác minh và sửa điểm")
-                @Size(max = 2000)
+                @Size(max = 500)
                 String resolution) {}

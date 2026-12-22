@@ -15,4 +15,6 @@ public interface EvaluationCriteriaRepository extends JpaRepository<EvaluationCr
     @Query(
             "SELECT c FROM EvaluationCriteria c LEFT JOIN FETCH c.skill WHERE c.template.id = :templateId")
     List<EvaluationCriteria> findAllByTemplateIdWithSkill(@Param("templateId") Long templateId);
+
+    boolean existsBySkillId(Integer skillId);
 }

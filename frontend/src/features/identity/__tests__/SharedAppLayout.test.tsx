@@ -227,6 +227,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Lịch phỏng vấn', path: '/hr/interviews', disabled: false },
         { label: 'Thực tập sinh', path: '/hr/interns', disabled: false },
         { label: 'Ứng viên', path: '/hr/candidates', disabled: false },
+        { label: 'Báo cáo', path: '/hr/reports', disabled: false },
       ]);
 
       expect(
@@ -250,7 +251,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Mở liên hệ', path: '/staff/contact-requests', disabled: false },
         { label: 'Nhật ký liên hệ', path: '/staff/contact-logs', disabled: false },
         { label: 'Đào tạo bổ sung', path: '/staff/upskilling', disabled: false },
-        { label: 'Báo cáo', path: undefined, disabled: true },
+        { label: 'Báo cáo', path: '/staff/reports', disabled: false },
       ]);
 
       expect(
@@ -308,6 +309,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
           'Lịch phỏng vấn',
           'Thực tập sinh',
           'Ứng viên',
+          'Báo cáo',
         ],
         forbiddenItems: [
           'Hồ sơ',
@@ -1212,7 +1214,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
 
       // Focus trap: Shift+Tab from first element wraps to last link; Tab from last wraps to first
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-      const lastNavLink = screen.getByRole('link', { name: 'Ứng viên' });
+      const lastNavLink = screen.getByRole('link', { name: 'Báo cáo' });
       expect(lastNavLink).toHaveFocus();
 
       fireEvent.keyDown(document, { key: 'Tab' });

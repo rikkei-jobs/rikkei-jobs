@@ -22,7 +22,7 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
             "DELETE FROM SkillEvidence e WHERE e.userId = :userId AND e.verified = true"
-                    + " AND e.source IN :sources")
+                    + " AND e.source IN :sources AND e.adminEdited = false")
     int deleteVerifiedBySources(
             @Param("userId") Long userId, @Param("sources") Collection<EvidenceSource> sources);
 
@@ -39,4 +39,6 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
             @Param("userId") Long userId,
             @Param("source") EvidenceSource source,
             @Param("skillIds") Collection<Integer> skillIds);
+
+    List<SkillEvidence> findByUserIdAndAdminEditedTrue(Long userId);
 }

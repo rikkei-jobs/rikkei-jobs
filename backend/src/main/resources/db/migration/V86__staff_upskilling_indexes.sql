@@ -1,4 +1,4 @@
--- Migration V84: Indexes for staff upskilling monitoring (DT-04)
+-- Migration V86: Indexes for staff upskilling monitoring (DT-04)
 -- Module Learning: staff queries aggregate candidates by class/course and filter enrollments by
 -- status, so serve those predicates with composite indexes. The single-column indexes
 -- idx_candidate_profiles_class_code / idx_candidate_profiles_course_name (V53) and

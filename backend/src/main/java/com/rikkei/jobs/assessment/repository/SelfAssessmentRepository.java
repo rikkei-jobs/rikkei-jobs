@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface SelfAssessmentRepository extends JpaRepository<SelfAssessment, Long> {
 
     Optional<SelfAssessment> findTopByUserIdOrderBySubmittedAtDesc(Long userId);
+
+    boolean existsByTemplateId(Long templateId);
 }

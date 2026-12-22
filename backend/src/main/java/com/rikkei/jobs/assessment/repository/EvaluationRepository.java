@@ -58,4 +58,6 @@ public interface EvaluationRepository extends JpaRepository<Evaluation, Long> {
             WHERE e.id = :evaluationId
             """)
     Optional<Evaluation> findByIdWithDetails(@Param("evaluationId") Long evaluationId);
+
+    boolean existsByTemplate_Id(Long templateId);
 }

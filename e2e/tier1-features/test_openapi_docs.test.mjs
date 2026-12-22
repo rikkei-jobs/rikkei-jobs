@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 166-path / 194-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 168-path / 196-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -165,6 +165,8 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/contact-requests/{id}/approve", ["post"]],
   ["/api/v1/staff/contact-requests/{id}/reject", ["post"]],
   ["/api/v1/staff/contact-access-logs", ["get"]],
+  ["/api/v1/reports/recruitment", ["get"]],
+  ["/api/v1/reports/recruitment/export", ["get"]],
   ["/api/v1/staff/upskilling", ["get"]],
   ["/api/v1/staff/upskilling/summary", ["get"]],
   ["/api/v1/staff/upskilling/export", ["get"]],
@@ -450,7 +452,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 166 paths / 194 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 168 paths / 196 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -563,13 +565,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      166,
-      `Expected 166 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      168,
+      `Expected 168 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      194,
-      `Expected 194 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      196,
+      `Expected 196 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -2469,6 +2471,47 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       contactRevealGet.responses?.["403"]?.description?.includes("CONTACT_LOCKED"),
       "GET /api/v1/candidates/{userId}/contact 403 must mention CONTACT_LOCKED",
     );
+
+    // Spot-check UT-05 Recruitment Reports & Excel Export endpoints & schemas
+    const reportGet = paths["/api/v1/reports/recruitment"]?.get;
+    assertErrorResponsesAnd403(
+      reportGet,
+      "GET /api/v1/reports/recruitment",
+      "HR",
+      ["400", "401", "403"],
+    );
+    assertErrorResponsesAnd403(
+      reportGet,
+      "GET /api/v1/reports/recruitment",
+      "STAFF",
+      ["400", "401", "403"],
+    );
+    const reportExportGet = paths["/api/v1/reports/recruitment/export"]?.get;
+    assertErrorResponsesAnd403(
+      reportExportGet,
+      "GET /api/v1/reports/recruitment/export",
+      "HR",
+      ["400", "401", "403"],
+    );
+    assertErrorResponsesAnd403(
+      reportExportGet,
+      "GET /api/v1/reports/recruitment/export",
+      "STAFF",
+      ["400", "401", "403"],
+    );
+    for (const ut05SchemaName of [
+      "RecruitmentReportResponse",
+      "RecruitmentReportTotalsDto",
+      "RecruitmentFunnelStepDto",
+      "RecruitmentReportJobRowDto",
+      "RecruitmentReportCompanyRowDto",
+      "RecruitmentReportDayRowDto",
+    ]) {
+      assert.ok(
+        schemas[ut05SchemaName],
+        `OpenAPI components.schemas must include ${ut05SchemaName}`,
+      );
+    }
 
     // Legacy UT-02 PATCH status, unprefixed/stray routes, and out-of-scope UT-01/HS-04 /me/cvs routes must stay absent
     assert.strictEqual(

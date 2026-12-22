@@ -173,6 +173,11 @@ export const PROTECTED_ROUTE_POLICIES = {
     path: '/hr/candidates',
     allowedRoles: ['HR'],
   },
+  hrReports: {
+    id: 'hrReports',
+    path: '/hr/reports',
+    allowedRoles: ['HR'],
+  },
   mentorHome: {
     id: 'mentorHome',
     path: '/mentor',
@@ -246,6 +251,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   staffContactLogs: {
     id: 'staffContactLogs',
     path: '/staff/contact-logs',
+    allowedRoles: ['STAFF'],
+  },
+  staffReports: {
+    id: 'staffReports',
+    path: '/staff/reports',
     allowedRoles: ['STAFF'],
   },
   staffUpskilling: {

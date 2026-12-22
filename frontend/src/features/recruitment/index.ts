@@ -55,6 +55,7 @@ export { RecruitmentBoardPage } from './pages/RecruitmentBoardPage';
 export { StaffApplicationsPage } from './pages/StaffApplicationsPage';
 export { StaffContactRequestsPage } from './pages/StaffContactRequestsPage';
 export { StaffContactLogsPage } from './pages/StaffContactLogsPage';
+export { RecruitmentReportPage } from './pages/RecruitmentReportPage';
 export {
   ApplicationDetailPage,
   type ApplicationDetailPageProps,
@@ -73,6 +74,7 @@ export {
   confirmOfferOnboard,
   createContactRequest,
   declineMyOffer,
+  exportRecruitmentReport,
   formatApplicationDate,
   formatApplicationDateTime,
   formatApplicationTime,
@@ -90,6 +92,7 @@ export {
   getMyOfferDetail,
   getMyOffers,
   getOfferStatusMeta,
+  getRecruitmentReport,
   getStaffCompanies,
   getStaffCompanyJobs,
   getStatusMeta,
@@ -155,6 +158,15 @@ export type {
   PageResponse,
   PickInterviewSlotPayload,
   ProposeInterviewSlotsPayload,
+  RecruitmentFunnelStep,
+  RecruitmentReportCompanyOption,
+  RecruitmentReportCompanyRow,
+  RecruitmentReportData,
+  RecruitmentReportDayRow,
+  RecruitmentReportFilterParams,
+  RecruitmentReportJobOption,
+  RecruitmentReportJobRow,
+  RecruitmentReportTotals,
   RejectContactRequestPayload,
   StaffApplicationSummaryResponse,
   StaffContactAccessLogResponse,

@@ -182,9 +182,7 @@ describe('StaffUpskillingPage (DT-04)', () => {
 
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.some(([url]) =>
-          String(url).includes('classCode=KS25-CNTT1'),
-        ),
+        fetchMock.mock.calls.some(([url]) => String(url).includes('classCode=KS25-CNTT1')),
       ).toBe(true),
     );
 
@@ -232,9 +230,7 @@ describe('StaffUpskillingPage (DT-04)', () => {
       }
       listCalls += 1;
       if (listCalls === 1) {
-        return Promise.resolve(
-          okJson({ code: 'INTERNAL_ERROR', message: 'Lỗi máy chủ' }, 500),
-        );
+        return Promise.resolve(okJson({ code: 'INTERNAL_ERROR', message: 'Lỗi máy chủ' }, 500));
       }
       return Promise.resolve(
         okJson({ items: [CANDIDATE_ONE], page: 1, size: 20, totalItems: 1, totalPages: 1 }),
@@ -244,9 +240,7 @@ describe('StaffUpskillingPage (DT-04)', () => {
 
     renderPage();
 
-    expect(
-      await screen.findByText('Không thể tải danh sách đào tạo bổ sung'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Không thể tải danh sách đào tạo bổ sung')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
     expect(await screen.findByText('Nguyễn Văn An')).toBeInTheDocument();
     expect(listCalls).toBeGreaterThanOrEqual(2);
@@ -260,10 +254,14 @@ describe('StaffUpskillingPage (DT-04)', () => {
         return Promise.resolve({
           ok: true,
           status: 200,
-          blob: () => Promise.resolve(new Blob(['xlsx'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })),
+          blob: () =>
+            Promise.resolve(
+              new Blob(['xlsx'], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              }),
+            ),
           headers: new Headers({
-            'Content-Type':
-              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition': 'attachment; filename="dao-tao-bo-sung.xlsx"',
           }),
         } as Response);
@@ -286,9 +284,7 @@ describe('StaffUpskillingPage (DT-04)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xuất Excel/ }));
 
     await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some(([url]) => String(url).includes('/export')),
-      ).toBe(true),
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/export'))).toBe(true),
     );
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
   });

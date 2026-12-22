@@ -1,4 +1,4 @@
--- Migration V85: Dev seed for staff upskilling monitoring (DT-04).
+-- Migration V87: Dev seed for staff upskilling monitoring (DT-04).
 -- Loaded only in the 'dev' profile.
 -- Profiles come from V32: user 1+3 are class KS25-CNTT1 / course K25, user 2 is KS25-CNTT2 / K25.
 -- 1. candidate1 (user_id = 1): target JAVA_BACKEND_FRESHER (position 1, same as the ACTIVE path

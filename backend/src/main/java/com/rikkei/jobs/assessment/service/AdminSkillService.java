@@ -4,7 +4,6 @@ import com.rikkei.jobs.assessment.dto.AdminSkillRequest;
 import com.rikkei.jobs.assessment.dto.AdminSkillResponse;
 import com.rikkei.jobs.assessment.model.Skill;
 import com.rikkei.jobs.assessment.repository.SkillRepository;
-import com.rikkei.jobs.candidate.service.CandidatePublicService;
 import com.rikkei.jobs.common.exception.ConflictException;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import java.util.List;
@@ -29,12 +28,11 @@ public class AdminSkillService {
                     + "{\"min\":85,\"max\":100,\"name_vi\":\"Xuất sắc\",\"name_en\":\"Expert\"}]}";
 
     private final SkillRepository skillRepository;
-    private final CandidatePublicService candidatePublicService;
+    private final List<SkillUsageProbe> usageProbes;
 
-    public AdminSkillService(
-            SkillRepository skillRepository, CandidatePublicService candidatePublicService) {
+    public AdminSkillService(SkillRepository skillRepository, List<SkillUsageProbe> usageProbes) {
         this.skillRepository = skillRepository;
-        this.candidatePublicService = candidatePublicService;
+        this.usageProbes = usageProbes;
     }
 
     /** All skills including inactive ones, id ascending. */
@@ -75,16 +73,15 @@ public class AdminSkillService {
     }
 
     /**
-     * Hard-deletes only skills with no candidate data. A skill in use is rejected with {@code 409
+     * Hard-deletes only skills no module references. A skill in use is rejected with {@code 409
      * SKILL_IN_USE} so ADMIN deactivates it instead.
      */
     @Transactional(rollbackFor = Exception.class)
     public void deleteSkill(Integer skillId) {
         Skill skill = requireSkill(skillId);
-        if (candidatePublicService.isSkillInUse(skillId)) {
+        if (usageProbes.stream().anyMatch(probe -> probe.isSkillInUse(skillId))) {
             throw new ConflictException(
-                    "SKILL_IN_USE",
-                    "Kỹ năng đã có dữ liệu ứng viên, chỉ có thể tắt active thay vì xoá");
+                    "SKILL_IN_USE", "Kỹ năng đang được sử dụng, chỉ có thể tắt active thay vì xoá");
         }
         skillRepository.delete(skill);
     }

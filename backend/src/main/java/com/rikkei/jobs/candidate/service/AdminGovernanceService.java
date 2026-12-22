@@ -91,6 +91,9 @@ public class AdminGovernanceService {
                         .orElseThrow(() -> new ResourceNotFoundException(PROFILE_NOT_FOUND));
 
         String newFullName = merged(request.fullName(), profile.getFullName());
+        if (newFullName != null && newFullName.isBlank()) {
+            throw new ValidationException("Họ tên không được để trống");
+        }
         String newHeadline = merged(request.headline(), profile.getHeadline());
         String newSummary = merged(request.summary(), profile.getSummary());
         String newEmail = merged(request.email(), profile.getEmail());
@@ -152,6 +155,10 @@ public class AdminGovernanceService {
                         .findById(evidenceId)
                         .orElseThrow(() -> new ResourceNotFoundException(EVIDENCE_NOT_FOUND));
 
+        if (request.title() != null && request.title().isBlank()) {
+            throw new ValidationException("Tiêu đề bằng chứng không được để trống");
+        }
+
         boolean scoreChanged = false;
         if (request.title() != null
                 && !Objects.equals(request.title().trim(), evidence.getTitle())) {
@@ -187,6 +194,7 @@ public class AdminGovernanceService {
                     reason,
                     adminId);
             evidence.updateWeight(request.weight());
+            scoreChanged = true;
         }
         if (request.verified() != null && request.verified() != evidence.isVerified()) {
             recordChange(

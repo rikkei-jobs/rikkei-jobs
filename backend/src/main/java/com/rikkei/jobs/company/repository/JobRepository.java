@@ -139,4 +139,14 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
             @Param("hasSkills") boolean hasSkills,
             @Param("skillCodes") Collection<String> skillCodes,
             Pageable pageable);
+
+    @Query(
+            "SELECT new com.rikkei.jobs.company.dto.ReportJobMetadataDto("
+                    + "j.id, j.title, j.companyId, j.companyName, j.status) "
+                    + "FROM Job j "
+                    + "WHERE (:companyId IS NULL OR j.companyId = :companyId) "
+                    + "AND (:jobId IS NULL OR j.id = :jobId) "
+                    + "ORDER BY j.companyId ASC, j.createdAt DESC, j.id DESC")
+    List<com.rikkei.jobs.company.dto.ReportJobMetadataDto> findReportJobs(
+            @Param("companyId") Long companyId, @Param("jobId") Long jobId);
 }

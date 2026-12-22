@@ -5,6 +5,9 @@
 
 ALTER TABLE skills ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
 
+-- An evidence corrected by ADMIN is kept as-is when external data is recomputed.
+ALTER TABLE skill_evidences ADD COLUMN IF NOT EXISTS admin_edited BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE TABLE IF NOT EXISTS change_logs (
     id BIGSERIAL PRIMARY KEY,
     entity VARCHAR(50) NOT NULL,

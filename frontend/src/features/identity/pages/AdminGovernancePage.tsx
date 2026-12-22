@@ -783,7 +783,7 @@ const ResolveReportDialog: React.FC<{
             </div>
             <div className="rj-form-group">
               <label htmlFor={`${titleId}-resolution`} className="rj-label">Nội dung xử lý</label>
-              <textarea id={`${titleId}-resolution`} className="rj-input" rows={4} required
+              <textarea id={`${titleId}-resolution`} className="rj-input" rows={4} maxLength={500} required
                 value={resolution} onChange={(e) => setResolution(e.target.value)}
                 placeholder="Ví dụ: Đã xác minh và sửa điểm bằng chứng" />
             </div>

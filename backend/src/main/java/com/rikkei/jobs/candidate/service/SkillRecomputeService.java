@@ -223,12 +223,21 @@ public class SkillRecomputeService {
                                 Collectors.groupingBy(
                                         m -> new MappingKey(m.getSource(), m.getSourceCode())));
 
+        // Evidences corrected by ADMIN are kept, so they must not be rebuilt from external data.
+        Set<String> adminEdited =
+                skillEvidenceRepository.findByUserIdAndAdminEditedTrue(userId).stream()
+                        .map(e -> e.getExternalRecordId() + ":" + e.getSkillId())
+                        .collect(Collectors.toSet());
+
         List<SkillEvidence> evidences = new ArrayList<>();
         for (ExternalRecord record : externalRecordRepository.findByUserId(userId)) {
             List<SkillMapping> matches =
                     mappings.getOrDefault(
                             new MappingKey(record.getSource(), record.getSourceCode()), List.of());
             for (SkillMapping mapping : matches) {
+                if (adminEdited.contains(record.getId() + ":" + mapping.getSkillId())) {
+                    continue;
+                }
                 evidences.add(
                         new SkillEvidence(
                                 userId,

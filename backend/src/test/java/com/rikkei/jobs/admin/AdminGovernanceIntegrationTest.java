@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
@@ -64,6 +65,7 @@ class AdminGovernanceIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private JwtService jwtService;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private SkillRecomputeService skillRecomputeService;
 
     private MockMvc mockMvc;
 
@@ -475,5 +477,135 @@ class AdminGovernanceIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"evidenceId\":1,\"content\":\"x\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("NT-12 an ADMIN-corrected external evidence survives recompute without duplicates")
+    void adminEvidenceCorrectionSurvivesRecompute() throws Exception {
+        long userId = 990012L;
+        mockMvc.perform(
+                        post("/api/v1/admin/skills")
+                                .header("Authorization", bearer(ADMIN_USER))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(skillPayload(NEW_SKILL_CODE)))
+                .andExpect(status().isCreated());
+        int skillId = skillIdByCode(NEW_SKILL_CODE);
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO external_records (user_id, source, source_code, title, score,"
+                            + " recorded_at, source_key, payload, synced_at) VALUES (?, 'LMS',"
+                            + " 'NT12-SRC', 'NT12 record', 50, NOW(), 'NT12-KEY', '{}'::jsonb, NOW())",
+                    userId);
+            jdbcTemplate.update(
+                    "INSERT INTO skill_mappings (source, source_code, skill_id, weight)"
+                            + " VALUES ('LMS', 'NT12-SRC', ?, 0.500)",
+                    skillId);
+
+            // A referenced skill cannot be hard-deleted even before any evidence exists.
+            mockMvc.perform(
+                            delete("/api/v1/admin/skills/" + skillId)
+                                    .header("Authorization", bearer(ADMIN_USER)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("SKILL_IN_USE"));
+
+            skillRecomputeService.recomputeSkills(userId);
+            long evidenceId = firstEvidenceIdOf(userId);
+
+            mockMvc.perform(
+                            put("/api/v1/admin/evidences/" + evidenceId)
+                                    .header("Authorization", bearer(ADMIN_USER))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"title\":\"  \",\"reason\":\"NT12-blank\"}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(
+                            put("/api/v1/admin/evidences/" + evidenceId)
+                                    .header("Authorization", bearer(ADMIN_USER))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"score\":91,\"reason\":\"NT12-fix\"}"))
+                    .andExpect(status().isOk());
+            skillRecomputeService.recomputeSkills(userId);
+            assertEvidence(userId, evidenceId, "91.00", true);
+
+            mockMvc.perform(
+                            put("/api/v1/admin/evidences/" + evidenceId)
+                                    .header("Authorization", bearer(ADMIN_USER))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"verified\":false,\"reason\":\"NT12-unverify\"}"))
+                    .andExpect(status().isOk());
+            skillRecomputeService.recomputeSkills(userId);
+            assertEvidence(userId, evidenceId, "91.00", false);
+        } finally {
+            jdbcTemplate.update("DELETE FROM skill_evidences WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM skill_scores WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM external_records WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM skill_mappings WHERE source_code = 'NT12-SRC'");
+        }
+    }
+
+    private void assertEvidence(long userId, long id, String score, boolean verified) {
+        var rows =
+                jdbcTemplate.queryForList(
+                        "SELECT id, score, verified FROM skill_evidences WHERE user_id = ?",
+                        userId);
+        assertEquals(1, rows.size());
+        assertEquals(id, ((Number) rows.get(0).get("id")).longValue());
+        assertEquals(score, rows.get(0).get("score").toString());
+        assertEquals(verified, rows.get(0).get("verified"));
+    }
+
+    @Test
+    @DisplayName("NT-12 a used template can be renamed or deactivated but not re-scored or deleted")
+    void usedTemplateKeepsCriteria() throws Exception {
+        long templateId =
+                jdbcTemplate.queryForObject("SELECT min(template_id) FROM evaluations", Long.class);
+        String url = "/api/v1/admin/evaluation-templates/" + templateId;
+        String original =
+                mockMvc.perform(get(url).header("Authorization", bearer(ADMIN_USER)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        com.jayway.jsonpath.DocumentContext body = com.jayway.jsonpath.JsonPath.parse(original);
+        body.set("$.active", false);
+        String unchangedCriteria = body.jsonString();
+
+        mockMvc.perform(
+                        put(url).header("Authorization", bearer(ADMIN_USER))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(unchangedCriteria))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+
+        body.set("$.criteria[0].description", "NT12-changed");
+        mockMvc.perform(
+                        put(url).header("Authorization", bearer(ADMIN_USER))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body.jsonString()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TEMPLATE_IN_USE"));
+        mockMvc.perform(delete(url).header("Authorization", bearer(ADMIN_USER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TEMPLATE_IN_USE"));
+
+        body = com.jayway.jsonpath.JsonPath.parse(original);
+        mockMvc.perform(
+                        put(url).header("Authorization", bearer(ADMIN_USER))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body.jsonString()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("NT-12 a resolution longer than the audit reason column is rejected with 400")
+    void tooLongResolutionIsRejected() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/admin/data-reports/1")
+                                .header("Authorization", bearer(ADMIN_USER))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"status\":\"RESOLVED\",\"resolution\":\""
+                                                + "x".repeat(501)
+                                                + "\"}"))
+                .andExpect(status().isBadRequest());
     }
 }
