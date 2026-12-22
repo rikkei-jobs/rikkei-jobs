@@ -1269,7 +1269,25 @@ public class RoutePolicyRegistry {
                             "STAFF filters and audits candidate contact access logs (UT-03)",
                             OwnershipGuard.ROLE_STAFF),
 
-                    // 19. Staff Upskilling Monitoring (DT-04)
+                    // 19. Recruitment Analytics & Excel Export (UT-05)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/reports/recruitment/export",
+                            true,
+                            "HR (own company) and STAFF export 3-sheet .xlsx recruitment report"
+                                    + " (UT-05)",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/reports/recruitment",
+                            true,
+                            "HR (own company) and STAFF view recruitment funnel and daily"
+                                    + " analytics (UT-05)",
+                            OwnershipGuard.ROLE_HR,
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 20. Staff Upskilling Monitoring (DT-04)
                     RoutePolicy.roles(
                             HttpMethod.GET,
                             "/api/v1/staff/upskilling",

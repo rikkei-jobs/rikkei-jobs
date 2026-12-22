@@ -143,6 +143,19 @@ class StaffUpskillingIntegrationTest {
     }
 
     @Test
+    @DisplayName("DT-04 a target JD that is no longer open must not break the cohort list")
+    void staffListSurvivesClosedJobTarget() throws Exception {
+        jdbcTemplate.update(
+                "INSERT INTO candidate_targets (user_id, job_id, chosen_at) VALUES (3, 999999,"
+                        + " NOW())");
+
+        mockMvc.perform(get("/api/v1/staff/upskilling").header("Authorization", bearer(STAFF_USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.items[2].target").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     @DisplayName("DT-04 filter by classCode returns exactly the candidates of that class")
     void staffFiltersByClassCode() throws Exception {
         mockMvc.perform(

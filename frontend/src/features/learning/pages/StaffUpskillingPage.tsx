@@ -103,9 +103,7 @@ export const StaffUpskillingPage: React.FC = () => {
 
   const [summary, setSummary] = useState<StaffUpskillingSummary | null>(null);
   const [skillOptions, setSkillOptions] = useState<readonly SkillOption[]>([]);
-  const [selectedCandidate, setSelectedCandidate] = useState<StaffUpskillingCandidate | null>(
-    null,
-  );
+  const [selectedCandidate, setSelectedCandidate] = useState<StaffUpskillingCandidate | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -179,21 +177,11 @@ export const StaffUpskillingPage: React.FC = () => {
         }
         setErrorState({
           key: listKey,
-          message: extractErrorMessage(
-            error,
-            'Không thể tải danh sách đào tạo bổ sung.',
-          ),
+          message: extractErrorMessage(error, 'Không thể tải danh sách đào tạo bổ sung.'),
         });
       });
     return () => controller.abort();
-  }, [
-    appliedClassCode,
-    appliedCourseName,
-    appliedSkillId,
-    appliedStatus,
-    page,
-    listKey,
-  ]);
+  }, [appliedClassCode, appliedCourseName, appliedSkillId, appliedStatus, page, listKey]);
 
   const handleFilterSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -239,9 +227,7 @@ export const StaffUpskillingPage: React.FC = () => {
         URL.revokeObjectURL(objectUrl);
       }
     } catch (error: unknown) {
-      setExportError(
-        extractErrorMessage(error, 'Không thể xuất file Excel. Hãy thử lại sau.'),
-      );
+      setExportError(extractErrorMessage(error, 'Không thể xuất file Excel. Hãy thử lại sau.'));
     } finally {
       setExporting(false);
     }
@@ -402,9 +388,7 @@ export const StaffUpskillingPage: React.FC = () => {
                 id="upskilling-status"
                 className="rj-select"
                 value={statusInput}
-                onChange={(event) =>
-                  setStatusInput(event.target.value as EnrollmentStatus | '')
-                }
+                onChange={(event) => setStatusInput(event.target.value as EnrollmentStatus | '')}
               >
                 <option value="">Tất cả</option>
                 <option value="ENROLLED">Đã ghi danh</option>
@@ -562,9 +546,7 @@ export const StaffUpskillingPage: React.FC = () => {
                                   >
                                     {enrollment.courseName ?? enrollment.lmsCourseId} ·{' '}
                                     {ENROLLMENT_STATUS_LABEL[enrollment.status]} ·{' '}
-                                    <span className="rj-tabular-nums">
-                                      {enrollment.progress}%
-                                    </span>
+                                    <span className="rj-tabular-nums">{enrollment.progress}%</span>
                                     {enrollment.score != null && (
                                       <>
                                         {' '}

@@ -43,8 +43,7 @@ export const StaffUpskillingPathDialog: React.FC<StaffUpskillingPathDialogProps>
   useScrollLock(true);
 
   useEffect(() => {
-    const trigger =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus();
     return () => {
       restoreDialogFocus(trigger);

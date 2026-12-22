@@ -108,7 +108,7 @@ public class JobQueryService {
     }
 
     /** Returns an APPROVED job whose deadline has not passed, or throws 404 NOT_FOUND. */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = ResourceNotFoundException.class)
     public JobDetailDto getOpenJob(Long jobId) {
         if (jobId == null || jobId <= 0) {
             throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);

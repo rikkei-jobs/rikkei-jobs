@@ -765,6 +765,22 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
                                         profile.getPhone()));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> findUserIdsByCourseName(String courseName) {
+        if (courseName == null || courseName.isBlank()) {
+            return Set.of();
+        }
+        return Set.copyOf(
+                candidateProfileRepository.findUserIdsByCourseNameIgnoreCase(courseName.trim()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> findDistinctCourseNames() {
+        return candidateProfileRepository.findDistinctCourseNames();
+    }
+
     private static CandidatePublicSummaryDto toPublicSummary(CandidateProfile profile) {
         boolean visible =
                 profile.isPublicProfile() && profile.getVisibility() == ProfileVisibility.PUBLIC;
