@@ -530,7 +530,7 @@ class AdminGovernanceIntegrationTest {
                             put("/api/v1/admin/evidences/" + evidenceId)
                                     .header("Authorization", bearer(ADMIN_USER))
                                     .contentType(MediaType.APPLICATION_JSON)
-                                    .content("{\"verified\":false,\"reason\":\"NT12-unverify\"}"))
+                                    .content("{\"verified\":false,\"reason\":\"NT12-reject-proof\"}"))
                     .andExpect(status().isOk());
             skillRecomputeService.recomputeSkills(userId);
             assertEvidence(userId, evidenceId, "91.00", false);
