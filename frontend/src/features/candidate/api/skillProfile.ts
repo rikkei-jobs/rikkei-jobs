@@ -11,6 +11,8 @@ export interface SkillRef {
 }
 
 export interface SkillEvidence {
+  /** NT-12: evidence id used by the "Báo dữ liệu sai" action (absent in older fixtures). */
+  readonly id?: number;
   readonly source: EvidenceSource;
   readonly title: string;
   readonly score: number;

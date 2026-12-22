@@ -230,6 +230,12 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     { id: 'admin-ai-config', label: 'Cấu hình AI', path: '/admin/ai-config', icon: 'shield-check' },
     { id: 'admin-ai-logs', label: 'Nhật ký AI', path: '/admin/ai-logs', icon: 'clock' },
     {
+      id: 'admin-governance',
+      label: 'Quản trị hệ thống',
+      path: '/admin/governance',
+      icon: 'shield-check',
+    },
+    {
       id: 'admin-portal',
       label: 'Quản trị',
       icon: 'shield-check',

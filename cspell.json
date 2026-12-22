@@ -334,6 +334,8 @@
     "spreadsheetml",
     "xssf",
     "ooxml",
+    "namevi",
+    "nameen",
     "logback",
     "databind",
     "ctxt",

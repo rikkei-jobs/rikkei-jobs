@@ -604,6 +604,16 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isSkillInUse(Integer skillId) {
+        if (skillId == null) {
+            return false;
+        }
+        return skillEvidenceRepository.existsBySkillId(skillId)
+                || skillScoreRepository.existsBySkillId(skillId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public int getReadinessForTarget(Long candidateUserId, String targetType, Long targetId) {
         return gapAnalysisService.readinessForTarget(candidateUserId, targetType, targetId);
     }

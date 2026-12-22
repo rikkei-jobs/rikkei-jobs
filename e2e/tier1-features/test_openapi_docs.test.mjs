@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 154-path / 175-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 166-path / 194-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -169,6 +169,18 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/upskilling/summary", ["get"]],
   ["/api/v1/staff/upskilling/export", ["get"]],
   ["/api/v1/staff/upskilling/{candidateId}/learning-path", ["get"]],
+  ["/api/v1/admin/skills", ["get", "post"]],
+  ["/api/v1/admin/skills/{id}", ["put", "delete"]],
+  ["/api/v1/admin/skills/{id}/active", ["patch"]],
+  ["/api/v1/admin/score-weights", ["get", "put"]],
+  ["/api/v1/admin/evaluation-templates", ["get", "post"]],
+  ["/api/v1/admin/evaluation-templates/{id}", ["get", "put", "delete"]],
+  ["/api/v1/admin/profiles/{userId}", ["put"]],
+  ["/api/v1/admin/evidences/{id}", ["put"]],
+  ["/api/v1/me/data-reports", ["get", "post"]],
+  ["/api/v1/admin/data-reports", ["get"]],
+  ["/api/v1/admin/data-reports/{id}", ["put"]],
+  ["/api/v1/admin/change-logs", ["get"]],
   ["/api/v1/profiles/me/competency", ["get"]],
   ["/api/v1/profiles/{userId}/competency", ["get"]],
   ["/api/v1/profiles/{userId}/badges", ["get"]],
@@ -438,7 +450,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 154 paths / 175 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 166 paths / 194 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -551,13 +563,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      154,
-      `Expected 154 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      166,
+      `Expected 166 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      175,
-      `Expected 175 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      194,
+      `Expected 194 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,

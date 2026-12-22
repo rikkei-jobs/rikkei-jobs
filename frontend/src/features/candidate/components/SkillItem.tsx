@@ -1,15 +1,21 @@
 import React, { useId, useState } from 'react';
 import { Icon } from '../../../shared/components/Icon';
-import type { SkillProfileItem } from '../api/skillProfile';
+import type { SkillEvidence, SkillProfileItem } from '../api/skillProfile';
 import { LEVEL_LABELS, SOURCE_LABELS, formatDate, formatScore } from '../skillLabels';
 
 interface SkillItemProps {
   readonly item: SkillProfileItem;
   /** Heading level for the evidence subheading; defaults to 4 when parent section is h3. */
   readonly headingLevel?: 3 | 4;
+  /** NT-12: when provided (own profile), each evidence gets a "Báo dữ liệu sai" action. */
+  readonly onReportEvidence?: (evidence: SkillEvidence) => void;
 }
 
-export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) => {
+export const SkillItem: React.FC<SkillItemProps> = ({
+  item,
+  headingLevel = 4,
+  onReportEvidence,
+}) => {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const EvidenceHeadingTag = headingLevel === 3 ? 'h3' : 'h4';
@@ -126,7 +132,10 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
         </EvidenceHeadingTag>
         <ul className="rj-list-reset">
           {evidences.map((evidence, index) => (
-            <li key={`${evidence.source}-${evidence.recordedAt}-${index}`} className="sp-evidence">
+            <li
+              key={evidence.id != null ? `ev-${evidence.id}` : `${evidence.source}-${evidence.recordedAt}-${index}`}
+              className="sp-evidence"
+            >
               <span className="sp-evidence-source">{SOURCE_LABELS[evidence.source]}</span>
               <span className="sp-evidence-title">{evidence.title}</span>
               <span className="sp-evidence-score">{formatScore(evidence.score)}</span>
@@ -141,6 +150,16 @@ export const SkillItem: React.FC<SkillItemProps> = ({ item, headingLevel = 4 }) 
               >
                 {evidence.verified ? 'Đã xác thực' : 'Tự khai'}
               </span>
+              {onReportEvidence && evidence.id != null && (
+                <button
+                  type="button"
+                  className="rj-btn rj-btn-ghost rj-btn-sm"
+                  onClick={() => onReportEvidence(evidence)}
+                >
+                  <Icon name="alert-circle" size={14} />
+                  <span>Báo dữ liệu sai</span>
+                </button>
+              )}
             </li>
           ))}
         </ul>

@@ -163,6 +163,31 @@ public class CandidateProfile {
         return publicProfile && visibility == ProfileVisibility.PUBLIC;
     }
 
+    /**
+     * NT-12: admin correction with mandatory audit reason (recorded in change_logs by the caller).
+     * Publication consent and visibility are never changed here.
+     */
+    public void applyAdminEdits(
+            String fullName,
+            String headline,
+            String summary,
+            String email,
+            String phone,
+            String program,
+            String classCode,
+            String courseName,
+            OffsetDateTime updatedAt) {
+        this.fullName = fullName;
+        this.headline = headline;
+        this.summary = summary;
+        this.email = email;
+        this.phone = phone;
+        this.program = program;
+        this.classCode = classCode;
+        this.courseName = courseName;
+        this.updatedAt = updatedAt;
+    }
+
     /** HS-06: staff corrects the candidate-written headline. Verified scores are untouched. */
     public void updateHeadlineByStaff(String headline, OffsetDateTime now) {
         this.headline = headline;

@@ -258,6 +258,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       ).toEqual([
         { label: 'Cấu hình AI', disabled: false },
         { label: 'Nhật ký AI', disabled: false },
+        { label: 'Quản trị hệ thống', disabled: false },
         { label: 'Quản trị', disabled: true },
       ]);
 
@@ -352,7 +353,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         density: 'dense',
         badgeClass: 'rj-role-admin',
         icon: 'shield' as const,
-        expectedItems: ['Cấu hình AI', 'Nhật ký AI', 'Quản trị'],
+        expectedItems: ['Cấu hình AI', 'Nhật ký AI', 'Quản trị hệ thống', 'Quản trị'],
         forbiddenItems: ['Hồ sơ', 'Thực tập IOC', 'Công ty', 'Duyệt hồ sơ', 'Cần đánh giá'],
       },
     ];

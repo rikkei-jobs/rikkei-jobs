@@ -13,6 +13,9 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
 
     List<SkillEvidence> findByUserIdOrderByRecordedAtDesc(Long userId);
 
+    /** NT-12: a skill with evidences must be deactivated instead of hard-deleted. */
+    boolean existsBySkillId(Integer skillId);
+
     @Query("SELECT DISTINCT e.userId FROM SkillEvidence e")
     List<Long> findDistinctUserIds();
 

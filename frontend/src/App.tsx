@@ -167,6 +167,9 @@ const MentorEvaluationFormPage = lazyRoute(
 );
 const StaffHomePage = lazyRoute(() => import('./features/identity/pages/role-homes/StaffHomePage'));
 const AdminHomePage = lazyRoute(() => import('./features/identity/pages/role-homes/AdminHomePage'));
+const AdminGovernancePage = lazyRoute(
+  () => import('./features/identity/pages/AdminGovernancePage'),
+);
 const AiConfigPage = lazyRoute(async () => {
   const m = await import('./features/ai');
   return { default: m.AiConfigPage };
@@ -446,6 +449,11 @@ registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.adminHome.path,
   AdminHomePage.preload,
   AdminHomePage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.adminGovernance.path,
+  AdminGovernancePage.preload,
+  AdminGovernancePage.isLoaded,
 );
 registerRoutePreloader('/', PublicHomePage.preload, PublicHomePage.isLoaded);
 registerRoutePreloader('/jobs', PublicJobsPage.preload, PublicJobsPage.isLoaded);
@@ -1032,6 +1040,16 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.adminHome.allowedRoles}>
                   <AdminHomePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.adminGovernance.path}
+              element={
+                <RequireRole
+                  allowedRoles={PROTECTED_ROUTE_POLICIES.adminGovernance.allowedRoles}
+                >
+                  <AdminGovernancePage />
                 </RequireRole>
               }
             />
