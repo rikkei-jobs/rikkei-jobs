@@ -151,6 +151,7 @@ export const DataReportDialog: React.FC<DataReportDialogProps> = ({
                   ref={textareaRef}
                   className="rj-input"
                   rows={4}
+                  maxLength={2000}
                   value={content}
                   placeholder="Ví dụ: điểm nhập sai, đúng phải là 85"
                   onChange={(event) => setContent(event.target.value)}
