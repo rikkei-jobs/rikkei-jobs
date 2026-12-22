@@ -34,8 +34,7 @@ export const DataReportDialog: React.FC<DataReportDialogProps> = ({
   useScrollLock(true);
 
   useEffect(() => {
-    const trigger =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     textareaRef.current?.focus();
     return () => {
       restoreDialogFocus(trigger);
@@ -124,7 +123,10 @@ export const DataReportDialog: React.FC<DataReportDialogProps> = ({
             <div className="rj-dialog-body rj-stack-sm">
               <div className="rj-alert rj-alert-success" role="status">
                 <Icon name="check-circle" size={16} />
-                <span>Đã gửi báo cáo. Quản trị viên sẽ xem xét và xử lý; kết quả sẽ hiện ở mục "Báo cáo của tôi".</span>
+                <span>
+                  Đã gửi báo cáo. Quản trị viên sẽ xem xét và xử lý; kết quả sẽ hiện ở mục "Báo cáo
+                  của tôi".
+                </span>
               </div>
             </div>
             <div className="rj-dialog-actions">
