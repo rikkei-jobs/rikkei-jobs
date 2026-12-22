@@ -510,6 +510,9 @@ class AdminGovernanceIntegrationTest {
 
             skillRecomputeService.recomputeSkills(userId);
             long evidenceId = firstEvidenceIdOf(userId);
+            // Recompute keeps the id, so data reports keep pointing at the same evidence.
+            skillRecomputeService.recomputeSkills(userId);
+            assertEquals(evidenceId, firstEvidenceIdOf(userId));
 
             mockMvc.perform(
                             put("/api/v1/admin/evidences/" + evidenceId)
