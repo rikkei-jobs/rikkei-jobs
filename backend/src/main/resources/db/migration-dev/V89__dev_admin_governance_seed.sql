@@ -1,4 +1,4 @@
--- Migration V87: Dev seed for admin governance (NT-12).
+-- Migration V89: Dev seed for admin governance (NT-12).
 -- Loaded only in the 'dev' profile.
 -- One sample OPEN data report from candidate1 against candidate1's first evidence, so the
 -- ADMIN "Báo sai" queue and the candidate report history have visible sample data. Idempotent:

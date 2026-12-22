@@ -1,4 +1,4 @@
--- Migration V86: Admin governance foundations (NT-12)
+-- Migration V88: Admin governance foundations (NT-12)
 -- skills.active lets ADMIN retire a catalogue skill without deleting history (HS-01 table).
 -- change_logs is the immutable audit trail for reason-bearing admin edits.
 -- data_reports lets candidates flag wrong evidence (plain scalar references, no cross-module FK).
