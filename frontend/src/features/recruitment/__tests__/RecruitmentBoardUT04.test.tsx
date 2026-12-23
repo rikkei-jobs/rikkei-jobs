@@ -286,6 +286,28 @@ describe('UT-04 Kanban Board Frontend Workflows', () => {
     });
   });
 
+  it('opens on a JD that still receives applications instead of a newer expired one', async () => {
+    vi.spyOn(recruitmentApi, 'listHrJobs').mockResolvedValue({
+      ...hrJobsPage,
+      items: [{ ...hrJobs[0], id: 12, expired: true }, hrJobs[0]],
+      totalItems: 2,
+    });
+    const boardSpy = vi
+      .spyOn(recruitmentApi, 'getJobBoard')
+      .mockResolvedValue(buildSampleBoard(false));
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialToken="fake-token" initialUser={makeUser('HR')}>
+          <RecruitmentBoardPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(boardSpy).toHaveBeenCalled());
+    expect(boardSpy.mock.calls[0][0]).toBe(2);
+  });
+
   it('prevents concurrent duplicate drag transitions while an API call is in flight', async () => {
     let resolveTransition: ((val: ApplicationProcessDetailResponse) => void) | undefined;
     vi.spyOn(recruitmentApi, 'listHrJobs').mockResolvedValue(hrJobsPage);

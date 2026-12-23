@@ -59,6 +59,11 @@ async function listAllHrJobs(signal?: AbortSignal): Promise<readonly HrJobSummar
   return items;
 }
 
+/** Opens the board on a JD that still receives applications, not merely the newest one. */
+function pickDefaultJobId(jobs: readonly HrJobSummaryResponse[]): number {
+  return (jobs.find((job) => job.status === 'APPROVED' && !job.expired) ?? jobs[0]).id;
+}
+
 function KanbanCardView({
   item,
   readOnly,
@@ -92,7 +97,9 @@ function KanbanCardView({
       </div>
 
       <div className="rj-stack-2xs">
-        <span className="rec-cell-subtext">{item.candidateEmail}</span>
+        <span className="rec-cell-subtext rj-cell-ellipsis" title={item.candidateEmail}>
+          {item.candidateEmail}
+        </span>
         <span className="rec-cell-subtext rj-tabular-nums">
           Nộp: {formatApplicationDate(item.appliedAt)}
         </span>
@@ -287,7 +294,7 @@ export const RecruitmentBoardPage: React.FC = () => {
           }
           setJobs(jobList);
           if (jobList.length > 0) {
-            setSelectedJobId(jobList[0].id);
+            setSelectedJobId(pickDefaultJobId(jobList));
           } else {
             setSelectedJobId('');
             setLoadingBoard(false);
@@ -336,7 +343,7 @@ export const RecruitmentBoardPage: React.FC = () => {
         }
         setJobs(jobList);
         if (jobList.length > 0) {
-          setSelectedJobId(jobList[0].id);
+          setSelectedJobId(pickDefaultJobId(jobList));
         }
         setLoadingSelectors(false);
       } catch (err: unknown) {
