@@ -113,16 +113,52 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
             @Param("now") OffsetDateTime now, @Param("soonCutoff") OffsetDateTime soonCutoff);
 
     @Query(
-            "SELECT TRIM(j.location), COUNT(j) FROM Job j "
+            "SELECT COALESCE(NULLIF(TRIM(j.city), ''), TRIM(j.location)), COUNT(j) FROM Job j "
                     + "WHERE j.status = 'APPROVED' "
                     + "AND j.deadline > :now "
-                    + "AND j.location IS NOT NULL AND TRIM(j.location) <> '' "
+                    + "AND COALESCE(NULLIF(TRIM(j.city), ''), TRIM(j.location)) IS NOT NULL AND COALESCE(NULLIF(TRIM(j.city), ''), TRIM(j.location)) <> '' "
                     + "AND (j.companyId IS NULL OR NOT EXISTS ("
                     + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
                     + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED)) "
-                    + "GROUP BY TRIM(j.location) "
-                    + "ORDER BY COUNT(j) DESC, TRIM(j.location) ASC")
+                    + "GROUP BY COALESCE(NULLIF(TRIM(j.city), ''), TRIM(j.location)) "
+                    + "ORDER BY COUNT(j) DESC, COALESCE(NULLIF(TRIM(j.city), ''), TRIM(j.location)) ASC")
     List<Object[]> findPublicLocationFacets(@Param("now") OffsetDateTime now);
+
+    @Query(
+            "SELECT TRIM(j.position), COUNT(j) FROM Job j "
+                    + "WHERE j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND TRIM(j.position) IS NOT NULL AND TRIM(j.position) <> '' "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED)) "
+                    + "GROUP BY TRIM(j.position) "
+                    + "ORDER BY COUNT(j) DESC, TRIM(j.position) ASC")
+    List<Object[]> findPublicPositionFacets(@Param("now") OffsetDateTime now);
+
+    @Query(
+            "SELECT j.level, COUNT(j) FROM Job j "
+                    + "WHERE j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND j.level IS NOT NULL AND j.level <> '' "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED)) "
+                    + "GROUP BY j.level "
+                    + "ORDER BY COUNT(j) DESC, j.level ASC")
+    List<Object[]> findPublicLevelFacets(@Param("now") OffsetDateTime now);
+
+    @Query(
+            "SELECT j.type, COUNT(j) FROM Job j "
+                    + "WHERE j.status = 'APPROVED' "
+                    + "AND j.deadline > :now "
+                    + "AND j.type IS NOT NULL AND j.type <> '' "
+                    + "AND (j.companyId IS NULL OR NOT EXISTS ("
+                    + "SELECT 1 FROM Company c WHERE c.id = j.companyId "
+                    + "AND c.status = com.rikkei.jobs.company.model.CompanyStatus.LOCKED)) "
+                    + "GROUP BY j.type "
+                    + "ORDER BY COUNT(j) DESC, j.type ASC")
+    List<Object[]> findPublicTypeFacets(@Param("now") OffsetDateTime now);
 
     @Query(
             "SELECT js.skillCode, COUNT(DISTINCT j.id) FROM JobSkill js, Job j "

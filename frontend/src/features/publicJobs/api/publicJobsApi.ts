@@ -9,6 +9,8 @@ import type {
 export async function searchPublicJobs(
   params: PublicJobSearchParams = {},
   signal?: AbortSignal,
+  /** Sends the access token so a candidate gets match scores. */
+  asCandidate = false,
 ): Promise<PublicJobSearchResponse> {
   const query = new URLSearchParams();
 
@@ -40,7 +42,14 @@ export async function searchPublicJobs(
     }
   }
 
-  if (params.sort === 'newest' || params.sort === 'deadline_asc') {
+  for (const key of ['position', 'level', 'type'] as const) {
+    const value = params[key]?.trim();
+    if (value) {
+      query.set(key, value);
+    }
+  }
+
+  if (params.sort === 'newest' || params.sort === 'match' || params.sort === 'deadline_asc') {
     query.set('sort', params.sort);
   }
 
@@ -57,7 +66,7 @@ export async function searchPublicJobs(
 
   return httpClient.request<PublicJobSearchResponse>(endpoint, {
     method: 'GET',
-    skipAuth: true,
+    skipAuth: !asCandidate,
     signal,
   });
 }
@@ -73,11 +82,13 @@ export async function fetchPublicJobFacets(signal?: AbortSignal): Promise<Public
 export async function fetchPublicJobDetail(
   jobId: number | string,
   signal?: AbortSignal,
+  /** Sends the access token so the view is recorded with the candidate's id. */
+  asCandidate = false,
 ): Promise<PublicJobDetailResponse> {
   const safeId = encodeURIComponent(String(jobId).trim());
   return httpClient.request<PublicJobDetailResponse>(`/api/v1/public/jobs/${safeId}`, {
     method: 'GET',
-    skipAuth: true,
+    skipAuth: !asCandidate,
     signal,
   });
 }

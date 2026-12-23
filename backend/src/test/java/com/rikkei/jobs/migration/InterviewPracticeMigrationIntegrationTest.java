@@ -64,7 +64,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(39, flyway.migrate().migrationsExecuted);
+            assertEquals(40, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(
@@ -100,7 +100,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(71, flyway.migrate().migrationsExecuted);
+            assertEquals(72, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(
@@ -218,7 +218,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(8, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(9, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
             JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
             assertEquals(
@@ -245,7 +245,7 @@ public class InterviewPracticeMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(14, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(15, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             JdbcTemplate jdbc = new JdbcTemplate(devDataSource);

@@ -2,10 +2,14 @@ package com.rikkei.jobs.company.controller;
 
 import com.rikkei.jobs.common.dto.ErrorResponse;
 import com.rikkei.jobs.common.dto.PageResponse;
+import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.PublicJobDetailDto;
 import com.rikkei.jobs.company.dto.PublicJobFacetsDto;
+import com.rikkei.jobs.company.dto.PublicJobFilter;
 import com.rikkei.jobs.company.dto.PublicJobSummaryDto;
+import com.rikkei.jobs.company.service.JobListingService;
 import com.rikkei.jobs.company.service.PublicJobService;
+import com.rikkei.jobs.identity.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,6 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,16 +35,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicJobController {
 
     private final PublicJobService publicJobService;
+    private final JobListingService jobListingService;
 
-    public PublicJobController(PublicJobService publicJobService) {
+    public PublicJobController(
+            PublicJobService publicJobService, JobListingService jobListingService) {
         this.publicJobService = publicJobService;
+        this.jobListingService = jobListingService;
     }
 
     @GetMapping
     @Operation(
             summary = "Tìm kiếm và phân trang việc làm công khai đang tuyển dụng",
             description =
-                    "Hỗ trợ tìm kiếm tiếng Việt không dấu theo tiêu đề và tên doanh nghiệp (`q`), lọc theo địa điểm (`location`) và kỹ năng (`skillCode` AND), sắp xếp `newest` hoặc `deadline_asc`, phân trang 1-based tối đa 50 bản ghi/trang. Ẩn hoàn toàn JD nháp, hết hạn hoặc thuộc doanh nghiệp LOCKED.")
+                    "Hỗ trợ tìm kiếm tiếng Việt không dấu theo tiêu đề và tên doanh nghiệp (`q`), lọc theo thành phố (`city`/`location`), vị trí, cấp độ, loại tin và kỹ năng (`skillCode`/`skillIds` AND), sắp xếp `newest`, `match` (ứng viên đã đăng nhập; khách nhận `newest`) hoặc `deadline_asc`, phân trang 1-based tối đa 50 bản ghi/trang. Ẩn hoàn toàn JD nháp, hết hạn hoặc thuộc doanh nghiệp LOCKED.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Danh sách việc làm công khai phân trang"),
         @ApiResponse(
@@ -65,15 +73,36 @@ public class PublicJobController {
                                     "Lọc theo mã kỹ năng (hỗ trợ lặp param hoặc phân tách dấu phẩy, tối đa 10 mã, logic AND)")
                     @RequestParam(required = false)
                     List<String> skillCode,
-            @Parameter(description = "Sắp xếp: newest (mặc định) hoặc deadline_asc")
+            @Parameter(description = "Thành phố (như location)") @RequestParam(required = false)
+                    String city,
+            @Parameter(description = "Vị trí (không phân biệt hoa thường)")
+                    @RequestParam(required = false)
+                    String position,
+            @Parameter(description = "Cấp độ: INTERN, FRESHER, JUNIOR, MIDDLE, SENIOR")
+                    @RequestParam(required = false)
+                    String level,
+            @Parameter(description = "Loại tin: RECRUITMENT, FULLTIME, PARTTIME, INTERNSHIP")
+                    @RequestParam(required = false)
+                    String type,
+            @Parameter(description = "Lọc theo ID kỹ năng (tối đa 10, logic AND)")
+                    @RequestParam(required = false)
+                    List<Integer> skillIds,
+            @Parameter(description = "Sắp xếp: newest (mặc định), match hoặc deadline_asc")
                     @RequestParam(defaultValue = "newest")
                     String sort,
             @Parameter(description = "Số trang 1-based (>= 1)") @RequestParam(defaultValue = "1")
                     int page,
             @Parameter(description = "Số phần tử mỗi trang (1..50)")
                     @RequestParam(defaultValue = "20")
-                    int size) {
-        return publicJobService.searchJobs(q, location, skillCode, sort, page, size);
+                    int size,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
+        String place = city != null && !city.isBlank() ? city : location;
+        return jobListingService.search(
+                new PublicJobFilter(q, place, skillCode, skillIds, position, level, type),
+                sort,
+                page,
+                size,
+                candidateId(principal));
     }
 
     @GetMapping("/facets")
@@ -119,7 +148,16 @@ public class PublicJobController {
                 description = "Vượt quá giới hạn tần suất truy cập: RATE_LIMITED",
                 content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public PublicJobDetailDto getJobDetail(@PathVariable Long jobId) {
-        return publicJobService.getJobDetail(jobId);
+    public PublicJobDetailDto getJobDetail(
+            @PathVariable Long jobId,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
+        return jobListingService.detail(
+                jobId, principal != null ? principal.getId() : null, candidateId(principal));
+    }
+
+    private static Long candidateId(UserPrincipal principal) {
+        return principal != null && OwnershipGuard.hasRole(principal, OwnershipGuard.ROLE_CANDIDATE)
+                ? principal.getId()
+                : null;
     }
 }

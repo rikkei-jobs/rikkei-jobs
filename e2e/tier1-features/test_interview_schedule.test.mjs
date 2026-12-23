@@ -865,6 +865,18 @@ describe('Tier 1: UT-06 Interview Scheduling & Rikkei Meet', () => {
         assert.strictEqual(initialPick.status, 200);
         const firstMeetUrl = initialPick.body.meetUrl;
 
+        // The pick above mails both parties asynchronously; wait, or a late confirmation
+        // survives the clear and is read as the reschedule notice.
+        await Promise.all(
+          [CANDIDATE3_EMAIL, interviewerEmail].map((email) =>
+            fetchMailpitMessagesWithRetry(MAILPIT_BASE_URL, `to:${email} subject:"Xác nhận lịch"`, {
+              minCount: 1,
+              maxRetries: 25,
+              intervalMs: 200
+            })
+          )
+        );
+
         // Clear Mailpit before reschedule
         await http.delete(`${MAILPIT_BASE_URL}/api/v1/messages`);
 

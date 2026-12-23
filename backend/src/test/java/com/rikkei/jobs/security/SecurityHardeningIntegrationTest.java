@@ -355,9 +355,9 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    39,
+                    40,
                     migrationCount,
-                    "Only schema migrations V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55, V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77, V79, V80, V82, V84, V86, V88 and V90 must be applied");
+                    "Only schema migrations V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55, V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77, V79, V80, V82, V84, V86, V88, V90 and V92 must be applied");
 
             Boolean hasV2 =
                     jdbcTemplate.queryForObject(
@@ -416,9 +416,9 @@ public class SecurityHardeningIntegrationTest {
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class);
             assertEquals(
-                    39,
+                    40,
                     totalMigrations,
-                    "Default profile must have exactly 39 schema migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55, V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77, V79, V80, V82, V84, V86, V88 and V90)");
+                    "Default profile must have exactly 40 schema migrations (V1, V3, V5, V7, V9, V11, V13, V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55, V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77, V79, V80, V82, V84, V86, V88, V90 and V92)");
 
             Integer v2Count =
                     jdbcTemplate.queryForObject(

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { JobRecommendationsSection } from '../../../candidate';
 import { RoleHomeLayout } from './RoleHomeLayout';
 
@@ -17,6 +18,9 @@ export const CandidateJobsPage: React.FC = () => {
           Khám phá các vị trí thực tập và việc làm phù hợp với hồ sơ năng lực của bạn.
         </p>
       </header>
+      <Link to="/jobs" className="rj-btn rj-btn-secondary">
+        Tìm và lọc tất cả việc làm
+      </Link>
       <JobRecommendationsSection />
     </RoleHomeLayout>
   );

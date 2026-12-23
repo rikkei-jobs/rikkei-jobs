@@ -11,12 +11,23 @@ public record PublicJobFacetsDto(
         @Schema(description = "Số việc làm sắp hết hạn trong 7 ngày tới", example = "0")
                 long closingSoonCount,
         @Schema(description = "Số lượng việc làm theo địa điểm") List<LocationFacetDto> locations,
-        @Schema(description = "Số lượng việc làm theo mã kỹ năng") List<SkillFacetDto> skills) {
+        @Schema(description = "Số lượng việc làm theo mã kỹ năng") List<SkillFacetDto> skills,
+        @Schema(description = "Số lượng việc làm theo vị trí") List<ValueFacetDto> positions,
+        @Schema(description = "Số lượng việc làm theo cấp độ") List<ValueFacetDto> levels,
+        @Schema(description = "Số lượng việc làm theo loại tin") List<ValueFacetDto> types) {
 
     public PublicJobFacetsDto {
         locations = locations == null ? List.of() : List.copyOf(locations);
         skills = skills == null ? List.of() : List.copyOf(skills);
+        positions = positions == null ? List.of() : List.copyOf(positions);
+        levels = levels == null ? List.of() : List.copyOf(levels);
+        types = types == null ? List.of() : List.copyOf(types);
     }
+
+    @Schema(description = "Số lượng việc làm theo một giá trị lọc")
+    public record ValueFacetDto(
+            @Schema(description = "Giá trị", example = "JUNIOR") String value,
+            @Schema(description = "Số lượng việc làm", example = "3") long jobCount) {}
 
     @Schema(description = "Số lượng việc làm theo địa điểm")
     public record LocationFacetDto(

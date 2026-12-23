@@ -68,6 +68,8 @@ export const PublicJobDetailPage: React.FC = () => {
     readonly message: string;
   } | null>(null);
 
+  const viewsAsCandidate = auth?.user?.role === 'CANDIDATE';
+
   useEffect(() => {
     if (!isValidJobId) {
       return undefined;
@@ -81,7 +83,11 @@ export const PublicJobDetailPage: React.FC = () => {
       setIsNotFound(false);
       setLoadError(null);
       try {
-        const res = await fetchPublicJobDetail(parsedJobId, controller.signal);
+        const res = await fetchPublicJobDetail(
+          parsedJobId,
+          controller.signal,
+          ...(viewsAsCandidate ? ([true] as const) : []),
+        );
         if (isActive) {
           setDetail(res);
         }
@@ -112,7 +118,7 @@ export const PublicJobDetailPage: React.FC = () => {
       isActive = false;
       controller.abort();
     };
-  }, [isValidJobId, parsedJobId, reloadToken]);
+  }, [isValidJobId, parsedJobId, reloadToken, viewsAsCandidate]);
 
   const showLoading = isValidJobId && isLoading;
   const showNotFound = !isValidJobId || isNotFound;

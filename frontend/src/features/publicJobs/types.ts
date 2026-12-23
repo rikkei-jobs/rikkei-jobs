@@ -16,6 +16,12 @@ export interface PublicJobSummary {
   readonly deadline: string;
   readonly createdAt: string;
   readonly requiredSkills: PublicJobSkillItem[];
+  readonly position?: string | null;
+  readonly level?: string | null;
+  readonly type?: string | null;
+  readonly city?: string | null;
+  /** Only present for a signed-in candidate. */
+  readonly matchScore?: number | null;
 }
 
 export interface PublicJobSearchResponse {
@@ -43,6 +49,14 @@ export interface PublicJobFacetsResponse {
   readonly closingSoonCount: number;
   readonly locations: PublicJobLocationFacet[];
   readonly skills: PublicJobSkillFacet[];
+  readonly positions?: PublicJobValueFacet[];
+  readonly levels?: PublicJobValueFacet[];
+  readonly types?: PublicJobValueFacet[];
+}
+
+export interface PublicJobValueFacet {
+  readonly value: string;
+  readonly jobCount: number;
 }
 
 export interface PublicJobCompanyInfo {
@@ -63,12 +77,15 @@ export interface PublicJobDetailResponse extends PublicJobSummary {
   readonly relatedJobs: PublicJobSummary[];
 }
 
-export type PublicJobSortOption = 'newest' | 'deadline_asc';
+export type PublicJobSortOption = 'newest' | 'match' | 'deadline_asc';
 
 export interface PublicJobSearchParams {
   readonly q?: string;
   readonly location?: string;
   readonly skillCode?: readonly string[];
+  readonly position?: string;
+  readonly level?: string;
+  readonly type?: string;
   readonly sort?: PublicJobSortOption;
   readonly page?: number;
   readonly size?: number;

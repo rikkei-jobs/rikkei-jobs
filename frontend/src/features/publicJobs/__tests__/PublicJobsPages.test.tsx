@@ -272,6 +272,35 @@ describe('PublicJobsPages (Screens 1-3)', () => {
   });
 
   describe('Screen 2: PublicJobsPage', () => {
+    it('lets a candidate sort by match, shows the score and keeps the new filters in the request', async () => {
+      vi.mocked(publicJobsApi.searchPublicJobs).mockResolvedValue({
+        ...SAMPLE_SEARCH_RESPONSE,
+        items: [{ ...SAMPLE_SEARCH_RESPONSE.items[0], matchScore: 85 }],
+      });
+      const candidate = {
+        isAuthenticated: true,
+        user: { role: 'CANDIDATE' },
+        getRoleHomePath: () => '/candidate',
+      } as unknown as AuthContextValue;
+
+      render(
+        <AuthContext.Provider value={candidate}>
+          <MemoryRouter initialEntries={['/jobs?sort=match&level=JUNIOR&type=INTERNSHIP']}>
+            <Routes>
+              <Route path="/jobs" element={<PublicJobsPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>,
+      );
+
+      expect(await screen.findByText('Khớp 85%')).toBeInTheDocument();
+      expect(publicJobsApi.searchPublicJobs).toHaveBeenCalledWith(
+        expect.objectContaining({ sort: 'match', level: 'JUNIOR', type: 'INTERNSHIP' }),
+        expect.any(AbortSignal),
+        true,
+      );
+    });
+
     it('reads URL filters, supports multi-skill AND filtering, sort change, pagination, and omits active-only checkbox', async () => {
       vi.mocked(publicJobsApi.searchPublicJobs).mockResolvedValue({
         ...SAMPLE_SEARCH_RESPONSE,
