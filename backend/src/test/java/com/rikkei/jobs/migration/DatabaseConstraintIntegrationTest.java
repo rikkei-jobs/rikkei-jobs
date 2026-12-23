@@ -43,6 +43,7 @@ class DatabaseConstraintIntegrationTest {
                     missing name|23502|INSERT INTO users (email, role_id) SELECT 'nt08@x.test', id FROM roles LIMIT 1
                     unknown user status|23514|UPDATE users SET status = 'GONE'
                     duplicate JD skill|23505|INSERT INTO job_skills (job_id, skill_code, required_level) SELECT job_id, skill_code, 1 FROM job_skills LIMIT 1
+                    JD skill without a JD|23503|INSERT INTO job_skills (job_id, skill_code, required_level) VALUES (999999, 'JAVA', 50)
                     skill level over 100|23514|UPDATE job_skills SET required_level = 101
                     unknown application status|23514|UPDATE applications SET status = 'MAYBE'
                     verified score over 100|23514|INSERT INTO skill_scores (user_id, skill_id, verified_score) SELECT 999, id, 101 FROM skills LIMIT 1
