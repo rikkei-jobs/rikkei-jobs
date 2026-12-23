@@ -9,13 +9,16 @@ import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { MatchScoreCard } from '../../../shared/components/MatchScoreCard';
 import { SalaryChip } from '../../../shared/components/SalaryChip';
 import { SectionTitle } from '../../../shared/components/SectionTitle';
-import { ApplyDialog } from '../../recruitment';
+import { ApplyDialog, recruitmentApi } from '../../recruitment';
 import { fetchGapAnalysis, fetchJobDetail, setMyTarget } from '../api/gapAnalysis';
 import { describeGapError } from '../gapUtils';
 import { formatDate, formatScore } from '../skillLabels';
 import type { GapAnalysisResponse, JobDetail } from '../types';
 import { GapSkillsTable } from './GapSkillsTable';
 import '../gapAnalysis.css';
+
+/** Statuses for which the server refuses a second application to the same JD. */
+const OPEN_APPLICATION_STATUSES = ['SUBMITTED', 'SCREENING', 'INTERVIEW', 'OFFER'];
 
 export interface JobDetailPanelProps {
   readonly jobId: number;
@@ -31,6 +34,8 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
   const [matchReloadToken, setMatchReloadToken] = useState(0);
+  const [appliedJobId, setAppliedJobId] = useState<number | null>(null);
+  const applied = appliedJobId === jobId;
   const currentMatchKey = `${jobId}:${matchReloadToken}`;
   const [matchResult, setMatchResult] = useState<{
     readonly key: string;
@@ -106,6 +111,25 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
     };
   }, [jobId]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    recruitmentApi
+      .listMyApplications({ size: 100 }, controller.signal)
+      .then((page) => {
+        const open = page.items.some(
+          (item) => item.jobId === jobId && OPEN_APPLICATION_STATUSES.includes(item.status),
+        );
+        if (open) {
+          setAppliedJobId(jobId);
+        }
+      })
+      // The button stays enabled; the server still refuses a duplicate with 409.
+      .catch(() => undefined);
+
+    return () => controller.abort();
+  }, [jobId]);
+
   const analyze = async () => {
     setAnalyzing(true);
     setAnalysisError(null);
@@ -160,9 +184,10 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
                     type="button"
                     className="rj-btn rj-btn-primary"
                     onClick={() => setApplyOpen(true)}
+                    disabled={applied}
                   >
-                    <Icon name="send" size={18} />
-                    <span>Ứng tuyển</span>
+                    <Icon name={applied ? 'check' : 'send'} size={18} />
+                    <span>{applied ? 'Đã ứng tuyển' : 'Ứng tuyển'}</span>
                   </button>
                   <button
                     type="button"
@@ -315,6 +340,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
               companyName: job.companyName,
             }}
             onClose={() => setApplyOpen(false)}
+            onSuccess={() => setAppliedJobId(job.id)}
           />
         </div>
       )}
