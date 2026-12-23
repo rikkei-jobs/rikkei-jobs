@@ -616,7 +616,6 @@ describe('Tier 1: UT-01 Candidate CV Application & Status Tracking', () => {
 
   it(
     'TC-T1-UT01-15: Phase 2 real CV adapter full journey (apply -> Mailpit HR email -> 409 duplicate -> CV edit/delete snapshot immutability -> withdraw -> re-apply)',
-    { skip: 'Phase 2: awaiting HS-04 real CV adapter merged into develop' },
     async () => {
       // Clear Mailpit before Phase 2 end-to-end notification verification
       await http.delete(`${MAILPIT_BASE_URL}/api/v1/messages`);
