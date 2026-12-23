@@ -97,7 +97,7 @@ function KanbanCardView({
       </div>
 
       <div className="rj-stack-2xs">
-        <span className="rec-cell-subtext rj-cell-ellipsis" title={item.candidateEmail}>
+        <span className="rec-cell-subtext rec-cell-ellipsis" title={item.candidateEmail}>
           {item.candidateEmail}
         </span>
         <span className="rec-cell-subtext rj-tabular-nums">
