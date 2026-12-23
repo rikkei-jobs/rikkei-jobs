@@ -420,6 +420,9 @@ describe('Tier 1: UT-05 Recruitment Analytics Report & Excel Export (T023804)', 
   it('TC-T1-UT05-02: Should match V85+V22+V70 baseline metrics for STAFF (45 views, 9 K25 applied) and isolate hr2 from Company 1', async () => {
     assert.ok(backendOnline && frontendOnline, 'Backend and frontend proxy must be reachable');
 
+    // Opening a JD records a view (DN-04), so drop what earlier suites added to the V85 seed (1..45).
+    await execPostgres('DELETE FROM job_views WHERE id > 45;');
+
     // 1. STAFF unfiltered & courseName=K25 check against V85 (45 views) + V22/V70 (9 K25 applications)
     const staffK25Res = await http.get(
       `${BACKEND_BASE_URL}/api/v1/reports/recruitment?courseName=K25`,
