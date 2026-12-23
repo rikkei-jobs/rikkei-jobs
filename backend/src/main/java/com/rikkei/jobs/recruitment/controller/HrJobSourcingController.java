@@ -101,7 +101,7 @@ public class HrJobSourcingController {
     @Operation(
             summary = "HR tìm kiếm ứng viên công khai phù hợp cho một JD (không chứa email/phone)",
             description =
-                    "Chỉ trả về ứng viên ACTIVE có hồ sơ PUBLIC theo quy tắc 2 khóa HS-05, sắp xếp giảm dần theo điểm khớp DN-06 và lọc theo minScore / skillIds.",
+                    "Chỉ trả về ứng viên ACTIVE có hồ sơ PUBLIC theo quy tắc 2 khóa HS-05, sắp xếp giảm dần theo điểm khớp DN-06 và lọc theo minScore / skillIds; phân trang tối đa 50 (NT-16).",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
         @ApiResponse(

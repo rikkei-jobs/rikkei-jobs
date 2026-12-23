@@ -14,6 +14,7 @@ public class MatchScoreLockHelper {
 
     private static final int JOB_LOCK_NAMESPACE = 0x4D534A42;
     private static final int USER_LOCK_NAMESPACE = 0x4D535553;
+    private static final int BULK_LOCK_NAMESPACE = 0x4D53424B;
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -35,14 +36,28 @@ public class MatchScoreLockHelper {
         acquireLock(USER_LOCK_NAMESPACE, foldKey(userId));
     }
 
+    /** Held shared by every candidate score change so they never block one another. */
+    public void lockScoreChange() {
+        acquire("SELECT pg_advisory_xact_lock_shared(?, ?)", BULK_LOCK_NAMESPACE, 0);
+    }
+
+    /** Held exclusively while many candidates are scored, so no change slips in unnoticed. */
+    public void lockBulkScoring() {
+        acquireLock(BULK_LOCK_NAMESPACE, 0);
+    }
+
     public void lockJobAndUser(Long jobId, Long userId) {
         lockJob(jobId);
         lockUser(userId);
     }
 
     private void acquireLock(int namespace, int key) {
+        acquire("SELECT pg_advisory_xact_lock(?, ?)", namespace, key);
+    }
+
+    private void acquire(String sql, int namespace, int key) {
         jdbcTemplate.query(
-                "SELECT pg_advisory_xact_lock(?, ?)",
+                sql,
                 statement -> {
                     statement.setInt(1, namespace);
                     statement.setInt(2, key);

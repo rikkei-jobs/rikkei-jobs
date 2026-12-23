@@ -36,6 +36,7 @@ public class MatchScoreInvalidationListener {
         if (event == null || event.userId() == null || event.userId() <= 0) {
             return;
         }
+        matchScoreLockHelper.lockScoreChange();
         matchScoreLockHelper.lockUser(event.userId());
         matchScoreRepository.markStaleByUserId(event.userId());
     }

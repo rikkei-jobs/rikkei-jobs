@@ -15,8 +15,16 @@ import com.rikkei.jobs.recruitment.service.MatchScoreLockHelper;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +40,8 @@ public class JobMatchTxService {
     private final JobQueryService jobQueryService;
     private final CandidatePublicService candidatePublicService;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectProvider<JobMatchTxService> self;
     private final Clock clock;
 
     public JobMatchTxService(
@@ -40,12 +50,16 @@ public class JobMatchTxService {
             JobQueryService jobQueryService,
             CandidatePublicService candidatePublicService,
             ObjectMapper objectMapper,
+            JdbcTemplate jdbcTemplate,
+            ObjectProvider<JobMatchTxService> self,
             Clock clock) {
         this.matchScoreRepository = matchScoreRepository;
         this.matchScoreLockHelper = matchScoreLockHelper;
         this.jobQueryService = jobQueryService;
         this.candidatePublicService = candidatePublicService;
         this.objectMapper = objectMapper;
+        this.jdbcTemplate = jdbcTemplate;
+        this.self = self;
         this.clock = clock;
     }
 
@@ -88,6 +102,58 @@ public class JobMatchTxService {
                 computed.met(),
                 computed.missing(),
                 computedAt);
+    }
+
+    /** Cheap read first: the write transaction and its locks are taken only when rows are due. */
+    public void refreshStaleIfNeeded(Long jobId, Set<Long> userIds) {
+        if (!matchScoreRepository.findFreshUserIds(jobId).containsAll(userIds)) {
+            self.getObject().refreshStale(jobId, userIds);
+        }
+    }
+
+    /** Scores, in one transaction, only the candidates whose cached row is missing or stale. */
+    @Transactional(rollbackFor = Exception.class)
+    public void refreshStale(Long jobId, Set<Long> userIds) {
+        matchScoreLockHelper.lockBulkScoring();
+        matchScoreLockHelper.lockJob(jobId);
+
+        Set<Long> missing = new HashSet<>(userIds);
+        missing.removeAll(matchScoreRepository.findFreshUserIds(jobId));
+        if (missing.isEmpty()) {
+            return;
+        }
+
+        List<JobSkillRequirementDto> requirements = jobQueryService.getJobRequiredSkills(jobId);
+        Map<Long, List<CandidateSkillScoreDto>> scores =
+                candidatePublicService.getVerifiedSkillScoresByUserIds(missing);
+        OffsetDateTime computedAt = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        List<Object[]> rows = new ArrayList<>(missing.size());
+        for (Long userId : missing) {
+            MatchScoreFormula.ComputedMatch computed =
+                    MatchScoreFormula.compute(requirements, scores.getOrDefault(userId, List.of()));
+            rows.add(
+                    new Object[] {
+                        jobId,
+                        userId,
+                        computed.score(),
+                        serializeDetail(
+                                new MatchScoreDetail(
+                                        computed.belowMinimum(),
+                                        computed.met(),
+                                        computed.missing())),
+                        computedAt
+                    });
+        }
+        jdbcTemplate.batchUpdate(MatchScoreRepository.UPSERT_SQL_JDBC, rows);
+    }
+
+    /** One page of cached matches, best score first. */
+    @Transactional(readOnly = true)
+    public Page<JobMatchResponse> findRanked(
+            Long jobId, Set<Long> userIds, int minScore, Pageable pageable) {
+        return matchScoreRepository
+                .findByJobIdAndUserIdInAndScoreGreaterThanEqual(jobId, userIds, minScore, pageable)
+                .map(this::toResponse);
     }
 
     private JobMatchResponse toResponse(MatchScore entry) {

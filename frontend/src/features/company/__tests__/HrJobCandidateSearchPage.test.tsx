@@ -561,4 +561,37 @@ describe('HrJobCandidateSearchPage (DN-03)', () => {
     ).toBeInTheDocument();
     expect(within(shortlistCard102).getByText('0988777666')).toBeInTheDocument();
   });
+
+  it('sends one search 300 ms after the last keystroke in the minimum score box (NT-16)', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/api/v1/jobs/12/candidates')) {
+        return Promise.resolve(
+          okJson({ items: [], page: 1, size: 12, totalItems: 0, totalPages: 1 }),
+        );
+      }
+      if (url.endsWith('/api/v1/jobs/12')) {
+        return Promise.resolve(okJson(JOB_DETAIL));
+      }
+      return Promise.resolve(okJson(url.endsWith('/api/v1/skills') ? SKILL_CATALOG : []));
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    render(
+      <MemoryRouter initialEntries={['/hr/jobs/12/candidates']}>
+        <Routes>
+          <Route path="/hr/jobs/:jobId/candidates" element={<HrJobCandidateSearchPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Chưa có ứng viên phù hợp với bộ lọc');
+    const searches = () =>
+      fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('minScore='));
+
+    const input = screen.getByLabelText('Điểm khớp tối thiểu (%)');
+    fireEvent.change(input, { target: { value: '7' } });
+    fireEvent.change(input, { target: { value: '75' } });
+    expect(searches()).toHaveLength(0);
+
+    await waitFor(() => expect(searches()).toHaveLength(1));
+    expect(searches()[0]).toContain('minScore=75');
+  });
 });

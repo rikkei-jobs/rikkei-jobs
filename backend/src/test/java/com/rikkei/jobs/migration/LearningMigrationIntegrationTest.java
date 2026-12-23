@@ -63,7 +63,7 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(40, flyway.migrate().migrationsExecuted);
+            assertEquals(41, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -75,7 +75,7 @@ public class LearningMigrationIntegrationTest {
                             "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21", "23", "25",
                             "27", "31", "33", "47", "49", "51", "53", "55", "57", "59", "61", "63",
                             "65", "67", "69", "71", "73", "75", "77", "79", "80", "82", "84", "86",
-                            "88", "90", "92"),
+                            "88", "90", "92", "94"),
                     versions);
             assertEquals(
                     0,
@@ -104,7 +104,7 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(72, flyway.migrate().migrationsExecuted);
+            assertEquals(73, flyway.migrate().migrationsExecuted);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
@@ -265,12 +265,12 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(19, prodUpgrade.migrate().migrationsExecuted);
+            assertEquals(20, prodUpgrade.migrate().migrationsExecuted);
             prodUpgrade.validate();
 
             JdbcTemplate prodJdbc = new JdbcTemplate(prodDataSource);
             assertEquals(
-                    40,
+                    41,
                     prodJdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));
@@ -300,11 +300,11 @@ public class LearningMigrationIntegrationTest {
                             .outOfOrder(false)
                             .validateOnMigrate(true)
                             .load();
-            assertEquals(34, devUpgrade.migrate().migrationsExecuted);
+            assertEquals(35, devUpgrade.migrate().migrationsExecuted);
             devUpgrade.validate();
 
             assertEquals(
-                    72,
+                    73,
                     jdbc.queryForObject(
                             "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                             Integer.class));

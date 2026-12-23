@@ -46,6 +46,11 @@ public interface CandidateProfileRepository
     List<PublicCandidateSummaryDto> findAllPublicCandidateSummaries();
 
     @Query(
+            "SELECT p.userId FROM CandidateProfile p WHERE p.publicProfile = true "
+                    + "AND p.visibility = com.rikkei.jobs.candidate.model.ProfileVisibility.PUBLIC")
+    List<Long> findPublicCandidateUserIds();
+
+    @Query(
             "SELECT new com.rikkei.jobs.candidate.dto.PublicCandidateSummaryDto("
                     + "p.userId, p.fullName, p.classCode, p.courseName, p.headline, p.avatarUrl) "
                     + "FROM CandidateProfile p "
