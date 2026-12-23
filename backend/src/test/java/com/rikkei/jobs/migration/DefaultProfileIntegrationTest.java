@@ -58,12 +58,12 @@ public class DefaultProfileIntegrationTest {
                         "SELECT count(*) FROM flyway_schema_history WHERE success = true",
                         Integer.class);
         assertEquals(
-                41,
+                42,
                 migrationCount,
                 "Default profile must only apply schema migrations V1, V3, V5, V7, V9, V11, V13,"
                         + " V15, V17, V19, V21, V23, V25, V27, V31, V33, V47, V49, V51, V53, V55,"
                         + " V57, V59, V61, V63, V65, V67, V69, V71, V73, V75, V77, V79, V80 and"
-                        + " V82, V84, V86, V88 and V90, count must be 40");
+                        + " V82, V84, V86, V88, V90, V92, V94 and V96, count must be 42");
 
         Boolean hasV2 =
                 jdbcTemplate.queryForObject(
