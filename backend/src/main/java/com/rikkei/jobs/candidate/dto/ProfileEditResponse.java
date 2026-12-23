@@ -10,4 +10,5 @@ public record ProfileEditResponse(
         String newValue,
         String reason,
         Long staffId,
+        String staffName,
         OffsetDateTime createdAt) {}

@@ -46,6 +46,7 @@ export interface StaffProfileEdit {
   readonly newValue: string | null;
   readonly reason: string;
   readonly staffId: number;
+  readonly staffName?: string | null;
   readonly createdAt: string;
 }
 

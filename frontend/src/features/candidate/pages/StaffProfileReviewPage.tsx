@@ -1276,7 +1276,10 @@ export const StaffProfileReviewPage: React.FC = () => {
                             <div>
                               {edit.oldValue ?? '—'} → {edit.newValue ?? '—'}
                             </div>
-                            <div className="rj-form-hint">Lý do: {edit.reason}</div>
+                            <div className="rj-form-hint">
+                              {edit.staffName || `Nhân viên #${edit.staffId}`} • Lý do:{' '}
+                              {edit.reason}
+                            </div>
                           </li>
                         ))}
                       </ul>
