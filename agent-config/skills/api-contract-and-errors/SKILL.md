@@ -9,7 +9,7 @@ description: Use when designing or updating REST API endpoints, DTO contracts, p
 
 This skill establishes the contract design, URL routing rules, pagination standards, and structured error representation for all REST APIs in the Rikkei Jobs platform.
 
-The API design guarantees strict predictability across Backend (Spring Boot 4.1.2), Frontend (React 19), and External Mock Services:
+The API design guarantees strict predictability across Backend (Spring Boot 4.2.0), Frontend (React 19), and External Mock Services:
 
 - Resource-oriented RESTful URIs with semantic HTTP methods.
 - Mandatory 1-based pagination with bounded page sizes.
@@ -105,7 +105,7 @@ The API design guarantees strict predictability across Backend (Spring Boot 4.1.
 1. Annotate controller class with `@Tag(name = "...", description = "...")`.
 2. Annotate methods with `@Operation(summary = "...", description = "...")`.
 3. Declare `@ApiResponse` annotations for successful outcomes and expected domain errors.
-4. Verify Swagger UI accessibility at `/swagger-ui.html` under `dev` profile and ensure it is disabled in `prod`.
+4. Verify Swagger UI accessibility at `/api/docs` on `:8080` and `:3000` (with legacy `/swagger-ui.html` and `/api-docs` on `:8080`) under `dev` profile and ensure it is disabled in `prod`.
 
 ### Step 6: Verify Endpoint Contracts with Tests
 

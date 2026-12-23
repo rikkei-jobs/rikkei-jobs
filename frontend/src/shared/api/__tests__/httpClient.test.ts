@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   httpClient,
   request,
+  requestBlob,
   postFormData,
   setAuthToken,
   getAuthToken,
@@ -45,7 +46,7 @@ describe('Centralized HTTP Auth Client (httpClient)', () => {
 
   it('exports httpClient wrapper object matching functional interface', () => {
     expect(httpClient.request).toBe(request);
-    expect(`${'request'}Blob` in httpClient).toBe(false);
+    expect(httpClient.requestBlob).toBe(requestBlob);
     expect(httpClient.postFormData).toBe(postFormData);
     expect(httpClient.setAuthToken).toBe(setAuthToken);
     expect(httpClient.getAuthToken).toBe(getAuthToken);
@@ -176,8 +177,9 @@ describe('Centralized HTTP Auth Client (httpClient)', () => {
 
   it('does NOT trigger onMustChangePassword for standard 403 forbidden responses', async () => {
     setAuthToken('valid-token');
+    const onUnauthorized = vi.fn();
     const onMustChangePassword = vi.fn();
-    setAuthSessionHandlers({ onMustChangePassword });
+    setAuthSessionHandlers({ onUnauthorized, onMustChangePassword });
 
     globalThis.fetch = vi.fn().mockResolvedValue(
       errorResponse(403, {
@@ -187,7 +189,80 @@ describe('Centralized HTTP Auth Client (httpClient)', () => {
     );
 
     await expect(request('/api/v1/admin/users')).rejects.toThrow(ApiError);
+    expect(getAuthToken()).toBe('valid-token');
+    expect(onUnauthorized).not.toHaveBeenCalled();
     expect(onMustChangePassword).not.toHaveBeenCalled();
+  });
+
+  it('preserves in-memory token and does NOT call onUnauthorized on 403 MUST_CHANGE_PASSWORD', async () => {
+    setAuthToken('needs-pw-change-token');
+    const onUnauthorized = vi.fn();
+    const onMustChangePassword = vi.fn();
+    setAuthSessionHandlers({ onUnauthorized, onMustChangePassword });
+
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      errorResponse(403, {
+        code: 'MUST_CHANGE_PASSWORD',
+        message: 'Người dùng bắt buộc phải đổi mật khẩu',
+      }),
+    );
+
+    await expect(request('/api/v1/profiles/me/skills')).rejects.toThrow(ApiError);
+    expect(getAuthToken()).toBe('needs-pw-change-token');
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(onMustChangePassword).toHaveBeenCalledTimes(1);
+  });
+
+  it('resets 401 redirect deduplication flag after re-login sets a fresh token', async () => {
+    const onUnauthorized = vi.fn();
+    setAuthSessionHandlers({ onUnauthorized });
+
+    setAuthToken('expired-token-1');
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      errorResponse(401, {
+        code: 'UNAUTHORIZED',
+        message: 'Token 1 expired',
+      }),
+    );
+
+    await expect(request('/api/v1/protected')).rejects.toThrow(ApiError);
+    expect(getAuthToken()).toBeNull();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    setAuthToken('fresh-jwt-token-2');
+    await expect(request('/api/v1/protected')).rejects.toThrow(ApiError);
+    expect(getAuthToken()).toBeNull();
+    expect(onUnauthorized).toHaveBeenCalledTimes(2);
+  });
+
+  it('replaces handlers cleanly without chaining and cleans up only its own registration', async () => {
+    const firstUnauthorized = vi.fn();
+    const secondUnauthorized = vi.fn();
+
+    const cleanupFirst = setAuthSessionHandlers({ onUnauthorized: firstUnauthorized });
+    const cleanupSecond = setAuthSessionHandlers({ onUnauthorized: secondUnauthorized });
+
+    // Calling stale cleanupFirst must NOT erase secondUnauthorized
+    cleanupFirst();
+
+    setAuthToken('token-xyz');
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      errorResponse(401, {
+        code: 'UNAUTHORIZED',
+        message: 'Phiên hết hạn',
+      }),
+    );
+
+    await expect(request('/api/v1/protected')).rejects.toThrow(ApiError);
+    expect(firstUnauthorized).not.toHaveBeenCalled();
+    expect(secondUnauthorized).toHaveBeenCalledTimes(1);
+
+    // Calling cleanupSecond removes secondUnauthorized cleanly
+    cleanupSecond();
+    resetAuthSessionState();
+    setAuthToken('token-xyz-2');
+    await expect(request('/api/v1/protected')).rejects.toThrow(ApiError);
+    expect(secondUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('does NOT trigger onMustChangePassword when skipAuth is true on 403 MUST_CHANGE_PASSWORD', async () => {
@@ -333,8 +408,93 @@ describe('Centralized HTTP Auth Client (httpClient)', () => {
       name: 'ApiError',
       status: 502,
       code: 'UNKNOWN_ERROR',
-      message: 'Yêu cầu thất bại với mã trạng thái 502',
+      message: 'Không thể xử lý yêu cầu (mã lỗi 502). Vui lòng thử lại.',
     });
+  });
+
+  it('requestBlob attaches Bearer token, Accept application/pdf, and parses UTF-8 Content-Disposition filename', async () => {
+    setAuthToken('cand-jwt-blob');
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'content-type': 'application/pdf',
+        'content-disposition': "attachment; filename=\"cv.pdf\"; filename*=UTF-8''h%E1%BB%93%20s%C6%A1-cv.pdf",
+      }),
+      blob: () => Promise.resolve(pdfBlob),
+    } as unknown as Response);
+    globalThis.fetch = fetchMock;
+
+    const result = await requestBlob('/api/v1/me/applications/5/cv-snapshot');
+    expect(result.blob).toBe(pdfBlob);
+    expect(result.filename).toBe('hồ sơ-cv.pdf');
+    expect(result.contentType).toBe('application/pdf');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/me/applications/5/cv-snapshot');
+    const headers = new Headers(init.headers);
+    expect(headers.get('Authorization')).toBe('Bearer cand-jwt-blob');
+    expect(headers.get('Accept')).toBe('application/pdf');
+  });
+
+  it('requestBlob parses ASCII Content-Disposition filename and delegates errors through handleErrorResponse', async () => {
+    setAuthToken('cand-jwt-blob');
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    const onUnauthorized = vi.fn();
+    setAuthSessionHandlers({ onUnauthorized });
+
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'content-type': 'application/pdf',
+          'content-disposition': 'attachment; filename="resume-42.pdf"',
+        }),
+        blob: () => Promise.resolve(pdfBlob),
+      } as unknown as Response)
+      .mockResolvedValueOnce(
+        errorResponse(404, { code: 'NOT_FOUND', message: 'Không tìm thấy bản CV.' }),
+      )
+      .mockResolvedValueOnce(
+        errorResponse(401, { code: 'UNAUTHORIZED', message: 'Phiên đăng nhập đã hết hạn.' }),
+      );
+
+    const okResult = await requestBlob('/api/v1/me/applications/42/cv-snapshot');
+    expect(okResult.filename).toBe('resume-42.pdf');
+
+    await expect(requestBlob('/api/v1/me/applications/999/cv-snapshot')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+
+    await expect(requestBlob('/api/v1/me/applications/1/cv-snapshot')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 401,
+      code: 'UNAUTHORIZED',
+    });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(getAuthToken()).toBeNull();
+  });
+
+  it('requestBlob returns null filename when Content-Disposition has empty quoted filename=""', async () => {
+    setAuthToken('cand-jwt-blob');
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'content-type': 'application/pdf',
+        'content-disposition': 'attachment; filename=""',
+      }),
+      blob: () => Promise.resolve(pdfBlob),
+    } as unknown as Response);
+
+    const result = await requestBlob('/api/v1/me/applications/7/cv-snapshot');
+    expect(result.filename).toBeNull();
   });
 
   it('statically scans frontend/src to confirm no manual Authorization headers outside httpClient', () => {

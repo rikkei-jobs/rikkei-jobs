@@ -26,9 +26,10 @@ import com.rikkei.jobs.company.mapper.CompanyMapper;
 import com.rikkei.jobs.company.model.Company;
 import com.rikkei.jobs.company.model.CompanyStatus;
 import com.rikkei.jobs.company.repository.CompanyRepository;
+import com.rikkei.jobs.company.repository.JobRepository;
 import com.rikkei.jobs.company.service.CompanyLogoValidator.ValidatedLogo;
-import com.rikkei.jobs.company.service.LogoStorage.StoredLogo;
 import com.rikkei.jobs.company.service.impl.CompanyServiceImpl;
+import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.dto.CreateHrUserCommand;
 import com.rikkei.jobs.identity.dto.CreatedHrUserResult;
 import com.rikkei.jobs.identity.dto.SendHrOnboardingEmailCommand;
@@ -47,6 +48,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -352,6 +357,123 @@ class CompanyServiceImplTest {
 
         assertEquals(0, fakeLogoStorage.storeCalls.get());
         verify(companyRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName(
+            "getCompanyById allows HR own company and STAFF any company, throwing identical 404 on cross-company or missing")
+    void shouldEnforceCompanyAccessOnGetCompanyById() {
+        Company company1 = new Company();
+        company1.setId(1L);
+        company1.setName("Rikkeisoft");
+        company1.setTaxCode("0109283746");
+        company1.setStatus(CompanyStatus.ACTIVE);
+        company1.setVersion(0L);
+
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company1));
+        when(companyRepository.findById(999L)).thenReturn(Optional.empty());
+
+        UserPrincipal hr1 = new UserPrincipal(4L, "hr1@rikkeijobs.test", "HR", 1L, false);
+        UserPrincipal hr2 = new UserPrincipal(5L, "hr2@rikkeijobs.test", "HR", 2L, false);
+        UserPrincipal hrNull = new UserPrincipal(10L, "hr0@rikkeijobs.test", "HR", null, false);
+        UserPrincipal staff = new UserPrincipal(7L, "staff1@rikkeijobs.test", "STAFF", null, false);
+
+        assertEquals(1L, service.getCompanyById(1L, hr1).id());
+        assertEquals(1L, service.getCompanyById(1L, staff).id());
+
+        ResourceNotFoundException crossCompanyEx =
+                assertThrows(
+                        ResourceNotFoundException.class, () -> service.getCompanyById(1L, hr2));
+        ResourceNotFoundException nullCompanyEx =
+                assertThrows(
+                        ResourceNotFoundException.class, () -> service.getCompanyById(1L, hrNull));
+        ResourceNotFoundException missingCompanyEx =
+                assertThrows(
+                        ResourceNotFoundException.class, () -> service.getCompanyById(999L, staff));
+
+        assertEquals("Không tìm thấy doanh nghiệp", crossCompanyEx.getMessage());
+        assertEquals(crossCompanyEx.getMessage(), nullCompanyEx.getMessage());
+        assertEquals(crossCompanyEx.getMessage(), missingCompanyEx.getMessage());
+        verify(companyRepository, never()).findById(2L);
+    }
+
+    @Test
+    @DisplayName(
+            "listCompaniesForStaff enforces 1-based pagination bounds and queries Pageable sorted by name ASC, id ASC")
+    void shouldPaginateAndValidateListCompaniesForStaff() {
+        assertThrows(ValidationException.class, () -> service.listCompaniesForStaff(0, 20));
+        assertThrows(ValidationException.class, () -> service.listCompaniesForStaff(1, 0));
+        assertThrows(ValidationException.class, () -> service.listCompaniesForStaff(1, 101));
+
+        Company c1 = new Company();
+        c1.setId(2L);
+        c1.setName("FPT Software");
+        c1.setTaxCode("0101234567");
+        c1.setStatus(CompanyStatus.ACTIVE);
+        c1.setVersion(0L);
+
+        Pageable expectedPageable =
+                PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        when(companyRepository.findAll(expectedPageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(c1), expectedPageable, 1));
+
+        var pageResponse = service.listCompaniesForStaff(1, 20);
+        assertEquals(1, pageResponse.page());
+        assertEquals(20, pageResponse.size());
+        assertEquals(1L, pageResponse.totalItems());
+        assertEquals(1, pageResponse.totalPages());
+        assertEquals("FPT Software", pageResponse.items().get(0).name());
+        verify(companyRepository).findAll(expectedPageable);
+    }
+
+    @Test
+    @DisplayName(
+            "DN-05: listCompaniesForStaff filters q/status, escapes LIKE wildcards, batches hrCount/jobCount, and validates invalid inputs")
+    void shouldFilterSearchCompaniesAndBatchCounts() {
+        JobRepository jobRepository = org.mockito.Mockito.mock(JobRepository.class);
+        CompanyServiceImpl fullService =
+                new CompanyServiceImpl(
+                        companyRepository,
+                        companyMapper,
+                        identityPublicService,
+                        logoValidator,
+                        fakeLogoStorage,
+                        transactionManager,
+                        fixedClock,
+                        jobRepository);
+
+        assertThrows(
+                ValidationException.class,
+                () -> fullService.listCompaniesForStaff("bad\u0000term", null, 1, 20));
+        assertThrows(
+                ValidationException.class,
+                () -> fullService.listCompaniesForStaff(null, "UNKNOWN", 1, 20));
+
+        Company c1 = new Company();
+        c1.setId(2L);
+        c1.setName("FPT_100%");
+        c1.setTaxCode("0101234567");
+        c1.setStatus(CompanyStatus.ACTIVE);
+        c1.setVersion(0L);
+
+        Pageable expectedPageable =
+                PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
+        when(companyRepository.searchByNameOrTaxCodeAndStatus(
+                        "%fpt!_100!%%", CompanyStatus.ACTIVE, expectedPageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(c1), expectedPageable, 1));
+        when(identityPublicService.countHrAccountsByCompanyIds(java.util.Set.of(2L)))
+                .thenReturn(java.util.Map.of(2L, 3L));
+        when(jobRepository.countJobsByCompanyIds(java.util.Set.of(2L)))
+                .thenReturn(java.util.List.<Object[]>of(new Object[] {2L, 4L}));
+
+        var filtered = fullService.listCompaniesForStaff(" FPT_100% ", "active", 1, 20);
+        assertEquals(1, filtered.items().size());
+        assertEquals(3L, filtered.items().get(0).hrCount());
+        assertEquals(4L, filtered.items().get(0).jobCount());
+
+        assertThrows(ValidationException.class, () -> fullService.getCompanyDetailForStaff(0L));
+        assertThrows(ValidationException.class, () -> fullService.lockHrAccount(0L, "Reason"));
+        assertThrows(ValidationException.class, () -> fullService.unlockHrAccount(-1L));
     }
 
     private static final class FakeLogoStorage implements LogoStorage {

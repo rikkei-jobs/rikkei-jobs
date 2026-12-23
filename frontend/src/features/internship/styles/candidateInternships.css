@@ -1,0 +1,126 @@
+/* Candidate Internships — Batch Summary Banner & Weekly SVG Chart reusing components.css */
+
+.ci-list > .rj-stagger-item:nth-child(2) {
+  animation-delay: var(--rj-motion-stagger-normal);
+}
+.ci-list > .rj-stagger-item:nth-child(3) {
+  animation-delay: calc(var(--rj-motion-stagger-normal) * 2);
+}
+.ci-list > .rj-stagger-item:nth-child(n + 4) {
+  animation-delay: var(--rj-motion-stagger-cap);
+}
+
+.ci-banner {
+  padding-bottom: var(--rj-primitive-space-4);
+  border-bottom: 1px solid var(--rj-color-border-hairline);
+}
+
+.ci-batch-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rj-primitive-space-2);
+  margin-top: var(--rj-primitive-space-1);
+}
+
+.ci-batch-dates,
+.ci-score-banner-label,
+.ci-dl-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rj-primitive-space-1);
+  color: var(--rj-color-text-secondary);
+}
+
+.ci-batch-dates {
+  font-size: var(--rj-text-code);
+}
+
+.ci-score-banner {
+  align-items: flex-end;
+  padding: var(--rj-primitive-space-2) var(--rj-primitive-space-4);
+  border-radius: var(--rj-radius-lg);
+  background: var(--rj-color-surface-subtle);
+  border: 1px solid var(--rj-color-border-subtle);
+  flex-shrink: 0;
+}
+
+.ci-score-banner--positive {
+  background: var(--rj-color-positive-bg);
+  border-color: var(--rj-color-positive-border);
+}
+
+.ci-score-banner-label {
+  font-size: var(--rj-text-xs);
+  font-weight: 700;
+}
+
+.ci-score-banner--positive .ci-score-banner-label,
+.ci-stat-value--score.is-positive {
+  color: var(--rj-color-positive-text);
+}
+
+.ci-dl,
+.ci-dl-value,
+.ci-stat-value {
+  margin: 0;
+}
+
+.ci-dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--rj-primitive-space-4);
+}
+
+.ci-dl-topic {
+  grid-column: 1 / -1;
+}
+
+.ci-dl-label {
+  gap: var(--rj-primitive-space-2);
+  margin-bottom: var(--rj-primitive-space-1);
+  font-size: var(--rj-text-code);
+  font-weight: 500;
+}
+
+.ci-dl-label > svg {
+  flex-shrink: 0;
+}
+
+.ci-dl-value {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--rj-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.ci-stat-value {
+  font-family: var(--rj-font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--rj-color-text-primary);
+}
+
+.ci-stat-value--score {
+  color: var(--rj-color-brand-primary);
+}
+
+.ci-score-scale {
+  font-family: var(--rj-font-body);
+  font-size: var(--rj-text-code);
+  font-weight: 400;
+  color: var(--rj-color-text-secondary);
+}
+
+@media (max-width: 767px) {
+  .ci-dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--rj-primitive-space-3);
+  }
+
+  .ci-score-banner {
+    width: 100%;
+    align-items: flex-start;
+  }
+}

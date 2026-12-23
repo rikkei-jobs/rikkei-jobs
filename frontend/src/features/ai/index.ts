@@ -19,3 +19,19 @@ export const aiModuleConfig = {
   roleTarget: formatRoleList(['CANDIDATE', 'HR']),
   badge: 'Module 7',
 };
+
+export { AiConfigPage } from './admin/AiConfigPage';
+export { AiLogsPage } from './admin/AiLogsPage';
+export { getAiConfig, getAiUsage } from './admin/api';
+export { FEATURE_LABELS } from './admin/types';
+export type { AiConfig, AiFeature, AiProvider, AiUsageSummary, UsageBucket } from './admin/types';
+export { InterviewPracticePage } from './interview/InterviewPracticePage';
+export { InterviewPracticeSessionPage } from './interview/InterviewPracticeSessionPage';
+export type {
+  InterviewPractice,
+  InterviewPracticePage as InterviewPracticeHistoryPage,
+  InterviewPracticeQuestion,
+  InterviewPracticeStatus,
+  InterviewPracticeSummary,
+  PracticeQuestionType,
+} from './interview/types';

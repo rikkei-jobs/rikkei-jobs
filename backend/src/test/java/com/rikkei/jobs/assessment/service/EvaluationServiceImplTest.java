@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.rikkei.jobs.assessment.dto.request.CreateEvaluationRequest;
 import com.rikkei.jobs.assessment.dto.request.UpdateEvaluationRequest;
+import com.rikkei.jobs.assessment.dto.response.EvaluationResponse;
 import com.rikkei.jobs.assessment.mapper.EvaluationMapper;
 import com.rikkei.jobs.assessment.model.Evaluation;
 import com.rikkei.jobs.assessment.model.EvaluationContext;
@@ -30,7 +31,10 @@ import com.rikkei.jobs.common.exception.EvaluationIncompleteException;
 import com.rikkei.jobs.common.exception.EvaluationNotFoundException;
 import com.rikkei.jobs.common.exception.InvalidCandidateException;
 import com.rikkei.jobs.common.exception.TemplateInactiveException;
+import com.rikkei.jobs.identity.dto.UserSummaryDto;
 import com.rikkei.jobs.identity.service.IdentityPublicService;
+import com.rikkei.jobs.internship.service.InternshipPublicService;
+import com.rikkei.jobs.recruitment.service.RecruitmentPublicService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,6 +42,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,6 +65,10 @@ class EvaluationServiceImplTest {
 
     @Mock private IdentityPublicService identityPublicService;
 
+    @Mock private InternshipPublicService internshipPublicService;
+
+    @Mock private RecruitmentPublicService recruitmentPublicService;
+
     @Mock private EvaluationMapper evaluationMapper;
 
     private Clock fixedClock;
@@ -74,6 +84,8 @@ class EvaluationServiceImplTest {
                         criteriaRepository,
                         candidatePublicService,
                         identityPublicService,
+                        internshipPublicService,
+                        recruitmentPublicService,
                         evaluationMapper,
                         fixedClock);
     }
@@ -179,7 +191,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(ownerMentorId);
         evaluation.setStatus(EvaluationStatus.DRAFT);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         UpdateEvaluationRequest request = new UpdateEvaluationRequest("Comment", List.of());
 
@@ -205,7 +217,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(mentorId);
         evaluation.setStatus(EvaluationStatus.SUBMITTED);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         UpdateEvaluationRequest request = new UpdateEvaluationRequest("Comment", List.of());
 
@@ -228,7 +240,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(ownerMentorId);
         evaluation.setStatus(EvaluationStatus.DRAFT);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         EvaluationNotFoundException ex =
                 assertThrows(
@@ -251,7 +263,7 @@ class EvaluationServiceImplTest {
         evaluation.setMentorId(mentorId);
         evaluation.setStatus(EvaluationStatus.SUBMITTED);
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
 
         assertThrows(
                 EvaluationAlreadySubmittedException.class,
@@ -294,7 +306,7 @@ class EvaluationServiceImplTest {
 
         evaluation.setScores(List.of(s1, s2));
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
         when(criteriaRepository.findAllByTemplateIdWithSkill(templateId))
                 .thenReturn(List.of(c1, c2));
 
@@ -358,7 +370,7 @@ class EvaluationServiceImplTest {
 
         evaluation.setScores(List.of(s1, s2));
 
-        when(evaluationRepository.findById(evalId)).thenReturn(Optional.of(evaluation));
+        when(evaluationRepository.findByIdForUpdate(evalId)).thenReturn(Optional.of(evaluation));
         when(criteriaRepository.findAllByTemplateIdWithSkill(templateId))
                 .thenReturn(List.of(c1, c2));
 
@@ -406,5 +418,230 @@ class EvaluationServiceImplTest {
 
         // Verify entity persisted with saveAndFlush
         verify(evaluationRepository, times(1)).saveAndFlush(evaluation);
+    }
+
+    @Test
+    @DisplayName(
+            "findOrCreateInternshipEvaluation acquires lock first and reopens SUBMITTED without invoking template supplier")
+    void shouldAcquireLockAndReopenSubmittedEvaluationWithoutCallingTemplateSupplier() {
+        Long mentorId = 6L;
+        Long userId = 1L;
+        String batchId = "IOC-JB-2026-09";
+
+        Evaluation draft = new Evaluation();
+        draft.setId(10L);
+        draft.setMentorId(mentorId);
+        draft.setUserId(userId);
+        draft.setContext(EvaluationContext.INTERNSHIP);
+        draft.setBatchId(batchId);
+        draft.setStatus(EvaluationStatus.DRAFT);
+
+        EvaluationTemplate deactivatedTemplate = new EvaluationTemplate();
+        deactivatedTemplate.setId(99L);
+        deactivatedTemplate.setActive(false);
+
+        Evaluation submitted = new Evaluation();
+        submitted.setId(11L);
+        submitted.setMentorId(mentorId);
+        submitted.setUserId(userId);
+        submitted.setContext(EvaluationContext.INTERNSHIP);
+        submitted.setBatchId(batchId);
+        submitted.setStatus(EvaluationStatus.SUBMITTED);
+        submitted.setTemplate(deactivatedTemplate);
+
+        EvaluationResponse expected =
+                new EvaluationResponse(
+                        11L,
+                        99L,
+                        "Java Backend",
+                        "Java Backend",
+                        false,
+                        List.of(),
+                        userId,
+                        mentorId,
+                        EvaluationContext.INTERNSHIP,
+                        batchId,
+                        null,
+                        EvaluationStatus.SUBMITTED,
+                        "Tốt",
+                        OffsetDateTime.now(fixedClock),
+                        List.of());
+
+        when(evaluationRepository.findAllByMentorIdAndContext(
+                        mentorId, EvaluationContext.INTERNSHIP))
+                .thenReturn(List.of(draft, submitted));
+        when(evaluationRepository.findByIdWithDetails(11L)).thenReturn(Optional.of(submitted));
+        when(criteriaRepository.findAllByTemplateIdWithSkill(99L)).thenReturn(List.of());
+        when(criteriaRepository.findAllByTemplateId(99L)).thenReturn(List.of());
+        when(evaluationMapper.toResponse(eq(submitted), any())).thenReturn(expected);
+
+        AtomicBoolean supplierCalled = new AtomicBoolean(false);
+        EvaluationResponse actual =
+                evaluationService.findOrCreateInternshipEvaluation(
+                        () -> {
+                            supplierCalled.set(true);
+                            return 1L;
+                        },
+                        mentorId,
+                        userId,
+                        "  " + batchId + "  ");
+
+        assertEquals(11L, actual.id());
+        assertEquals(EvaluationStatus.SUBMITTED, actual.status());
+        assertFalse(supplierCalled.get());
+        verify(evaluationRepository).acquireCreateLock("eval-create:6:INTERNSHIP:1:IOC-JB-2026-09");
+        verify(evaluationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName(
+            "findOrCreateInternshipEvaluation matches legacy numeric batchId '1' SUBMITTED when '1' is not a separate candidate batch")
+    void shouldMatchLegacyNumericBatchIdSubmittedEvaluationWhenNotSeparateBatch() {
+        Long mentorId = 6L;
+        Long userId = 1L;
+        String batchId = "IOC-JB-2026-09";
+
+        EvaluationTemplate template = new EvaluationTemplate();
+        template.setId(1L);
+        template.setActive(true);
+
+        Evaluation legacySubmitted = new Evaluation();
+        legacySubmitted.setId(1L);
+        legacySubmitted.setMentorId(mentorId);
+        legacySubmitted.setUserId(userId);
+        legacySubmitted.setContext(EvaluationContext.INTERNSHIP);
+        legacySubmitted.setBatchId("1");
+        legacySubmitted.setStatus(EvaluationStatus.SUBMITTED);
+        legacySubmitted.setTemplate(template);
+
+        EvaluationResponse expected =
+                new EvaluationResponse(
+                        1L,
+                        1L,
+                        "Java Backend",
+                        "Java Backend",
+                        true,
+                        List.of(),
+                        userId,
+                        mentorId,
+                        EvaluationContext.INTERNSHIP,
+                        "1",
+                        null,
+                        EvaluationStatus.SUBMITTED,
+                        "Legacy comment",
+                        OffsetDateTime.now(fixedClock),
+                        List.of());
+
+        when(evaluationRepository.findAllByMentorIdAndContext(
+                        mentorId, EvaluationContext.INTERNSHIP))
+                .thenReturn(List.of(legacySubmitted));
+        when(internshipPublicService.matchesLegacyOrExactBatch("1", batchId, Set.of(batchId)))
+                .thenReturn(true);
+        when(evaluationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(legacySubmitted));
+        when(criteriaRepository.findAllByTemplateIdWithSkill(1L)).thenReturn(List.of());
+        when(criteriaRepository.findAllByTemplateId(1L)).thenReturn(List.of());
+        when(evaluationMapper.toResponse(eq(legacySubmitted), any())).thenReturn(expected);
+
+        AtomicBoolean supplierCalled = new AtomicBoolean(false);
+        EvaluationResponse actual =
+                evaluationService.findOrCreateInternshipEvaluation(
+                        () -> {
+                            supplierCalled.set(true);
+                            return 1L;
+                        },
+                        mentorId,
+                        userId,
+                        batchId,
+                        Set.of(batchId));
+
+        assertEquals(1L, actual.id());
+        assertEquals(EvaluationStatus.SUBMITTED, actual.status());
+        assertFalse(supplierCalled.get());
+        verify(evaluationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName(
+            "findOrCreateInternshipEvaluation isolates legacy numeric batchId '1' when candidate owns both '1' and 'IOC-JB-2026-09'")
+    void shouldIsolateLegacyNumericBatchIdWhenCandidateHasBothBatches() {
+        Long mentorId = 6L;
+        Long userId = 1L;
+        String targetBatchId = "IOC-JB-2026-09";
+
+        Evaluation otherBatchSubmitted = new Evaluation();
+        otherBatchSubmitted.setId(1L);
+        otherBatchSubmitted.setMentorId(mentorId);
+        otherBatchSubmitted.setUserId(userId);
+        otherBatchSubmitted.setContext(EvaluationContext.INTERNSHIP);
+        otherBatchSubmitted.setBatchId("1");
+        otherBatchSubmitted.setStatus(EvaluationStatus.SUBMITTED);
+
+        when(evaluationRepository.findAllByMentorIdAndContext(
+                        mentorId, EvaluationContext.INTERNSHIP))
+                .thenReturn(List.of(otherBatchSubmitted));
+        when(templateRepository.findById(1L)).thenReturn(Optional.empty());
+
+        AtomicBoolean supplierCalled = new AtomicBoolean(false);
+        assertThrows(
+                com.rikkei.jobs.common.exception.ResourceNotFoundException.class,
+                () ->
+                        evaluationService.findOrCreateInternshipEvaluation(
+                                () -> {
+                                    supplierCalled.set(true);
+                                    return 1L;
+                                },
+                                mentorId,
+                                userId,
+                                targetBatchId,
+                                Set.of("1", targetBatchId)));
+
+        assertTrue(supplierCalled.get());
+        verify(evaluationRepository, never()).findByIdWithDetails(1L);
+    }
+
+    @Test
+    @DisplayName(
+            "getEvaluation resolves canonical batchId for INTERNSHIP evaluations without mutating entity")
+    void shouldResolveCanonicalBatchIdOnGetEvaluation() {
+        Long mentorId = 6L;
+        Long userId = 1L;
+        Evaluation eval = new Evaluation();
+        eval.setId(1L);
+        eval.setMentorId(mentorId);
+        eval.setUserId(userId);
+        eval.setContext(EvaluationContext.INTERNSHIP);
+        eval.setBatchId("1");
+        eval.setStatus(EvaluationStatus.SUBMITTED);
+
+        EvaluationResponse rawResponse =
+                new EvaluationResponse(
+                        1L,
+                        1L,
+                        "Java Backend",
+                        "Java Backend",
+                        true,
+                        List.of(),
+                        userId,
+                        mentorId,
+                        EvaluationContext.INTERNSHIP,
+                        "1",
+                        null,
+                        EvaluationStatus.SUBMITTED,
+                        "Tốt",
+                        OffsetDateTime.now(fixedClock),
+                        List.of());
+
+        when(evaluationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(eval));
+        when(evaluationMapper.toResponse(eq(eval), any())).thenReturn(rawResponse);
+        when(identityPublicService.getUserById(mentorId))
+                .thenReturn(new UserSummaryDto(mentorId, "Mentor 1", "mentor1@rikkeijobs.test"));
+        when(internshipPublicService.resolveCanonicalBatchId(
+                        userId, "1", "mentor1@rikkeijobs.test"))
+                .thenReturn("IOC-JB-2026-09");
+
+        EvaluationResponse actual = evaluationService.getEvaluation(1L, mentorId);
+
+        assertEquals("IOC-JB-2026-09", actual.batchId());
+        assertEquals("1", eval.getBatchId());
     }
 }

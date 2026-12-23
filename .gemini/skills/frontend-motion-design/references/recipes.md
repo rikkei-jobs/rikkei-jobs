@@ -37,9 +37,11 @@ Presenting a list of job postings or candidate cards sequentially upon page entr
   opacity: 0;
   transform: translateY(var(--rj-motion-dist-md));
   animation: rj-cascade-enter var(--rj-duration-moderate) var(--rj-ease-entrance) forwards;
-  animation-delay: calc(var(--stagger-index, 0) * var(--rj-motion-stagger-normal));
-  /* Cap total stagger delay at 400ms to avoid blocking reading flow */
-  max-delay: 400ms;
+  /* Cap total stagger delay so entrance stays within Rule 09 budget */
+  animation-delay: min(
+    calc(var(--stagger-index, 0) * var(--rj-motion-stagger-normal)),
+    var(--rj-motion-stagger-cap)
+  );
 }
 
 @keyframes rj-cascade-enter {
@@ -129,13 +131,10 @@ Revealing historical curriculum milestones or work experience items as they ente
 ### Implementation
 
 ```css
-.rj-timeline-item {
-  opacity: 0;
-  transform: translateY(var(--rj-motion-dist-md));
-}
-
 @supports (animation-timeline: view()) {
   .rj-timeline-item {
+    opacity: 0;
+    transform: translateY(var(--rj-motion-dist-md));
     animation: rj-scroll-reveal linear both;
     animation-timeline: view();
     animation-range: entry 10% cover 30%;
@@ -381,7 +380,7 @@ Seamless replacement of grey loading placeholders with real data without geometr
   );
   background-size: 200% 100%;
   animation: rj-shimmer 1.8s ease-in-out infinite;
-  border-radius: var(--rj-primitive-radius-md);
+  border-radius: var(--rj-radius-md);
   /* Absolute geometric preservation: strictly fixed height/aspect ratio */
   min-height: 24px;
 }
@@ -420,10 +419,10 @@ Full stateful tactile feedback for candidate application submission buttons: Def
 
 ```css
 .rj-action-btn {
-  background-color: var(--rj-color-action-primary-bg);
-  color: var(--rj-color-action-primary-fg);
+  background-color: var(--rj-color-brand-primary);
+  color: var(--rj-color-text-inverse);
   border: 1px solid transparent;
-  border-radius: var(--rj-primitive-radius-md);
+  border-radius: var(--rj-radius-md);
   padding: 10px 20px;
   font-weight: 600;
   cursor: pointer;
@@ -432,7 +431,7 @@ Full stateful tactile feedback for candidate application submission buttons: Def
 }
 
 .rj-action-btn:hover {
-  background-color: var(--rj-color-action-primary-hover-bg);
+  background-color: var(--rj-color-brand-primary-hover);
   transform: translateY(calc(var(--rj-motion-dist-2xs) * -1));
 }
 
@@ -446,15 +445,10 @@ Full stateful tactile feedback for candidate application submission buttons: Def
   outline-offset: 2px;
 }
 
-/* Error state shake micro-animation (<= 150ms) */
+/* Shake-free error feedback (<= 150ms; Rule 09 forbids bounce/jiggle/shake) */
 .rj-action-btn.has-error {
-  animation: rj-tactile-shake 140ms ease-in-out;
-}
-
-@keyframes rj-tactile-shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(4px); }
+  border-color: var(--rj-color-status-danger-border);
+  animation: rj-resolve-in var(--rj-duration-fast) var(--rj-ease-entrance) both;
 }
 ```
 
@@ -506,7 +500,7 @@ Adding or archiving applicant cards in the recruiter workflow with smooth exit a
 
 ### Use Case
 
-Editorial reveal of candidate homepage: Navigation (0ms) -> Header (100ms) -> Tech Search (200ms) -> Skill Radar (300ms).
+Staged reveal of candidate homepage: TopNav (0ms) -> Header (100ms) -> Filter/Search (200ms) -> Skill Radar (300ms).
 
 ### Implementation
 

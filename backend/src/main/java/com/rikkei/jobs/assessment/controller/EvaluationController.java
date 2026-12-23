@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -45,6 +46,34 @@ public class EvaluationController {
     }
 
     @Operation(
+            summary = "Lấy chi tiết phiếu đánh giá",
+            description = "Mentor xem chi tiết phiếu đánh giá do mình quản lý",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(
+            responseCode = "200",
+            description = "Lấy chi tiết phiếu thành công",
+            content = @Content(schema = @Schema(implementation = EvaluationResponse.class)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "Chưa xác thực: UNAUTHORIZED",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "Không có quyền Mentor: FORBIDDEN",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Phiếu không tồn tại hoặc không thuộc quyền quản lý: NOT_FOUND",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('MENTOR')")
+    public ResponseEntity<EvaluationResponse> getEvaluation(
+            @PathVariable Long id, @AuthenticationPrincipal UserPrincipal user) {
+
+        return ResponseEntity.ok(evaluationService.getEvaluation(id, user.getId()));
+    }
+
+    @Operation(
             summary = "Tạo phiếu đánh giá mới",
             description =
                     "Mentor tạo bản nháp phiếu đánh giá mới cho ứng viên dựa trên mẫu phiếu đã chọn",
@@ -68,7 +97,11 @@ public class EvaluationController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(
             responseCode = "404",
-            description = "Mẫu phiếu hoặc ứng viên không tồn tại: NOT_FOUND",
+            description = "Mẫu phiếu, ứng viên hoặc nhiệm vụ đánh giá không tồn tại: NOT_FOUND",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "Đã tồn tại phiếu đánh giá cho nhiệm vụ này: CONFLICT",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @PreAuthorize("hasRole('MENTOR')")
     @PostMapping
@@ -82,7 +115,7 @@ public class EvaluationController {
     @Operation(
             summary = "Cập nhật phiếu đánh giá",
             description =
-                    "Mentor cập nhật nhận xét và điểm số của phiếu đánh giá khi đang ở trạng thái DRAFT",
+                    "Mentor cập nhật nhận xét và điểm số của phiếu đánh giá khi đang ở trạng thái DRAFT. Theo quy tắc D6: với mỗi phần tử có mặt trong scores, giá trị score nguyên (0-100) lưu điểm mới, còn score bằng null hoặc không truyền trường score sẽ xóa điểm về chưa chấm; các tiêu chí không liệt kê trong scores được giữ nguyên; comment và overallComment giữ nguyên giá trị cũ khi bằng null và xóa trắng khi là chuỗi rỗng. Khi gửi phiếu (POST /submit) vẫn yêu cầu chấm đủ 100% tiêu chí.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponse(responseCode = "200", description = "Cập nhật thành công")
     @ApiResponse(

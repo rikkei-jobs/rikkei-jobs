@@ -35,58 +35,41 @@ let sessionHandlers: AuthSessionHandlers = {};
 let isRedirectingToLogin = false;
 let isRedirectingToChangePassword = false;
 
-export const setAuthSessionHandlers = (handlers: Partial<AuthSessionHandlers>): void => {
+export const setAuthSessionHandlers = (
+  handlers: Partial<AuthSessionHandlers>,
+): (() => void) => {
   if (Object.keys(handlers).length === 0) {
     sessionHandlers = {};
-    return;
+    return () => {};
   }
 
-  const prev = sessionHandlers;
-  const next: AuthSessionHandlers = { ...prev };
+  const next: AuthSessionHandlers = { ...sessionHandlers };
+  const registeredUnauthorized = handlers.onUnauthorized;
+  const registeredMustChange = handlers.onMustChangePassword;
 
-  if (handlers.onUnauthorized) {
-    const newUnauthorized = handlers.onUnauthorized;
-    const prevUnauthorized = prev.onUnauthorized;
-    if (prevUnauthorized && prevUnauthorized !== newUnauthorized) {
-      next.onUnauthorized = () => {
-        try {
-          prevUnauthorized();
-        } catch {
-          // Handlers should not interrupt error propagation
-        }
-        try {
-          newUnauthorized();
-        } catch {
-          // Handlers should not interrupt error propagation
-        }
-      };
-    } else {
-      next.onUnauthorized = newUnauthorized;
-    }
+  if ('onUnauthorized' in handlers) {
+    next.onUnauthorized = registeredUnauthorized;
   }
 
-  if (handlers.onMustChangePassword) {
-    const newMustChange = handlers.onMustChangePassword;
-    const prevMustChange = prev.onMustChangePassword;
-    if (prevMustChange && prevMustChange !== newMustChange) {
-      next.onMustChangePassword = () => {
-        try {
-          prevMustChange();
-        } catch {
-          // Handlers should not interrupt error propagation
-        }
-        try {
-          newMustChange();
-        } catch {
-          // Handlers should not interrupt error propagation
-        }
-      };
-    } else {
-      next.onMustChangePassword = newMustChange;
-    }
+  if ('onMustChangePassword' in handlers) {
+    next.onMustChangePassword = registeredMustChange;
   }
 
   sessionHandlers = next;
+
+  return () => {
+    const current: AuthSessionHandlers = { ...sessionHandlers };
+    if ('onUnauthorized' in handlers && current.onUnauthorized === registeredUnauthorized) {
+      delete current.onUnauthorized;
+    }
+    if (
+      'onMustChangePassword' in handlers &&
+      current.onMustChangePassword === registeredMustChange
+    ) {
+      delete current.onMustChangePassword;
+    }
+    sessionHandlers = current;
+  };
 };
 
 export const getAuthSessionHandlers = (): AuthSessionHandlers => sessionHandlers;
@@ -144,7 +127,7 @@ async function executeFetch(
 
 async function handleErrorResponse(response: Response, options: RequestOptions): Promise<never> {
   let errorCode = 'UNKNOWN_ERROR';
-  let errorMessage = `Yêu cầu thất bại với mã trạng thái ${response.status}`;
+  let errorMessage = `Không thể xử lý yêu cầu (mã lỗi ${response.status}). Vui lòng thử lại.`;
 
   try {
     const errorJson = (await response.json()) as ErrorResponseBody;
@@ -226,6 +209,57 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
   }
 }
 
+export interface BlobResponse {
+  readonly blob: Blob;
+  readonly filename: string | null;
+  readonly contentType: string;
+}
+
+function parseContentDispositionFilename(header: string | null): string | null {
+  if (!header) {
+    return null;
+  }
+  const utf8Match = /filename\*\s*=\s*UTF-8''([^;\r\n]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    const rawUtf8 = utf8Match[1].trim().replace(/^"|"$/g, '').trim();
+    if (!rawUtf8) {
+      return null;
+    }
+    try {
+      const decoded = decodeURIComponent(rawUtf8).trim();
+      return decoded || null;
+    } catch {
+      return rawUtf8 || null;
+    }
+  }
+  const asciiMatch = /filename\s*=\s*"([^"\r\n]*)"|filename\s*=\s*([^;\r\n]+)/i.exec(header);
+  const raw = asciiMatch?.[1] ?? asciiMatch?.[2];
+  if (raw === undefined) {
+    return null;
+  }
+  const trimmed = raw.trim().replace(/^"|"$/g, '').trim();
+  return trimmed || null;
+}
+
+/**
+ * Centralized binary download client reusing Bearer auth and error/session interceptors.
+ */
+export async function requestBlob(
+  endpoint: string,
+  options: RequestOptions = {},
+): Promise<BlobResponse> {
+  const response = await executeFetch(endpoint, options, 'application/pdf');
+
+  if (!response.ok) {
+    return handleErrorResponse(response, options);
+  }
+
+  const blob = await response.blob();
+  const filename = parseContentDispositionFilename(response.headers.get('Content-Disposition'));
+  const contentType = response.headers.get('Content-Type') ?? (blob.type || 'application/pdf');
+  return { blob, filename, contentType };
+}
+
 /**
  * Upload multipart FormData while letting the browser generate the multipart boundary.
  */
@@ -243,6 +277,7 @@ export async function postFormData<T>(
 
 export const httpClient = {
   request,
+  requestBlob,
   postFormData,
   setAuthToken,
   getAuthToken,

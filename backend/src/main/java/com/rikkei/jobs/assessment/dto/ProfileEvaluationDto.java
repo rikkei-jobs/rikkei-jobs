@@ -14,4 +14,17 @@ public record ProfileEvaluationDto(
         String context,
         String overallComment,
         OffsetDateTime submittedAt,
-        List<ProfileEvaluationScoreDto> scores) {}
+        List<ProfileEvaluationScoreDto> scores,
+        String batchId) {
+
+    public ProfileEvaluationDto(
+            Long id,
+            Long mentorId,
+            Long templateId,
+            String context,
+            String overallComment,
+            OffsetDateTime submittedAt,
+            List<ProfileEvaluationScoreDto> scores) {
+        this(id, mentorId, templateId, context, overallComment, submittedAt, scores, null);
+    }
+}

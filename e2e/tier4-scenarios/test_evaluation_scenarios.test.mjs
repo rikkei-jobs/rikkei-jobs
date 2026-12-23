@@ -4,11 +4,32 @@
 // 2. Each evaluation includes mentor name, context, submitted date, and per-criterion score and comment
 // 3. HR (hr2@rikkeijobs.test, must_change_password = false) reads PUBLIC candidate2 (200) and gets 404 on PRIVATE candidate1 and candidate3
 
-import { describe, it, before } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { BACKEND_BASE_URL, isReachable } from '../config.mjs';
 import { http } from '../helpers/http-client.mjs';
+
+const execFileAsync = promisify(execFile);
+
+async function execPostgres(sql) {
+  const { stdout } = await execFileAsync('docker', [
+    'exec',
+    'rikkei-postgres',
+    'psql',
+    '-U',
+    'rikkei_app',
+    '-d',
+    'rikkeijobs',
+    '-t',
+    '-A',
+    '-c',
+    sql
+  ]);
+  return stdout.trim();
+}
 
 const DEV_SEED_PASSWORD = ['Test', '@', '123'].join('');
 
@@ -37,10 +58,33 @@ describe('Tier 4: DG-01 Profile Visibility & HR Access Scenarios', () => {
   let candidate3Auth = null;
   let hr2Auth = null;
   let internshipTemplate = null;
+  const insertedInternshipIds = [];
+  const suiteBatchPrefix = `E2E-DG04-S-${crypto.randomBytes(6).toString('hex')}`;
+
+  async function insertEphemeralInternship(userId, batchId, mentorEmail) {
+    assert.ok(batchId.startsWith('E2E-DG04-'), `Refusing non-ephemeral batchId ${batchId}`);
+    const sql = `
+      WITH ins AS (
+        INSERT INTO internships (user_id, batch_id, batch_name, mentor_email, start_date, end_date)
+        VALUES (${Number(userId)}, '${batchId.replace(/'/g, "''")}', 'Ephemeral DG-04 Scenario Batch', '${mentorEmail.replace(/'/g, "''")}', CURRENT_DATE - INTERVAL '14 days', CURRENT_DATE + INTERVAL '14 days')
+        RETURNING id
+      )
+      SELECT id FROM ins;
+    `;
+    const rawId = await execPostgres(sql);
+    const idLine = rawId.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^\d+$/.test(l)).pop();
+    const id = Number(idLine);
+    assert.ok(Number.isInteger(id) && id > 0, `Expected inserted internship id, got "${rawId}"`);
+    insertedInternshipIds.push(id);
+    return batchId;
+  }
 
   before(async () => {
     backendOnline = await isReachable(`${BACKEND_BASE_URL}/api/v1/health`);
     if (backendOnline) {
+      const probe = await execPostgres('SELECT 1;');
+      assert.strictEqual(probe, '1', 'rikkei-postgres must be reachable for ephemeral internship setup');
+
       mentor1Auth = await loginAs('mentor1@rikkeijobs.test');
       candidate1Auth = await loginAs('candidate1@rikkeijobs.test');
       candidate2Auth = await loginAs('candidate2@rikkeijobs.test');
@@ -58,6 +102,16 @@ describe('Tier 4: DG-01 Profile Visibility & HR Access Scenarios', () => {
     }
   });
 
+  after(async () => {
+    if (insertedInternshipIds.length > 0) {
+      await execPostgres(`DELETE FROM internships WHERE id IN (${insertedInternshipIds.join(', ')});`);
+    }
+    if (backendOnline) {
+      const remaining = await execPostgres("SELECT count(*) FROM internships WHERE batch_id LIKE 'E2E-DG04-%';");
+      assert.strictEqual(remaining, '0', `Expected 0 remaining E2E-DG04- internship rows, found ${remaining}`);
+    }
+  });
+
   // --------------------------------------------------------------------------
   // TC-T4-DG01-01: Candidate sees only SUBMITTED evaluations newest-first with full fields, never DRAFT
   // --------------------------------------------------------------------------
@@ -66,6 +120,8 @@ describe('Tier 4: DG-01 Profile Visibility & HR Access Scenarios', () => {
 
     const draftTag = `DRAFT-${crypto.randomUUID()}`;
     const submittedTag = `SUBMITTED-${crypto.randomUUID()}`;
+    const draftBatchId = await insertEphemeralInternship(candidate1Auth.user.id, `${suiteBatchPrefix}-DRAFT`, 'mentor1@rikkeijobs.test');
+    const submittedBatchId = await insertEphemeralInternship(candidate1Auth.user.id, `${suiteBatchPrefix}-SUBMIT`, 'mentor1@rikkeijobs.test');
 
     // Create a DRAFT evaluation that must remain hidden
     const draftRes = await http.post(
@@ -74,6 +130,7 @@ describe('Tier 4: DG-01 Profile Visibility & HR Access Scenarios', () => {
         templateId: internshipTemplate.id,
         userId: candidate1Auth.user.id,
         context: 'INTERNSHIP',
+        batchId: draftBatchId,
         overallComment: draftTag,
         scores: [
           {
@@ -101,6 +158,7 @@ describe('Tier 4: DG-01 Profile Visibility & HR Access Scenarios', () => {
         templateId: internshipTemplate.id,
         userId: candidate1Auth.user.id,
         context: 'INTERNSHIP',
+        batchId: submittedBatchId,
         overallComment: submittedTag,
         scores: submittedInputs
       },

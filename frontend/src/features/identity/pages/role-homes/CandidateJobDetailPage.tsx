@@ -10,6 +10,7 @@ const JobDetailContent: React.FC = () => {
   if (!Number.isInteger(numericJobId) || numericJobId <= 0) {
     return (
       <div className="gap-status gap-status-error" role="alert">
+        <h1 className="rj-cmd-title">JD không hợp lệ</h1>
         <p>JD không hợp lệ.</p>
       </div>
     );

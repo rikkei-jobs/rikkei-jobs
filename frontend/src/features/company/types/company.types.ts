@@ -30,6 +30,63 @@ export interface CompanyProfile {
   readonly createdAt: string;
   readonly updatedAt: string | null;
   readonly version: number;
+  readonly hrCount?: number | null;
+  readonly jobCount?: number | null;
+}
+
+export type HrAccountStatus = 'ACTIVE' | 'LOCKED';
+
+export interface HrAccountDetail {
+  readonly id: number;
+  readonly companyId: number;
+  readonly email: string;
+  readonly fullName: string;
+  readonly role: string;
+  readonly status: HrAccountStatus;
+  readonly mustChangePassword: boolean;
+  readonly lockedReason: string | null;
+  readonly lockedAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface StaffCompanyDetail {
+  readonly company: CompanyProfile;
+  readonly hrAccounts: readonly HrAccountDetail[];
+}
+
+export interface StaffCompanyListResponse {
+  readonly items: readonly CompanyProfile[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
+export interface StaffCompaniesQuery {
+  readonly q?: string;
+  readonly status?: CompanyStatus | '';
+  readonly page?: number;
+  readonly size?: number;
+}
+
+export interface CreateHrAccountPayload {
+  readonly email: string;
+  readonly fullName: string;
+}
+
+export interface CreateHrAccountResult {
+  readonly userId: number;
+  readonly companyId: number;
+  readonly email: string;
+  readonly fullName: string;
+  readonly role: string;
+  readonly status: HrAccountStatus;
+  readonly mustChangePassword: boolean;
+  readonly createdAt: string;
+}
+
+export interface LockHrAccountPayload {
+  readonly reason: string;
 }
 
 export interface UpdateCompanyRequest {

@@ -39,7 +39,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest
+@SpringBootTest(properties = {"app.sync.on-open-enabled=false", "app.sync.nightly-cron=-"})
 @Testcontainers
 @ActiveProfiles("dev")
 @DisplayName("HS-01 Skill Profile API (dev seed - JWT Authentication)")
@@ -68,13 +68,14 @@ class SkillProfileIntegrationTest {
     private MockMvc mockMvc;
 
     private RequestPostProcessor candidate(int n) {
+        return asEmail("candidate" + n + "@rikkeijobs.test");
+    }
+
+    private RequestPostProcessor asEmail(String email) {
         User user =
                 userRepository
-                        .findByEmail("candidate" + n + "@rikkeijobs.test")
-                        .orElseThrow(
-                                () ->
-                                        new IllegalStateException(
-                                                "Candidate not found: candidate" + n));
+                        .findByEmail(email)
+                        .orElseThrow(() -> new IllegalStateException("User not found: " + email));
         String token = jwtService.generateToken(user);
         return request -> {
             request.addHeader("Authorization", "Bearer " + token);
@@ -97,7 +98,7 @@ class SkillProfileIntegrationTest {
         mockMvc.perform(get("/api/v1/profiles/me/skills").with(candidate(1)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(5))))
-                .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(79.07))
+                .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(80.33))
                 .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].level").value("ADVANCED"))
                 .andExpect(
                         jsonPath("$[?(@.skill.code == 'JAVA')].evidences[?(@.verified == true)]")
@@ -148,35 +149,75 @@ class SkillProfileIntegrationTest {
     }
 
     @Test
-    @DisplayName("Owner can read own profile by id and others can read a public profile")
+    @DisplayName(
+            "D6 Group C: CANDIDATE sees own profile only (other candidate -> 404 even if public); HR sees public only; MENTOR/STAFF/ADMIN get 403")
     void ownerAndPublicAccess() throws Exception {
         mockMvc.perform(get("/api/v1/profiles/1/skills").with(candidate(1)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", not(hasSize(0))));
         mockMvc.perform(get("/api/v1/profiles/2/skills").with(candidate(1)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        mockMvc.perform(get("/api/v1/profiles/2/skills").with(asEmail("hr2@rikkeijobs.test")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.skill.code == 'REACTJS')]").isNotEmpty());
+        mockMvc.perform(get("/api/v1/profiles/1/skills").with(asEmail("hr2@rikkeijobs.test")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        for (String blockedEmail :
+                new String[] {
+                    "mentor1@rikkeijobs.test", "staff1@rikkeijobs.test", "admin1@rikkeijobs.test"
+                }) {
+            mockMvc.perform(get("/api/v1/profiles/2/skills").with(asEmail(blockedEmail)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
     }
 
     @Test
-    @DisplayName("Adding a course result and recomputing changes JAVA to the hand-calculated 84.21")
+    @DisplayName("D6 Group A: Non-CANDIDATE roles receive 403 FORBIDDEN on /me/skills endpoints")
+    void nonCandidateRolesAreForbiddenOnMeSkills() throws Exception {
+        for (String blockedEmail :
+                new String[] {
+                    "hr2@rikkeijobs.test",
+                    "mentor1@rikkeijobs.test",
+                    "staff1@rikkeijobs.test",
+                    "admin1@rikkeijobs.test"
+                }) {
+            mockMvc.perform(get("/api/v1/profiles/me/skills").with(asEmail(blockedEmail)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            mockMvc.perform(
+                            post("/api/v1/profiles/me/skills/recompute")
+                                    .with(asEmail(blockedEmail)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+    }
+
+    @Test
+    @DisplayName("Adding a course result and recomputing changes JAVA to the hand-calculated 84.07")
     void recomputeChangesScore() throws Exception {
         jdbcTemplate.update(
-                "INSERT INTO external_records (user_id, source, source_code, title, score,"
-                        + " recorded_at) VALUES (1, 'LMS', 'JAVA01', 'Lập trình Java (bổ sung)',"
-                        + " 100, NOW() - INTERVAL '1 day')");
+                "INSERT INTO external_records (user_id, source, source_code, source_key, title,"
+                        + " score, recorded_at, payload, synced_at) VALUES (1, 'LMS', 'JAVA01',"
+                        + " '1:JAVA01#test-supplement', 'Lập trình Java (bổ sung)', 100,"
+                        + " NOW() - INTERVAL '1 day', '{}'::jsonb, NOW())");
         try {
-            // numerator = 170 + 100*0.7 = 240; denominator = 2.15 + 0.7 = 2.85; 240/2.85 = 84.21
+            // LMS = (80.5 + 70) / 1.75 = 86.00 (w=30), EXAM = 80.00 (w=20), INTERNSHIP = 85.00
+            // (w=25) => (86.00*30 + 80.00*20 + 85.00*25)/75 = 84.07
             mockMvc.perform(post("/api/v1/profiles/me/skills/recompute").with(candidate(1)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(84.21))
+                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(84.07))
                     .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].level").value("ADVANCED"));
         } finally {
             jdbcTemplate.update(
                     "DELETE FROM external_records WHERE user_id = 1 AND title = 'Lập trình Java"
                             + " (bổ sung)'");
             mockMvc.perform(post("/api/v1/profiles/me/skills/recompute").with(candidate(1)))
-                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(79.07));
+                    .andExpect(jsonPath("$[?(@.skill.code == 'JAVA')].verifiedScore").value(80.33));
         }
     }
 
@@ -187,9 +228,10 @@ class SkillProfileIntegrationTest {
                 "INSERT INTO skill_mappings (source, source_code, skill_id, weight) SELECT 'LMS',"
                         + " 'DOCKER01', id, 1.0 FROM skills WHERE code = 'DOCKER'");
         jdbcTemplate.update(
-                "INSERT INTO external_records (user_id, source, source_code, title, score,"
-                        + " recorded_at) VALUES (1, 'LMS', 'DOCKER01', 'Docker căn bản', 60, NOW()"
-                        + " - INTERVAL '2 days')");
+                "INSERT INTO external_records (user_id, source, source_code, source_key, title,"
+                        + " score, recorded_at, payload, synced_at) VALUES (1, 'LMS', 'DOCKER01',"
+                        + " '1:DOCKER01', 'Docker căn bản', 60, NOW() - INTERVAL '2 days',"
+                        + " '{}'::jsonb, NOW())");
         try {
             mockMvc.perform(post("/api/v1/profiles/me/skills/recompute").with(candidate(1)))
                     .andExpect(status().isOk())

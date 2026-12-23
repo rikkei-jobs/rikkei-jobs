@@ -84,6 +84,32 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final ObjectMapper objectMapper;
+    private final CompanyAccessPolicy companyAccessPolicy;
+
+    public AuthService(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            SsoTicketService ssoTicketService,
+            PasswordResetTokenRepository passwordResetTokenRepository,
+            ExternalApiClient externalApiClient,
+            JwtService jwtService,
+            ApplicationEventPublisher eventPublisher,
+            PasswordEncoder passwordEncoder,
+            Clock clock,
+            ObjectMapper objectMapper) {
+        this(
+                userRepository,
+                roleRepository,
+                ssoTicketService,
+                passwordResetTokenRepository,
+                externalApiClient,
+                jwtService,
+                eventPublisher,
+                passwordEncoder,
+                clock,
+                objectMapper,
+                companyId -> false);
+    }
 
     @Autowired
     public AuthService(
@@ -96,7 +122,10 @@ public class AuthService {
             ApplicationEventPublisher eventPublisher,
             PasswordEncoder passwordEncoder,
             Clock clock,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            CompanyAccessPolicy companyAccessPolicy) {
+        this.companyAccessPolicy =
+                Objects.requireNonNull(companyAccessPolicy, "companyAccessPolicy cannot be null");
         this.userRepository =
                 Objects.requireNonNull(userRepository, "userRepository cannot be null");
         this.roleRepository =
@@ -116,16 +145,6 @@ public class AuthService {
                 Objects.requireNonNull(passwordEncoder, "passwordEncoder cannot be null");
         this.clock = Objects.requireNonNull(clock, "clock cannot be null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper cannot be null");
-    }
-
-    /**
-     * Prevents finalizer attacks on partially constructed instances when constructor throws
-     * exceptions (CERT ERR08-J / SpotBugs CT_CONSTRUCTOR_THROW).
-     */
-    @Override
-    @SuppressWarnings({"deprecation", "removal"})
-    protected final void finalize() {
-        // Empty final implementation ensures subclasses cannot resurrect uninitialized instances
     }
 
     /**
@@ -224,6 +243,8 @@ public class AuthService {
             user.setMustChangePassword(false);
             user = userRepository.save(user);
         } else {
+            enforceNotLockedOrAutoUnlock(user, now, "SSO login attempt");
+            enforceCompanyNotLocked(user);
             user.setFullName(fullName);
             // BẢO TOÀN VAI TRÒ NỘI BỘ: Không ghi đè user.setRole(role)
             user = userRepository.save(user);
@@ -251,24 +272,7 @@ public class AuthService {
 
         User user = userOpt.get();
 
-        if (user.getStatus() == UserStatus.LOCKED) {
-            if (user.getLockedUntil() == null) {
-                log.warn("Login attempt on admin-locked account userId={}", user.getId());
-                throw new AccountLockedException("Tài khoản đã bị khóa bởi quản trị viên.");
-            }
-            if (OffsetDateTime.now(clock).isBefore(user.getLockedUntil())) {
-                long remainingMinutes = user.getRemainingLockoutMinutes(clock);
-                log.warn(
-                        "Login attempt on locked account userId={}: {} minutes remaining",
-                        user.getId(),
-                        remainingMinutes);
-                throw new AccountLockedException(
-                        "Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau "
-                                + remainingMinutes
-                                + " phút.");
-            }
-            user.unlockAccount();
-        }
+        enforceNotLockedOrAutoUnlock(user, OffsetDateTime.now(clock), "Login attempt");
 
         if (user.getPasswordHash() == null
                 || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
@@ -285,6 +289,9 @@ public class AuthService {
 
             throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
         }
+
+        // Checked only after the password matches, so outsiders cannot probe company locks.
+        enforceCompanyNotLocked(user);
 
         user.recordSuccessfulLogin();
         userRepository.save(user);
@@ -395,12 +402,50 @@ public class AuthService {
                                                 "Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"));
 
         User user = token.getUser();
+        boolean isAdminOrStaffLocked =
+                user.getStatus() == UserStatus.LOCKED
+                        && user.getLockedUntil() == null
+                        && (user.getLockedAt() != null || user.getLockedReason() != null);
+        if (isAdminOrStaffLocked) {
+            log.warn("Password reset attempt on admin-locked account userId={}", user.getId());
+            throw new AccountLockedException("Tài khoản đã bị khóa bởi quản trị viên.");
+        }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         user.unlockAccount();
         userRepository.save(user);
 
         return new MessageResponse("Đặt lại mật khẩu thành công");
+    }
+
+    private void enforceCompanyNotLocked(User user) {
+        if (user.getCompanyId() != null
+                && companyAccessPolicy.isCompanyLocked(user.getCompanyId())) {
+            log.warn("Login attempt for locked company, userId={}", user.getId());
+            throw new AccountLockedException(CompanyAccessPolicy.LOCKED_MESSAGE);
+        }
+    }
+
+    private void enforceNotLockedOrAutoUnlock(User user, OffsetDateTime now, String actionLabel) {
+        if (user.getStatus() == UserStatus.LOCKED) {
+            if (user.getLockedUntil() == null) {
+                log.warn("{} on admin-locked account userId={}", actionLabel, user.getId());
+                throw new AccountLockedException("Tài khoản đã bị khóa bởi quản trị viên.");
+            }
+            if (now.isBefore(user.getLockedUntil())) {
+                long remainingMinutes = user.getRemainingLockoutMinutes(clock);
+                log.warn(
+                        "{} on locked account userId={}: {} minutes remaining",
+                        actionLabel,
+                        user.getId(),
+                        remainingMinutes);
+                throw new AccountLockedException(
+                        "Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau "
+                                + remainingMinutes
+                                + " phút.");
+            }
+            user.unlockAccount();
+        }
     }
 
     /** Retrieves authenticated user profile, enforcing reload of status to reject locked users. */

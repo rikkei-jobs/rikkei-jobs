@@ -4,6 +4,7 @@ import com.rikkei.jobs.assessment.dto.SkillDto;
 import com.rikkei.jobs.assessment.model.Skill;
 import com.rikkei.jobs.assessment.repository.SkillRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -19,15 +20,29 @@ public class DefaultSkillCatalogService implements SkillCatalogService {
         this.skillRepository = skillRepository;
     }
 
+    /**
+     * NT-12: the public catalogue lists only active skills (JD forms and profile pickers share this
+     * list). {@link #findByIds} / {@link #findByCodes} intentionally still resolve inactive skills
+     * so historical evidences and scores keep rendering.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<SkillDto> findAll() {
+        return skillRepository.findAllByOrderByIdAsc().stream()
+                .filter(Skill::isActive)
+                .map(DefaultSkillCatalogService::toDto)
+                .toList();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Map<Integer, SkillDto> findByIds(Collection<Integer> ids) {
-        if (ids.isEmpty()) {
+        if (ids == null || ids.isEmpty()) {
             return Map.of();
         }
         return skillRepository.findAllById(ids).stream()
                 .map(DefaultSkillCatalogService::toDto)
-                .collect(Collectors.toMap(SkillDto::id, Function.identity()));
+                .collect(Collectors.toMap(skill -> skill.id(), Function.identity()));
     }
 
     @Override
@@ -38,11 +53,15 @@ public class DefaultSkillCatalogService implements SkillCatalogService {
         }
         return skillRepository.findByCodeIn(codes).stream()
                 .map(DefaultSkillCatalogService::toDto)
-                .collect(Collectors.toMap(SkillDto::code, Function.identity()));
+                .collect(Collectors.toMap(skill -> skill.code(), Function.identity()));
     }
 
     private static SkillDto toDto(Skill skill) {
         return new SkillDto(
-                skill.getId(), skill.getCode(), skill.getNameVi(), skill.getSkillGroup());
+                skill.getId(),
+                skill.getCode(),
+                skill.getNameVi(),
+                skill.getSkillGroup(),
+                skill.isActive());
     }
 }

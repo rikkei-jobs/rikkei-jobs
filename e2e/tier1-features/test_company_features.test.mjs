@@ -480,7 +480,8 @@ describe('Tier 1: DN-01 Company Profile & HR Accounts (Feature Coverage)', () =>
 
     const httpMethods = ['get', 'post', 'put', 'patch', 'delete'];
     const dn01OpCount =
-      Object.keys(paths['/api/v1/staff/companies'] || {}).filter((m) => httpMethods.includes(m)).length +
+      // Exclude UT-04 GET /api/v1/staff/companies
+      Object.keys(paths['/api/v1/staff/companies'] || {}).filter((m) => httpMethods.includes(m) && m !== 'get').length +
       Object.keys(paths['/api/v1/staff/companies/{id}/hr-accounts'] || {}).filter((m) => httpMethods.includes(m)).length +
       Object.keys(paths['/api/v1/companies/me'] || {}).filter((m) => httpMethods.includes(m)).length +
       Object.keys(paths['/api/v1/companies/me/logo'] || {}).filter((m) => httpMethods.includes(m)).length;

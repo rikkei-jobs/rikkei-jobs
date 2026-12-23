@@ -28,6 +28,15 @@ export * from './api/gapAnalysis';
 export * from './JobRecommendationsSection';
 // Skill profile components and API
 export { SkillProfilePage, type SkillProfilePageProps } from './components/SkillProfilePage';
+export { DataReportDialog } from './components/DataReportDialog';
+export { MyDataReportsSection } from './components/MyDataReportsSection';
+export {
+  createDataReport,
+  fetchMyDataReports,
+  type DataReport,
+  type DataReportPage,
+  type DataReportStatusName,
+} from './api/dataReports';
 export {
   fetchMySkills,
   fetchUserSkills,
@@ -36,7 +45,7 @@ export {
 } from './api/skillProfile';
 
 // DT-01 gap analysis components and API
-export { GapAnalysisSection } from './components/GapAnalysisSection';
+export { GapAnalysisSection, type GapAnalysisSectionProps } from './components/GapAnalysisSection';
 export { GapSkillsTable } from './components/GapSkillsTable';
 export { JobDetailPanel } from './components/JobDetailPanel';
 
@@ -46,5 +55,29 @@ export {
   type CandidateEvaluationsProps,
 } from './components/CandidateEvaluations';
 export { EvaluationCard, type EvaluationCardProps } from './components/EvaluationCard';
-export { EvaluationScoreItem, type EvaluationScoreItemProps } from './components/EvaluationScoreItem';
+export {
+  EvaluationScoreItem,
+  type EvaluationScoreItemProps,
+} from './components/EvaluationScoreItem';
 export { fetchCandidateEvaluations, getProfileEvaluations } from './api/candidateEvaluations';
+
+// NT-05 staff data synchronization and manual override components
+export { StaffDataSyncPage } from './pages/StaffDataSyncPage';
+export { staffDataSyncApi } from './api/staffDataSyncApi';
+export type {
+  CandidateSyncSummaryDto,
+  ExternalRecordResponse,
+  ExternalSource,
+  ManualOverrideDto,
+  ManualOverrideRequest,
+  PageResponse as DataSyncPageResponse,
+  SourceSyncCounts,
+  SyncCounts,
+  SyncRunResponse,
+  SyncStatus,
+  SyncTrigger,
+} from './types/dataSync.types';
+
+// HS-04 public profile API shared with the identity feature.
+export { fetchPublicProfile } from './api/cvApi';
+export type { PublicProfile } from './api/cvTypes';
