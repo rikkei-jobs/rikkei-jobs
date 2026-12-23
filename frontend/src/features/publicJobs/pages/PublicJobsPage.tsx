@@ -621,6 +621,23 @@ export const PublicJobsPage: React.FC = () => {
                     </button>
                   )}
 
+                  {VALUE_FILTERS.map(({ param, title }) => {
+                    const selected = valueSelections[param];
+                    return selected ? (
+                      <button
+                        key={param}
+                        type="button"
+                        className="rj-badge rj-badge-brand rj-pub-active-chip"
+                        onClick={() => handleValueChange(param, '')}
+                      >
+                        <span>
+                          {title}: {valueLabel(selected)}
+                        </span>
+                        <Icon name="x" size={14} />
+                      </button>
+                    ) : null;
+                  })}
+
                   {selectedSkills.map((code) => (
                     <button
                       key={code}
