@@ -21,15 +21,6 @@
   min-width: 0;
 }
 
-/* The actions wrap under the title instead of squeezing it to nothing on narrow screens. */
-.jd-header-card > .rj-row-between {
-  flex-wrap: wrap;
-}
-
-.jd-header-card > .rj-row-between > .rj-row-start {
-  flex-basis: 16rem;
-}
-
 .gap-target-type {
   width: fit-content;
 }
