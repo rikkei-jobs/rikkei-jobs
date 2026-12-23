@@ -86,6 +86,14 @@ export const MentorHomePage: React.FC = () => {
   const [interviewData, setInterviewData] = useState<MentorEvaluationTasksResponse | null>(null);
   const [interviewError, setInterviewError] = useState<string | null>(null);
 
+  const [reloadSeq, setReloadSeq] = useState(0);
+  const reload = () => {
+    setIsTemplatesLoading(true);
+    setIsInternshipLoading(true);
+    setIsInterviewLoading(true);
+    setReloadSeq((seq) => seq + 1);
+  };
+
   useEffect(() => {
     if (!canFetchLiveData) {
       return undefined;
@@ -165,7 +173,7 @@ export const MentorHomePage: React.FC = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [canFetchLiveData]);
+  }, [canFetchLiveData, reloadSeq]);
 
   const activeTemplates = useMemo(
     () => templates.filter((item) => item.active !== false),
@@ -324,6 +332,7 @@ export const MentorHomePage: React.FC = () => {
                   title="Một phần hàng đợi chưa tải được"
                   headingLevel={3}
                   message={internshipError ?? interviewError ?? ''}
+                  onRetry={reload}
                 />
               )}
 
@@ -334,6 +343,7 @@ export const MentorHomePage: React.FC = () => {
                   title="Không thể tải hàng đợi đánh giá"
                   headingLevel={3}
                   message={internshipError ?? interviewError ?? ''}
+                  onRetry={reload}
                 />
               ) : visibleQueue.length === 0 ? (
                 <EmptyState
@@ -421,6 +431,7 @@ export const MentorHomePage: React.FC = () => {
                   title="Không thể tải mẫu phiếu đánh giá"
                   headingLevel={3}
                   message={templatesError}
+                  onRetry={reload}
                 />
               ) : activeTemplates.length === 0 ? (
                 <EmptyState

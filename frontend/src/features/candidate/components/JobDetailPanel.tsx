@@ -33,6 +33,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
+  const [jobReloadSeq, setJobReloadSeq] = useState(0);
   const [matchReloadToken, setMatchReloadToken] = useState(0);
   const [appliedJobId, setAppliedJobId] = useState<number | null>(null);
   const applied = appliedJobId === jobId;
@@ -109,7 +110,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
       active = false;
       controller.abort();
     };
-  }, [jobId]);
+  }, [jobId, jobReloadSeq]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -160,7 +161,16 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({ jobId }) => {
       {loading && <ListSkeleton variant="card" count={2} label="Đang tải chi tiết JD..." />}
 
       {!loading && error && (
-        <ErrorState headingLevel={1} title="Không thể tải chi tiết JD" message={error} />
+        <ErrorState
+          headingLevel={1}
+          title="Không thể tải chi tiết JD"
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setLoading(true);
+            setJobReloadSeq((seq) => seq + 1);
+          }}
+        />
       )}
 
       {!loading && !error && job && (

@@ -74,6 +74,14 @@ export const StaffHomePage: React.FC = () => {
   );
   const [syncRunsError, setSyncRunsError] = useState<string | null>(null);
 
+  const [reloadSeq, setReloadSeq] = useState(0);
+  const reload = () => {
+    setIsPositionsLoading(true);
+    setIsAppsLoading(true);
+    setIsSyncRunsLoading(true);
+    setReloadSeq((seq) => seq + 1);
+  };
+
   useEffect(() => {
     if (!canFetchLiveData) {
       return undefined;
@@ -158,7 +166,7 @@ export const StaffHomePage: React.FC = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [canFetchLiveData]);
+  }, [canFetchLiveData, reloadSeq]);
 
   const handleRouteLink = (event: React.MouseEvent<HTMLAnchorElement>, to: string) => {
     if (
@@ -319,6 +327,7 @@ export const StaffHomePage: React.FC = () => {
                   title="Không thể tải hồ sơ ứng tuyển mới nhất"
                   headingLevel={3}
                   message={applicationsError}
+                  onRetry={reload}
                 />
               ) : recentApps.length === 0 ? (
                 <EmptyState
@@ -421,6 +430,7 @@ export const StaffHomePage: React.FC = () => {
                     title="Không thể tải vị trí mục tiêu"
                     headingLevel={3}
                     message={positionsError}
+                    onRetry={reload}
                   />
                 ) : positions.length === 0 ? (
                   <EmptyState
@@ -483,6 +493,7 @@ export const StaffHomePage: React.FC = () => {
                     title="Không thể tải trạng thái đồng bộ"
                     headingLevel={3}
                     message={syncRunsError}
+                    onRetry={reload}
                   />
                 ) : latestSyncRun ? (
                   <div className="rj-cand-tile rj-stack-xs">
