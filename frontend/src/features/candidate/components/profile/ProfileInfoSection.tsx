@@ -12,6 +12,7 @@ export interface ProfileInfoSectionProps {
   readonly profile: CandidateProfile;
   readonly saving: boolean;
   readonly error: string | null;
+  readonly saved?: boolean;
   readonly onSave: (payload: UpdateProfilePayload) => Promise<boolean> | void;
 }
 
@@ -42,6 +43,7 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
   profile,
   saving,
   error,
+  saved,
   onSave,
 }) => {
   const [form, setForm] = useState<FormState>(() => toFormState(profile));
@@ -259,6 +261,12 @@ export const ProfileInfoSection: React.FC<ProfileInfoSectionProps> = ({
             {saving ? 'Đang lưu...' : 'Lưu thông tin'}
           </button>
         </div>
+
+        {saved && (
+          <p className="rj-alert rj-alert-success rj-mb-0 hs-field-wide" role="status">
+            Đã lưu thông tin.
+          </p>
+        )}
       </form>
     </section>
   );
