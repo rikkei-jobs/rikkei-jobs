@@ -602,8 +602,8 @@ class HrJobSourcingControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("NT-16: search caches match scores and re-scores only after JD skills change")
-    void testSearchUsesMatchCacheAndRescoresAfterSkillChange() throws Exception {
+    @DisplayName("NT-16: search caches match scores and recomputes only after JD skills change")
+    void testSearchUsesMatchCacheAndRecomputesAfterSkillChange() throws Exception {
         String url = "/api/v1/jobs/1/candidates?size=50";
         String first =
                 mockMvc.perform(get(url).with(asEmail("hr1@rikkeijobs.test")))
@@ -625,14 +625,14 @@ class HrJobSourcingControllerIntegrationTest {
 
         transactionTemplate.executeWithoutResult(
                 status -> eventPublisher.publishEvent(new JobSkillsChangedEvent(1L)));
-        String rescored =
+        String recomputed =
                 mockMvc.perform(get(url).with(asEmail("hr1@rikkeijobs.test")))
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
         assertEquals(
                 objectMapper.readTree(first).get("items").get(0).get("matchScore").asInt(),
-                objectMapper.readTree(rescored).get("items").get(0).get("matchScore").asInt());
+                objectMapper.readTree(recomputed).get("items").get(0).get("matchScore").asInt());
 
         mockMvc.perform(
                         get("/api/v1/jobs/1/candidates?size=51")
