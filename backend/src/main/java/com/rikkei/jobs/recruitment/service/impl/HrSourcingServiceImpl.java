@@ -19,6 +19,7 @@ import com.rikkei.jobs.recruitment.dto.CandidateContactStatusDto;
 import com.rikkei.jobs.recruitment.dto.HrJobApplicationSummaryDto;
 import com.rikkei.jobs.recruitment.dto.JobApplicationStatusCountsDto;
 import com.rikkei.jobs.recruitment.dto.JobInvitationDto;
+import com.rikkei.jobs.recruitment.dto.JobMatchResponse;
 import com.rikkei.jobs.recruitment.dto.SendJobInvitationRequest;
 import com.rikkei.jobs.recruitment.dto.ShortlistCandidateDto;
 import com.rikkei.jobs.recruitment.dto.ShortlistEntryDto;
@@ -37,7 +38,6 @@ import com.rikkei.jobs.recruitment.service.MatchScoreFormula;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -45,9 +45,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +62,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class HrSourcingServiceImpl implements HrSourcingService {
 
+    private static final int MAX_SEARCH_PAGE_SIZE = 50;
     private static final String APPROVED = "APPROVED";
     private static final String DUPLICATE_INVITE_CODE = "DUPLICATE_JOB_INVITATION";
     private static final String JOB_NOT_ELIGIBLE_CODE = "JOB_NOT_ELIGIBLE";
@@ -86,53 +89,8 @@ public class HrSourcingServiceImpl implements HrSourcingService {
     private final Clock clock;
     private final TransactionTemplate writeTxTemplate;
     private final ContactAccessService contactAccessService;
+    private final JobMatchTxService jobMatchTxService;
 
-    public HrSourcingServiceImpl(
-            JobQueryService jobQueryService,
-            CandidatePublicService candidatePublicService,
-            IdentityPublicService identityPublicService,
-            ApplicationRepository applicationRepository,
-            ShortlistRepository shortlistRepository,
-            JobInvitationRepository jobInvitationRepository,
-            ApplicationEventPublisher eventPublisher,
-            Clock clock) {
-        this(
-                jobQueryService,
-                candidatePublicService,
-                identityPublicService,
-                applicationRepository,
-                shortlistRepository,
-                jobInvitationRepository,
-                eventPublisher,
-                clock,
-                null,
-                null);
-    }
-
-    public HrSourcingServiceImpl(
-            JobQueryService jobQueryService,
-            CandidatePublicService candidatePublicService,
-            IdentityPublicService identityPublicService,
-            ApplicationRepository applicationRepository,
-            ShortlistRepository shortlistRepository,
-            JobInvitationRepository jobInvitationRepository,
-            ApplicationEventPublisher eventPublisher,
-            Clock clock,
-            PlatformTransactionManager transactionManager) {
-        this(
-                jobQueryService,
-                candidatePublicService,
-                identityPublicService,
-                applicationRepository,
-                shortlistRepository,
-                jobInvitationRepository,
-                eventPublisher,
-                clock,
-                transactionManager,
-                null);
-    }
-
-    @Autowired
     public HrSourcingServiceImpl(
             JobQueryService jobQueryService,
             CandidatePublicService candidatePublicService,
@@ -143,7 +101,8 @@ public class HrSourcingServiceImpl implements HrSourcingService {
             ApplicationEventPublisher eventPublisher,
             Clock clock,
             PlatformTransactionManager transactionManager,
-            ContactAccessService contactAccessService) {
+            ContactAccessService contactAccessService,
+            JobMatchTxService jobMatchTxService) {
         this.jobQueryService = jobQueryService;
         this.candidatePublicService = candidatePublicService;
         this.identityPublicService = identityPublicService;
@@ -155,6 +114,7 @@ public class HrSourcingServiceImpl implements HrSourcingService {
         this.writeTxTemplate =
                 transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.contactAccessService = contactAccessService;
+        this.jobMatchTxService = jobMatchTxService;
     }
 
     @Override
@@ -263,7 +223,6 @@ public class HrSourcingServiceImpl implements HrSourcingService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public PageResponse<SourcedCandidateDto> searchCandidatesForJob(
             UserPrincipal principal,
             Long jobId,
@@ -276,64 +235,45 @@ public class HrSourcingServiceImpl implements HrSourcingService {
         if (minScore != null && (minScore < 0 || minScore > 100)) {
             throw new ValidationException("Điểm tối thiểu phải nằm trong khoảng 0 đến 100");
         }
-        if (page < 1 || size < 1 || size > 100) {
+        if (page < 1 || size < 1 || size > MAX_SEARCH_PAGE_SIZE) {
             throw new ValidationException(
-                    "Tham số phân trang không hợp lệ (page >= 1, 1 <= size <= 100)");
+                    "Tham số phân trang không hợp lệ (page >= 1, 1 <= size <= 50)");
         }
 
         requireOwnedJob(jobId, companyId);
 
-        Set<String> requiredSkillCodes = resolveRequestedSkillCodes(skillIds);
-
-        List<PublicCandidateSummaryDto> publicCandidates =
-                candidatePublicService.findAllPublicCandidates();
-        if (publicCandidates.isEmpty()) {
+        Set<Integer> requiredSkillIds = resolveRequestedSkillIds(skillIds);
+        Set<Long> candidateIds = candidatePublicService.findPublicCandidateIds();
+        if (!requiredSkillIds.isEmpty()) {
+            candidateIds =
+                    candidatePublicService.filterUserIdsWithVerifiedSkills(
+                            candidateIds, requiredSkillIds);
+        }
+        if (candidateIds.isEmpty()) {
             return new PageResponse<>(List.of(), page, size, 0L, 0);
         }
 
-        Set<Long> candidateIds =
-                publicCandidates.stream()
-                        .map(PublicCandidateSummaryDto::userId)
-                        .collect(Collectors.toSet());
-        Map<Long, List<CandidateSkillScoreDto>> scoresByUser =
-                candidatePublicService.getVerifiedSkillScoresByUserIds(candidateIds);
-        List<JobSkillRequirementDto> jdRequirements = jobQueryService.getJobRequiredSkills(jobId);
-
-        record ScoredCandidate(
-                PublicCandidateSummaryDto profile, MatchScoreFormula.ComputedMatch match) {}
-
-        List<ScoredCandidate> matching = new ArrayList<>();
-        for (PublicCandidateSummaryDto candidate : publicCandidates) {
-            List<CandidateSkillScoreDto> verifiedScores =
-                    scoresByUser.getOrDefault(candidate.userId(), List.of());
-            if (!requiredSkillCodes.isEmpty()
-                    && !hasAllPositiveVerifiedSkills(verifiedScores, requiredSkillCodes)) {
-                continue;
-            }
-            MatchScoreFormula.ComputedMatch match =
-                    MatchScoreFormula.compute(jdRequirements, verifiedScores);
-            if (minScore != null && match.score() < minScore) {
-                continue;
-            }
-            matching.add(new ScoredCandidate(candidate, match));
-        }
-
-        matching.sort(
-                Comparator.comparingInt((ScoredCandidate sc) -> sc.match().score())
-                        .reversed()
-                        .thenComparing(sc -> sc.profile().userId()));
-
-        long totalItems = matching.size();
-        int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
-        int fromIndex = (page - 1) * size;
-        if (fromIndex >= matching.size()) {
+        // Only missing or stale rows are scored; the common case writes nothing.
+        jobMatchTxService.refreshStaleIfNeeded(jobId, candidateIds);
+        Page<JobMatchResponse> ranked =
+                jobMatchTxService.findRanked(
+                        jobId,
+                        candidateIds,
+                        minScore == null ? 0 : minScore,
+                        PageRequest.of(
+                                page - 1,
+                                size,
+                                Sort.by(Sort.Order.desc("score"), Sort.Order.asc("userId"))));
+        long totalItems = ranked.getTotalElements();
+        int totalPages = ranked.getTotalPages();
+        if (ranked.isEmpty()) {
             return new PageResponse<>(List.of(), page, size, totalItems, totalPages);
         }
-        int toIndex = Math.min(fromIndex + size, matching.size());
-        List<ScoredCandidate> pageSlice = matching.subList(fromIndex, toIndex);
 
         Set<Long> pageUserIds =
-                pageSlice.stream().map(sc -> sc.profile().userId()).collect(Collectors.toSet());
+                ranked.stream().map(JobMatchResponse::userId).collect(Collectors.toSet());
+        Map<Long, PublicCandidateSummaryDto> profiles =
+                candidatePublicService.findPublicCandidatesByUserIds(pageUserIds);
         Set<Long> shortlistedIds =
                 shortlistRepository.findUserIdsByJobIdAndUserIdIn(jobId, pageUserIds);
         Map<Long, String> invitationStatuses = loadInvitationStatuses(jobId, pageUserIds);
@@ -343,11 +283,11 @@ public class HrSourcingServiceImpl implements HrSourcingService {
                         : contactAccessService.getCandidateContactStatuses(companyId, pageUserIds);
 
         List<SourcedCandidateDto> items =
-                pageSlice.stream()
+                ranked.stream()
+                        .filter(m -> profiles.containsKey(m.userId()))
                         .map(
-                                sc -> {
-                                    PublicCandidateSummaryDto p = sc.profile();
-                                    MatchScoreFormula.ComputedMatch m = sc.match();
+                                m -> {
+                                    PublicCandidateSummaryDto p = profiles.get(m.userId());
                                     CandidateContactStatusDto contactStatus =
                                             contactStatuses.getOrDefault(
                                                     p.userId(), CandidateContactStatusDto.LOCKED);
@@ -590,7 +530,7 @@ public class HrSourcingServiceImpl implements HrSourcingService {
         }
     }
 
-    private Set<String> resolveRequestedSkillCodes(List<Integer> skillIds) {
+    private Set<Integer> resolveRequestedSkillIds(List<Integer> skillIds) {
         if (skillIds == null || skillIds.isEmpty()) {
             return Set.of();
         }
@@ -601,25 +541,7 @@ public class HrSourcingServiceImpl implements HrSourcingService {
             }
             distinctIds.add(id);
         }
-        return Set.copyOf(jobQueryService.resolveSkillCodesByIds(distinctIds).values());
-    }
-
-    private static boolean hasAllPositiveVerifiedSkills(
-            List<CandidateSkillScoreDto> verifiedScores, Set<String> requiredSkillCodes) {
-        if (verifiedScores == null || verifiedScores.isEmpty()) {
-            return false;
-        }
-        Set<String> positiveCodes =
-                verifiedScores.stream()
-                        .filter(
-                                s ->
-                                        s != null
-                                                && s.skillCode() != null
-                                                && s.score() != null
-                                                && s.score() > 0)
-                        .map(CandidateSkillScoreDto::skillCode)
-                        .collect(Collectors.toSet());
-        return positiveCodes.containsAll(requiredSkillCodes);
+        return Set.copyOf(jobQueryService.resolveSkillCodesByIds(distinctIds).keySet());
     }
 
     private Map<Long, String> loadInvitationStatuses(Long jobId, Set<Long> userIds) {

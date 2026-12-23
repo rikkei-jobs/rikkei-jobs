@@ -181,5 +181,11 @@ public interface CandidatePublicService {
 
     List<PublicCandidateSummaryDto> findAllPublicCandidates();
 
+    /** IDs of every candidate recruiters may see (HS-05 public profile of an active account). */
+    Set<Long> findPublicCandidateIds();
+
+    /** Keeps the candidates holding a positive verified score for every one of the skills. */
+    Set<Long> filterUserIdsWithVerifiedSkills(Set<Long> userIds, Set<Integer> skillIds);
+
     Map<Long, PublicCandidateSummaryDto> findPublicCandidatesByUserIds(Set<Long> userIds);
 }

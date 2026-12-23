@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rikkei.jobs.company.dto.JobSkillsChangedEvent;
 import com.rikkei.jobs.identity.model.Role;
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.model.UserStatus;
@@ -44,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,6 +59,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -87,6 +90,8 @@ class HrJobSourcingControllerIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private ApplicationEventPublisher eventPublisher;
+    @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JobInvitationRepository jobInvitationRepository;
 
@@ -115,6 +120,7 @@ class HrJobSourcingControllerIntegrationTest {
 
     private void cleanTransientRows() {
         jdbcTemplate.update("DELETE FROM shortlists");
+        jdbcTemplate.update("DELETE FROM match_scores");
         jdbcTemplate.update("DELETE FROM job_invitations");
         jdbcTemplate.update("DELETE FROM contact_requests WHERE id > 1");
         jdbcTemplate.update(
@@ -593,6 +599,45 @@ class HrJobSourcingControllerIntegrationTest {
                 isPublic,
                 visibility);
         return saved;
+    }
+
+    @Test
+    @DisplayName("NT-16: search caches match scores and re-scores only after JD skills change")
+    void testSearchUsesMatchCacheAndRescoresAfterSkillChange() throws Exception {
+        String url = "/api/v1/jobs/1/candidates?size=50";
+        String first =
+                mockMvc.perform(get(url).with(asEmail("hr1@rikkeijobs.test")))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        int total = objectMapper.readTree(first).get("totalItems").asInt();
+        assertEquals(
+                total,
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM match_scores WHERE job_id = 1 AND stale = FALSE",
+                        Integer.class));
+
+        // A poisoned cached score is served as is until something marks the row stale.
+        jdbcTemplate.update("UPDATE match_scores SET score = 1 WHERE job_id = 1");
+        mockMvc.perform(get(url).with(asEmail("hr1@rikkeijobs.test")))
+                .andExpect(jsonPath("$.items[0].matchScore").value(1));
+
+        transactionTemplate.executeWithoutResult(
+                status -> eventPublisher.publishEvent(new JobSkillsChangedEvent(1L)));
+        String rescored =
+                mockMvc.perform(get(url).with(asEmail("hr1@rikkeijobs.test")))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        assertEquals(
+                objectMapper.readTree(first).get("items").get(0).get("matchScore").asInt(),
+                objectMapper.readTree(rescored).get("items").get(0).get("matchScore").asInt());
+
+        mockMvc.perform(
+                        get("/api/v1/jobs/1/candidates?size=51")
+                                .with(asEmail("hr1@rikkeijobs.test")))
+                .andExpect(status().isBadRequest());
     }
 
     private void seedVerifiedSkill(Long userId, String skillCode, int score) {

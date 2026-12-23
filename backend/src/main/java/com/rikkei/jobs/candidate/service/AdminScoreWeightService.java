@@ -1,5 +1,6 @@
 package com.rikkei.jobs.candidate.service;
 
+import com.rikkei.jobs.candidate.dto.CandidateSkillsChangedEvent;
 import com.rikkei.jobs.candidate.dto.ScoreWeightDto;
 import com.rikkei.jobs.candidate.dto.UpdateScoreWeightsRequest;
 import com.rikkei.jobs.candidate.model.ScoreWeight;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,14 +30,17 @@ public class AdminScoreWeightService {
     private final ScoreWeightRepository scoreWeightRepository;
     private final SkillEvidenceRepository skillEvidenceRepository;
     private final CompositeCompetencyService compositeCompetencyService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AdminScoreWeightService(
             ScoreWeightRepository scoreWeightRepository,
             SkillEvidenceRepository skillEvidenceRepository,
-            CompositeCompetencyService compositeCompetencyService) {
+            CompositeCompetencyService compositeCompetencyService,
+            ApplicationEventPublisher eventPublisher) {
         this.scoreWeightRepository = scoreWeightRepository;
         this.skillEvidenceRepository = skillEvidenceRepository;
         this.compositeCompetencyService = compositeCompetencyService;
+        this.eventPublisher = eventPublisher;
     }
 
     /** The four source weights in canonical source order (missing rows read as 0). */
@@ -87,6 +92,7 @@ public class AdminScoreWeightService {
 
         for (Long userId : skillEvidenceRepository.findDistinctUserIds()) {
             compositeCompetencyService.recomputeComposite(userId);
+            eventPublisher.publishEvent(new CandidateSkillsChangedEvent(userId));
         }
         return getWeights();
     }

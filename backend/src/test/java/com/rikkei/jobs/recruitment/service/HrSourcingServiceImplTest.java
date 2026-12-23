@@ -28,6 +28,7 @@ import com.rikkei.jobs.recruitment.dto.CandidateContactStatusDto;
 import com.rikkei.jobs.recruitment.dto.ContactRequestResponse;
 import com.rikkei.jobs.recruitment.dto.HrJobApplicationSummaryDto;
 import com.rikkei.jobs.recruitment.dto.JobInvitationDto;
+import com.rikkei.jobs.recruitment.dto.JobMatchResponse;
 import com.rikkei.jobs.recruitment.dto.SendJobInvitationRequest;
 import com.rikkei.jobs.recruitment.dto.ShortlistCandidateDto;
 import com.rikkei.jobs.recruitment.dto.ShortlistNoteRequest;
@@ -43,6 +44,7 @@ import com.rikkei.jobs.recruitment.repository.JobInvitationRepository;
 import com.rikkei.jobs.recruitment.repository.ShortlistRepository;
 import com.rikkei.jobs.recruitment.service.HrSourcingService.UpsertShortlistResult;
 import com.rikkei.jobs.recruitment.service.impl.HrSourcingServiceImpl;
+import com.rikkei.jobs.recruitment.service.impl.JobMatchTxService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -61,6 +63,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -78,6 +81,7 @@ class HrSourcingServiceImplTest {
     @Mock private JobInvitationRepository jobInvitationRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private ContactAccessService contactAccessService;
+    @Mock private JobMatchTxService jobMatchTxService;
 
     private HrSourcingServiceImpl service;
     private UserPrincipal hrPrincipal;
@@ -94,7 +98,10 @@ class HrSourcingServiceImplTest {
                         shortlistRepository,
                         jobInvitationRepository,
                         eventPublisher,
-                        clock);
+                        clock,
+                        null,
+                        null,
+                        jobMatchTxService);
         hrPrincipal = new UserPrincipal(4L, "hr1@rikkeijobs.test", "HR", 1L, false);
     }
 
@@ -176,20 +183,13 @@ class HrSourcingServiceImplTest {
         PublicCandidateSummaryDto cand3 =
                 new PublicCandidateSummaryDto(
                         3L, "Le C", "KS25", "Java", "Fullstack Dev", "/a3.png");
-        PublicCandidateSummaryDto cand4 =
-                new PublicCandidateSummaryDto(
-                        4L, "Pham D", "KS25", "Python", "Python Dev", "/a4.png");
-        when(candidatePublicService.findAllPublicCandidates())
-                .thenReturn(List.of(cand2, cand3, cand4));
-
-        when(candidatePublicService.getVerifiedSkillScoresByUserIds(Set.of(2L, 3L, 4L)))
-                .thenReturn(
-                        Map.of(
-                                2L, List.of(new CandidateSkillScoreDto("JAVA", 72)),
-                                3L, List.of(new CandidateSkillScoreDto("JAVA", 95)),
-                                4L, List.of(new CandidateSkillScoreDto("PYTHON", 100))));
-        when(jobQueryService.getJobRequiredSkills(1L))
-                .thenReturn(List.of(new JobSkillRequirementDto("JAVA", "Java", 80, true)));
+        when(candidatePublicService.findPublicCandidateIds()).thenReturn(Set.of(2L, 3L, 4L));
+        when(candidatePublicService.filterUserIdsWithVerifiedSkills(Set.of(2L, 3L, 4L), Set.of(10)))
+                .thenReturn(Set.of(2L, 3L));
+        when(jobMatchTxService.findRanked(eq(1L), eq(Set.of(2L, 3L)), eq(80), any()))
+                .thenReturn(new PageImpl<>(List.of(match(3L, 100), match(2L, 90))));
+        when(candidatePublicService.findPublicCandidatesByUserIds(Set.of(2L, 3L)))
+                .thenReturn(Map.of(2L, cand2, 3L, cand3));
         when(shortlistRepository.findUserIdsByJobIdAndUserIdIn(1L, Set.of(2L, 3L)))
                 .thenReturn(Set.of(2L));
         JobInvitation sentInv = new JobInvitation(1L, 3L, "Moi ung tuyen", 4L, NOW.minusHours(1));
@@ -199,6 +199,7 @@ class HrSourcingServiceImplTest {
         PageResponse<SourcedCandidateDto> page =
                 service.searchCandidatesForJob(hrPrincipal, 1L, 80, List.of(10), 1, 10);
 
+        verify(jobMatchTxService).refreshStaleIfNeeded(1L, Set.of(2L, 3L));
         assertEquals(2L, page.totalItems());
         assertEquals(3L, page.items().get(0).userId());
         assertEquals(100, page.items().get(0).matchScore());
@@ -224,7 +225,7 @@ class HrSourcingServiceImplTest {
                 () -> service.searchCandidatesForJob(hrPrincipal, 1L, null, null, 0, 20));
         assertThrows(
                 ValidationException.class,
-                () -> service.searchCandidatesForJob(hrPrincipal, 1L, null, null, 1, 101));
+                () -> service.searchCandidatesForJob(hrPrincipal, 1L, null, null, 1, 51));
         when(jobQueryService.findOwnedJob(1L, 1L))
                 .thenReturn(Optional.of(ownedJob(1L, "APPROVED", NOW.plusDays(5), false)));
         assertThrows(
@@ -410,16 +411,17 @@ class HrSourcingServiceImplTest {
                         eventPublisher,
                         Clock.fixed(NOW_INSTANT, ZoneOffset.UTC),
                         null,
-                        contactAccessService);
+                        contactAccessService,
+                        jobMatchTxService);
         when(jobQueryService.findOwnedJob(1L, 1L))
                 .thenReturn(Optional.of(ownedJob(1L, "APPROVED", NOW.plusDays(7), false)));
         PublicCandidateSummaryDto cand2 =
                 new PublicCandidateSummaryDto(2L, "Tran B", "KS25", "Java", "Backend Dev", null);
-        when(candidatePublicService.findAllPublicCandidates()).thenReturn(List.of(cand2));
-        when(candidatePublicService.getVerifiedSkillScoresByUserIds(Set.of(2L)))
-                .thenReturn(Map.of(2L, List.of(new CandidateSkillScoreDto("JAVA", 90))));
-        when(jobQueryService.getJobRequiredSkills(1L))
-                .thenReturn(List.of(new JobSkillRequirementDto("JAVA", "Java", 80, true)));
+        when(candidatePublicService.findPublicCandidateIds()).thenReturn(Set.of(2L));
+        when(jobMatchTxService.findRanked(eq(1L), eq(Set.of(2L)), eq(0), any()))
+                .thenReturn(new PageImpl<>(List.of(match(2L, 100))));
+        when(candidatePublicService.findPublicCandidatesByUserIds(Set.of(2L)))
+                .thenReturn(Map.of(2L, cand2));
         when(shortlistRepository.findUserIdsByJobIdAndUserIdIn(1L, Set.of(2L)))
                 .thenReturn(Set.of(2L));
         when(jobInvitationRepository.findByJobIdAndUserIdIn(1L, Set.of(2L))).thenReturn(List.of());
@@ -456,6 +458,10 @@ class HrSourcingServiceImplTest {
         assertEquals(ContactAccessVia.APPROVED_REQUEST, sourced.items().getFirst().accessVia());
         assertEquals(1L, sourced.items().getFirst().latestContactRequest().id());
 
+        when(candidatePublicService.getVerifiedSkillScoresByUserIds(Set.of(2L)))
+                .thenReturn(Map.of(2L, List.of(new CandidateSkillScoreDto("JAVA", 90))));
+        when(jobQueryService.getJobRequiredSkills(1L))
+                .thenReturn(List.of(new JobSkillRequirementDto("JAVA", "Java", 80, true)));
         Shortlist sl = new Shortlist(1L, 2L, "Uu tien", 4L, NOW.minusHours(1));
         when(shortlistRepository.findByJobIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of(sl));
         when(candidatePublicService.findPublicCandidatesByUserIds(Set.of(2L)))
@@ -465,6 +471,10 @@ class HrSourcingServiceImplTest {
         assertTrue(shortlisted.getFirst().canSeeContact());
         assertEquals(ContactAccessVia.APPROVED_REQUEST, shortlisted.getFirst().accessVia());
         assertEquals(1L, shortlisted.getFirst().latestContactRequest().id());
+    }
+
+    private static JobMatchResponse match(Long userId, int score) {
+        return new JobMatchResponse(1L, userId, score, false, List.of(), List.of(), NOW);
     }
 
     private static OwnedJobSummaryDto ownedJob(

@@ -817,6 +817,27 @@ public class CandidatePublicServiceImpl implements CandidatePublicService {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<Long> findPublicCandidateIds() {
+        List<Long> publicIds = candidateProfileRepository.findPublicCandidateUserIds();
+        if (publicIds.isEmpty() || identityPublicService == null) {
+            return Set.copyOf(publicIds);
+        }
+        return identityPublicService.getActiveCandidateIds(publicIds);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> filterUserIdsWithVerifiedSkills(Set<Long> userIds, Set<Integer> skillIds) {
+        if (userIds == null || userIds.isEmpty() || skillIds == null || skillIds.isEmpty()) {
+            return userIds == null ? Set.of() : userIds;
+        }
+        return Set.copyOf(
+                skillScoreRepository.findUserIdsWithAllVerifiedSkills(
+                        userIds, skillIds, skillIds.size()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<PublicCandidateSummaryDto> findAllPublicCandidates() {
         List<PublicCandidateSummaryDto> publicProfiles =
                 candidateProfileRepository.findAllPublicCandidateSummaries();

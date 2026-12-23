@@ -332,21 +332,36 @@ export const HrJobCandidateSearchPage: React.FC = () => {
     );
   };
 
+  const minScoreTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(minScoreTimerRef.current), []);
+
+  const parseMinScore = (value: string): number | undefined => {
+    const trimmed = value.trim();
+    const parsed = trimmed === '' ? Number.NaN : Number(trimmed);
+    return Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : undefined;
+  };
+
+  // NT-16: typing applies the score 300 ms after the last key, never per keystroke.
+  const handleMinScoreChange = (value: string) => {
+    setMinScoreInput(value);
+    window.clearTimeout(minScoreTimerRef.current);
+    minScoreTimerRef.current = window.setTimeout(() => {
+      setAppliedMinScore(parseMinScore(value));
+      setPage(1);
+    }, 300);
+  };
+
   const handleApplyFilters = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = minScoreInput.trim();
-    const parsedScore = trimmed === '' ? undefined : Number(trimmed);
-    const safeMinScore =
-      typeof parsedScore === 'number' && Number.isFinite(parsedScore)
-        ? Math.max(0, Math.min(100, Math.round(parsedScore)))
-        : undefined;
-    setAppliedMinScore(safeMinScore);
+    window.clearTimeout(minScoreTimerRef.current);
+    setAppliedMinScore(parseMinScore(minScoreInput));
     setAppliedSkillIds(selectedSkillIds);
     setPage(1);
     setActionError(null);
   };
 
   const handleResetFilters = () => {
+    window.clearTimeout(minScoreTimerRef.current);
     setMinScoreInput('');
     setSelectedSkillIds([]);
     setAppliedMinScore(undefined);
@@ -882,7 +897,7 @@ export const HrJobCandidateSearchPage: React.FC = () => {
                       className="rj-input"
                       placeholder="VD: 60"
                       value={minScoreInput}
-                      onChange={(event) => setMinScoreInput(event.target.value)}
+                      onChange={(event) => handleMinScoreChange(event.target.value)}
                     />
                   </div>
 
