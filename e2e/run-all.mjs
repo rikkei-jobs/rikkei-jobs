@@ -106,7 +106,8 @@ const testTiers = [
       'test_auth_security_audit.test.mjs',
       'test_round_b_scenarios.test.mjs',
       'test_evaluation_scenarios.test.mjs',
-      'test_company_scenarios.test.mjs'
+      'test_company_scenarios.test.mjs',
+      'test_security_nt08.test.mjs'
     ]
   }
 ];
