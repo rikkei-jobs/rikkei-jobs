@@ -107,7 +107,7 @@ describe('HrJobWizardPage (DN-02)', () => {
       <MemoryRouter initialEntries={['/hr/jobs/new']}>
         <Routes>
           <Route path="/hr/jobs/new" element={<HrJobWizardPage />} />
-          <Route path="/hr/jobs" element={<div>Danh sách JD</div>} />
+          <Route path="/hr/jobs" element={<div>Đích: danh sách tin</div>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -159,7 +159,7 @@ describe('HrJobWizardPage (DN-02)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Gửi duyệt/i }));
 
-    expect(await screen.findByText('Danh sách JD')).toBeInTheDocument();
+    expect(await screen.findByText('Đích: danh sách tin')).toBeInTheDocument();
 
     const createCall = fetchMock.mock.calls.find(
       ([u, opts]) => String(u).endsWith('/api/v1/jobs') && (opts as RequestInit)?.method === 'POST',
@@ -334,7 +334,7 @@ describe('HrJobWizardPage (DN-02)', () => {
       <MemoryRouter initialEntries={['/hr/jobs/30/edit']}>
         <Routes>
           <Route path="/hr/jobs/:jobId/edit" element={<HrJobWizardPage />} />
-          <Route path="/hr/jobs" element={<div>Danh sách JD</div>} />
+          <Route path="/hr/jobs" element={<div>Đích: danh sách tin</div>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -362,7 +362,7 @@ describe('HrJobWizardPage (DN-02)', () => {
       <MemoryRouter initialEntries={['/hr/jobs/30/edit']}>
         <Routes>
           <Route path="/hr/jobs/:jobId/edit" element={<HrJobWizardPage />} />
-          <Route path="/hr/jobs" element={<div>Danh sách JD</div>} />
+          <Route path="/hr/jobs" element={<div>Đích: danh sách tin</div>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -375,7 +375,7 @@ describe('HrJobWizardPage (DN-02)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Lưu & gửi duyệt lại/i }));
 
-    expect(await screen.findByText('Danh sách JD')).toBeInTheDocument();
+    expect(await screen.findByText('Đích: danh sách tin')).toBeInTheDocument();
     await waitFor(() => {
       expect(callOrder).toEqual(['PUT_JOB']);
     });
@@ -423,7 +423,7 @@ describe('HrJobWizardPage (DN-02)', () => {
       <MemoryRouter initialEntries={['/hr/jobs/12/edit']}>
         <Routes>
           <Route path="/hr/jobs/:jobId/edit" element={<HrJobWizardPage />} />
-          <Route path="/hr/jobs" element={<div>Danh sách JD</div>} />
+          <Route path="/hr/jobs" element={<div>Đích: danh sách tin</div>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -437,7 +437,7 @@ describe('HrJobWizardPage (DN-02)', () => {
     fireEvent.change(screen.getByLabelText(/Hạn nộp hồ sơ/), { target: { value: '2028-12-31' } });
     fireEvent.click(screen.getByRole('button', { name: /Lưu & gửi duyệt lại/i }));
 
-    expect(await screen.findByText('Danh sách JD')).toBeInTheDocument();
+    expect(await screen.findByText('Đích: danh sách tin')).toBeInTheDocument();
     expect(callOrder).toEqual(['PUT_JOB']);
     expect(putPayloads[0].skills).toEqual([{ skillId: 1, required: true, minScore: 70 }]);
   });
@@ -493,5 +493,22 @@ describe('HrJobWizardPage (DN-02)', () => {
       salaryMax: 28000000,
       salaryRange: '18 - 28 triệu',
     });
+  });
+
+  it('keeps step 1 and marks the missing fields when skipping ahead', async () => {
+    globalThis.fetch = vi.fn(() => Promise.resolve(new Response('[]'))) as typeof fetch;
+
+    render(
+      <MemoryRouter initialEntries={['/hr/jobs/new']}>
+        <Routes>
+          <Route path="/hr/jobs/new" element={<HrJobWizardPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tiếp theo: Kỹ năng yêu cầu/i }));
+
+    expect(screen.getByText('Vui lòng nhập tiêu đề tin tuyển dụng.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Chọn kỹ năng từ danh mục')).not.toBeInTheDocument();
   });
 });
