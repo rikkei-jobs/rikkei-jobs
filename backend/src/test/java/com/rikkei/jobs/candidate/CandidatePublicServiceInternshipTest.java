@@ -682,7 +682,7 @@ class CandidatePublicServiceInternshipTest {
         @Test
         @DisplayName(
                 "Skip invariant: unchanged PM sync preserves recorded_at and evidence IDs, while"
-                        + " title/score changes or explicit recompute rebuild evidences")
+                        + " title/score changes or explicit recompute rebuild evidences in place")
         void unchangedPmSyncPreservesRecordedAtAndEvidencesWhileChangesTriggerRecompute() {
             try {
                 List<PmInternshipResultCommand> baselineSync =
@@ -738,7 +738,14 @@ class CandidatePublicServiceInternshipTest {
                                         + " BY id",
                                 Long.class);
                 assertEquals(4, evidenceIdsAfterChange.size());
-                assertFalse(evidenceIdsAfterSync.equals(evidenceIdsAfterChange));
+                // Rebuilt in place: ids stay stable because data reports refer to them.
+                assertEquals(evidenceIdsAfterSync, evidenceIdsAfterChange);
+                List<String> titlesAfterChange = internshipEvidenceTitles();
+                assertTrue(titlesAfterChange.stream().allMatch(t -> t.contains("v2")));
+
+                jdbcTemplate.update(
+                        "UPDATE skill_evidences SET title = 'stale' WHERE user_id = 1 AND source ="
+                                + " 'INTERNSHIP' AND source_ref = 'IOC-JB-2026-09'");
 
                 // Explicit recompute endpoint path rebuilds evidences even without PM change.
                 candidatePublicService.recomputeCandidateSkills(1L);
@@ -748,11 +755,18 @@ class CandidatePublicServiceInternshipTest {
                                         + " 'INTERNSHIP' AND source_ref = 'IOC-JB-2026-09' ORDER"
                                         + " BY id",
                                 Long.class);
-                assertEquals(4, evidenceIdsAfterExplicitRecompute.size());
-                assertFalse(evidenceIdsAfterChange.equals(evidenceIdsAfterExplicitRecompute));
+                assertEquals(evidenceIdsAfterChange, evidenceIdsAfterExplicitRecompute);
+                assertEquals(titlesAfterChange, internshipEvidenceTitles());
             } finally {
                 restoreUser1Seed();
             }
+        }
+
+        private List<String> internshipEvidenceTitles() {
+            return jdbcTemplate.queryForList(
+                    "SELECT title FROM skill_evidences WHERE user_id = 1 AND source ="
+                            + " 'INTERNSHIP' AND source_ref = 'IOC-JB-2026-09' ORDER BY id",
+                    String.class);
         }
     }
 }
