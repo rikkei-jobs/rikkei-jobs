@@ -2,19 +2,20 @@
 
 Tái hiện ngày 23/12/2026 trên nhánh `develop` sau NT-16, dữ liệu mẫu profile dev. Mật khẩu tài khoản mẫu xem trong `e2e/helpers/company-fixtures.mjs`.
 
-| Mã | Mức độ | Module | Người phụ trách | Trạng thái |
-| --- | --- | --- | --- | --- |
-| B01 | Cao | recruitment (giao diện ứng viên) | Trần Văn Mạnh | Mở |
-| B02 | Trung bình | recruitment | Trần Văn Mạnh | Mở |
-| B03 | Trung bình | recruitment (giao diện HR) | Trần Văn Mạnh | Mở |
-| B04 | Trung bình | company | Trần Văn Mạnh | Mở |
-| B05 | Trung bình | company (cơ sở dữ liệu) | Trần Văn Mạnh | Mở |
-| B06 | Thấp | recruitment (Kanban) | Trần Văn Mạnh | Mở |
-| B07 | Thấp | recruitment (Kanban) | Trần Văn Mạnh | Mở |
-| B08 | Thấp | candidate | Trần Văn Mạnh | Mở |
-| B09 | Thấp | candidate (giao diện nhân viên) | Trần Văn Mạnh | Mở |
-| B10 | Thấp | recruitment (kiểm thử) | Trần Văn Mạnh | Mở |
-| B11 | Thấp | tài liệu | Trần Văn Mạnh | Mở |
+| Mã | Mức độ | Module | Người phụ trách | Trạng thái | Bản sửa |
+| --- | --- | --- | --- | --- | --- |
+| B01 | Cao | recruitment (giao diện ứng viên) | Trần Văn Mạnh | Đã đóng | [6786bf4](https://github.com/rikkei-jobs/rikkei-jobs/commit/6786bf4), [34d6dc6](https://github.com/rikkei-jobs/rikkei-jobs/commit/34d6dc6) |
+| B02 | Trung bình | recruitment | Trần Văn Mạnh | Đã đóng | [abf8b34](https://github.com/rikkei-jobs/rikkei-jobs/commit/abf8b34) |
+| B03 | Trung bình | recruitment (giao diện HR) | Trần Văn Mạnh | Đã đóng | [f7bea28](https://github.com/rikkei-jobs/rikkei-jobs/commit/f7bea28) |
+| B04 | Trung bình | company | Trần Văn Mạnh | Đã đóng | [b2d2d6b](https://github.com/rikkei-jobs/rikkei-jobs/commit/b2d2d6b) |
+| B05 | Trung bình | company (cơ sở dữ liệu) | Trần Văn Mạnh | Đã đóng | [7865c85](https://github.com/rikkei-jobs/rikkei-jobs/commit/7865c85) |
+| B06 | Thấp | recruitment (Kanban) | Trần Văn Mạnh | Đã đóng | [27adfd4](https://github.com/rikkei-jobs/rikkei-jobs/commit/27adfd4) |
+| B07 | Thấp | recruitment (Kanban) | Trần Văn Mạnh | Đã đóng | [e96f93c](https://github.com/rikkei-jobs/rikkei-jobs/commit/e96f93c) |
+| B08 | Thấp | candidate | Trần Văn Mạnh | Đã đóng | [6aadd33](https://github.com/rikkei-jobs/rikkei-jobs/commit/6aadd33) |
+| B09 | Thấp | candidate (giao diện nhân viên) | Trần Văn Mạnh | Đã đóng | [671ad74](https://github.com/rikkei-jobs/rikkei-jobs/commit/671ad74) |
+| B10 | Thấp | recruitment (kiểm thử) | Trần Văn Mạnh | Đã đóng | [fdccd41](https://github.com/rikkei-jobs/rikkei-jobs/commit/fdccd41) |
+| B11 | Thấp | tài liệu | Trần Văn Mạnh | Đã đóng | PR NT-11 |
+| B12 | Trung bình | giao diện dùng chung | Trần Văn Mạnh | Đã đóng | [34d6dc6](https://github.com/rikkei-jobs/rikkei-jobs/commit/34d6dc6) |
 
 ## B01. Tiêu đề tin tuyển dụng xếp mỗi chữ một dòng trên điện thoại
 
@@ -84,3 +85,18 @@ Tái hiện ngày 23/12/2026 trên nhánh `develop` sau NT-16, dữ liệu mẫu
 - Bước: so `.claude/rules/10-testing-strategy.md` với kết quả chạy.
 - Mong đợi: số ca khớp thực tế.
 - Thực tế: tài liệu ghi 1939 ca backend và 44 bộ e2e; thực chạy hơn 2100 ca và 58 bộ.
+
+## B12. Tiêu đề thẻ bị bóp hẹp ở danh sách trên điện thoại
+
+- Bước: đăng nhập `candidate1`, mở `/candidate/jobs`, `/candidate/interviews` hoặc `/candidate/applications` ở bề rộng 375px.
+- Mong đợi: tiêu đề và tên công ty hiển thị ngang.
+- Thực tế: tiêu đề chỉ rộng 0–76px, chữ xếp dọc. Phát hiện khi rà bố cục trong NT-11.
+
+## Kết quả NT-11
+
+Chạy lại kịch bản tái hiện ngày 23/12/2026 trên bản build của nhánh sửa lỗi:
+
+- B01, B02, B12: ở 375px tiêu đề hiển thị ngang, nút hiện "Đã ứng tuyển". Ảnh: [B01, B02](nt11/screenshots/B01-B02-job-detail-375.jpg).
+- B03, B04, B06, B08: đạt. Ảnh: [B03](nt11/screenshots/B03-application-detail-1024.jpg), [B04](nt11/screenshots/B04-wizard-errors-1024.jpg), [B06](nt11/screenshots/B06-kanban-email-1024.jpg), [B08](nt11/screenshots/B08-profile-saved-1366.jpg).
+- B07: bảng Kanban mở tin đang tuyển. B09: API trả `staffName`. B05, B10: đạt trong bộ kiểm thử tích hợp và e2e.
+- Ba trạng thái của màn danh sách (ví dụ "Ứng tuyển của tôi"): [đang tải](nt11/screenshots/list-loading-375.jpg), [rỗng](nt11/screenshots/list-empty-375.jpg), [lỗi](nt11/screenshots/list-error-375.jpg).

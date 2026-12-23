@@ -72,6 +72,13 @@ export const AdminHomePage: React.FC = () => {
   const [usage, setUsage] = useState<AiUsageSummary | null>(null);
   const [usageError, setUsageError] = useState<string | null>(null);
 
+  const [reloadSeq, setReloadSeq] = useState(0);
+  const reload = () => {
+    setIsConfigLoading(true);
+    setIsUsageLoading(true);
+    setReloadSeq((seq) => seq + 1);
+  };
+
   useEffect(() => {
     if (!canFetchLiveData) {
       return undefined;
@@ -129,7 +136,7 @@ export const AdminHomePage: React.FC = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [canFetchLiveData]);
+  }, [canFetchLiveData, reloadSeq]);
 
   const usageTotals = useMemo(() => {
     if (!usage) {
@@ -245,6 +252,7 @@ export const AdminHomePage: React.FC = () => {
                   title="Không thể tải cấu hình AI"
                   headingLevel={3}
                   message={configError}
+                  onRetry={reload}
                 />
               ) : !config ? (
                 <EmptyState
@@ -332,6 +340,7 @@ export const AdminHomePage: React.FC = () => {
                   title="Không thể tải thống kê AI"
                   headingLevel={3}
                   message={usageError}
+                  onRetry={reload}
                 />
               ) : !usage || usage.byFeature.length === 0 ? (
                 <EmptyState

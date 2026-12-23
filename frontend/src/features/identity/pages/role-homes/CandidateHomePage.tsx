@@ -139,6 +139,13 @@ export const CandidateHomePage: React.FC = () => {
   const gapVisible = useInViewOnce(gapSectionRef, !isLoading);
   const evalVisible = useInViewOnce(evalSectionRef, !isLoading);
 
+  const [reloadSeq, setReloadSeq] = useState(0);
+  const reload = () => {
+    setIsLoading(true);
+    setTargetState('loading');
+    setReloadSeq((seq) => seq + 1);
+  };
+
   useEffect(() => {
     if (!canFetchLiveData) {
       return undefined;
@@ -243,7 +250,7 @@ export const CandidateHomePage: React.FC = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [canFetchLiveData, user?.id]);
+  }, [canFetchLiveData, user?.id, reloadSeq]);
 
   const verifiedSkills = useMemo(
     () => skills.filter((item) => typeof item.verifiedScore === 'number'),
@@ -604,7 +611,7 @@ export const CandidateHomePage: React.FC = () => {
               {isLoading ? (
                 <ListSkeleton variant="card" count={2} label="Đang tải việc làm gợi ý" />
               ) : jobsError ? (
-                <ErrorState message={jobsError} headingLevel={3} />
+                <ErrorState message={jobsError} headingLevel={3} onRetry={reload} />
               ) : jobs.length === 0 ? (
                 <EmptyState
                   icon="briefcase"
@@ -789,6 +796,7 @@ export const CandidateHomePage: React.FC = () => {
                 <ErrorState
                   message="Không thể tải thông tin vị trí mục tiêu lúc này."
                   headingLevel={3}
+                  onRetry={reload}
                 />
               ) : (
                 <EmptyState
@@ -828,7 +836,7 @@ export const CandidateHomePage: React.FC = () => {
               {isLoading ? (
                 <ListSkeleton variant="card" count={1} label="Đang tải đánh giá mentor" />
               ) : evaluationsError ? (
-                <ErrorState message={evaluationsError} headingLevel={3} />
+                <ErrorState message={evaluationsError} headingLevel={3} onRetry={reload} />
               ) : latestEvaluation ? (
                 <div className="rj-stack-sm">
                   <div className="rj-row-between">
@@ -888,7 +896,7 @@ export const CandidateHomePage: React.FC = () => {
                   <div className="rj-skeleton rj-skeleton-radar" />
                 </div>
               ) : skillsError ? (
-                <ErrorState message={skillsError} headingLevel={3} />
+                <ErrorState message={skillsError} headingLevel={3} onRetry={reload} />
               ) : verifiedSkills.length > 0 ? (
                 <>
                   <CompetencyRadarVisual

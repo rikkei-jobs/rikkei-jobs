@@ -59,7 +59,7 @@ public class SelfAssessmentMigrationIntegrationTest {
                             .validateOnMigrate(true)
                             .load();
             int executed = flyway.migrate().migrationsExecuted;
-            assertEquals(41, executed);
+            assertEquals(42, executed);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -71,7 +71,7 @@ public class SelfAssessmentMigrationIntegrationTest {
                             "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21", "23", "25",
                             "27", "31", "33", "47", "49", "51", "53", "55", "57", "59", "61", "63",
                             "65", "67", "69", "71", "73", "75", "77", "79", "80", "82", "84", "86",
-                            "88", "90", "92", "94"),
+                            "88", "90", "92", "94", "96"),
                     versions);
 
             assertEquals(
@@ -119,7 +119,7 @@ public class SelfAssessmentMigrationIntegrationTest {
                             .validateOnMigrate(true)
                             .load();
             int executed = flyway.migrate().migrationsExecuted;
-            assertEquals(73, executed);
+            assertEquals(74, executed);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -133,7 +133,8 @@ public class SelfAssessmentMigrationIntegrationTest {
                             "32", "33", "34", "47", "48", "49", "50", "51", "52", "53", "54", "55",
                             "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67",
                             "68", "69", "70", "71", "72", "73", "74", "75", "77", "79", "80", "81",
-                            "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "94"),
+                            "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "94",
+                            "96"),
                     versions);
 
             assertEquals(

@@ -179,6 +179,30 @@ describe('JobDetailPanel (DT-01)', () => {
     expect(await screen.findByText('CV Java Backend')).toBeInTheDocument();
   });
 
+  it('disables the action as "Đã ứng tuyển" when an open application exists', async () => {
+    vi.spyOn(api, 'fetchJobDetail').mockResolvedValue(JOB);
+    vi.spyOn(recruitmentApi, 'listMyApplications').mockResolvedValue({
+      items: [{ jobId: 7, status: 'SCREENING' }],
+    } as unknown as Awaited<ReturnType<typeof recruitmentApi.listMyApplications>>);
+
+    renderPanel();
+
+    expect(await screen.findByRole('button', { name: 'Đã ứng tuyển' })).toBeDisabled();
+  });
+
+  it('allows applying again after the previous application was closed', async () => {
+    vi.spyOn(api, 'fetchJobDetail').mockResolvedValue(JOB);
+    const listSpy = vi.spyOn(recruitmentApi, 'listMyApplications').mockResolvedValue({
+      items: [{ jobId: 7, status: 'WITHDRAWN' }],
+    } as unknown as Awaited<ReturnType<typeof recruitmentApi.listMyApplications>>);
+
+    renderPanel();
+
+    await screen.findByRole('heading', { name: 'Kỹ sư Java Backend' });
+    await waitFor(() => expect(listSpy).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Ứng tuyển' })).toBeEnabled();
+  });
+
   it('renders MatchScoreCard in main column and retries cleanly without dropping JD on error', async () => {
     vi.spyOn(api, 'fetchJobDetail').mockResolvedValue(JOB);
     vi.spyOn(jobMatchApi, 'getMyJobMatch')

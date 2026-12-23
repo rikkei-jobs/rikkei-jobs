@@ -185,6 +185,15 @@ describe('CandidateProfilePage (HS-02)', () => {
     expect(screen.getByText(/Tự khai 90/)).toBeInTheDocument();
   });
 
+  it('confirms that the profile information was saved', async () => {
+    mockFetch();
+    render(<CandidateProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu thông tin' }));
+
+    expect(await screen.findByText('Đã lưu thông tin.')).toBeInTheDocument();
+  });
+
   it('blocks an invalid Vietnamese phone number before calling the API', async () => {
     const fetchMock = mockFetch();
     render(<CandidateProfilePage />);

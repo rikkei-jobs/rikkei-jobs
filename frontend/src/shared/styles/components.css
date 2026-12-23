@@ -1653,3 +1653,8 @@
     align-items: center;
   }
 }
+
+/* A title block keeps a readable width; the badges or actions beside it wrap below instead. */
+.rj-row-between > .rj-row-start.rj-flex-1 {
+  flex-basis: 15rem;
+}

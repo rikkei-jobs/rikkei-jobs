@@ -58,6 +58,7 @@ export const CandidateProfilePage: React.FC = () => {
   const [visibilityState, setVisibilityState] = useState<ProfileVisibilityState | null>(null);
   const [busy, setBusy] = useState(false);
   const [infoError, setInfoError] = useState<string | null>(null);
+  const [infoSaved, setInfoSaved] = useState(false);
   const [educationError, setEducationError] = useState<string | null>(null);
   const [certificateError, setCertificateError] = useState<string | null>(null);
   const [skillError, setSkillError] = useState<string | null>(null);
@@ -213,8 +214,12 @@ export const CandidateProfilePage: React.FC = () => {
     </a>
   );
 
-  const handleSaveInfo = (payload: UpdateProfilePayload): Promise<boolean> =>
-    runAction(() => updateMyProfile(payload), setInfoError);
+  const handleSaveInfo = async (payload: UpdateProfilePayload): Promise<boolean> => {
+    setInfoSaved(false);
+    const saved = await runAction(() => updateMyProfile(payload), setInfoError);
+    setInfoSaved(saved);
+    return saved;
+  };
 
   const handleCreateEducation = (payload: EducationPayload): Promise<boolean> =>
     runAction(() => createEducation(payload), setEducationError);
@@ -348,6 +353,7 @@ export const CandidateProfilePage: React.FC = () => {
             profile={profile}
             saving={busy}
             error={infoError}
+            saved={infoSaved}
             onSave={handleSaveInfo}
           />
 

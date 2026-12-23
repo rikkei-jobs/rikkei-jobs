@@ -748,6 +748,11 @@
   z-index: var(--rj-z-sticky);
 }
 
+/* The name keeps a readable width; the actions wrap below it instead. */
+.rec-detail-cmd-header > .rec-detail-cmd-left {
+  flex: 1 1 20rem;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1399px) {
   .rec-week-grid {

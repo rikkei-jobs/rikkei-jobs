@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,6 +34,8 @@ import com.rikkei.jobs.candidate.service.SkillProfileService;
 import com.rikkei.jobs.candidate.service.SkillRecomputeService;
 import com.rikkei.jobs.candidate.service.StaffProfileReviewService;
 import com.rikkei.jobs.common.exception.ValidationException;
+import com.rikkei.jobs.identity.dto.UserSummaryDto;
+import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -41,6 +44,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -70,6 +74,7 @@ class StaffProfileReviewServiceTest {
     @Mock private SkillRecomputeService skillRecomputeService;
     @Mock private CandidateSkillLockService candidateSkillLockService;
     @Mock private SkillProfileService skillProfileService;
+    @Mock private IdentityPublicService identityPublicService;
 
     private StaffProfileReviewService service() {
         return new StaffProfileReviewService(
@@ -84,7 +89,23 @@ class StaffProfileReviewServiceTest {
                 skillRecomputeService,
                 candidateSkillLockService,
                 skillProfileService,
+                identityPublicService,
                 FIXED_CLOCK);
+    }
+
+    @Test
+    void previewNamesTheStaffMemberBehindEachEdit() {
+        CandidateProfile profile = new CandidateProfile(42L, OffsetDateTime.now(FIXED_CLOCK));
+        ProfileEdit edit = mock(ProfileEdit.class);
+        when(edit.getField()).thenReturn(ProfileEditField.HEADLINE);
+        when(edit.getStaffId()).thenReturn(7L);
+        when(profileRepository.findById(42L)).thenReturn(Optional.of(profile));
+        when(reviewRepository.countByUserIdsAndAction(any(), any())).thenReturn(List.of());
+        when(editRepository.findByUserIdOrderByCreatedAtDescIdDesc(42L)).thenReturn(List.of(edit));
+        when(identityPublicService.getUsersByIds(Set.of(7L)))
+                .thenReturn(Map.of(7L, new UserSummaryDto(7L, "Hoàng Thu Hà", "s@x.test")));
+
+        assertEquals("Hoàng Thu Hà", service().preview(42L).edits().get(0).staffName());
     }
 
     @Test

@@ -537,6 +537,17 @@ export const HrJobWizardPage: React.FC = () => {
     }
   };
 
+  /** Step 2 opens only once the step 1 fields are valid. */
+  const goToSkillsStep = () => {
+    const errors = isReadOnly ? {} : validateForm(false);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setStep(1);
+      return;
+    }
+    setStep(2);
+  };
+
   const handleSaveDraft = async () => {
     if (isReadOnly || savingMode !== null) {
       return;
@@ -767,7 +778,7 @@ export const HrJobWizardPage: React.FC = () => {
             aria-selected={step === 2}
             aria-controls="wizard-panel-step-2"
             className={step === 2 ? 'rj-docked-tab is-active' : 'rj-docked-tab'}
-            onClick={() => setStep(2)}
+            onClick={goToSkillsStep}
           >
             2. Kỹ năng yêu cầu ({selectedSkills.length})
           </button>
@@ -1251,11 +1262,7 @@ export const HrJobWizardPage: React.FC = () => {
 
             <div className="rj-row">
               {step === 1 && (
-                <button
-                  type="button"
-                  className="rj-btn rj-btn-secondary"
-                  onClick={() => setStep(2)}
-                >
+                <button type="button" className="rj-btn rj-btn-secondary" onClick={goToSkillsStep}>
                   Tiếp theo: Kỹ năng yêu cầu
                   <Icon name="arrow-right" size={16} />
                 </button>

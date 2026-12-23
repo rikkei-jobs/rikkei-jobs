@@ -12,14 +12,14 @@ Structure automated testing across three distinct pyramid tiers adhering to esta
 
 - Unit Tests (~70% of total test suite):
   - Scope: Test pure business logic, domain models, validations, state transitions, and utility functions in complete isolation.
-  - Backend: JUnit 5 with Mockito for service and domain layer tests (baseline 1939 tests across 160 classes).
-  - Frontend: Vitest 5.1.0 with @testing-library/react for component and hook testing (baseline 1047 tests across 86 files).
+  - Backend: JUnit 5 with Mockito for service and domain layer tests (baseline 2130 tests across 187 classes).
+  - Frontend: Vitest 5.1.0 with @testing-library/react for component and hook testing (baseline 1148 tests across 106 files).
 - Integration Tests (~20% of total test suite):
   - Scope: Verify component interactions, database operations, security filters, and HTTP error boundaries.
-  - Backend: Spring Boot @SpringBootTest combined with Testcontainers 2.0.5 for PostgreSQL integration tests (28 prod / 52 dev Flyway migrations through V69/V70).
+  - Backend: Spring Boot @SpringBootTest combined with Testcontainers 2.0.5 for PostgreSQL integration tests (42 prod / 74 dev Flyway migrations through V96).
   - Mock Server: Standalone integration suite in mock/test-runner.js verifying 11 business endpoints + Cloudinary mock namespace and 5 testing tools.
 - End-to-End Tests (~10% of total test suite):
-  - Scope: Validate full-stack user journeys and contracts using opaque-box testing across 4 Tiers via e2e/run-all.mjs (44 suites, 443 test cases, 4016 assertions; including `e2e/tier1-features/test_cv_builder.test.mjs`, `e2e/tier1-features/test_staff_profile_review.test.mjs`, `e2e/tier1-features/test_ai_cv_drafts.test.mjs`, `e2e/tier1-features/test_learning_enrollment.test.mjs`, `e2e/tier1-features/test_learning_path.test.mjs`, `e2e/tier1-features/test_composite_competency_badges.test.mjs`, `e2e/tier1-features/test_offer_onboarding.test.mjs`, `e2e/tier1-features/test_interview_schedule.test.mjs`, `e2e/tier1-features/test_recruitment_board.test.mjs`, and `e2e/tier1-features/test_internship_placements.test.mjs`; `TC-T1-UT01-15` skipped awaiting Phase 2 `CvPort` adapter).
+  - Scope: Validate full-stack user journeys and contracts using opaque-box testing across 4 Tiers via e2e/run-all.mjs (59 suites, 525 test cases, 5055 assertions; including `e2e/tier1-features/test_cv_builder.test.mjs`, `e2e/tier1-features/test_staff_profile_review.test.mjs`, `e2e/tier1-features/test_ai_cv_drafts.test.mjs`, `e2e/tier1-features/test_learning_enrollment.test.mjs`, `e2e/tier1-features/test_learning_path.test.mjs`, `e2e/tier1-features/test_composite_competency_badges.test.mjs`, `e2e/tier1-features/test_offer_onboarding.test.mjs`, `e2e/tier1-features/test_interview_schedule.test.mjs`, `e2e/tier1-features/test_recruitment_board.test.mjs`, and `e2e/tier1-features/test_internship_placements.test.mjs`; the real CV journey `TC-T1-UT01-15` runs last in `e2e/tier4-scenarios/test_real_cv_application.test.mjs`).
 
 ## 3. Test-Driven Development (TDD) Default
 
@@ -52,15 +52,15 @@ Treat any intermittent or non-deterministic test failure as a critical severity 
 Execute the verified testing commands locally:
 
 ```bash
-# Run backend unit and Testcontainers integration tests (1939 tests across 160 classes)
+# Run backend unit and Testcontainers integration tests (2130 tests across 187 classes)
 ./mvnw test
 
-# Run frontend Vitest unit test suite (1047 tests across 86 files)
+# Run frontend Vitest unit test suite (1148 tests across 106 files)
 npm run test --prefix frontend
 
 # Run external mock server integration test suite
 node mock/test-runner.js
 
-# Execute complete opaque-box 4-tier E2E test suite (44 suites, 443 test cases, 4016 assertions; TC-T1-UT01-15 skipped awaiting Phase 2 CvPort adapter)
+# Execute complete opaque-box 4-tier E2E test suite (59 suites, 525 test cases, 5055 assertions)
 node e2e/run-all.mjs
 ```

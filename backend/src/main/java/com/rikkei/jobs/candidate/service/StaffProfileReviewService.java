@@ -21,13 +21,17 @@ import com.rikkei.jobs.candidate.repository.SkillEvidenceRepository;
 import com.rikkei.jobs.candidate.repository.SkillScoreRepository;
 import com.rikkei.jobs.common.exception.ResourceNotFoundException;
 import com.rikkei.jobs.common.exception.ValidationException;
+import com.rikkei.jobs.identity.service.IdentityPublicService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +50,7 @@ public class StaffProfileReviewService {
     private static final int MAX_REASON_LENGTH = 500;
     private static final BigDecimal MAX_SELF_SCORE = new BigDecimal("100");
 
+    private final IdentityPublicService identityPublicService;
     private final CandidateProfileRepository profileRepository;
     private final ProfileReviewRepository reviewRepository;
     private final ProfileEditRepository editRepository;
@@ -71,6 +76,7 @@ public class StaffProfileReviewService {
             SkillRecomputeService skillRecomputeService,
             CandidateSkillLockService candidateSkillLockService,
             SkillProfileService skillProfileService,
+            IdentityPublicService identityPublicService,
             Clock clock) {
         this.profileRepository = profileRepository;
         this.reviewRepository = reviewRepository;
@@ -83,7 +89,20 @@ public class StaffProfileReviewService {
         this.skillRecomputeService = skillRecomputeService;
         this.candidateSkillLockService = candidateSkillLockService;
         this.skillProfileService = skillProfileService;
+        this.identityPublicService = identityPublicService;
         this.clock = clock;
+    }
+
+    private Map<Long, String> staffNames(List<ProfileEdit> edits) {
+        Set<Long> ids = edits.stream().map(ProfileEdit::getStaffId).collect(Collectors.toSet());
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        identityPublicService
+                .getUsersByIds(ids)
+                .forEach((id, user) -> names.put(id, user.fullName()));
+        return names;
     }
 
     /** Builds the recruiter-identical preview; email/phone/address never leave the server. */
@@ -97,8 +116,10 @@ public class StaffProfileReviewService {
                         .stream()
                         .mapToLong(ProfileReviewRepository.RejectionCount::getCnt)
                         .sum();
+        List<ProfileEdit> editRows = editRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId);
+        Map<Long, String> staffNames = staffNames(editRows);
         List<ProfileEditResponse> edits =
-                editRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
+                editRows.stream()
                         .map(
                                 edit ->
                                         new ProfileEditResponse(
@@ -108,6 +129,7 @@ public class StaffProfileReviewService {
                                                 edit.getNewValue(),
                                                 edit.getReason(),
                                                 edit.getStaffId(),
+                                                staffNames.get(edit.getStaffId()),
                                                 edit.getCreatedAt()))
                         .toList();
         return new StaffProfilePreviewResponse(
