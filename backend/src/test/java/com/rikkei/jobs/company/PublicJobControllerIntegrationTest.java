@@ -562,6 +562,7 @@ class PublicJobControllerIntegrationTest {
         Statistics stats = sessionFactory.getStatistics();
         stats.setStatisticsEnabled(true);
 
+        // Facets: counts, closing soon, location, skill, catalogue, position, level, type.
         stats.clear();
         long beforeSearch = stats.getPrepareStatementCount();
         var page = publicJobService.searchJobs(null, null, null, "newest", 1, 20);
@@ -578,8 +579,8 @@ class PublicJobControllerIntegrationTest {
         long facetQueries = stats.getPrepareStatementCount() - beforeFacets;
         assertEquals(12L, facets.totalOpenJobs());
         assertTrue(
-                facetQueries <= 5,
-                "Expected <= 5 O(1) SQL statements for getFacets, got " + facetQueries);
+                facetQueries <= 8,
+                "Expected <= 8 O(1) SQL statements for getFacets, got " + facetQueries);
     }
 
     @Test

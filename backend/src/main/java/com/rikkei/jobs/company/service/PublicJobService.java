@@ -9,6 +9,7 @@ import com.rikkei.jobs.company.dto.JobSkillRequirementDto;
 import com.rikkei.jobs.company.dto.PublicCompanySummaryDto;
 import com.rikkei.jobs.company.dto.PublicJobDetailDto;
 import com.rikkei.jobs.company.dto.PublicJobFacetsDto;
+import com.rikkei.jobs.company.dto.PublicJobFilter;
 import com.rikkei.jobs.company.dto.PublicJobSummaryDto;
 import com.rikkei.jobs.company.model.Company;
 import com.rikkei.jobs.company.model.CompanyStatus;
@@ -91,17 +92,21 @@ public class PublicJobService {
 
     public PageResponse<PublicJobSummaryDto> searchJobs(
             String q, String location, List<String> skillCodes, String sort, int page, int size) {
+        return searchJobs(
+                new PublicJobFilter(q, location, skillCodes, null, null, null, null),
+                sort,
+                page,
+                size);
+    }
+
+    public PageResponse<PublicJobSummaryDto> searchJobs(
+            PublicJobFilter filter, String sort, int page, int size) {
         if (page < MIN_PAGE
                 || size < MIN_SIZE
                 || size > MAX_SIZE
                 || (long) (page - 1) * size > Integer.MAX_VALUE) {
             throw new ValidationException("Tham số tìm kiếm hoặc phân trang không hợp lệ");
         }
-        String normalizedPattern = PublicJobSearchNormalizer.normalizeSearchPattern(q);
-        String normalizedLocation = PublicJobSearchNormalizer.normalizeLocation(location);
-        List<String> normalizedSkillCodes =
-                PublicJobSearchNormalizer.normalizeAndValidateSkillCodes(
-                        skillCodes, skillCatalogService);
         String normalizedSort = PublicJobSearchNormalizer.normalizeSort(sort);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -110,13 +115,62 @@ public class PublicJobService {
                         ? SORT_DEADLINE_ASC
                         : SORT_NEWEST;
 
-        Specification<Job> spec =
-                buildSearchSpec(now, normalizedPattern, normalizedLocation, normalizedSkillCodes);
+        Specification<Job> spec = toSpec(filter, now);
 
         Page<Job> jobPage = jobRepository.findAll(spec, PageRequest.of(page - 1, size, sortSpec));
         List<PublicJobSummaryDto> items = toPublicSummaries(jobPage.getContent());
         return new PageResponse<>(
                 items, page, size, jobPage.getTotalElements(), jobPage.getTotalPages());
+    }
+
+    /** Ids of every open job matching the filter, newest first; input of the match sort. */
+    public List<Long> findOpenJobIds(PublicJobFilter filter) {
+        return jobRepository
+                .findAll(toSpec(filter, OffsetDateTime.now(clock)), SORT_NEWEST)
+                .stream()
+                .map(job -> job.getId())
+                .toList();
+    }
+
+    /** Summaries in the order of the given ids. */
+    public List<PublicJobSummaryDto> findSummaries(List<Long> jobIds) {
+        Map<Long, Job> byId =
+                jobRepository.findAllById(jobIds).stream()
+                        .collect(Collectors.toMap(job -> job.getId(), Function.identity()));
+        return toPublicSummaries(
+                jobIds.stream().map(id -> byId.get(id)).filter(Objects::nonNull).toList());
+    }
+
+    private Specification<Job> toSpec(PublicJobFilter filter, OffsetDateTime now) {
+        List<String> codes = new ArrayList<>();
+        if (filter.skillCodes() != null) {
+            codes.addAll(filter.skillCodes());
+        }
+        codes.addAll(toSkillCodes(filter.skillIds()));
+        return buildSearchSpec(
+                now,
+                PublicJobSearchNormalizer.normalizeSearchPattern(filter.q()),
+                PublicJobSearchNormalizer.normalizeLocation(filter.location()),
+                PublicJobSearchNormalizer.normalizeAndValidateSkillCodes(
+                        codes, skillCatalogService),
+                PublicJobSearchNormalizer.normalizePosition(filter.position()),
+                PublicJobSearchNormalizer.normalizeLevel(filter.level()),
+                PublicJobSearchNormalizer.normalizeType(filter.type()));
+    }
+
+    private List<String> toSkillCodes(List<Integer> skillIds) {
+        if (skillIds == null || skillIds.isEmpty()) {
+            return List.of();
+        }
+        List<Integer> ids = skillIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.size() > PublicJobSearchNormalizer.MAX_SKILL_CODES) {
+            throw new ValidationException("Chỉ lọc tối đa 10 kỹ năng");
+        }
+        Map<Integer, SkillDto> found = skillCatalogService.findByIds(ids);
+        if (found.size() != ids.size()) {
+            throw new ValidationException("Kỹ năng không tồn tại");
+        }
+        return ids.stream().map(id -> found.get(id).code()).toList();
     }
 
     public PublicJobFacetsDto getFacets() {
@@ -154,7 +208,23 @@ public class PublicJobService {
                                 })
                         .toList();
 
-        return new PublicJobFacetsDto(totalOpenJobs, closingSoonCount, locations, skills);
+        return new PublicJobFacetsDto(
+                totalOpenJobs,
+                closingSoonCount,
+                locations,
+                skills,
+                toValueFacets(jobRepository.findPublicPositionFacets(now)),
+                toValueFacets(jobRepository.findPublicLevelFacets(now)),
+                toValueFacets(jobRepository.findPublicTypeFacets(now)));
+    }
+
+    private static List<PublicJobFacetsDto.ValueFacetDto> toValueFacets(List<Object[]> rows) {
+        return rows.stream()
+                .map(
+                        row ->
+                                new PublicJobFacetsDto.ValueFacetDto(
+                                        (String) row[0], ((Number) row[1]).longValue()))
+                .toList();
     }
 
     public PublicJobDetailDto getJobDetail(Long jobId) {
@@ -250,7 +320,8 @@ public class PublicJobService {
                 job.getDescription(),
                 toRequirements(primarySkills, catalogue),
                 companyDto,
-                relatedDtos);
+                relatedDtos,
+                null);
     }
 
     private List<PublicJobSummaryDto> toPublicSummaries(List<Job> jobs) {
@@ -312,7 +383,12 @@ public class PublicJobService {
                 job.getSalaryRange(),
                 job.getDeadline(),
                 job.getCreatedAt(),
-                toRequirements(jobSkills, catalogue));
+                toRequirements(jobSkills, catalogue),
+                job.getPosition(),
+                job.getLevel(),
+                job.getType(),
+                job.getCity(),
+                null);
     }
 
     private static Company resolveMatchingActiveCompany(Job job, Map<Long, Company> companiesById) {
@@ -366,7 +442,10 @@ public class PublicJobService {
             OffsetDateTime now,
             String normalizedPattern,
             String normalizedLocation,
-            List<String> normalizedSkillCodes) {
+            List<String> normalizedSkillCodes,
+            String position,
+            String level,
+            String type) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(isOpenAndNotLockedCompany(root, query, cb, now));
@@ -393,11 +472,25 @@ public class PublicJobService {
             }
 
             if (normalizedLocation != null) {
-                predicates.add(cb.isNotNull(root.get("location")));
+                // A city filter matches the DN-02 city and falls back to the free-text location.
+                String wanted = normalizedLocation.toLowerCase(Locale.ROOT);
+                predicates.add(
+                        cb.or(
+                                cb.equal(cb.lower(cb.trim(root.<String>get("city"))), wanted),
+                                cb.equal(cb.lower(cb.trim(root.<String>get("location"))), wanted)));
+            }
+
+            if (position != null) {
                 predicates.add(
                         cb.equal(
-                                cb.lower(cb.trim(root.get("location"))),
-                                normalizedLocation.toLowerCase(Locale.ROOT)));
+                                cb.lower(cb.trim(root.<String>get("position"))),
+                                position.toLowerCase(Locale.ROOT)));
+            }
+            if (level != null) {
+                predicates.add(cb.equal(root.get("level"), level));
+            }
+            if (type != null) {
+                predicates.add(cb.equal(root.get("type"), type));
             }
 
             for (String skillCode : normalizedSkillCodes) {

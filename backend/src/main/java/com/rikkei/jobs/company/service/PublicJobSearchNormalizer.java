@@ -25,6 +25,12 @@ public final class PublicJobSearchNormalizer {
     public static final int MAX_SKILL_CODE_LENGTH = 50;
     public static final String SORT_NEWEST = "newest";
     public static final String SORT_DEADLINE_ASC = "deadline_asc";
+    public static final String SORT_MATCH = "match";
+    public static final int MAX_POSITION_LENGTH = 150;
+    private static final Set<String> LEVELS =
+            Set.of("INTERN", "FRESHER", "JUNIOR", "MIDDLE", "SENIOR");
+    private static final Set<String> TYPES =
+            Set.of("RECRUITMENT", "FULLTIME", "PARTTIME", "INTERNSHIP");
 
     private static final String VI_LOWER_CHARS =
             "àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ";
@@ -89,10 +95,42 @@ public final class PublicJobSearchNormalizer {
             return SORT_NEWEST;
         }
         String trimmed = rawSort.trim();
-        if (SORT_NEWEST.equals(trimmed) || SORT_DEADLINE_ASC.equals(trimmed)) {
+        if (SORT_NEWEST.equals(trimmed)
+                || SORT_DEADLINE_ASC.equals(trimmed)
+                || SORT_MATCH.equals(trimmed)) {
             return trimmed;
         }
-        throw new ValidationException("Tham số sắp xếp chỉ hỗ trợ newest hoặc deadline_asc");
+        throw new ValidationException("Tham số sắp xếp chỉ hỗ trợ newest, match hoặc deadline_asc");
+    }
+
+    public static String normalizePosition(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.length() > MAX_POSITION_LENGTH) {
+            throw new ValidationException("Vị trí tối đa 150 ký tự");
+        }
+        return Normalizer.normalize(trimmed, Normalizer.Form.NFC);
+    }
+
+    public static String normalizeLevel(String raw) {
+        return normalizeChoice(raw, LEVELS, "Cấp độ không hợp lệ");
+    }
+
+    public static String normalizeType(String raw) {
+        return normalizeChoice(raw, TYPES, "Loại tin không hợp lệ");
+    }
+
+    private static String normalizeChoice(String raw, Set<String> allowed, String message) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String value = raw.trim().toUpperCase(Locale.ROOT);
+        if (!allowed.contains(value)) {
+            throw new ValidationException(message);
+        }
+        return value;
     }
 
     public static List<String> normalizeAndValidateSkillCodes(

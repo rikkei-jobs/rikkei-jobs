@@ -1,8 +1,10 @@
 package com.rikkei.jobs.company.controller;
 
 import com.rikkei.jobs.common.dto.ErrorResponse;
+import com.rikkei.jobs.common.security.OwnershipGuard;
 import com.rikkei.jobs.company.dto.JobDetailDto;
 import com.rikkei.jobs.company.service.JobQueryService;
+import com.rikkei.jobs.company.service.JobViewRecorder;
 import com.rikkei.jobs.identity.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -28,7 +30,10 @@ public class JobController {
 
     private final JobQueryService jobQueryService;
 
-    public JobController(JobQueryService jobQueryService) {
+    private final JobViewRecorder jobViewRecorder;
+
+    public JobController(JobQueryService jobQueryService, JobViewRecorder jobViewRecorder) {
+        this.jobViewRecorder = jobViewRecorder;
         this.jobQueryService = jobQueryService;
     }
 
@@ -64,6 +69,11 @@ public class JobController {
     @GetMapping("/{jobId}")
     public JobDetailDto jobDetail(
             @PathVariable Long jobId, @AuthenticationPrincipal UserPrincipal principal) {
-        return jobQueryService.getJobDetail(jobId, principal);
+        JobDetailDto detail = jobQueryService.getJobDetail(jobId, principal);
+        // A candidate opening the in-app JD counts as a view (DN-04, read by UT-05).
+        if (OwnershipGuard.hasRole(principal, OwnershipGuard.ROLE_CANDIDATE)) {
+            jobViewRecorder.record(jobId, principal.getId());
+        }
+        return detail;
     }
 }

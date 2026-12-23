@@ -26,10 +26,32 @@ public record PublicJobDetailDto(
                         nullable = true)
                 PublicCompanySummaryDto company,
         @Schema(description = "Danh sách tối đa 4 việc làm liên quan đang tuyển dụng")
-                List<PublicJobSummaryDto> relatedJobs) {
+                List<PublicJobSummaryDto> relatedJobs,
+        @Schema(
+                        description = "Điểm khớp chi tiết, chỉ có khi ứng viên đã đăng nhập",
+                        nullable = true)
+                JobMatchBreakdownDto match) {
 
     public PublicJobDetailDto {
         requiredSkills = requiredSkills == null ? List.of() : List.copyOf(requiredSkills);
         relatedJobs = relatedJobs == null ? List.of() : List.copyOf(relatedJobs);
+    }
+
+    public PublicJobDetailDto withMatch(JobMatchBreakdownDto candidateMatch) {
+        return new PublicJobDetailDto(
+                id,
+                title,
+                companyId,
+                companyName,
+                companyLogoUrl,
+                location,
+                salaryRange,
+                deadline,
+                createdAt,
+                description,
+                requiredSkills,
+                company,
+                relatedJobs,
+                candidateMatch);
     }
 }

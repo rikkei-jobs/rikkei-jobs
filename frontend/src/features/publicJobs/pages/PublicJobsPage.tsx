@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/auth';
@@ -9,8 +9,10 @@ import { Icon } from '../../../shared/components/Icon';
 import { ListSkeleton } from '../../../shared/components/ListSkeleton';
 import { Pagination } from '../../../shared/components/Pagination';
 import { SalaryChip } from '../../../shared/components/SalaryChip';
+import { Select } from '../../../shared/components/Select';
 import { useScrollLock } from '../../../shared/hooks/useScrollLock';
 import { preloadRouteForPath } from '../../../shared/utils/routeLazy';
+import { AuthContext } from '../../identity/context/authContextDef';
 import { fetchPublicJobFacets, searchPublicJobs } from '../api/publicJobsApi';
 import { PublicTopBar } from '../components/PublicTopBar';
 import '../styles/publicJobs.css';
@@ -21,6 +23,33 @@ import type {
 } from '../types';
 
 const PAGE_SIZE = 10;
+
+const VALUE_LABELS: Readonly<Record<string, string>> = {
+  INTERN: 'Thực tập sinh',
+  FRESHER: 'Fresher',
+  JUNIOR: 'Junior',
+  MIDDLE: 'Middle',
+  SENIOR: 'Senior',
+  RECRUITMENT: 'Tuyển dụng',
+  FULLTIME: 'Toàn thời gian',
+  PARTTIME: 'Bán thời gian',
+  INTERNSHIP: 'Thực tập',
+};
+
+const valueLabel = (value: string): string => VALUE_LABELS[value] ?? value;
+
+const VALUE_FILTERS = [
+  { param: 'position', facet: 'positions', title: 'Vị trí', all: 'Tất cả vị trí' },
+  { param: 'level', facet: 'levels', title: 'Cấp độ', all: 'Tất cả cấp độ' },
+  { param: 'type', facet: 'types', title: 'Loại việc', all: 'Tất cả loại việc' },
+] as const;
+
+function parseSort(raw: string | null, isCandidate: boolean): PublicJobSortOption {
+  if (raw === 'deadline_asc') {
+    return raw;
+  }
+  return raw === 'match' && isCandidate ? raw : 'newest';
+}
 const MAX_POSTGRES_INT32 = 2_147_483_647;
 const PAGE_OVERFLOW_MESSAGE = 'Số trang yêu cầu vượt quá giới hạn hợp lệ.';
 
@@ -98,8 +127,12 @@ export const PublicJobsPage: React.FC = () => {
   }, [searchParams]);
   const selectedSkillsKey = selectedSkills.join(',');
 
-  const currentSort: PublicJobSortOption =
-    searchParams.get('sort') === 'deadline_asc' ? 'deadline_asc' : 'newest';
+  const isCandidate = useContext(AuthContext)?.user?.role === 'CANDIDATE';
+  const currentSort = parseSort(searchParams.get('sort'), isCandidate);
+  const currentPosition = searchParams.get('position')?.trim() ?? '';
+  const currentLevel = searchParams.get('level')?.trim() ?? '';
+  const currentType = searchParams.get('type')?.trim() ?? '';
+  const valueSelections = { position: currentPosition, level: currentLevel, type: currentType };
 
   const { page: currentPage, isOverflow: isPageOverflow } = useMemo(
     () => parseSafePageParam(searchParams.get('page')),
@@ -153,11 +186,15 @@ export const PublicJobsPage: React.FC = () => {
             q: currentQuery || undefined,
             location: currentLocation || undefined,
             skillCode: selectedSkills.length > 0 ? selectedSkills : undefined,
+            position: currentPosition || undefined,
+            level: currentLevel || undefined,
+            type: currentType || undefined,
             sort: currentSort,
             page: currentPage,
             size: PAGE_SIZE,
           },
           controller.signal,
+          ...(isCandidate ? ([true] as const) : []),
         );
         if (isActive) {
           setSearchData(res);
@@ -184,6 +221,10 @@ export const PublicJobsPage: React.FC = () => {
     currentLocation,
     selectedSkills,
     selectedSkillsKey,
+    currentPosition,
+    currentLevel,
+    currentType,
+    isCandidate,
     currentSort,
     currentPage,
     isPageOverflow,
@@ -292,12 +333,31 @@ export const PublicJobsPage: React.FC = () => {
       next.delete('q');
       next.delete('location');
       next.delete('skill');
+      next.delete('position');
+      next.delete('level');
+      next.delete('type');
+      next.delete('page');
+    });
+  };
+
+  const handleValueChange = (param: string, value: string) => {
+    updateParams((next) => {
+      if (value) {
+        next.set(param, value);
+      } else {
+        next.delete(param);
+      }
       next.delete('page');
     });
   };
 
   const hasActiveFilters =
-    Boolean(currentQuery) || Boolean(currentLocation) || selectedSkills.length > 0;
+    Boolean(currentQuery) ||
+    Boolean(currentLocation) ||
+    Boolean(currentPosition) ||
+    Boolean(currentLevel) ||
+    Boolean(currentType) ||
+    selectedSkills.length > 0;
 
   const skillNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -346,6 +406,31 @@ export const PublicJobsPage: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {VALUE_FILTERS.map(({ param, facet, title, all }) => {
+        const selected = valueSelections[param];
+        const options = (facets?.[facet] ?? []).map((item) => item.value);
+        // A value taken from the URL stays selected even when no open job carries it.
+        if (selected && !options.includes(selected)) {
+          options.push(selected);
+        }
+        return (
+          <Select
+            key={param}
+            id={`${idPrefix}-${param}`}
+            label={title}
+            value={selected}
+            onChange={(event) => handleValueChange(param, event.target.value)}
+          >
+            <option value="">{all}</option>
+            {options.map((value) => (
+              <option key={value} value={value}>
+                {valueLabel(value)}
+              </option>
+            ))}
+          </Select>
+        );
+      })}
 
       <div className="rj-stack-2">
         <h2 className="rj-pub-filter-title">Kỹ năng yêu cầu</h2>
@@ -496,13 +581,10 @@ export const PublicJobsPage: React.FC = () => {
                       className="rj-pub-sort-select"
                       aria-label="Sắp xếp theo"
                       value={currentSort}
-                      onChange={(e) =>
-                        handleSortChange(
-                          e.target.value === 'deadline_asc' ? 'deadline_asc' : 'newest',
-                        )
-                      }
+                      onChange={(e) => handleSortChange(parseSort(e.target.value, isCandidate))}
                     >
                       <option value="newest">Mới nhất</option>
+                      {isCandidate && <option value="match">Phù hợp nhất</option>}
                       <option value="deadline_asc">Hạn nộp gần nhất</option>
                     </select>
                   </div>
@@ -538,6 +620,23 @@ export const PublicJobsPage: React.FC = () => {
                       <Icon name="x" size={14} />
                     </button>
                   )}
+
+                  {VALUE_FILTERS.map(({ param, title }) => {
+                    const selected = valueSelections[param];
+                    return selected ? (
+                      <button
+                        key={param}
+                        type="button"
+                        className="rj-badge rj-badge-brand rj-pub-active-chip"
+                        onClick={() => handleValueChange(param, '')}
+                      >
+                        <span>
+                          {title}: {valueLabel(selected)}
+                        </span>
+                        <Icon name="x" size={14} />
+                      </button>
+                    ) : null;
+                  })}
 
                   {selectedSkills.map((code) => (
                     <button
@@ -675,6 +774,11 @@ export const PublicJobsPage: React.FC = () => {
                               <Icon name="calendar" size={14} />
                               <span>Hạn nộp: {formatDeadline(job.deadline)}</span>
                             </span>
+                            {typeof job.matchScore === 'number' && (
+                              <span className="rj-badge rj-badge-success rj-tabular-nums">
+                                Khớp {job.matchScore}%
+                              </span>
+                            )}
                           </div>
 
                           {job.requiredSkills.length > 0 && (

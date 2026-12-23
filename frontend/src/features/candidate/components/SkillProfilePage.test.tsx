@@ -186,15 +186,22 @@ describe('SkillProfilePage', () => {
 
   it('keeps loaded skills intact when recompute rejects with a 504/network error and aborts in-flight recompute on unmount', async () => {
     let seenSignal: AbortSignal | null | undefined;
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okResponse(SAMPLE))
-      .mockResolvedValueOnce(okResponse(EMPTY_REPORTS_PAGE))
-      .mockRejectedValueOnce(new Error('504 Gateway Timeout'))
-      .mockImplementationOnce((_url: string, init?: RequestInit) => {
+    // Answer by URL: the skills and data-report requests may arrive in either order.
+    let recomputeCalls = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/recompute')) {
+        recomputeCalls += 1;
+        if (recomputeCalls === 1) {
+          return Promise.reject(new Error('504 Gateway Timeout'));
+        }
         seenSignal = init?.signal;
         return new Promise<Response>(() => {});
-      });
+      }
+      return Promise.resolve(
+        okResponse(url.includes('/profiles/me/skills') ? SAMPLE : EMPTY_REPORTS_PAGE),
+      );
+    });
     globalThis.fetch = fetchMock;
 
     const { unmount } = render(<SkillProfilePage showLogout={false} showEvaluations={false} />);
@@ -209,9 +216,8 @@ describe('SkillProfilePage', () => {
 
     fireEvent.click(within(alert).getByRole('button', { name: /Thử lại/i }));
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(recomputeCalls).toBe(2);
     });
-    expect(seenSignal).toBeDefined();
     expect(seenSignal?.aborted).toBe(false);
 
     unmount();

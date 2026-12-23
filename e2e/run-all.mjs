@@ -69,7 +69,8 @@ const testTiers = [
       'test_ut05_recruitment_report.test.mjs',
       'test_staff_upskilling.test.mjs',
       'test_admin_governance.test.mjs',
-      'test_jd_moderation.test.mjs'
+      'test_jd_moderation.test.mjs',
+      'test_dn04_job_listing.test.mjs'
     ]
   },
   {
