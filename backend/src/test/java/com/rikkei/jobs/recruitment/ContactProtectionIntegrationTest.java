@@ -392,14 +392,14 @@ class ContactProtectionIntegrationTest {
                 .andExpect(status().isNotFound());
         jdbcTemplate.update("UPDATE users SET status = 'ACTIVE' WHERE id = 2");
 
-        // 4. LOCKED company -> 409 CONFLICT on createContactRequest
+        // 4. LOCKED company -> its HR is rejected with 401 ACCOUNT_LOCKED (DN-07)
         jdbcTemplate.update("UPDATE companies SET status = 'LOCKED' WHERE id = 2");
         mockMvc.perform(
                         post("/api/v1/candidates/2/contact-requests")
                                 .with(asEmail("hr2@rikkeijobs.test"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"jobId\":2,\"reason\":\"Xin mở liên hệ.\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isUnauthorized());
         jdbcTemplate.update("UPDATE companies SET status = 'ACTIVE' WHERE id = 2");
 
         // 5. Control chars \u0000 rejected with 400 + negative staff log IDs rejected with 400

@@ -226,14 +226,15 @@ class RecruitmentProcessIntegrationTest {
     @DisplayName(
             "Option 1A: GET /api/v1/hr/jobs is strictly scoped to principal companyId, paginated, stably sorted, and blocks other roles")
     void testOption1aHrJobsEndpointAndIdorIsolation() throws Exception {
-        // hr Co1 sees ONLY companyId=1 jobs (1, 6, 11, 13, 14), even if ?companyId=2 is passed
+        // hr Co1 sees ONLY companyId=1 jobs (1, 6, 11, 13, 14 and the two DN-07 pending JDs), even
+        // if ?companyId=2 is passed
         MvcResult co1Result =
                 mockMvc.perform(get("/api/v1/hr/jobs?companyId=2").with(asUser(activeHrCo1)))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.page").value(1))
                         .andExpect(jsonPath("$.size").value(20))
-                        .andExpect(jsonPath("$.totalItems").value(5))
-                        .andExpect(jsonPath("$.items", hasSize(5)))
+                        .andExpect(jsonPath("$.totalItems").value(7))
+                        .andExpect(jsonPath("$.items", hasSize(7)))
                         .andReturn();
         JsonNode co1Items =
                 objectMapper.readTree(co1Result.getResponse().getContentAsString()).path("items");

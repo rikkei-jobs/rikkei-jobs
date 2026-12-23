@@ -6,6 +6,7 @@ import com.rikkei.jobs.identity.UserPrincipal;
 import com.rikkei.jobs.identity.model.User;
 import com.rikkei.jobs.identity.model.UserStatus;
 import com.rikkei.jobs.identity.repository.UserRepository;
+import com.rikkei.jobs.identity.service.CompanyAccessPolicy;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,6 +15,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,12 +34,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final UserRepository userRepository;
     private final Clock clock;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<CompanyAccessPolicy> companyAccessPolicy;
 
     public JwtAuthFilter(
             JwtService jwtService,
             UserRepository userRepository,
             Clock clock,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ObjectProvider<CompanyAccessPolicy> companyAccessPolicy) {
+        this.companyAccessPolicy = companyAccessPolicy;
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.clock = clock;
@@ -89,6 +94,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         return;
                     }
 
+                    if (isCompanyLocked(user.getCompanyId())) {
+                        SecurityContextHolder.clearContext();
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                        response.setCharacterEncoding("UTF-8");
+                        objectMapper.writeValue(
+                                response.getWriter(),
+                                new ErrorResponse(
+                                        "ACCOUNT_LOCKED", CompanyAccessPolicy.LOCKED_MESSAGE));
+                        return;
+                    }
+
                     UserPrincipal principal =
                             new UserPrincipal(
                                     user.getId(),
@@ -110,5 +127,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isCompanyLocked(Long companyId) {
+        if (companyId == null) {
+            return false;
+        }
+        CompanyAccessPolicy policy = companyAccessPolicy.getIfAvailable();
+        return policy != null && policy.isCompanyLocked(companyId);
     }
 }

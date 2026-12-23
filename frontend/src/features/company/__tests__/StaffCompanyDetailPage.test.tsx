@@ -148,6 +148,9 @@ describe('StaffCompanyDetailPage (DN-05)', () => {
         currentAccounts = currentAccounts.map((acc) => (acc.id === 20 ? unlocked : acc));
         return Promise.resolve(okJson(unlocked));
       }
+      if (url.includes('/api/v1/staff/companies/2/history')) {
+        return Promise.resolve(okJson({ items: [], page: 1, totalPages: 0 }));
+      }
       return Promise.resolve(okJson({}));
     });
     globalThis.fetch = fetchMock as typeof fetch;

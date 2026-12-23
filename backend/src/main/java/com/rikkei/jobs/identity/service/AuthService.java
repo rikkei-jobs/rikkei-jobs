@@ -46,6 +46,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -83,6 +84,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final ObjectMapper objectMapper;
+    private final CompanyAccessPolicy companyAccessPolicy;
 
     public AuthService(
             UserRepository userRepository,
@@ -95,6 +97,35 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             Clock clock,
             ObjectMapper objectMapper) {
+        this(
+                userRepository,
+                roleRepository,
+                ssoTicketService,
+                passwordResetTokenRepository,
+                externalApiClient,
+                jwtService,
+                eventPublisher,
+                passwordEncoder,
+                clock,
+                objectMapper,
+                companyId -> false);
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            SsoTicketService ssoTicketService,
+            PasswordResetTokenRepository passwordResetTokenRepository,
+            ExternalApiClient externalApiClient,
+            JwtService jwtService,
+            ApplicationEventPublisher eventPublisher,
+            PasswordEncoder passwordEncoder,
+            Clock clock,
+            ObjectMapper objectMapper,
+            CompanyAccessPolicy companyAccessPolicy) {
+        this.companyAccessPolicy =
+                Objects.requireNonNull(companyAccessPolicy, "companyAccessPolicy cannot be null");
         this.userRepository =
                 Objects.requireNonNull(userRepository, "userRepository cannot be null");
         this.roleRepository =
@@ -213,6 +244,7 @@ public class AuthService {
             user = userRepository.save(user);
         } else {
             enforceNotLockedOrAutoUnlock(user, now, "SSO login attempt");
+            enforceCompanyNotLocked(user);
             user.setFullName(fullName);
             // BẢO TOÀN VAI TRÒ NỘI BỘ: Không ghi đè user.setRole(role)
             user = userRepository.save(user);
@@ -257,6 +289,9 @@ public class AuthService {
 
             throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
         }
+
+        // Checked only after the password matches, so outsiders cannot probe company locks.
+        enforceCompanyNotLocked(user);
 
         user.recordSuccessfulLogin();
         userRepository.save(user);
@@ -381,6 +416,14 @@ public class AuthService {
         userRepository.save(user);
 
         return new MessageResponse("Đặt lại mật khẩu thành công");
+    }
+
+    private void enforceCompanyNotLocked(User user) {
+        if (user.getCompanyId() != null
+                && companyAccessPolicy.isCompanyLocked(user.getCompanyId())) {
+            log.warn("Login attempt for locked company, userId={}", user.getId());
+            throw new AccountLockedException(CompanyAccessPolicy.LOCKED_MESSAGE);
+        }
     }
 
     private void enforceNotLockedOrAutoUnlock(User user, OffsetDateTime now, String actionLabel) {

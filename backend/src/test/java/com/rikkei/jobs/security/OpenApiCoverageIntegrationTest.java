@@ -1042,8 +1042,8 @@ class OpenApiCoverageIntegrationTest {
             }
             // 150 paths / 171 operations on origin/develop (incl. UT-03); UT-05 adds 2 paths and 2
             // operations; DT-04 and NT-12 add the rest.
-            assertEquals(168, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(196, operationCount, "Default /api/api-docs operation count mismatch");
+            assertEquals(176, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(204, operationCount, "Default /api/api-docs operation count mismatch");
 
             // Spot-check UT-05 Recruitment Reports & Excel Export endpoints & schemas
             JsonNode reportGet = paths.path("/api/v1/reports/recruitment").path("get");

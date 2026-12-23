@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,6 +24,21 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
     Optional<Job> findByIdForUpdate(@Param("id") Long id);
 
     List<Job> findByStatusAndDeadlineAfter(String status, OffsetDateTime now);
+
+    /** Staff moderation queue (DN-07), oldest submission first. */
+    @Query(
+            "SELECT j FROM Job j WHERE j.status = :status "
+                    + "AND (:companyId IS NULL OR j.companyId = :companyId) "
+                    + "ORDER BY j.updatedAt ASC, j.id ASC")
+    Page<Job> findForModeration(
+            @Param("status") String status, @Param("companyId") Long companyId, Pageable pageable);
+
+    /** Closes every approved JD whose deadline has passed and returns how many were closed. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+            "UPDATE Job j SET j.status = 'CLOSED', j.updatedAt = :now "
+                    + "WHERE j.status = 'APPROVED' AND j.deadline <= :now")
+    int closeExpiredApproved(@Param("now") OffsetDateTime now);
 
     Page<Job> findByCompanyId(Long companyId, Pageable pageable);
 

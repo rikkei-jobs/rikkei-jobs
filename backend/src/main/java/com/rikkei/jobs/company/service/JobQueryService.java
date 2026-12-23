@@ -122,6 +122,7 @@ public class JobQueryService {
                                 candidate ->
                                         candidate.getDeadline() != null
                                                 && candidate.getDeadline().isAfter(now))
+                        .filter(candidate -> !isCompanyLocked(candidate.getCompanyId()))
                         .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
 
         return toPublicJobDetail(job, now);
@@ -186,7 +187,8 @@ public class JobQueryService {
             boolean isOpenApproved =
                     APPROVED.equals(job.getStatus())
                             && job.getDeadline() != null
-                            && job.getDeadline().isAfter(now);
+                            && job.getDeadline().isAfter(now)
+                            && !isCompanyLocked(job.getCompanyId());
             if (!isOpenApproved) {
                 throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
             }
@@ -205,8 +207,18 @@ public class JobQueryService {
     /** Returns every APPROVED job whose deadline has not passed, with resolved skill names. */
     @Transactional(readOnly = true)
     public List<OpenJobDto> findOpenJobs() {
-        List<Job> jobs =
+        List<Job> openJobs =
                 jobRepository.findByStatusAndDeadlineAfter(APPROVED, OffsetDateTime.now(clock));
+        Map<Long, Boolean> locked =
+                findCompanyLockStatusesByIds(
+                        openJobs.stream()
+                                .map(Job::getCompanyId)
+                                .filter(Objects::nonNull)
+                                .collect(Collectors.toSet()));
+        List<Job> jobs =
+                openJobs.stream()
+                        .filter(job -> !locked.getOrDefault(job.getCompanyId(), false))
+                        .toList();
         if (jobs.isEmpty()) {
             return List.of();
         }

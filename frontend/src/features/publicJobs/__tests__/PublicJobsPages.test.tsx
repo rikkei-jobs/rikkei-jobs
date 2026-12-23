@@ -521,7 +521,9 @@ describe('PublicJobsPages (Screens 1-3)', () => {
 
       const cta = await screen.findByRole('link', { name: /Ứng tuyển \/ Xem độ phù hợp/i });
       expect(cta).toHaveAttribute('href', '/candidate/jobs/10');
-      expect(jobMatchApi.getMyJobMatch).toHaveBeenCalledWith(10, expect.any(AbortSignal));
+      await waitFor(() =>
+        expect(jobMatchApi.getMyJobMatch).toHaveBeenCalledWith(10, expect.any(AbortSignal)),
+      );
       expect(await screen.findByTestId('match-score-card')).toHaveTextContent('85%');
       expect(screen.getByText('Thiếu 60 điểm (0/60)')).toBeInTheDocument();
       // Main column only, not inside sticky rail

@@ -405,8 +405,8 @@ class HrJobSourcingControllerIntegrationTest {
                                 .with(asEmail("hr1@rikkeijobs.test"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"message\":\"Cong ty bi khoa\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("JOB_NOT_ELIGIBLE"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
         jdbcTemplate.update("UPDATE companies SET status = 'ACTIVE' WHERE id = 1");
 
         // 2. Invite candidate2 on job 1 -> 201 CREATED + async email
