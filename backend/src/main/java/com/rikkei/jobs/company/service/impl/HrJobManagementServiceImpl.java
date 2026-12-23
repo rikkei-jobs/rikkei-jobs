@@ -216,6 +216,7 @@ public class HrJobManagementServiceImpl implements HrJobManagementService {
                 // Editing a live APPROVED JD moves it back to PENDING for re-approval.
                 job.setStatus(STATUS_PENDING);
                 job.setRejectionReason(null);
+                job.markReviewed(null, null);
             }
             skills = replaceSkillsInDb(job.getId(), validatedSkills);
             catalogue = validatedSkills.catalogueByCode();
@@ -229,6 +230,7 @@ public class HrJobManagementServiceImpl implements HrJobManagementService {
                 // Editing a live APPROVED JD moves it back to PENDING for re-approval.
                 job.setStatus(STATUS_PENDING);
                 job.setRejectionReason(null);
+                job.markReviewed(null, null);
             }
             catalogue = loadCatalogueByJobSkills(skills);
         }
@@ -260,6 +262,7 @@ public class HrJobManagementServiceImpl implements HrJobManagementService {
             validatePendingInvariants(job, validatedSkills.hasRequiredSkill(), now);
             job.setStatus(STATUS_PENDING);
             job.setRejectionReason(null);
+            job.markReviewed(null, null);
         }
 
         List<JobSkill> savedSkills = replaceSkillsInDb(job.getId(), validatedSkills);
@@ -401,6 +404,7 @@ public class HrJobManagementServiceImpl implements HrJobManagementService {
 
         job.setStatus(STATUS_PENDING);
         job.setRejectionReason(null);
+        job.markReviewed(null, null);
         job.setUpdatedAt(now);
         Job saved = jobRepository.saveAndFlush(job);
         Map<String, SkillDto> catalogue = loadCatalogueByJobSkills(skills);

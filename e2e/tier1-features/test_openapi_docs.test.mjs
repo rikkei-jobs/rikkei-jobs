@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 168-path / 196-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 176-path / 204-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -33,6 +33,14 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/staff/companies/{id}", ["get"]],
   ["/api/v1/staff/companies/{id}/jobs", ["get"]],
   ["/api/v1/staff/companies/{id}/hr-accounts", ["post"]],
+  ["/api/v1/staff/companies/{companyId}/history", ["get"]],
+  ["/api/v1/staff/companies/{companyId}/lock", ["post"]],
+  ["/api/v1/staff/companies/{companyId}/unlock", ["post"]],
+  ["/api/v1/staff/jobs", ["get"]],
+  ["/api/v1/staff/jobs/{jobId}", ["get"]],
+  ["/api/v1/staff/jobs/{jobId}/approve", ["post"]],
+  ["/api/v1/staff/jobs/{jobId}/close", ["post"]],
+  ["/api/v1/staff/jobs/{jobId}/reject", ["post"]],
   ["/api/v1/staff/hr-accounts/{id}/lock", ["post"]],
   ["/api/v1/staff/hr-accounts/{id}/unlock", ["post"]],
   ["/api/v1/companies/me", ["get", "put"]],
@@ -452,7 +460,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 168 paths / 196 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 176 paths / 204 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -565,13 +573,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      168,
-      `Expected 168 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      176,
+      `Expected 176 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      196,
-      `Expected 196 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      204,
+      `Expected 204 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,

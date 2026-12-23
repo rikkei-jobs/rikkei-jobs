@@ -190,9 +190,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'staff-jds',
       label: 'Duyệt JD',
+      path: '/staff/jobs',
       icon: 'file-check',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
     {
       id: 'staff-companies',

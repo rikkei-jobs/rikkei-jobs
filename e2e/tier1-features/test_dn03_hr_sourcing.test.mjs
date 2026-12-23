@@ -558,9 +558,9 @@ describe('Tier 1: DN-03 HR Job Summary, Candidate Sourcing, Shortlist & Invitati
       await execPostgres(`UPDATE jobs SET status = 'APPROVED' WHERE id = ${guardJobId}; UPDATE companies SET status = 'LOCKED' WHERE id = ${bundle.company.id};`);
       assertErrorContract(
         await http.post(`${BACKEND_BASE_URL}/api/v1/jobs/${guardJobId}/invite/${cand2.user.id}`, { message: 'Công ty bị khóa' }, { headers: authHeaders(bundle.hrToken) }),
-        409,
-        'JOB_NOT_ELIGIBLE',
-        'Invite on LOCKED company job'
+        401,
+        'ACCOUNT_LOCKED',
+        'HR of a LOCKED company cannot invite'
       );
     }
 

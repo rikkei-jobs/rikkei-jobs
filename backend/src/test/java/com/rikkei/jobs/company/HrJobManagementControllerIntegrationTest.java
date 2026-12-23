@@ -568,8 +568,8 @@ class HrJobManagementControllerIntegrationTest {
                         .andReturn();
         long statements = statistics.getPrepareStatementCount() - before;
         assertTrue(
-                statements <= 6,
-                "Expected O(1) <= 6 HTTP SQL statements (auth + service) for 18 jobs with skills, got "
+                statements <= 7,
+                "Expected O(1) <= 7 HTTP SQL statements (auth incl. company lock check + service) for 18 jobs with skills, got "
                         + statements);
 
         JsonNode firstSkills =

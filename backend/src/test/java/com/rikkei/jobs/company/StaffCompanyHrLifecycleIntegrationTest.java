@@ -178,7 +178,7 @@ class StaffCompanyHrLifecycleIntegrationTest {
                 .andExpect(jsonPath("$.items", hasSize(1)))
                 .andExpect(jsonPath("$.items[0].id").value(1))
                 .andExpect(jsonPath("$.items[0].hrCount").value(1))
-                .andExpect(jsonPath("$.items[0].jobCount").value(5));
+                .andExpect(jsonPath("$.items[0].jobCount").value(7));
 
         // Status filter ACTIVE / LOCKED / invalid
         mockMvc.perform(

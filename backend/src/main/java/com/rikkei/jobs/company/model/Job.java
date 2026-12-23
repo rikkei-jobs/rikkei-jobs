@@ -96,7 +96,28 @@ public class Job {
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
 
+    // Scalar user id of the STAFF reviewer (Rule 14: no cross-module foreign key).
+    @Column(name = "reviewed_by")
+    private Long reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private OffsetDateTime reviewedAt;
+
     public Job() {}
+
+    public Long getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public OffsetDateTime getReviewedAt() {
+        return reviewedAt;
+    }
+
+    /** Records who approved or returned the JD; pass nulls to clear it on resubmission. */
+    public void markReviewed(Long staffId, OffsetDateTime at) {
+        this.reviewedBy = staffId;
+        this.reviewedAt = at;
+    }
 
     public Job(
             Long id,

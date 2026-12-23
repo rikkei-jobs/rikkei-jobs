@@ -245,7 +245,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Bảng Kanban', path: '/staff/board', disabled: false },
         { label: 'Đồng bộ dữ liệu', path: '/staff/data-sync', disabled: false },
         { label: 'Duyệt hồ sơ', path: '/staff/profile-reviews', disabled: false },
-        { label: 'Duyệt JD', path: undefined, disabled: true },
+        { label: 'Duyệt JD', path: '/staff/jobs', disabled: false },
         { label: 'Doanh nghiệp', path: '/staff/companies', disabled: false },
         { label: 'Ghép thực tập', path: '/staff/internship-placements', disabled: false },
         { label: 'Mở liên hệ', path: '/staff/contact-requests', disabled: false },
@@ -958,7 +958,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         value: 1024,
       });
 
-      render(
+      const view = render(
         <AuthProvider initialToken="jwt" initialUser={createUser('STAFF')}>
           <MemoryRouter initialEntries={['/staff']}>
             <SharedAppLayout roleBadgeClass="rj-role-staff" roleIcon="shield">
@@ -998,9 +998,20 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
       fireEvent.mouseLeave(staffLink);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
-      const disabledItem = screen.getByText('Duyệt JD').closest('[aria-disabled="true"]')!;
+      // Every STAFF item is live now, so the disabled tooltip is checked on the ADMIN shell.
+      view.unmount();
+      render(
+        <AuthProvider initialToken="jwt" initialUser={createUser('ADMIN')}>
+          <MemoryRouter initialEntries={['/admin']}>
+            <SharedAppLayout roleBadgeClass="rj-role-admin" roleIcon="shield">
+              <div>Nội dung</div>
+            </SharedAppLayout>
+          </MemoryRouter>
+        </AuthProvider>,
+      );
+      const disabledItem = screen.getByText('Quản trị').closest('[aria-disabled="true"]')!;
       fireEvent.mouseEnter(disabledItem);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Duyệt JD — Sắp ra mắt');
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Quản trị — Sắp ra mắt');
       fireEvent.mouseLeave(disabledItem);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });

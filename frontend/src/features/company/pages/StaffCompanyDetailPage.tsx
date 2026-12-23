@@ -16,6 +16,7 @@ import {
   lockStaffHrAccount,
   unlockStaffHrAccount,
 } from '../api/staffCompaniesApi';
+import { CompanyModerationPanel } from '../components/CompanyModerationPanel';
 import { CompanyStatusBadge } from '../components/CompanyStatusBadge';
 import {
   COMPANY_SIZE_OPTIONS,
@@ -23,6 +24,7 @@ import {
   type HrAccountDetail,
   type StaffCompanyDetail,
 } from '../types/company.types';
+import { formatDateTimeVi } from '../utils/formatDateTime';
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
@@ -36,24 +38,6 @@ function extractErrorMessage(error: unknown, fallback: string): string {
     return error.message;
   }
   return fallback;
-}
-
-function formatDateTimeVi(iso: string | null | undefined): string {
-  if (!iso) {
-    return '—';
-  }
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
 }
 
 function getCompanySizeLabel(size: CompanyProfile['size']): string {
@@ -127,8 +111,12 @@ export const StaffCompanyDetailPage: React.FC = () => {
   const isAnyDialogOpen = isCreateOpen || Boolean(lockingAccount) || Boolean(unlockingAccount);
   useScrollLock(isAnyDialogOpen);
 
+  // A reload after an action keeps the loaded company on screen, so focus stays where it was.
   const loading =
-    parsedCompanyId !== null && loadedKey !== currentLoadKey && errorState?.key !== currentLoadKey;
+    parsedCompanyId !== null &&
+    loadedKey !== currentLoadKey &&
+    errorState?.key !== currentLoadKey &&
+    detail?.company.id !== parsedCompanyId;
   const loadError =
     parsedCompanyId === null
       ? 'Mã doanh nghiệp không hợp lệ.'
@@ -837,6 +825,13 @@ export const StaffCompanyDetailPage: React.FC = () => {
                 </div>
               </div>
             </section>
+
+            <CompanyModerationPanel
+              companyId={company.id}
+              companyName={company.name}
+              locked={company.status === 'LOCKED'}
+              onChanged={() => setReloadNonce((n) => n + 1)}
+            />
 
             <section className="rj-docked-panel" aria-labelledby="staff-company-hr-heading">
               <div className="rj-docked-panel-head">
