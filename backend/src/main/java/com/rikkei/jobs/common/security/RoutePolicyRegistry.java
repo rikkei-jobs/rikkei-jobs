@@ -1311,7 +1311,123 @@ public class RoutePolicyRegistry {
                             "/api/v1/staff/upskilling/{candidateId}/learning-path",
                             true,
                             "STAFF reads one candidate supplementary learning path (DT-04)",
-                            OwnershipGuard.ROLE_STAFF));
+                            OwnershipGuard.ROLE_STAFF),
+
+                    // 20. Admin Governance (NT-12)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/admin/skills",
+                            true,
+                            "ADMIN lists the full skill catalogue including inactive skills (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/admin/skills",
+                            true,
+                            "ADMIN creates a catalogue skill (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/admin/skills/{id}",
+                            true,
+                            "ADMIN updates a catalogue skill (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.PATCH,
+                            "/api/v1/admin/skills/{id}/active",
+                            true,
+                            "ADMIN activates or deactivates a catalogue skill (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/admin/skills/{id}",
+                            true,
+                            "ADMIN deletes an unused catalogue skill (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/admin/score-weights",
+                            true,
+                            "ADMIN reads the four source weights (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/admin/score-weights",
+                            true,
+                            "ADMIN replaces the source weights when the total equals 100 (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/admin/evaluation-templates",
+                            true,
+                            "ADMIN lists evaluation templates with criteria (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/admin/evaluation-templates",
+                            true,
+                            "ADMIN creates an evaluation template with criteria (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/admin/evaluation-templates/{id}",
+                            true,
+                            "ADMIN reads one evaluation template (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/admin/evaluation-templates/{id}",
+                            true,
+                            "ADMIN updates an evaluation template and its criteria (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.DELETE,
+                            "/api/v1/admin/evaluation-templates/{id}",
+                            true,
+                            "ADMIN deletes an evaluation template (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/admin/profiles/{userId}",
+                            true,
+                            "ADMIN corrects a candidate profile with a mandatory reason (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/admin/evidences/{id}",
+                            true,
+                            "ADMIN corrects an evidence with a mandatory reason (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/data-reports",
+                            true,
+                            "Candidate reports wrong data in an own evidence (NT-12)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/data-reports",
+                            true,
+                            "Candidate lists own data reports with resolutions (NT-12)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/admin/data-reports",
+                            true,
+                            "ADMIN lists candidate data-wrongness reports (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.PUT,
+                            "/api/v1/admin/data-reports/{id}",
+                            true,
+                            "ADMIN resolves a data-wrongness report (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/admin/change-logs",
+                            true,
+                            "ADMIN queries the audited change-log trail (NT-12)",
+                            OwnershipGuard.ROLE_ADMIN));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

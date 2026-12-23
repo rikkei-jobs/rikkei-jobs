@@ -51,6 +51,9 @@ public class SkillEvidence {
     @Column(name = "external_record_id")
     private Long externalRecordId;
 
+    @Column(name = "admin_edited", nullable = false)
+    private boolean adminEdited;
+
     protected SkillEvidence() {}
 
     public SkillEvidence(
@@ -131,5 +134,33 @@ public class SkillEvidence {
 
     public Long getExternalRecordId() {
         return externalRecordId;
+    }
+
+    /** NT-12: admin correction of the evidence title (reason is audited in change_logs). */
+    public void updateTitle(String title) {
+        this.adminEdited = true;
+        this.title = title;
+    }
+
+    /** NT-12: admin correction of the evidence score (reason is audited in change_logs). */
+    public void updateScore(BigDecimal score) {
+        this.adminEdited = true;
+        this.score = score;
+    }
+
+    /** NT-12: admin correction of the evidence weight (reason is audited in change_logs). */
+    public void updateWeight(BigDecimal weight) {
+        this.adminEdited = true;
+        this.weight = weight;
+    }
+
+    /** NT-12: admin correction of the verified flag (reason is audited in change_logs). */
+    public void updateVerified(boolean verified) {
+        this.adminEdited = true;
+        this.verified = verified;
+    }
+
+    public boolean isAdminEdited() {
+        return adminEdited;
     }
 }

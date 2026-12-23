@@ -173,6 +173,12 @@ public interface CandidatePublicService {
      */
     Map<Long, CandidateGapSnapshotDto> getGapSnapshotsByUserIds(Collection<Long> candidateUserIds);
 
+    /**
+     * NT-12: true when the skill already backs candidate evidences or scores, so the assessment
+     * module must deactivate it instead of hard-deleting it.
+     */
+    boolean isSkillInUse(Integer skillId);
+
     List<PublicCandidateSummaryDto> findAllPublicCandidates();
 
     Map<Long, PublicCandidateSummaryDto> findPublicCandidatesByUserIds(Set<Long> userIds);

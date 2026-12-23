@@ -20,10 +20,16 @@ public class DefaultSkillCatalogService implements SkillCatalogService {
         this.skillRepository = skillRepository;
     }
 
+    /**
+     * NT-12: the public catalogue lists only active skills (JD forms and profile pickers share this
+     * list). {@link #findByIds} / {@link #findByCodes} intentionally still resolve inactive skills
+     * so historical evidences and scores keep rendering.
+     */
     @Override
     @Transactional(readOnly = true)
     public List<SkillDto> findAll() {
         return skillRepository.findAllByOrderByIdAsc().stream()
+                .filter(Skill::isActive)
                 .map(DefaultSkillCatalogService::toDto)
                 .toList();
     }
@@ -52,6 +58,10 @@ public class DefaultSkillCatalogService implements SkillCatalogService {
 
     private static SkillDto toDto(Skill skill) {
         return new SkillDto(
-                skill.getId(), skill.getCode(), skill.getNameVi(), skill.getSkillGroup());
+                skill.getId(),
+                skill.getCode(),
+                skill.getNameVi(),
+                skill.getSkillGroup(),
+                skill.isActive());
     }
 }

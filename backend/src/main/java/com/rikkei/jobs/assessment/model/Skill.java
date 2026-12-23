@@ -40,6 +40,10 @@ public class Skill {
     @Column(name = "skill_group", nullable = false, length = 50)
     private String skillGroup = "GENERAL";
 
+    /** NT-12: inactive skills leave the public catalogue but keep their historical data. */
+    @Column(nullable = false)
+    private boolean active = true;
+
     public Skill() {}
 
     public String getSkillGroup() {
@@ -48,6 +52,14 @@ public class Skill {
 
     public void setSkillGroup(String skillGroup) {
         this.skillGroup = skillGroup;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public Skill(String code, String nameVi, String nameEn, String scale, String description) {

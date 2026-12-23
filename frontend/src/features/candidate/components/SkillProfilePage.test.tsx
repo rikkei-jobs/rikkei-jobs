@@ -53,6 +53,10 @@ const SAMPLE: SkillProfileItem[] = [
 const okResponse = (body: unknown): Response =>
   ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as unknown as Response;
 
+// NT-12: MyDataReportsSection (child effect) consumes the first fetch call on own-profile
+// renders, so sequence-based mocks below prepend one empty-reports response.
+const EMPTY_REPORTS_PAGE = { items: [], page: 1, size: 20, totalItems: 0, totalPages: 0 };
+
 describe('SkillProfilePage', () => {
   const originalFetch = globalThis.fetch;
 
@@ -110,6 +114,7 @@ describe('SkillProfilePage', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(okResponse(SAMPLE))
+      .mockResolvedValueOnce(okResponse(EMPTY_REPORTS_PAGE))
       .mockResolvedValueOnce(okResponse(updated));
     globalThis.fetch = fetchMock;
     renderPage();
@@ -120,8 +125,10 @@ describe('SkillProfilePage', () => {
     await waitFor(() => {
       expect(screen.getByText('84.21')).toBeInTheDocument();
     });
-    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect(init.method).toBe('POST');
+    const postCall = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    );
+    expect(postCall?.[1].method).toBe('POST');
   });
 
   it('keeps loaded skills intact on recompute failure, focuses inline alert retry, re-runs recompute, and restores focus on recovery', async () => {
@@ -129,6 +136,7 @@ describe('SkillProfilePage', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(okResponse(SAMPLE))
+      .mockResolvedValueOnce(okResponse(EMPTY_REPORTS_PAGE))
       .mockResolvedValueOnce({
         ok: false,
         status: 503,
@@ -167,8 +175,8 @@ describe('SkillProfilePage', () => {
       expect(screen.getByText('84.21')).toBeInTheDocument();
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    const [retryUrl, retryInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const [retryUrl, retryInit] = fetchMock.mock.calls[3] as [string, RequestInit];
     expect(retryUrl).toContain('/api/v1/profiles/me/skills/recompute');
     expect(retryInit.method).toBe('POST');
     await waitFor(() => {
@@ -181,6 +189,7 @@ describe('SkillProfilePage', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(okResponse(SAMPLE))
+      .mockResolvedValueOnce(okResponse(EMPTY_REPORTS_PAGE))
       .mockRejectedValueOnce(new Error('504 Gateway Timeout'))
       .mockImplementationOnce((_url: string, init?: RequestInit) => {
         seenSignal = init?.signal;
@@ -200,7 +209,7 @@ describe('SkillProfilePage', () => {
 
     fireEvent.click(within(alert).getByRole('button', { name: /Thử lại/i }));
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
     });
     expect(seenSignal).toBeDefined();
     expect(seenSignal?.aborted).toBe(false);
@@ -219,7 +228,8 @@ describe('SkillProfilePage', () => {
             rejectFirst = reject;
           }),
       )
-      .mockResolvedValueOnce(okResponse(SAMPLE));
+      .mockResolvedValueOnce(okResponse(SAMPLE))
+      .mockResolvedValueOnce(okResponse(EMPTY_REPORTS_PAGE));
     globalThis.fetch = fetchMock;
 
     renderPage();
@@ -236,7 +246,7 @@ describe('SkillProfilePage', () => {
     fireEvent.click(retryBtn);
 
     expect(await screen.findByTestId('skill-JAVA')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('supports headingLevel={1} without skipping heading tiers and avoids internal PM jargon in empty state', async () => {

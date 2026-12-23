@@ -3,6 +3,7 @@
   "import": ["@cspell/dict-vi-vn/cspell-ext.json"],
   "language": "en,vi",
   "words": [
+    "jayway",
     "chpass",
     "kubernetes",
     "k8s",
@@ -334,6 +335,8 @@
     "spreadsheetml",
     "xssf",
     "ooxml",
+    "namevi",
+    "nameen",
     "logback",
     "databind",
     "ctxt",

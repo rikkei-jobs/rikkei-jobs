@@ -17,4 +17,6 @@ public interface JobSkillRepository extends JpaRepository<JobSkill, Long> {
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM JobSkill js WHERE js.jobId = :jobId")
     void deleteByJobId(@Param("jobId") Long jobId);
+
+    boolean existsBySkillId(Integer skillId);
 }

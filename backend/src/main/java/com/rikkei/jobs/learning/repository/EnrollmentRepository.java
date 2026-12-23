@@ -35,4 +35,6 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
                     + " where e.status in :statuses order by e.userId asc")
     Page<Long> findDistinctUserIdsByStatusIn(
             Collection<EnrollmentStatus> statuses, Pageable pageable);
+
+    boolean existsBySkillId(Integer skillId);
 }

@@ -47,11 +47,13 @@ public class SkillRecomputeService {
     private static final String INSERT_EVIDENCE_SQL =
             """
             INSERT INTO skill_evidences
-                (user_id, skill_id, source, source_ref, title, score, weight, recorded_at, verified, external_record_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, user_id, skill_id, source, source_ref, title, score, weight, recorded_at, verified, external_record_id)
+            VALUES (COALESCE(?, nextval(pg_get_serial_sequence('skill_evidences', 'id'))),
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final int[] INSERT_EVIDENCE_TYPES = {
+        Types.BIGINT,
         Types.BIGINT,
         Types.INTEGER,
         Types.VARCHAR,
@@ -138,6 +140,17 @@ public class SkillRecomputeService {
         candidateSkillLockService.acquireUserLock(userId);
         OffsetDateTime now = OffsetDateTime.now(clock);
 
+        // Rebuilt rows keep their id: data reports and ADMIN edits refer to evidences by id.
+        Map<String, Long> previousIds =
+                skillEvidenceRepository.findByUserIdOrderByRecordedAtDesc(userId).stream()
+                        .filter(e -> e.isVerified() && e.getExternalRecordId() != null)
+                        .filter(e -> EvidenceSource.EXTERNAL_DERIVED.contains(e.getSource()))
+                        .filter(e -> !e.isAdminEdited())
+                        .collect(
+                                Collectors.toMap(
+                                        SkillRecomputeService::evidenceKey,
+                                        SkillEvidence::getId,
+                                        (first, second) -> first));
         skillEvidenceRepository.deleteVerifiedBySources(userId, EvidenceSource.EXTERNAL_DERIVED);
         List<SkillEvidence> newEvidences = buildVerifiedEvidences(userId);
         if (!newEvidences.isEmpty()) {
@@ -148,6 +161,7 @@ public class SkillRecomputeService {
                             .map(
                                     e ->
                                             new Object[] {
+                                                previousIds.get(evidenceKey(e)),
                                                 e.getUserId(),
                                                 e.getSkillId(),
                                                 e.getSource().name(),
@@ -216,6 +230,10 @@ public class SkillRecomputeService {
         return bySkill.size();
     }
 
+    private static String evidenceKey(SkillEvidence evidence) {
+        return evidence.getExternalRecordId() + ":" + evidence.getSkillId();
+    }
+
     private List<SkillEvidence> buildVerifiedEvidences(Long userId) {
         Map<MappingKey, List<SkillMapping>> mappings =
                 skillMappingRepository.findAll().stream()
@@ -223,12 +241,21 @@ public class SkillRecomputeService {
                                 Collectors.groupingBy(
                                         m -> new MappingKey(m.getSource(), m.getSourceCode())));
 
+        // Evidences corrected by ADMIN are kept, so they must not be rebuilt from external data.
+        Set<String> adminEdited =
+                skillEvidenceRepository.findByUserIdAndAdminEditedTrue(userId).stream()
+                        .map(SkillRecomputeService::evidenceKey)
+                        .collect(Collectors.toSet());
+
         List<SkillEvidence> evidences = new ArrayList<>();
         for (ExternalRecord record : externalRecordRepository.findByUserId(userId)) {
             List<SkillMapping> matches =
                     mappings.getOrDefault(
                             new MappingKey(record.getSource(), record.getSourceCode()), List.of());
             for (SkillMapping mapping : matches) {
+                if (adminEdited.contains(record.getId() + ":" + mapping.getSkillId())) {
+                    continue;
+                }
                 evidences.add(
                         new SkillEvidence(
                                 userId,

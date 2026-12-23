@@ -28,6 +28,15 @@ export * from './api/gapAnalysis';
 export * from './JobRecommendationsSection';
 // Skill profile components and API
 export { SkillProfilePage, type SkillProfilePageProps } from './components/SkillProfilePage';
+export { DataReportDialog } from './components/DataReportDialog';
+export { MyDataReportsSection } from './components/MyDataReportsSection';
+export {
+  createDataReport,
+  fetchMyDataReports,
+  type DataReport,
+  type DataReportPage,
+  type DataReportStatusName,
+} from './api/dataReports';
 export {
   fetchMySkills,
   fetchUserSkills,

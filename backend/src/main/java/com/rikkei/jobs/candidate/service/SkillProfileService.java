@@ -164,6 +164,7 @@ public class SkillProfileService {
 
     private static EvidenceDto toEvidence(SkillEvidence evidence) {
         return new EvidenceDto(
+                evidence.getId(),
                 evidence.getSource().name(),
                 evidence.getTitle(),
                 evidence.getScore(),

@@ -21,11 +21,14 @@ import {
   recomputeMySkills,
   type CandidateBadge,
   type OverallCompetency,
+  type SkillEvidence,
   type SkillLevel,
   type SkillProfileItem,
 } from '../api/skillProfile';
 import { GROUP_LABELS, GROUP_ORDER, LEVEL_LABELS, LEVEL_RANGES } from '../skillLabels';
 import { BadgeStrip } from './BadgeStrip';
+import { DataReportDialog } from './DataReportDialog';
+import { MyDataReportsSection } from './MyDataReportsSection';
 import { SkillItem } from './SkillItem';
 import { CandidateEvaluations } from './CandidateEvaluations';
 import { AuthContext } from '../../identity/context/authContextDef';
@@ -116,6 +119,8 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
   const [retryCount, setRetryCount] = useState(0);
   const [extrasRetryCount, setExtrasRetryCount] = useState(0);
   const [extras, setExtras] = useState<ExtrasState>(EMPTY_EXTRAS);
+  const [reportEvidence, setReportEvidence] = useState<SkillEvidence | null>(null);
+  const [reportsReloadNonce, setReportsReloadNonce] = useState(0);
 
   const isMountedRef = useRef(true);
   const recomputeAbortRef = useRef<AbortController | null>(null);
@@ -548,6 +553,7 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
                         key={item.skill.code}
                         item={item}
                         headingLevel={headingLevel === 1 ? 3 : 4}
+                        onReportEvidence={isOwnProfile ? setReportEvidence : undefined}
                       />
                     ))}
                   </ul>
@@ -559,6 +565,13 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
           {/* Chỉ hiển thị đánh giá năng lực khi ứng viên xem hồ sơ của chính mình */}
           {authContext?.user?.id != null && resolvedUserId === authContext.user.id && (
             <CandidateSkillAssessment headingLevel={headingLevel === 1 ? 2 : 3} />
+          )}
+
+          {isOwnProfile && (
+            <MyDataReportsSection
+              headingLevel={headingLevel === 1 ? 2 : 3}
+              reloadNonce={reportsReloadNonce}
+            />
           )}
 
           {showEvaluations && (
@@ -580,6 +593,14 @@ export const SkillProfilePage: React.FC<SkillProfilePageProps> = ({
             />
           )}
         </div>
+      )}
+
+      {reportEvidence && (
+        <DataReportDialog
+          evidence={reportEvidence}
+          onClose={() => setReportEvidence(null)}
+          onSubmitted={() => setReportsReloadNonce((n) => n + 1)}
+        />
       )}
     </section>
   );

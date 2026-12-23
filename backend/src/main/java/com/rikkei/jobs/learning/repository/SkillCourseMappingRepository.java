@@ -10,4 +10,6 @@ public interface SkillCourseMappingRepository extends JpaRepository<SkillCourseM
     List<SkillCourseMapping> findBySkillIdIn(Collection<Integer> skillIds);
 
     List<SkillCourseMapping> findBySkillId(Integer skillId);
+
+    boolean existsBySkillId(Integer skillId);
 }

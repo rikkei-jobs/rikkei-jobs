@@ -270,6 +270,11 @@ export const PROTECTED_ROUTE_POLICIES = {
   },
   adminAiConfig: { id: 'adminAiConfig', path: '/admin/ai-config', allowedRoles: ['ADMIN'] },
   adminAiLogs: { id: 'adminAiLogs', path: '/admin/ai-logs', allowedRoles: ['ADMIN'] },
+  adminGovernance: {
+    id: 'adminGovernance',
+    path: '/admin/governance',
+    allowedRoles: ['ADMIN'],
+  },
   forbidden: {
     id: 'forbidden',
     path: '/403',

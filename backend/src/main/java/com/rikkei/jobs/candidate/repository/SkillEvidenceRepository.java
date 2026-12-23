@@ -13,13 +13,16 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
 
     List<SkillEvidence> findByUserIdOrderByRecordedAtDesc(Long userId);
 
+    /** NT-12: a skill with evidences must be deactivated instead of hard-deleted. */
+    boolean existsBySkillId(Integer skillId);
+
     @Query("SELECT DISTINCT e.userId FROM SkillEvidence e")
     List<Long> findDistinctUserIds();
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
             "DELETE FROM SkillEvidence e WHERE e.userId = :userId AND e.verified = true"
-                    + " AND e.source IN :sources")
+                    + " AND e.source IN :sources AND e.adminEdited = false")
     int deleteVerifiedBySources(
             @Param("userId") Long userId, @Param("sources") Collection<EvidenceSource> sources);
 
@@ -36,4 +39,6 @@ public interface SkillEvidenceRepository extends JpaRepository<SkillEvidence, Lo
             @Param("userId") Long userId,
             @Param("source") EvidenceSource source,
             @Param("skillIds") Collection<Integer> skillIds);
+
+    List<SkillEvidence> findByUserIdAndAdminEditedTrue(Long userId);
 }
