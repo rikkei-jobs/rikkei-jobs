@@ -59,7 +59,7 @@ public class SelfAssessmentMigrationIntegrationTest {
                             .validateOnMigrate(true)
                             .load();
             int executed = flyway.migrate().migrationsExecuted;
-            assertEquals(42, executed);
+            assertEquals(43, executed);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -71,7 +71,7 @@ public class SelfAssessmentMigrationIntegrationTest {
                             "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21", "23", "25",
                             "27", "31", "33", "47", "49", "51", "53", "55", "57", "59", "61", "63",
                             "65", "67", "69", "71", "73", "75", "77", "79", "80", "82", "84", "86",
-                            "88", "90", "92", "94", "96"),
+                            "88", "90", "92", "94", "96", "97"),
                     versions);
 
             assertEquals(
@@ -119,7 +119,7 @@ public class SelfAssessmentMigrationIntegrationTest {
                             .validateOnMigrate(true)
                             .load();
             int executed = flyway.migrate().migrationsExecuted;
-            assertEquals(74, executed);
+            assertEquals(76, executed);
 
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             List<String> versions =
@@ -134,7 +134,7 @@ public class SelfAssessmentMigrationIntegrationTest {
                             "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67",
                             "68", "69", "70", "71", "72", "73", "74", "75", "77", "79", "80", "81",
                             "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "94",
-                            "96"),
+                            "96", "97", "98"),
                     versions);
 
             assertEquals(

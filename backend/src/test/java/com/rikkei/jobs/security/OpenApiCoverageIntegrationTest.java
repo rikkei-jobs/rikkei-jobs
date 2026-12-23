@@ -1040,10 +1040,43 @@ class OpenApiCoverageIntegrationTest {
             for (var pathEntry : paths.properties()) {
                 operationCount += pathEntry.getValue().size();
             }
-            // 150 paths / 171 operations on origin/develop (incl. UT-03); UT-05 adds 2 paths and 2
-            // operations; DT-04 and NT-12 add the rest.
-            assertEquals(176, pathCount, "Default /api/api-docs path count mismatch");
-            assertEquals(204, operationCount, "Default /api/api-docs operation count mismatch");
+            // 176 paths / 204 operations before AI-04; AI-04 adds 3 paths (/me/conversations,
+            // /me/conversations/{id}/messages, /me/conversations/{id}/messages/stream) and 5 ops.
+            assertEquals(179, pathCount, "Default /api/api-docs path count mismatch");
+            assertEquals(209, operationCount, "Default /api/api-docs operation count mismatch");
+
+            // Spot-check AI-04 AI Career Assistant endpoints & schemas
+            JsonNode conversationsGet = paths.path("/api/v1/me/conversations").path("get");
+            assertErrorResponsesAnd403(conversationsGet, "CANDIDATE", "401", "403");
+            assertTrue(conversationsGet.path("responses").has("200"));
+
+            JsonNode conversationsPost = paths.path("/api/v1/me/conversations").path("post");
+            assertErrorResponsesAnd403(
+                    conversationsPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
+            assertTrue(conversationsPost.path("responses").has("201"));
+
+            JsonNode convMessagesGet =
+                    paths.path("/api/v1/me/conversations/{id}/messages").path("get");
+            assertErrorResponsesAnd403(convMessagesGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(convMessagesGet.path("responses").has("200"));
+
+            JsonNode convMessagesPost =
+                    paths.path("/api/v1/me/conversations/{id}/messages").path("post");
+            assertErrorResponsesAnd403(
+                    convMessagesPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
+            assertTrue(convMessagesPost.path("responses").has("200"));
+
+            JsonNode convStreamPost =
+                    paths.path("/api/v1/me/conversations/{id}/messages/stream").path("post");
+            assertErrorResponsesAnd403(
+                    convStreamPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
+            assertTrue(convStreamPost.path("responses").has("200"));
+
+            assertTrue(schemas.has("AiQuotaStatusDto"));
+            assertTrue(schemas.has("ChatConversationListResponse"));
+            assertTrue(schemas.has("ChatConversationResponse"));
+            assertTrue(schemas.has("ChatConversationMessagesResponse"));
+            assertTrue(schemas.has("SendChatMessageResponse"));
 
             // Spot-check UT-05 Recruitment Reports & Excel Export endpoints & schemas
             JsonNode reportGet = paths.path("/api/v1/reports/recruitment").path("get");

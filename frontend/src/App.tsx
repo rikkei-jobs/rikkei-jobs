@@ -111,6 +111,10 @@ const InterviewPracticeSessionPage = lazyRoute(async () => {
   const m = await import('./features/ai');
   return { default: m.InterviewPracticeSessionPage };
 });
+const AiCareerAssistantPage = lazyRoute(async () => {
+  const m = await import('./features/ai');
+  return { default: m.AiCareerAssistantPage };
+});
 const PublicProfilePage = lazyRoute(async () => {
   const m = await import('./features/identity/pages/PublicProfilePage');
   return { default: m.PublicProfilePage };
@@ -297,6 +301,11 @@ registerPrefixRoutePreloader(
   '/candidate/interview-practice/',
   InterviewPracticeSessionPage.preload,
   InterviewPracticeSessionPage.isLoaded,
+);
+registerRoutePreloader(
+  PROTECTED_ROUTE_POLICIES.candidateAi.path,
+  AiCareerAssistantPage.preload,
+  AiCareerAssistantPage.isLoaded,
 );
 registerRoutePreloader(
   PROTECTED_ROUTE_POLICIES.hrHome.path,
@@ -774,6 +783,14 @@ export const AppRoutes: React.FC = () => {
                   }
                 >
                   <InterviewPracticeSessionPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path={PROTECTED_ROUTE_POLICIES.candidateAi.path}
+              element={
+                <RequireRole allowedRoles={PROTECTED_ROUTE_POLICIES.candidateAi.allowedRoles}>
+                  <AiCareerAssistantPage />
                 </RequireRole>
               }
             />

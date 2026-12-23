@@ -261,6 +261,24 @@ export async function requestBlob(
 }
 
 /**
+ * Centralized streaming HTTP request client (e.g. Server-Sent Events) reusing
+ * Bearer auth injection and unified 401/403 error interceptors.
+ */
+export async function requestStream(
+  endpoint: string,
+  options: RequestOptions = {},
+  defaultAccept = 'text/event-stream',
+): Promise<Response> {
+  const response = await executeFetch(endpoint, options, defaultAccept);
+
+  if (!response.ok) {
+    return handleErrorResponse(response, options);
+  }
+
+  return response;
+}
+
+/**
  * Upload multipart FormData while letting the browser generate the multipart boundary.
  */
 export async function postFormData<T>(
@@ -278,6 +296,7 @@ export async function postFormData<T>(
 export const httpClient = {
   request,
   requestBlob,
+  requestStream,
   postFormData,
   setAuthToken,
   getAuthToken,

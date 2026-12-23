@@ -78,6 +78,13 @@ public class AiService {
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AiExplanation generate(long userId, AiFeature feature, String prompt, String fallback) {
+        AiDetailedResult result = generateDetailed(userId, feature, prompt, fallback);
+        return new AiExplanation(result.text(), result.aiGenerated());
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public AiDetailedResult generateDetailed(
+            long userId, AiFeature feature, String prompt, String fallback) {
         if (userId <= 0) {
             throw new IllegalArgumentException("An authenticated user ID is required");
         }
@@ -87,12 +94,10 @@ public class AiService {
         String masked = masker.mask(prompt);
         if (!config.enabled()) {
             record(userId, feature, config, masked, DISABLED_MESSAGE, 0, 0, 0, AiLogStatus.BLOCKED);
-            return new AiExplanation(DISABLED_MESSAGE, false);
+            return new AiDetailedResult(DISABLED_MESSAGE, false, 0, 0);
         }
-        if (!audit.reserve(
-                userId,
-                LocalDate.now(clock.withZone(ZoneOffset.UTC)),
-                config.dailyLimitPerUser())) {
+        LocalDate utcDay = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        if (!audit.reserve(userId, utcDay, config.dailyLimitPerUser())) {
             record(
                     userId,
                     feature,
@@ -103,8 +108,7 @@ public class AiService {
                     0,
                     0,
                     AiLogStatus.BLOCKED);
-            throw new RateLimitException(
-                    "Bạn đã đạt hạn mức AI trong ngày. Vui lòng thử lại ngày mai.");
+            throw new RateLimitException("Bạn đã đạt hạn mức AI trong ngày. Vui lòng thử lại sau.");
         }
 
         long started = System.nanoTime();
@@ -134,7 +138,7 @@ public class AiService {
                     result == null ? null : result.tokensOut(),
                     elapsed(started),
                     AiLogStatus.ERROR);
-            return new AiExplanation(masker.mask(fallback), false);
+            return new AiDetailedResult(masker.mask(fallback), false, null, null);
         }
         String response = masker.mask(result.text().trim());
         // Persist outside the provider catch: an audit failure must not become a fake provider
@@ -149,7 +153,11 @@ public class AiService {
                 result.tokensOut(),
                 elapsed(started),
                 AiLogStatus.OK);
-        return new AiExplanation(response, config.provider() != AiProvider.MOCK);
+        return new AiDetailedResult(
+                response,
+                config.provider() != AiProvider.MOCK,
+                result.tokensIn(),
+                result.tokensOut());
     }
 
     private void record(
@@ -208,4 +216,7 @@ public class AiService {
     }
 
     public record AiExplanation(String text, boolean aiGenerated) {}
+
+    public record AiDetailedResult(
+            String text, boolean aiGenerated, Integer tokensIn, Integer tokensOut) {}
 }

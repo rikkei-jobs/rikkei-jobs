@@ -98,10 +98,16 @@ describe('Role Home Pages', () => {
     expect(screen.getByRole('heading', { level: 2, name: /Việc làm gợi ý/i })).toBeInTheDocument();
     expect(screen.getAllByText('Trợ lý AI').length).toBeGreaterThanOrEqual(2);
     expect(
-      screen.getByText('Góp ý cải thiện CV và luyện phỏng vấn thử theo yêu cầu tin tuyển dụng.'),
+      screen.getByText(
+        'Hỏi đáp lộ trình nghề nghiệp, góp ý CV và luyện phỏng vấn thử theo tin tuyển dụng.',
+      ),
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở Trợ lý AI' })).toHaveAttribute(
+      'href',
+      '/candidate/ai',
+    );
     expect(screen.getAllByText('Hồ sơ năng lực').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Sắp ra mắt').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Sắp ra mắt').length).toBeGreaterThanOrEqual(1);
     const skillsLinks = screen.getAllByRole('link', { name: /Xem hồ sơ năng lực/i });
     expect(skillsLinks.length).toBeGreaterThanOrEqual(1);
     expect(skillsLinks[0]).toHaveAttribute('href', '/candidate/skills');
