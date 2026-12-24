@@ -971,10 +971,19 @@ export const CandidateHomePage: React.FC = () => {
                   <div>
                     <strong className="rj-cand-skill">Trợ lý AI</strong>
                     <p className="rj-cand-meta">
-                      Góp ý cải thiện CV và luyện phỏng vấn thử theo yêu cầu tin tuyển dụng.
+                      Hỏi đáp lộ trình nghề nghiệp, góp ý CV và luyện phỏng vấn thử theo tin tuyển
+                      dụng.
                     </p>
                   </div>
-                  <span className="rj-card-soon-badge">Sắp ra mắt</span>
+                  <Link
+                    to="/candidate/ai"
+                    className="rj-btn rj-btn-secondary rj-btn-sm"
+                    onMouseEnter={() => handleRoutePreload('/candidate/ai')}
+                    onFocus={() => handleRoutePreload('/candidate/ai')}
+                    onClick={(e) => handleRouteLink(e, '/candidate/ai')}
+                  >
+                    <span>Mở Trợ lý AI</span>
+                  </Link>
                 </li>
                 <li className="rj-cand-tile rj-row-between">
                   <div>

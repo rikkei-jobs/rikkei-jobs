@@ -279,4 +279,36 @@ describe('InterviewPracticeSessionPage (AI-03)', () => {
     expect(await screen.findByText(/AI trả về dữ liệu không hợp lệ/i)).toBeInTheDocument();
     await waitFor(() => expect(textarea).toHaveValue('Câu trả lời của tôi'));
   });
+
+  it('displays error badge and model answer heading when score is 0', async () => {
+    const failedFirst = makeQuestion(101, 1, 'TECH', {
+      answer: 'v',
+      score: 0,
+      feedback: 'Đúng: 0/10 · Đủ: 0/10 · Rõ ràng: 0/10. Câu trả lời sai (0 điểm).',
+      suggestion: 'Đáp án đúng tham khảo: Thiết kế REST API chuẩn với JWT và RBAC.',
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/me/interview-practices/10') && (init?.method ?? 'GET') === 'GET') {
+        return Promise.resolve(jsonResponse(makePractice()));
+      }
+      if (url.endsWith('/api/v1/me/interview-practices/10/questions/101/answer')) {
+        return Promise.resolve(jsonResponse(failedFirst));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSession();
+
+    const textarea = await screen.findByLabelText('Câu trả lời của bạn');
+    fireEvent.change(textarea, { target: { value: 'v' } });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi câu trả lời/i }));
+
+    const badge = await screen.findByText('0/10');
+    expect(badge).toHaveClass('rj-badge-error');
+    expect(screen.getByText(/Đáp án tham khảo đúng & Gợi ý sửa:/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Đáp án đúng tham khảo: Thiết kế REST API chuẩn/i),
+    ).toBeInTheDocument();
+  });
 });

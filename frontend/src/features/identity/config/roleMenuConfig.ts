@@ -99,9 +99,8 @@ export const ROLE_MENU_CONFIG: Readonly<Record<UserRole, readonly RoleMenuItem[]
     {
       id: 'candidate-ai',
       label: 'Trợ lý AI',
+      path: '/candidate/ai',
       icon: 'network',
-      disabled: true,
-      comingSoonLabel: 'Sắp ra mắt',
     },
   ],
   HR: [

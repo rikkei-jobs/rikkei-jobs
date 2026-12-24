@@ -30,6 +30,10 @@ public class AiAuditService {
         return usage.hasQuotaAvailable(userId, day, limit);
     }
 
+    public int getUsedCount(long userId, LocalDate day) {
+        return usage.getUsedCount(userId, day);
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(AiLogDto log) {
         logs.insert(

@@ -210,7 +210,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         { label: 'Lời mời ứng tuyển', path: '/candidate/invitations', disabled: false },
         { label: 'Luyện phỏng vấn', path: '/candidate/interview-practice', disabled: false },
         { label: 'Ai đã xem liên hệ', path: '/candidate/contact-logs', disabled: false },
-        { label: 'Trợ lý AI', path: undefined, disabled: true },
+        { label: 'Trợ lý AI', path: '/candidate/ai', disabled: false },
       ]);
 
       expect(
@@ -404,16 +404,16 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         });
 
         render(
-          <AuthProvider initialToken="jwt" initialUser={createUser('CANDIDATE')}>
-            <MemoryRouter initialEntries={['/candidate']}>
-              <SharedAppLayout roleBadgeClass="rj-role-candidate" roleIcon="user">
+          <AuthProvider initialToken="jwt" initialUser={createUser('ADMIN')}>
+            <MemoryRouter initialEntries={['/admin']}>
+              <SharedAppLayout roleBadgeClass="rj-role-admin" roleIcon="shield">
                 <LocationDisplay />
               </SharedAppLayout>
             </MemoryRouter>
           </AuthProvider>,
         );
 
-        const disabledItem = screen.getByText('Trợ lý AI').closest('[aria-disabled="true"]');
+        const disabledItem = screen.getByText('Quản trị').closest('[aria-disabled="true"]');
         expect(disabledItem).toBeInTheDocument();
         expect(disabledItem).toHaveAttribute('tabindex', '-1');
         expect(disabledItem?.tagName).not.toBe('A');
@@ -423,7 +423,7 @@ describe('roleMenuConfig & SharedAppLayout (F1 + D5)', () => {
         fireEvent.click(disabledItem!);
         fireEvent.keyDown(disabledItem!, { key: 'Enter' });
         fireEvent.keyDown(disabledItem!, { key: ' ' });
-        expect(screen.getByTestId('current-location')).toHaveTextContent('/candidate');
+        expect(screen.getByTestId('current-location')).toHaveTextContent('/admin');
       },
     );
 

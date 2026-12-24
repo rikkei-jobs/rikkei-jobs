@@ -219,7 +219,7 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
           expect(screen.queryByText('Hồ sơ ứng tuyển')).not.toBeInTheDocument();
           expect(
             screen.getByText(
-              'Góp ý cải thiện CV và luyện phỏng vấn thử theo yêu cầu tin tuyển dụng.',
+              'Hỏi đáp lộ trình nghề nghiệp, góp ý CV và luyện phỏng vấn thử theo tin tuyển dụng.',
             ),
           ).toBeInTheDocument();
         },
@@ -564,7 +564,7 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
           expect(screen.queryByText('Hồ sơ ứng tuyển')).not.toBeInTheDocument();
           expect(
             screen.getByText(
-              'Góp ý cải thiện CV và luyện phỏng vấn thử theo yêu cầu tin tuyển dụng.',
+              'Hỏi đáp lộ trình nghề nghiệp, góp ý CV và luyện phỏng vấn thử theo tin tuyển dụng.',
             ),
           ).toBeInTheDocument();
         },
@@ -815,7 +815,7 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
           expect(screen.queryByText('Hồ sơ ứng tuyển')).not.toBeInTheDocument();
           expect(
             screen.getByText(
-              'Góp ý cải thiện CV và luyện phỏng vấn thử theo yêu cầu tin tuyển dụng.',
+              'Hỏi đáp lộ trình nghề nghiệp, góp ý CV và luyện phỏng vấn thử theo tin tuyển dụng.',
             ),
           ).toBeInTheDocument();
         },
@@ -1198,7 +1198,7 @@ describe('Post-Login state.from Redirect Integration (F1)', () => {
           expect(screen.queryByText('Hồ sơ ứng tuyển')).not.toBeInTheDocument();
           expect(
             screen.getByText(
-              'Góp ý cải thiện CV và luyện phỏng vấn thử theo yêu cầu tin tuyển dụng.',
+              'Hỏi đáp lộ trình nghề nghiệp, góp ý CV và luyện phỏng vấn thử theo tin tuyển dụng.',
             ),
           ).toBeInTheDocument();
         },
