@@ -23,8 +23,10 @@ public class MockAiClient implements AiClient {
     private static final Pattern FENCED_ANSWER_PATTERN =
             Pattern.compile("Câu trả lời của ứng viên:\\s*<<<(.*?)>>>", Pattern.DOTALL);
     private static final Pattern WORD_SPLIT_PATTERN = Pattern.compile("[^\\p{L}\\p{N}+]+");
+    // cspell:disable-next-line
     private static final Pattern VOWEL_PATTERN =
             Pattern.compile(
+                    // cspell:disable-next-line
                     "[aeiouyAEIOUYàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]");
     private static final Pattern REPEATED_CHAR_PATTERN = Pattern.compile("(.)\\1{3,}");
 
@@ -336,6 +338,7 @@ public class MockAiClient implements AiClient {
         if (!VOWEL_PATTERN.matcher(lower).find()) {
             return true;
         }
+        // cspell:disable-next-line
         return lower.matches(".*[bcdfghjklmnpqrstvwxz]{4,}.*");
     }
 

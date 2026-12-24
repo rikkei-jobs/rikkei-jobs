@@ -130,11 +130,11 @@ class AiChatServiceTest {
     @DisplayName("CAREER prompt includes competency summary + max 10 messages without PII")
     void sendCareerMessageBuildsContactFreeContextAndSavesTurn() {
         OffsetDateTime now = OffsetDateTime.ofInstant(FIXED_INSTANT, ZoneOffset.UTC);
-        ChatConversation conv =
+        ChatConversation conversation =
                 new ChatConversation(
                         1L, "Tư vấn nghề nghiệp mới", ChatConversationMode.CAREER, null, null, now);
-        ReflectionTestUtils.setField(conv, "id", 10L);
-        when(conversationRepo.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(conv));
+        ReflectionTestUtils.setField(conversation, "id", 10L);
+        when(conversationRepo.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(conversation));
         when(auditService.getUsedCount(1L, LocalDate.of(2026, 12, 23))).thenReturn(2, 3);
         when(messageRepo.findByConversationIdOrderByCreatedAtDescIdDesc(10L, PageRequest.of(0, 10)))
                 .thenReturn(
@@ -202,9 +202,9 @@ class AiChatServiceTest {
     @DisplayName("Exhausted daily quota (30/30) rejects with 429 RATE_LIMITED and reset timestamp")
     void rejectsWhenQuotaExhaustedWithResetTime() {
         OffsetDateTime now = OffsetDateTime.ofInstant(FIXED_INSTANT, ZoneOffset.UTC);
-        ChatConversation conv =
+        ChatConversation conversation =
                 new ChatConversation(1L, "Chat", ChatConversationMode.CAREER, null, null, now);
-        when(conversationRepo.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(conv));
+        when(conversationRepo.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(conversation));
         when(auditService.getUsedCount(1L, LocalDate.of(2026, 12, 23))).thenReturn(30);
 
         RateLimitException ex =

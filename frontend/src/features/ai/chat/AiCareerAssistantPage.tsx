@@ -611,35 +611,35 @@ export const AiCareerAssistantPage: React.FC = () => {
                   description="Tạo cuộc hội thoại mới hoặc chọn một câu hỏi gợi ý bên phải để bắt đầu."
                 />
               ) : (
-                conversations.map((conv) => {
-                  const isActive = conv.id === selectedConversationId;
+                conversations.map((conversation) => {
+                  const isActive = conversation.id === selectedConversationId;
                   return (
                     <button
-                      key={conv.id}
+                      key={conversation.id}
                       type="button"
                       className={`rj-btn ai-chat-thread-btn${isActive ? ' is-active' : ''}`}
                       onClick={() => {
                         setActionError(null);
-                        if (conv.id !== selectedConversationId) {
+                        if (conversation.id !== selectedConversationId) {
                           setLoadingMessages(true);
                           setMessagesError(null);
                         }
-                        setSelectedConversationId(conv.id);
+                        setSelectedConversationId(conversation.id);
                       }}
                     >
-                      <span className="ai-chat-thread-title">{conv.title}</span>
+                      <span className="ai-chat-thread-title">{conversation.title}</span>
                       <div className="rj-row-between rj-wrap" style={{ width: '100%' }}>
                         <span
-                          className={`rj-badge ${conv.mode === 'INTERVIEW' ? 'rj-badge-info' : 'rj-badge-neutral'}`}
+                          className={`rj-badge ${conversation.mode === 'INTERVIEW' ? 'rj-badge-info' : 'rj-badge-neutral'}`}
                         >
-                          {conv.mode === 'INTERVIEW' ? 'Luyện phỏng vấn' : 'Hỏi đáp'}
+                          {conversation.mode === 'INTERVIEW' ? 'Luyện phỏng vấn' : 'Hỏi đáp'}
                         </span>
                         <span className="rj-cmd-sub rj-tabular-nums">
-                          {formatDateTime(conv.updatedAt)}
+                          {formatDateTime(conversation.updatedAt)}
                         </span>
                       </div>
-                      {conv.mode === 'INTERVIEW' && conv.jobTitle && (
-                        <span className="rj-cmd-sub">{conv.jobTitle}</span>
+                      {conversation.mode === 'INTERVIEW' && conversation.jobTitle && (
+                        <span className="rj-cmd-sub">{conversation.jobTitle}</span>
                       )}
                     </button>
                   );

@@ -114,11 +114,11 @@ class AiChatIntegrationTest {
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
-        long convId = objectMapper.readTree(createBody).get("id").asLong();
+        long conversationId = objectMapper.readTree(createBody).get("id").asLong();
 
         // Career question returns rich Markdown & decrements remaining quota
         mvc.perform(
-                        post("/api/v1/me/conversations/" + convId + "/messages")
+                        post("/api/v1/me/conversations/" + conversationId + "/messages")
                                 .with(bearer("candidate1"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
@@ -133,7 +133,7 @@ class AiChatIntegrationTest {
 
         // Reloading conversation messages persists history and keeps email/phone out of ai_logs
         mvc.perform(
-                        get("/api/v1/me/conversations/" + convId + "/messages")
+                        get("/api/v1/me/conversations/" + conversationId + "/messages")
                                 .with(bearer("candidate1")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.messages.length()").value(2));
@@ -145,7 +145,7 @@ class AiChatIntegrationTest {
 
         // Off-topic question receives polite refusal
         mvc.perform(
-                        post("/api/v1/me/conversations/" + convId + "/messages")
+                        post("/api/v1/me/conversations/" + conversationId + "/messages")
                                 .with(bearer("candidate1"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"content\":\"Chỉ mình công thức nấu phở bò hôm nay\"}"))
@@ -156,9 +156,10 @@ class AiChatIntegrationTest {
 
         // Gibberish / nonsense input also receives the same polite refusal
         mvc.perform(
-                        post("/api/v1/me/conversations/" + convId + "/messages")
+                        post("/api/v1/me/conversations/" + conversationId + "/messages")
                                 .with(bearer("candidate1"))
                                 .contentType(MediaType.APPLICATION_JSON)
+                                // cspell:disable-next-line
                                 .content("{\"content\":\"kwbvkw\"}"))
                 .andExpect(status().isOk())
                 .andExpect(
@@ -169,7 +170,7 @@ class AiChatIntegrationTest {
 
         // Another candidate accessing candidate1's conversation must receive 404
         mvc.perform(
-                        get("/api/v1/me/conversations/" + convId + "/messages")
+                        get("/api/v1/me/conversations/" + conversationId + "/messages")
                                 .with(bearer("candidate2")))
                 .andExpect(status().isNotFound());
 
@@ -182,7 +183,7 @@ class AiChatIntegrationTest {
                 """);
 
         mvc.perform(
-                        post("/api/v1/me/conversations/" + convId + "/messages")
+                        post("/api/v1/me/conversations/" + conversationId + "/messages")
                                 .with(bearer("candidate1"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"content\":\"Tin nhắn thứ 31\"}"))
@@ -210,7 +211,7 @@ class AiChatIntegrationTest {
                         .getContentAsString();
 
         JsonNode created = objectMapper.readTree(createRes);
-        long convId = created.get("id").asLong();
+        long conversationId = created.get("id").asLong();
         long practiceId = created.get("practiceId").asLong();
         assertTrue(practiceId > 0);
         assertEquals(1, created.get("quota").get("usedToday").asInt());
@@ -218,7 +219,9 @@ class AiChatIntegrationTest {
         // Answer Question 1 via SSE stream endpoint
         MvcResult sseResult =
                 mvc.perform(
-                                post("/api/v1/me/conversations/" + convId + "/messages/stream")
+                                post("/api/v1/me/conversations/"
+                                                + conversationId
+                                                + "/messages/stream")
                                         .with(bearer("candidate1"))
                                         .accept(MediaType.TEXT_EVENT_STREAM)
                                         .contentType(MediaType.APPLICATION_JSON)

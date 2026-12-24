@@ -165,19 +165,20 @@ public class AiChatService {
         List<ChatConversationResponse> items =
                 conversations.stream()
                         .map(
-                                conv ->
+                                conversation ->
                                         toConversationResponse(
-                                                conv,
-                                                conv.getJobId() == null
+                                                conversation,
+                                                conversation.getJobId() == null
                                                         ? null
-                                                        : jobsById.get(conv.getJobId()),
-                                                conv.getPracticeId() == null
+                                                        : jobsById.get(conversation.getJobId()),
+                                                conversation.getPracticeId() == null
                                                         ? null
-                                                        : practicesById.get(conv.getPracticeId()),
-                                                conv.getPracticeId() == null
+                                                        : practicesById.get(
+                                                                conversation.getPracticeId()),
+                                                conversation.getPracticeId() == null
                                                         ? null
                                                         : answeredByPracticeId.getOrDefault(
-                                                                conv.getPracticeId(), 0),
+                                                                conversation.getPracticeId(), 0),
                                                 quota))
                         .toList();
         return new ChatConversationListResponse(items, quota);
@@ -397,9 +398,9 @@ public class AiChatService {
             List<ChatMessage> latestDesc =
                     messageRepository.findByConversationIdOrderByCreatedAtDescIdDesc(
                             conversationId, PageRequest.of(0, RECENT_CONTEXT_LIMIT));
-            List<ChatMessage> chrono = new ArrayList<>(latestDesc);
-            Collections.reverse(chrono);
-            recentContext = chrono;
+            List<ChatMessage> chronologicalMessages = new ArrayList<>(latestDesc);
+            Collections.reverse(chronologicalMessages);
+            recentContext = chronologicalMessages;
         }
 
         boolean shouldRenameTitle =
@@ -670,49 +671,49 @@ public class AiChatService {
     }
 
     private static ChatConversationResponse toConversationResponse(
-            ChatConversation conv,
+            ChatConversation conversation,
             JobApplicationInfoDto jobInfo,
             InterviewPracticeResponse practice,
             AiQuotaStatusDto quota) {
         int answeredCount =
                 (int) practice.questions().stream().filter(q -> q.score() != null).count();
         return new ChatConversationResponse(
-                conv.getId(),
-                conv.getTitle(),
-                conv.getMode(),
-                conv.getJobId(),
+                conversation.getId(),
+                conversation.getTitle(),
+                conversation.getMode(),
+                conversation.getJobId(),
                 jobInfo != null ? jobInfo.title() : practice.jobTitle(),
                 jobInfo != null ? jobInfo.companyName() : practice.companyName(),
-                conv.getPracticeId(),
+                conversation.getPracticeId(),
                 practice.status(),
                 practice.overallScore(),
                 answeredCount,
                 practice.questions().size(),
-                conv.getCreatedAt(),
-                conv.getUpdatedAt(),
+                conversation.getCreatedAt(),
+                conversation.getUpdatedAt(),
                 quota);
     }
 
     private static ChatConversationResponse toConversationResponse(
-            ChatConversation conv,
+            ChatConversation conversation,
             JobApplicationInfoDto jobInfo,
             InterviewPractice practice,
             Integer answeredCount,
             AiQuotaStatusDto quota) {
         return new ChatConversationResponse(
-                conv.getId(),
-                conv.getTitle(),
-                conv.getMode(),
-                conv.getJobId(),
+                conversation.getId(),
+                conversation.getTitle(),
+                conversation.getMode(),
+                conversation.getJobId(),
                 jobInfo != null ? jobInfo.title() : null,
                 jobInfo != null ? jobInfo.companyName() : null,
-                conv.getPracticeId(),
+                conversation.getPracticeId(),
                 practice != null ? practice.getStatus().name() : null,
                 practice != null ? practice.getOverallScore() : null,
                 answeredCount,
                 practice != null ? 5 : null,
-                conv.getCreatedAt(),
-                conv.getUpdatedAt(),
+                conversation.getCreatedAt(),
+                conversation.getUpdatedAt(),
                 quota);
     }
 

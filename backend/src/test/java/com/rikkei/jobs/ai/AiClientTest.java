@@ -138,7 +138,10 @@ class AiClientTest {
                 AiChatPromptBuilder.CAREER_CHAT_MARKER
                         + "\n"
                         + AiChatPromptBuilder.CURRENT_MESSAGE_START
-                        + "\nkwbvkw\n"
+                        + "\n"
+                        // cspell:disable-next-line
+                        + "kwbvkw"
+                        + "\n"
                         + AiChatPromptBuilder.CURRENT_MESSAGE_END;
         assertTrue(
                 client.generate(gibberishPrompt, cfg)

@@ -96,12 +96,16 @@ describe('AiCareerAssistantPage', () => {
   it('starts a CAREER conversation from starter prompt, streams SSE markdown chunks, and supports stopping', async () => {
     const emptyQuota = makeQuota({ usedToday: 0, dailyLimit: 30, remainingToday: 30 });
     const updatedQuota = makeQuota({ usedToday: 1, dailyLimit: 30, remainingToday: 29 });
-    const createdConv = makeConversation({ id: 42, title: 'Cuộc hội thoại mới', quota: emptyQuota });
+    const createdConversation = makeConversation({
+      id: 42,
+      title: 'Cuộc hội thoại mới',
+      quota: emptyQuota,
+    });
 
     vi.mocked(chatApi.listConversations).mockResolvedValue({ items: [], quota: emptyQuota });
-    vi.mocked(chatApi.createConversation).mockResolvedValue(createdConv);
+    vi.mocked(chatApi.createConversation).mockResolvedValue(createdConversation);
     vi.mocked(chatApi.getConversationMessages).mockResolvedValue({
-      conversation: createdConv,
+      conversation: createdConversation,
       messages: [],
       practice: null,
       quota: emptyQuota,
@@ -109,7 +113,7 @@ describe('AiCareerAssistantPage', () => {
 
     let resolveStream!: (val: null) => void;
     vi.mocked(chatApi.streamConversationMessage).mockImplementation(
-      async (_convId, content, callbacks) => {
+      async (_conversationId, content, callbacks) => {
         const userMsg: ChatMessage = {
           id: 101,
           conversationId: 42,
@@ -153,7 +157,7 @@ describe('AiCareerAssistantPage', () => {
 
     // Complete second message normally and update quota dynamically
     vi.mocked(chatApi.streamConversationMessage).mockImplementationOnce(
-      async (_convId, content, callbacks) => {
+      async (_conversationId, content, callbacks) => {
         const userMsg: ChatMessage = {
           id: 102,
           conversationId: 42,
@@ -173,7 +177,7 @@ describe('AiCareerAssistantPage', () => {
         const payload = {
           userMessage: userMsg,
           assistantMessage: assistantMsg,
-          conversation: { ...createdConv, quota: updatedQuota },
+          conversation: { ...createdConversation, quota: updatedQuota },
           practice: null,
           quota: updatedQuota,
         };
@@ -214,7 +218,7 @@ describe('AiCareerAssistantPage', () => {
       totalPages: 1,
     });
 
-    const interviewConv = makeConversation({
+    const interviewConversation = makeConversation({
       id: 88,
       title: 'Phỏng vấn thử: Java Backend Intern',
       mode: 'INTERVIEW',
@@ -227,9 +231,9 @@ describe('AiCareerAssistantPage', () => {
       totalQuestions: 5,
       quota,
     });
-    vi.mocked(chatApi.createConversation).mockResolvedValue(interviewConv);
+    vi.mocked(chatApi.createConversation).mockResolvedValue(interviewConversation);
     vi.mocked(chatApi.getConversationMessages).mockResolvedValue({
-      conversation: interviewConv,
+      conversation: interviewConversation,
       messages: [
         {
           id: 201,

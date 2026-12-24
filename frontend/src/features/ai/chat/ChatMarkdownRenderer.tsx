@@ -65,7 +65,7 @@ function parseTableRow(line: string): string[] {
 
 /**
  * Dependency-free, XSS-safe React Markdown renderer supporting headings, paragraphs, ordered and
- * unordered lists, blockquotes, horizontal rules, tables, and fenced code blocks.
+ * unordered lists, block quotes, horizontal rules, tables, and fenced code blocks.
  */
 export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = ({ content }) => {
   const lines = content.replace(/\r\n/g, '\n').split('\n');

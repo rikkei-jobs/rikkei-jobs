@@ -1055,22 +1055,22 @@ class OpenApiCoverageIntegrationTest {
                     conversationsPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
             assertTrue(conversationsPost.path("responses").has("201"));
 
-            JsonNode convMessagesGet =
+            JsonNode chatMessagesGet =
                     paths.path("/api/v1/me/conversations/{id}/messages").path("get");
-            assertErrorResponsesAnd403(convMessagesGet, "CANDIDATE", "401", "403", "404");
-            assertTrue(convMessagesGet.path("responses").has("200"));
+            assertErrorResponsesAnd403(chatMessagesGet, "CANDIDATE", "401", "403", "404");
+            assertTrue(chatMessagesGet.path("responses").has("200"));
 
-            JsonNode convMessagesPost =
+            JsonNode chatMessagesPost =
                     paths.path("/api/v1/me/conversations/{id}/messages").path("post");
             assertErrorResponsesAnd403(
-                    convMessagesPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
-            assertTrue(convMessagesPost.path("responses").has("200"));
+                    chatMessagesPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
+            assertTrue(chatMessagesPost.path("responses").has("200"));
 
-            JsonNode convStreamPost =
+            JsonNode chatStreamPost =
                     paths.path("/api/v1/me/conversations/{id}/messages/stream").path("post");
             assertErrorResponsesAnd403(
-                    convStreamPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
-            assertTrue(convStreamPost.path("responses").has("200"));
+                    chatStreamPost, "CANDIDATE", "400", "401", "403", "404", "409", "429");
+            assertTrue(chatStreamPost.path("responses").has("200"));
 
             assertTrue(schemas.has("AiQuotaStatusDto"));
             assertTrue(schemas.has("ChatConversationListResponse"));
