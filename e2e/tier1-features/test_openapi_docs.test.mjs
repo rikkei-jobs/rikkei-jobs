@@ -1,6 +1,6 @@
 // Tier 1: Feature Coverage — OpenAPI /api/docs, Swagger UI Assets & Legacy Routes
 // Verifies /api/docs redirect and HTML rendering, Swagger UI CSS/JS/PNG/config assets on :8080 and :3000,
-// full OpenAPI 176-path / 204-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
+// full OpenAPI 179-path / 209-operation contract (plus 4-path / 4-operation public-jobs group), @Hidden exclusion of TestErrorController, and hr1 allow-list
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
@@ -164,6 +164,9 @@ const EXPECTED_OPERATIONS = new Map([
   ["/api/v1/me/interview-practices/{id}", ["get"]],
   ["/api/v1/me/interview-practices/{id}/questions/{qid}/answer", ["post"]],
   ["/api/v1/me/interview-practices/{id}/finish", ["post"]],
+  ["/api/v1/me/conversations", ["get", "post"]],
+  ["/api/v1/me/conversations/{id}/messages", ["get", "post"]],
+  ["/api/v1/me/conversations/{id}/messages/stream", ["post"]],
   ["/api/v1/candidates", ["get"]],
   ["/api/v1/candidates/{userId}", ["get"]],
   ["/api/v1/candidates/{userId}/contact-requests", ["post"]],
@@ -460,7 +463,7 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     }
   });
 
-  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 176 paths / 204 operations across :8080 and :3000", async () => {
+  it("TC-T1-DOCS-03: Should expose identical OpenAPI 3 contract with bearerAuth and all 179 paths / 209 operations across :8080 and :3000", async () => {
     assert.ok(backendOnline, "Backend service must be reachable");
     assert.ok(frontendOnline, "Frontend Nginx proxy must be reachable");
 
@@ -573,13 +576,13 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
     );
     assert.strictEqual(
       EXPECTED_OPERATIONS.size,
-      176,
-      `Expected 176 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
+      179,
+      `Expected 179 paths in EXPECTED_OPERATIONS, got ${EXPECTED_OPERATIONS.size}`,
     );
     assert.strictEqual(
       expectedOperationCount,
-      204,
-      `Expected 204 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
+      209,
+      `Expected 209 operations in EXPECTED_OPERATIONS, got ${expectedOperationCount}`,
     );
     assert.strictEqual(
       totalOperations,
@@ -1475,6 +1478,80 @@ describe("Tier 1: OpenAPI /api/docs & Swagger UI Verification", () => {
       assert.ok(
         schemas[ai02SchemaName],
         `OpenAPI components.schemas must include ${ai02SchemaName}`,
+      );
+    }
+
+    // Spot-check AI-04 AI Career Assistant endpoints & schemas
+    const conversationsGet = paths["/api/v1/me/conversations"]?.get;
+    assertErrorResponsesAnd403(
+      conversationsGet,
+      "GET /api/v1/me/conversations",
+      "CANDIDATE",
+      ["401", "403"],
+    );
+    assert.ok(
+      conversationsGet.responses?.["200"],
+      "GET /api/v1/me/conversations must document 200",
+    );
+
+    const conversationsPost = paths["/api/v1/me/conversations"]?.post;
+    assertErrorResponsesAnd403(
+      conversationsPost,
+      "POST /api/v1/me/conversations",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409", "429"],
+    );
+    assert.ok(
+      conversationsPost.responses?.["201"],
+      "POST /api/v1/me/conversations must document 201",
+    );
+
+    const chatMessagesGet = paths["/api/v1/me/conversations/{id}/messages"]?.get;
+    assertErrorResponsesAnd403(
+      chatMessagesGet,
+      "GET /api/v1/me/conversations/{id}/messages",
+      "CANDIDATE",
+      ["401", "403", "404"],
+    );
+    assert.ok(
+      chatMessagesGet.responses?.["200"],
+      "GET /api/v1/me/conversations/{id}/messages must document 200",
+    );
+
+    const chatMessagesPost = paths["/api/v1/me/conversations/{id}/messages"]?.post;
+    assertErrorResponsesAnd403(
+      chatMessagesPost,
+      "POST /api/v1/me/conversations/{id}/messages",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409", "429"],
+    );
+    assert.ok(
+      chatMessagesPost.responses?.["200"],
+      "POST /api/v1/me/conversations/{id}/messages must document 200",
+    );
+
+    const chatStreamPost = paths["/api/v1/me/conversations/{id}/messages/stream"]?.post;
+    assertErrorResponsesAnd403(
+      chatStreamPost,
+      "POST /api/v1/me/conversations/{id}/messages/stream",
+      "CANDIDATE",
+      ["400", "401", "403", "404", "409", "429"],
+    );
+    assert.ok(
+      chatStreamPost.responses?.["200"],
+      "POST /api/v1/me/conversations/{id}/messages/stream must document 200",
+    );
+
+    for (const ai04SchemaName of [
+      "AiQuotaStatusDto",
+      "ChatConversationListResponse",
+      "ChatConversationResponse",
+      "ChatConversationMessagesResponse",
+      "SendChatMessageResponse",
+    ]) {
+      assert.ok(
+        schemas[ai04SchemaName],
+        `OpenAPI components.schemas must include ${ai04SchemaName}`,
       );
     }
 

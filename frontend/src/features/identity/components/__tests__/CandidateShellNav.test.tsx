@@ -179,7 +179,7 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
   );
 
   it.each([1536, 1280, 1024])(
-    'renders horizontal TopNav for CANDIDATE at desktop %dpx with exact menu items and disabled Trợ lý AI',
+    'renders horizontal TopNav for CANDIDATE at desktop %dpx with exact menu items including Trợ lý AI',
     (width) => {
       Object.defineProperty(window, 'innerWidth', {
         configurable: true,
@@ -221,20 +221,17 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         'Lời mời ứng tuyển',
         'Luyện phỏng vấn',
         'Ai đã xem liên hệ',
+        'Trợ lý AI',
       ]);
       expect(enabledLinks[0]).toHaveAttribute('href', '/candidate');
       expect(screen.getByRole('link', { name: 'Việc làm' })).toHaveAttribute(
         'aria-current',
         'page',
       );
-
-      const disabledAi = within(nav).getByText('Trợ lý AI').closest('[aria-disabled="true"]');
-      expect(disabledAi).toBeInTheDocument();
-      expect(disabledAi).toHaveAttribute('tabindex', '-1');
-      expect(disabledAi).toHaveTextContent('Sắp ra mắt');
-      fireEvent.click(disabledAi!);
-      fireEvent.keyDown(disabledAi!, { key: 'Enter' });
-      expect(screen.getByTestId('nav-current-location')).toHaveTextContent('/candidate/jobs/9');
+      expect(within(nav).getByRole('link', { name: 'Trợ lý AI' })).toHaveAttribute(
+        'href',
+        '/candidate/ai',
+      );
     },
   );
 
@@ -307,9 +304,10 @@ describe('D2 Candidate Shell Navigation (TopNav, MobileBottomNav, MobileDrawer)'
         'href',
         '/candidate/internships',
       );
-      const aiItem = within(drawerEl).getByText('Trợ lý AI').closest('[aria-disabled="true"]');
-      expect(aiItem).toBeInTheDocument();
-      expect(aiItem).toHaveTextContent('Sắp ra mắt');
+      expect(within(drawerEl).getByRole('link', { name: 'Trợ lý AI' })).toHaveAttribute(
+        'href',
+        '/candidate/ai',
+      );
       const logoutBtn = within(drawerEl).getByRole('button', { name: /Đăng xuất/i });
       expect(logoutBtn).toBeInTheDocument();
 

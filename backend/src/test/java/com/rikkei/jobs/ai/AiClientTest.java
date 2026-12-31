@@ -116,4 +116,47 @@ class AiClientTest {
         assertNull(result.tokensIn());
         assertNull(result.tokensOut());
     }
+
+    @org.junit.jupiter.api.Test
+    void mockAiClientRefusesOffTopicAndGibberishAndGradesWrongInterviewAnswersZero()
+            throws Exception {
+        MockAiClient client = new MockAiClient(new AiProperties());
+        AiConfigDto cfg =
+                new AiConfigDto(
+                        1,
+                        AiProvider.MOCK,
+                        "mock",
+                        new BigDecimal("0.30"),
+                        1024,
+                        30,
+                        true,
+                        null,
+                        null,
+                        0);
+
+        String gibberishPrompt =
+                AiChatPromptBuilder.CAREER_CHAT_MARKER
+                        + "\n"
+                        + AiChatPromptBuilder.CURRENT_MESSAGE_START
+                        + "\n"
+                        // cspell:disable-next-line
+                        + "kwbvkw"
+                        + "\n"
+                        + AiChatPromptBuilder.CURRENT_MESSAGE_END;
+        assertTrue(
+                client.generate(gibberishPrompt, cfg)
+                        .text()
+                        .contains("không thể hỗ trợ chủ đề ngoài phạm vi hướng nghiệp"));
+
+        String wrongInterviewPrompt =
+                InterviewPracticePromptBuilder.ANSWER_TASK_MARKER
+                        + "\nCâu hỏi: <<<Bạn hãy trình bày cách thiết kế một REST API an toàn?>>>\n"
+                        + "Câu trả lời của ứng viên: <<<v>>>";
+        JsonNode zeroEval =
+                new ObjectMapper().readTree(client.generate(wrongInterviewPrompt, cfg).text());
+        assertEquals(0.0, zeroEval.get("correctness").asDouble());
+        assertEquals(0.0, zeroEval.get("completeness").asDouble());
+        assertEquals(0.0, zeroEval.get("clarity").asDouble());
+        assertTrue(zeroEval.get("suggestion").asText().contains("Đáp án đúng tham khảo"));
+    }
 }

@@ -2,6 +2,7 @@ package com.rikkei.jobs.common.security;
 
 import com.rikkei.jobs.identity.security.JwtAuthFilter;
 import com.rikkei.jobs.identity.security.MustChangePasswordFilter;
+import jakarta.servlet.DispatcherType;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -85,6 +86,11 @@ public class SecurityConfig {
                                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(
                         auth -> {
+                            // SSE responses finish with a container ASYNC re-dispatch of a request
+                            // that was already authorized. Stateless JWT does not survive it, so
+                            // denying here would abort the committed stream. Clients cannot start
+                            // an ASYNC dispatch themselves.
+                            auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                             boolean isDev = environment.matchesProfiles("dev");
                             for (RoutePolicy policy : routePolicyRegistry.policies()) {
                                 if (policy.devOnly() && !isDev) {
