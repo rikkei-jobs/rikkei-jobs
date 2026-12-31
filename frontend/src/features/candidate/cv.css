@@ -132,3 +132,8 @@
     flex-shrink: 0;
   }
 }
+
+.hs04-sheet li > .rj-form-hint,
+.hs04-sheet li > .rj-section-title-subtitle {
+  display: block;
+}
