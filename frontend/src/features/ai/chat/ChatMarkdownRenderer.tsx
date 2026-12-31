@@ -47,10 +47,7 @@ function isTableSeparatorLine(line: string): boolean {
   if (!trimmed.startsWith('|')) {
     return false;
   }
-  const cells = trimmed
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split('|');
+  const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|');
   return cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell.trim()));
 }
 
@@ -115,7 +112,12 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = ({ cont
       const text = headingMatch[2];
       const headingClass = level <= 2 ? 'ai-chat-md-h2' : 'ai-chat-md-h3';
       blocks.push(
-        <div key={`h-${i}`} className={headingClass} role="heading" aria-level={Math.min(level + 2, 6)}>
+        <div
+          key={`h-${i}`}
+          className={headingClass}
+          role="heading"
+          aria-level={Math.min(level + 2, 6)}
+        >
           {renderInline(text, `h-${i}`)}
         </div>,
       );
@@ -181,12 +183,14 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = ({ cont
     if (/^\d+\.\s+/.test(trimmed)) {
       const listItems: string[] = [];
       const startLine = i;
+      // Keep the author's numbering when a list resumes after a code block or blank line.
+      const firstNumber = Number.parseInt(trimmed, 10);
       while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
         listItems.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
         i += 1;
       }
       blocks.push(
-        <ol key={`ol-${startLine}`} className="ai-chat-list">
+        <ol key={`ol-${startLine}`} className="ai-chat-list" start={firstNumber}>
           {listItems.map((item, idx) => (
             <li key={`oli-${startLine}-${idx}`}>{renderInline(item, `ol-${startLine}-${idx}`)}</li>
           ))}
@@ -219,7 +223,9 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = ({ cont
       if (
         !current ||
         current.startsWith('```') ||
-        current.startsWith('#') ||
+        // Only real headings end a paragraph: a bare "#1" or "#tag" line must be consumed here,
+        // otherwise no branch advances `i` and the render loops forever.
+        /^#{1,6}\s+.+$/.test(current) ||
         current.startsWith('>') ||
         /^[-*]\s+/.test(current) ||
         /^\d+\.\s+/.test(current) ||

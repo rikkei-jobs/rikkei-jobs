@@ -16,12 +16,7 @@ import {
 } from './api';
 import './aiChat.css';
 import { ChatMarkdownRenderer } from './ChatMarkdownRenderer';
-import type {
-  AiQuotaStatus,
-  ChatConversation,
-  ChatConversationMode,
-  ChatMessage,
-} from './types';
+import type { AiQuotaStatus, ChatConversation, ChatConversationMode, ChatMessage } from './types';
 
 const SUGGESTED_QUESTIONS: readonly string[] = [
   'Mình nên học gì để làm Java Backend Developer?',
@@ -114,6 +109,8 @@ export const AiCareerAssistantPage: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const selectSeqRef = useRef(0);
   const nextTempIdRef = useRef(-1);
+  // Conversation created by the composer itself: its history is owned by the running stream.
+  const skipHistoryLoadRef = useRef<number | null>(null);
 
   const selectedConversation = useMemo(
     () => conversations.find((c) => c.id === selectedConversationId) ?? null,
@@ -155,6 +152,10 @@ export const AiCareerAssistantPage: React.FC = () => {
   // Load messages when active conversation changes
   useEffect(() => {
     if (!selectedConversationId) {
+      return;
+    }
+    if (skipHistoryLoadRef.current === selectedConversationId) {
+      skipHistoryLoadRef.current = null;
       return;
     }
     const controller = new AbortController();
@@ -312,8 +313,8 @@ export const AiCareerAssistantPage: React.FC = () => {
         targetConversation = await createConversation({ mode: 'CAREER' });
         setQuota(targetConversation.quota);
         setConversations((prev) => upsertConversation(prev, targetConversation!));
-        // Prevent the effect from clearing optimistic messages when we just created this chat
-        selectSeqRef.current += 1;
+        // A history fetch racing the stream could wipe the optimistic message, so skip it.
+        skipHistoryLoadRef.current = targetConversation.id;
         setSelectedConversationId(targetConversation.id);
       } catch (err: unknown) {
         setActionError(mapAiChatError(err));
@@ -324,10 +325,7 @@ export const AiCareerAssistantPage: React.FC = () => {
       }
     }
 
-    if (
-      targetConversation.mode === 'INTERVIEW' &&
-      targetConversation.practiceStatus === 'DONE'
-    ) {
+    if (targetConversation.mode === 'INTERVIEW' && targetConversation.practiceStatus === 'DONE') {
       setActionError(
         'Buổi luyện phỏng vấn này đã hoàn thành. Hãy chọn JD để tạo cuộc hội thoại luyện tập mới.',
       );
@@ -357,9 +355,7 @@ export const AiCareerAssistantPage: React.FC = () => {
       const donePayload = await streamConversationMessage(targetConversation.id, trimmed, {
         signal: controller.signal,
         onUserMessage: (savedUser) => {
-          setMessages((prev) =>
-            prev.map((m) => (m.id === tempUserId ? savedUser : m)),
-          );
+          setMessages((prev) => prev.map((m) => (m.id === tempUserId ? savedUser : m)));
         },
         onDelta: (delta) => {
           setStreamingContent((prev) => prev + delta);
@@ -390,7 +386,9 @@ export const AiCareerAssistantPage: React.FC = () => {
         'status' in err &&
         (err as { status?: number }).status === 429
       ) {
-        setQuota((prev) => (prev ? { ...prev, remainingToday: 0, usedToday: prev.dailyLimit } : prev));
+        setQuota((prev) =>
+          prev ? { ...prev, remainingToday: 0, usedToday: prev.dailyLimit } : prev,
+        );
       }
     } finally {
       if (streamAbortRef.current === controller) {
@@ -618,6 +616,9 @@ export const AiCareerAssistantPage: React.FC = () => {
                       key={conversation.id}
                       type="button"
                       className={`rj-btn ai-chat-thread-btn${isActive ? ' is-active' : ''}`}
+                      aria-current={isActive ? 'true' : undefined}
+                      // Switching mid-stream would render this reply inside another conversation.
+                      disabled={streaming}
                       onClick={() => {
                         setActionError(null);
                         if (conversation.id !== selectedConversationId) {
@@ -664,7 +665,7 @@ export const AiCareerAssistantPage: React.FC = () => {
                     <span
                       className={`rj-badge ${selectedConversation.mode === 'INTERVIEW' ? 'rj-badge-info' : 'rj-badge-success'}`}
                     >
-                      {selectedConversation.mode}
+                      {selectedConversation.mode === 'INTERVIEW' ? 'Luyện phỏng vấn' : 'Hỏi đáp'}
                     </span>
                     {selectedConversation.mode === 'INTERVIEW' &&
                       selectedConversation.practiceStatus && (
@@ -688,7 +689,12 @@ export const AiCareerAssistantPage: React.FC = () => {
               )}
             </div>
 
-            <div className="ai-chat-messages" data-testid="ai-chat-messages">
+            <div
+              className="ai-chat-messages"
+              data-testid="ai-chat-messages"
+              role="log"
+              aria-label="Nội dung trò chuyện"
+            >
               {loadingMessages ? (
                 <ListSkeleton variant="card" count={2} label="Đang tải lịch sử tin nhắn..." />
               ) : messagesError ? (
@@ -732,10 +738,7 @@ export const AiCareerAssistantPage: React.FC = () => {
                       >
                         <div className="ai-chat-bubble-meta">
                           <strong>{isUser ? 'Bạn' : 'Trợ lý AI nghề nghiệp'}</strong>
-                          <span className="rj-tabular-nums">
-                            {formatDateTime(msg.createdAt)}
-                            {!isUser && msg.tokens ? ` · ${msg.tokens} tokens` : ''}
-                          </span>
+                          <span className="rj-tabular-nums">{formatDateTime(msg.createdAt)}</span>
                         </div>
                         {isUser ? (
                           <p className="ai-chat-paragraph">{msg.content}</p>

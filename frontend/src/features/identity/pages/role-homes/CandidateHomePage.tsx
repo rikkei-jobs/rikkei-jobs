@@ -965,7 +965,7 @@ export const CandidateHomePage: React.FC = () => {
             </section>
 
             <section className="rj-surface-card rj-stack-md" aria-labelledby="cand-roadmap-heading">
-              <SectionTitle id="cand-roadmap-heading" title="Tính năng sắp ra mắt" />
+              <SectionTitle id="cand-roadmap-heading" title="Công cụ hỗ trợ" />
               <ul className="rj-list-reset rj-stack-sm">
                 <li className="rj-cand-tile rj-row-between">
                   <div>

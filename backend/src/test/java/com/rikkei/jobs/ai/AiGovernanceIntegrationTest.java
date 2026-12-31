@@ -487,7 +487,7 @@ class AiGovernanceIntegrationTest {
         // Direct DB modification stays invisible inside fixed-clock TTL, then PUT invalidates at
         // once.
         jdbc.update("UPDATE ai_config SET daily_limit_per_user = 77 WHERE id = 1");
-        assertEquals(100, config.get().dailyLimitPerUser());
+        assertEquals(30, config.get().dailyLimitPerUser());
 
         authenticateAdmin();
         config.update(settings(config.get(), true, 33), ADMIN.getId());

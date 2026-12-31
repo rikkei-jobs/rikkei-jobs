@@ -339,10 +339,12 @@ public class AiChatController {
                                         schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping(value = "/{id}/messages/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamMessage(
+    public ResponseEntity<SseEmitter> streamMessage(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long id,
             @Valid @RequestBody SendChatMessageRequest request) {
-        return chatService.streamMessage(principal.getId(), id, request);
+        SseEmitter emitter = chatService.streamMessage(principal.getId(), id, request);
+        // Without this, nginx buffers the events and the answer only appears once complete.
+        return ResponseEntity.ok().header("X-Accel-Buffering", "no").body(emitter);
     }
 }

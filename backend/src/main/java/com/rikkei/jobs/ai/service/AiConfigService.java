@@ -132,8 +132,10 @@ public class AiConfigService {
                         provider,
                         defaultModelFor(provider),
                         new BigDecimal("0.30"),
-                        150,
-                        100,
+                        // Room for a full chat answer or five interview questions as JSON.
+                        1024,
+                        // AI-04: 30 calls per candidate per day until an ADMIN changes it.
+                        30,
                         true,
                         null,
                         OffsetDateTime.now(clock),

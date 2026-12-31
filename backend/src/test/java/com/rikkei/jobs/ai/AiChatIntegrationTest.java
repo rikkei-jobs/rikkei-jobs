@@ -15,12 +15,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rikkei.jobs.ai.service.AiConfigService;
 import com.rikkei.jobs.identity.repository.UserRepository;
 import com.rikkei.jobs.identity.security.JwtService;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,7 +45,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Markdown output, off-topic refusal, shared AI-05 quota (31st message -> 429 with reset time),
  * AI-03 INTERVIEW delegation, ownership isolation (404), SSE streaming, and RBAC.
  */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 @ActiveProfiles("dev")
 class AiChatIntegrationTest {
@@ -65,6 +70,8 @@ class AiChatIntegrationTest {
     @Autowired private JwtService jwt;
     @Autowired private AiConfigService configService;
     @Autowired private ObjectMapper objectMapper;
+
+    @LocalServerPort private int port;
 
     private MockMvc mvc;
 
@@ -242,5 +249,42 @@ class AiChatIntegrationTest {
         // RBAC check: HR cannot access /api/v1/me/conversations
         mvc.perform(get("/api/v1/me/conversations").with(bearer("hr1")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("SSE stream completes over a real container, including the ASYNC re-dispatch")
+    void sseStreamCompletesOnARealServer() throws Exception {
+        String token =
+                jwt.generateToken(users.findByEmail("candidate1@rikkeijobs.test").orElseThrow());
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> created =
+                    client.send(
+                            jsonPost("/api/v1/me/conversations", token, "{\"mode\":\"CAREER\"}"),
+                            HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            long conversationId = objectMapper.readTree(created.body()).get("id").asLong();
+
+            // A denied ASYNC dispatch aborts the chunked response, which makes send() throw.
+            HttpResponse<String> stream =
+                    client.send(
+                            jsonPost(
+                                    "/api/v1/me/conversations/"
+                                            + conversationId
+                                            + "/messages/stream",
+                                    token,
+                                    "{\"content\":\"Mình nên học gì để làm Java Backend?\"}"),
+                            HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+            assertEquals(200, stream.statusCode());
+            assertEquals("no", stream.headers().firstValue("X-Accel-Buffering").orElse(""));
+            assertTrue(stream.body().contains("event:done"));
+        }
+    }
+
+    private HttpRequest jsonPost(String path, String token, String body) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build();
     }
 }

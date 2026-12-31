@@ -151,9 +151,15 @@ describe('AiCareerAssistantPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
 
+    // The running stream owns this history: no competing fetch, and no switching away from it.
+    expect(chatApi.getConversationMessages).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { current: true })).toBeDisabled();
+
     const stopBtn = screen.getByRole('button', { name: 'Dừng trả lời' });
     fireEvent.click(stopBtn);
-    expect(await screen.findByText('Đã dừng tạo câu trả lời theo yêu cầu của bạn.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Đã dừng tạo câu trả lời theo yêu cầu của bạn.'),
+    ).toBeInTheDocument();
 
     // Complete second message normally and update quota dynamically
     vi.mocked(chatApi.streamConversationMessage).mockImplementationOnce(

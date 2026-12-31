@@ -74,6 +74,7 @@
 
 .ai-chat-thread-btn {
   width: 100%;
+  flex-shrink: 0;
   text-align: left;
   justify-content: flex-start;
   align-items: flex-start;
@@ -199,6 +200,11 @@
   display: flex;
   align-items: flex-end;
   gap: var(--rj-primitive-space-2);
+}
+
+.ai-chat-composer-row > .rj-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .ai-chat-composer-input {

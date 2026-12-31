@@ -56,6 +56,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -109,7 +110,8 @@ class AiChatServiceTest {
                         questionRepo,
                         candidatePublicService,
                         jobQueryService,
-                        CLOCK);
+                        CLOCK,
+                        new SimpleAsyncTaskExecutor());
 
         when(configService.get())
                 .thenReturn(

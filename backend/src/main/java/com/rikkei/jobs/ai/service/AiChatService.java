@@ -45,12 +45,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -93,6 +94,7 @@ public class AiChatService {
     private final CandidatePublicService candidatePublicService;
     private final JobQueryService jobQueryService;
     private final Clock clock;
+    private final AsyncTaskExecutor streamExecutor;
 
     public AiChatService(
             ChatConversationRepository conversationRepository,
@@ -107,7 +109,8 @@ public class AiChatService {
             PracticeQuestionRepository practiceQuestionRepository,
             CandidatePublicService candidatePublicService,
             JobQueryService jobQueryService,
-            Clock clock) {
+            Clock clock,
+            @Qualifier("mvcTaskExecutor") AsyncTaskExecutor streamExecutor) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.txService = txService;
@@ -121,6 +124,7 @@ public class AiChatService {
         this.candidatePublicService = candidatePublicService;
         this.jobQueryService = jobQueryService;
         this.clock = clock;
+        this.streamExecutor = streamExecutor;
     }
 
     public ChatConversationListResponse listConversations(long userId) {
@@ -287,7 +291,8 @@ public class AiChatService {
                 });
         emitter.onError(ex -> cancelled.set(true));
 
-        CompletableFuture.runAsync(
+        // Provider calls block, so they run on the bounded MVC pool, never on the common pool.
+        streamExecutor.execute(
                 () -> {
                     try {
                         emitter.send(
@@ -573,8 +578,8 @@ public class AiChatService {
         String vnReset = RESET_FORMATTER.format(quota.resetAt());
         String msg =
                 String.format(
-                        "Bạn đã đạt hạn mức %d/%d lượt sử dụng AI trong ngày. Hạn mức sẽ được làm mới lúc %s (giờ Việt Nam, %s).",
-                        quota.usedToday(), quota.dailyLimit(), vnReset, quota.resetAt());
+                        "Bạn đã đạt hạn mức %d/%d lượt sử dụng AI trong ngày. Hạn mức sẽ được làm mới lúc %s (giờ Việt Nam).",
+                        quota.usedToday(), quota.dailyLimit(), vnReset);
         return new RateLimitException(msg);
     }
 
