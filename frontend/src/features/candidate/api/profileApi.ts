@@ -59,7 +59,9 @@ export const updateCertificate = (id: number, payload: CertificatePayload): Prom
 export const deleteCertificate = (id: number): Promise<void> =>
   request<void>(`${PROFILES_ME}/certificates/${id}`, { method: 'DELETE' });
 
-export const updateSelfSkills = (payload: readonly SelfSkillPayload[]): Promise<SkillProfileItem[]> =>
+export const updateSelfSkills = (
+  payload: readonly SelfSkillPayload[],
+): Promise<SkillProfileItem[]> =>
   request<SkillProfileItem[]>(`${PROFILES_ME}/self-skills`, {
     method: 'PUT',
     body: JSON.stringify(payload),

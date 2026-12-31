@@ -247,6 +247,20 @@ describe('MyCvsPage (HS-04)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('collapses the content panel so the preview stands alone, and reopens it', async () => {
+    stubFetch();
+    render(<MyCvsPage />);
+    const toggle = await screen.findByRole('button', { name: /Ẩn nội dung/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('region', { name: 'Chọn mục cho CV' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Xem trước CV' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn nội dung/i }));
+    expect(screen.getByRole('region', { name: 'Chọn mục cho CV' })).toBeInTheDocument();
+  });
+
   it('saves the section selection through PUT /cvs/{id}/sections and focuses status banner', async () => {
     const fetchMock = stubFetch();
     render(<MyCvsPage />);

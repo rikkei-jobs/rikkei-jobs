@@ -133,7 +133,11 @@ export const SkillItem: React.FC<SkillItemProps> = ({
         <ul className="rj-list-reset">
           {evidences.map((evidence, index) => (
             <li
-              key={evidence.id != null ? `ev-${evidence.id}` : `${evidence.source}-${evidence.recordedAt}-${index}`}
+              key={
+                evidence.id != null
+                  ? `ev-${evidence.id}`
+                  : `${evidence.source}-${evidence.recordedAt}-${index}`
+              }
               className="sp-evidence"
             >
               <span className="sp-evidence-source">{SOURCE_LABELS[evidence.source]}</span>
