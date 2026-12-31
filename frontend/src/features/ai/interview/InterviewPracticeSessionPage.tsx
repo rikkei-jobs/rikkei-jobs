@@ -266,7 +266,15 @@ export const InterviewPracticeSessionPage: React.FC = () => {
                       </span>
                     </div>
                     {answered ? (
-                      <span className="rj-badge rj-badge-success rj-tabular-nums">
+                      <span
+                        className={`rj-badge rj-tabular-nums ${
+                          (question.score ?? 0) < 5
+                            ? 'rj-badge-error'
+                            : (question.score ?? 0) < 7
+                              ? 'rj-badge-warning'
+                              : 'rj-badge-success'
+                        }`}
+                      >
                         {formatScore(question.score ?? 0)}/10
                       </span>
                     ) : isActive ? (
@@ -290,7 +298,12 @@ export const InterviewPracticeSessionPage: React.FC = () => {
                       )}
                       {question.suggestion && (
                         <p className="rj-mb-0">
-                          <strong>Gợi ý câu trả lời tốt hơn:</strong> {question.suggestion}
+                          <strong>
+                            {(question.score ?? 0) < 5
+                              ? 'Đáp án tham khảo đúng & Gợi ý sửa:'
+                              : 'Gợi ý câu trả lời tốt hơn:'}
+                          </strong>{' '}
+                          {question.suggestion}
                         </p>
                       )}
                     </div>

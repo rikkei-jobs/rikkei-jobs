@@ -27,6 +27,18 @@ export { FEATURE_LABELS } from './admin/types';
 export type { AiConfig, AiFeature, AiProvider, AiUsageSummary, UsageBucket } from './admin/types';
 export { InterviewPracticePage } from './interview/InterviewPracticePage';
 export { InterviewPracticeSessionPage } from './interview/InterviewPracticeSessionPage';
+export { AiCareerAssistantPage } from './chat/AiCareerAssistantPage';
+export type {
+  AiQuotaStatus,
+  ChatConversation,
+  ChatConversationListResponse,
+  ChatConversationMessagesResponse,
+  ChatConversationMode,
+  ChatMessage,
+  ChatMessageRole,
+  CreateConversationPayload,
+  SendChatMessageResponse,
+} from './chat/types';
 export type {
   InterviewPractice,
   InterviewPracticePage as InterviewPracticeHistoryPage,

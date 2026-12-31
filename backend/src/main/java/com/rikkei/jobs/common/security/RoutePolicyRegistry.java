@@ -1475,7 +1475,41 @@ public class RoutePolicyRegistry {
                             "/api/v1/admin/change-logs",
                             true,
                             "ADMIN queries the audited change-log trail (NT-12)",
-                            OwnershipGuard.ROLE_ADMIN));
+                            OwnershipGuard.ROLE_ADMIN),
+
+                    // 21. AI Career Assistant Chat & Interview Mode (AI-04)
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/conversations",
+                            true,
+                            "Candidate lists own AI Career Assistant conversations and daily quota"
+                                    + " (AI-04)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/conversations",
+                            true,
+                            "Candidate starts a CAREER or INTERVIEW AI conversation (AI-04)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.GET,
+                            "/api/v1/me/conversations/{id}/messages",
+                            true,
+                            "Candidate reads own conversation message history (AI-04)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/conversations/{id}/messages/stream",
+                            true,
+                            "Candidate streams an AI Career Assistant reply via SSE (AI-04)",
+                            OwnershipGuard.ROLE_CANDIDATE),
+                    RoutePolicy.roles(
+                            HttpMethod.POST,
+                            "/api/v1/me/conversations/{id}/messages",
+                            true,
+                            "Candidate sends a message to AI Career Assistant and persists"
+                                    + " response (AI-04)",
+                            OwnershipGuard.ROLE_CANDIDATE));
 
     private static final PathPatternParser PATTERN_PARSER = new PathPatternParser();
 

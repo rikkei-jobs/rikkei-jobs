@@ -781,6 +781,25 @@ class RoutePolicyRegistryTest {
     }
 
     @Test
+    @DisplayName("AI-04 conversation routes enforce CANDIDATE access and SSE stream policy")
+    void ai04ConversationRoutesEnforceCandidateAccess() {
+        for (String spec :
+                List.of(
+                        "GET /api/v1/me/conversations",
+                        "POST /api/v1/me/conversations",
+                        "GET /api/v1/me/conversations/{id}/messages",
+                        "POST /api/v1/me/conversations/{id}/messages",
+                        "POST /api/v1/me/conversations/{id}/messages/stream")) {
+            String[] parts = spec.split(" ");
+            RoutePolicy policy =
+                    registry.findExactPolicy(HttpMethod.valueOf(parts[0]), parts[1]).orElseThrow();
+            assertEquals(PolicyAccessType.ROLES, policy.accessType());
+            assertEquals(Set.of("CANDIDATE"), policy.allowedRoles());
+            assertTrue(policy.methodScoped());
+        }
+    }
+
+    @Test
     @DisplayName("RoutePolicy constructor rejects invalid role configurations")
     void rejectsInvalidRolePolicies() {
         assertThrows(

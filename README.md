@@ -225,6 +225,15 @@ The **"Jobs Matched for You"** section is prominently displayed on the candidate
 - A breakdown of skills that meet the requirements and those that still need to be developed.
 - A **"Refresh"** button for immediate recalculation (guarded by a 2-minute cooldown). To preview another profile, sign in with another seeded candidate account.
 
+### 4. Career Assistant Chat (AI-04)
+
+- **Where**: candidate menu **Trợ lý AI** (`/candidate/ai`), with a career Q&A tab and an interview practice tab that reuses AI-03 questions and scoring.
+- **How to run**: start the stack with `docker compose --env-file .env.example up -d --build`, keep `AI_PROVIDER=mock`, and sign in at `http://localhost:3000` as a seeded candidate.
+- **Sample data**: the dev profile seeds one conversation for the first candidate (`V98__dev_ai_chat_seed.sql`).
+- **Endpoints**: `GET|POST /api/v1/me/conversations`, `GET|POST /api/v1/me/conversations/{id}/messages`, and `POST /api/v1/me/conversations/{id}/messages/stream` (SSE). Another candidate's conversation returns `404`.
+- **Daily limit**: 30 AI calls per account by default, shared with the other AI features and adjustable in the AI-05 admin screen. Over the limit returns `429` with the reset time (00:00 UTC, 07:00 in Vietnam).
+- **Screenshots**: [career chat](docs/ai04/screenshots/01-career-chat-dark.jpg), [interview mode](docs/ai04/screenshots/02-interview-light.jpg), [mobile](docs/ai04/screenshots/03-mobile-375.jpg).
+
 ---
 
 ## 🔍 Quality Verification & Automated Gates

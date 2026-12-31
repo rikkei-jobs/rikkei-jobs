@@ -44,4 +44,15 @@ public class AiUsageRepository {
                         limit);
         return Boolean.TRUE.equals(available);
     }
+
+    /** Returns the number of AI calls already consumed by {@code userId} on UTC {@code date}. */
+    public int getUsedCount(long userId, LocalDate date) {
+        Integer used =
+                jdbc.queryForObject(
+                        "SELECT COALESCE((SELECT count FROM ai_usage WHERE user_id = ? AND date = CAST(? AS DATE)), 0)",
+                        Integer.class,
+                        userId,
+                        date);
+        return used == null ? 0 : Math.max(0, used);
+    }
 }

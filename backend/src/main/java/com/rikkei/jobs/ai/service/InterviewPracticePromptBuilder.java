@@ -123,11 +123,17 @@ public class InterviewPracticePromptBuilder {
                 "{\"correctness\":0,\"completeness\":0,\"clarity\":0,\"feedback\":\"...\","
                         + "\"suggestion\":\"...\"}\n");
         prompt.append(
-                "- feedback: nhận xét cụ thể 2-4 câu bằng tiếng Việt, nêu rõ điểm làm tốt và điểm"
-                        + " cần cải thiện.\n");
+                "- Nếu câu trả lời sai kiến thức cốt lõi, lạc đề, từ chối trả lời hoặc chỉ gồm ký"
+                        + " tự vô nghĩa/rời rạc, BẮT BUỘC chấm 0 điểm cho cả 3 tiêu chí"
+                        + " (correctness = 0, completeness = 0, clarity = 0), giải thích rõ chỗ"
+                        + " sai trong feedback và cung cấp đầy đủ đáp án đúng tham khảo trong"
+                        + " suggestion.\n");
         prompt.append(
-                "- suggestion: gợi ý cách viết câu trả lời tốt hơn bằng tiếng Việt, không dùng"
-                        + " emoji.\n\n");
+                "- feedback: nhận xét cụ thể 2-4 câu bằng tiếng Việt, nêu rõ điểm làm tốt hoặc"
+                        + " chỉ rõ chỗ sai/thiếu.\n");
+        prompt.append(
+                "- suggestion: gợi ý cách trả lời đúng kèm đáp án mẫu tham khảo bằng tiếng Việt,"
+                        + " không dùng emoji.\n\n");
         prompt.append("DỮ LIỆU:\n");
         appendValue(prompt, "Vị trí trong JD", jobTitle);
         appendValue(prompt, "Loại câu hỏi", questionType);
