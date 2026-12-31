@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { Icon } from '../../../shared/components/Icon';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../api/recruitmentApi';
 import type { ApplicationStatus, InterviewRoundResponse } from '../types';
 import { InterviewScheduleStatusBadge, InterviewSlotStatusBadge } from './ApplicationStatusBadge';
+import { getInterviewLapse, isJoinWindowClosed } from '../api/interviewLapse';
 import { TruncatedCellText } from './TruncatedCellText';
 
 export interface InterviewRoundsSectionProps {
@@ -46,6 +47,7 @@ export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
   onProposeSlots,
   onRescheduleRound,
 }) => {
+  const [nowMs] = useState(() => Date.now());
   const addBlockedHintId = useId();
   const editBlockedHintId = useId();
 
@@ -277,6 +279,8 @@ export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
             const pastSchedules = (round.schedules ?? []).filter(
               (item) => item.id !== activeSchedule?.id,
             );
+            const lapse = getInterviewLapse(slots, round.schedules ?? [], activeSchedule);
+            const joinClosed = isJoinWindowClosed(activeSchedule?.endAt, nowMs);
 
             return (
               <section
@@ -312,16 +316,33 @@ export const InterviewRoundsSection: React.FC<InterviewRoundsSectionProps> = ({
                           {formatSlotWindow(activeSchedule.startAt, activeSchedule.endAt)}
                         </span>
                       </div>
-                      <a
-                        href={activeSchedule.meetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rj-btn rj-btn-primary rj-btn-sm"
-                      >
-                        <Icon name="eye" size={15} />
-                        <span>Vào phòng họp</span>
-                      </a>
+                      {joinClosed ? (
+                        <span className="rec-status-badge rj-badge-neutral">
+                          Đã quá giờ phỏng vấn
+                        </span>
+                      ) : (
+                        <a
+                          href={activeSchedule.meetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rj-btn rj-btn-primary rj-btn-sm"
+                        >
+                          <Icon name="eye" size={15} />
+                          <span>Vào phòng họp</span>
+                        </a>
+                      )}
                     </div>
+                  </div>
+                )}
+
+                {lapse && round.result === 'PENDING' && (
+                  <div className="rj-alert rj-alert-danger" role="status">
+                    <Icon name="alert-circle" size={18} />
+                    <span>
+                      {lapse === 'NO_SHOW'
+                        ? 'Buổi phỏng vấn đã quá giờ mà chưa có kết quả. Hãy nhập kết quả, đề xuất lịch mới hoặc đóng đơn.'
+                        : 'Không có khung giờ nào được chọn trước khi hết hạn. Hãy đề xuất lịch mới hoặc đóng đơn.'}
+                    </span>
                   </div>
                 )}
 

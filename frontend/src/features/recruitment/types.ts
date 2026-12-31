@@ -3,9 +3,9 @@ export type ApplicationStatus =
 
 export type OfferStatus = 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
 
-export type InterviewSlotStatus = 'OPEN' | 'PICKED' | 'CANCELLED';
+export type InterviewSlotStatus = 'OPEN' | 'PICKED' | 'CANCELLED' | 'EXPIRED';
 
-export type InterviewScheduleStatus = 'SCHEDULED' | 'DONE' | 'CANCELLED';
+export type InterviewScheduleStatus = 'SCHEDULED' | 'DONE' | 'CANCELLED' | 'NO_SHOW';
 
 export interface InterviewSlotResponse {
   readonly id: number;

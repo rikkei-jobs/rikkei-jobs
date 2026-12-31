@@ -49,6 +49,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -86,6 +87,8 @@ public class InterviewScheduleServiceImpl implements InterviewScheduleService {
     private final ExternalApiClient externalApiClient;
     private final InterviewScheduleTxService interviewScheduleTxService;
     private final InterviewReminderTxService interviewReminderTxService;
+    private final InterviewExpiryTxService interviewExpiryTxService;
+    private final long noShowGraceMinutes;
     private final InterviewNotificationListener interviewNotificationListener;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
@@ -100,6 +103,9 @@ public class InterviewScheduleServiceImpl implements InterviewScheduleService {
             ExternalApiClient externalApiClient,
             InterviewScheduleTxService interviewScheduleTxService,
             InterviewReminderTxService interviewReminderTxService,
+            InterviewExpiryTxService interviewExpiryTxService,
+            @Value("${app.recruitment.interview-no-show-grace-minutes:1440}")
+                    long noShowGraceMinutes,
             InterviewNotificationListener interviewNotificationListener,
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
@@ -112,6 +118,8 @@ public class InterviewScheduleServiceImpl implements InterviewScheduleService {
         this.externalApiClient = externalApiClient;
         this.interviewScheduleTxService = interviewScheduleTxService;
         this.interviewReminderTxService = interviewReminderTxService;
+        this.interviewExpiryTxService = interviewExpiryTxService;
+        this.noShowGraceMinutes = noShowGraceMinutes;
         this.interviewNotificationListener = interviewNotificationListener;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
@@ -488,6 +496,28 @@ public class InterviewScheduleServiceImpl implements InterviewScheduleService {
             log.info("Sent {} interview schedule reminder batch(es) at {}", sentCount, now);
         }
         return sentCount;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public int expireOverdueInterviews() {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime noShowCutoff = now.minusMinutes(noShowGraceMinutes);
+        int changed = 0;
+        for (Long roundId :
+                interviewScheduleRepository.findRoundIdsDueForExpiry(
+                        now, noShowCutoff, TERMINAL_STATUSES)) {
+            try {
+                changed += interviewExpiryTxService.expireRound(roundId, now, noShowCutoff);
+            } catch (RuntimeException ex) {
+                log.error(
+                        "Interview expiry failed roundId={} exceptionType={}",
+                        roundId,
+                        ex.getClass().getName(),
+                        ex);
+            }
+        }
+        return changed;
     }
 
     private static void validateRoundEditable(

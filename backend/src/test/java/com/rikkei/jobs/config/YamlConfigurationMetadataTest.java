@@ -176,7 +176,7 @@ class YamlConfigurationMetadataTest {
             byName.put(prop.get("name").asText(), prop);
         }
 
-        assertEquals(10, byName.size());
+        assertEquals(13, byName.size());
         assertMetadataEntry(byName, "jwt.secret", "java.lang.String", "");
         assertMetadataEntry(
                 byName, "app.frontend-url", "java.lang.String", "http://localhost:3000");
@@ -199,6 +199,18 @@ class YamlConfigurationMetadataTest {
                 "0 */15 * * * *");
         assertMetadataEntry(
                 byName, "app.recruitment.interview-reminder-zone", "java.lang.String", "UTC");
+        assertMetadataEntry(
+                byName,
+                "app.recruitment.interview-expiry-cron",
+                "java.lang.String",
+                "0 */5 * * * *");
+        assertMetadataEntry(
+                byName, "app.recruitment.interview-expiry-zone", "java.lang.String", "UTC");
+        assertMetadataEntry(
+                byName,
+                "app.recruitment.interview-no-show-grace-minutes",
+                "java.lang.Long",
+                "1440");
     }
 
     @Test

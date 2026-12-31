@@ -113,6 +113,9 @@ public class InterviewScheduleTxService {
                         .findFirst()
                         .orElseThrow(() -> new ResourceNotFoundException(SLOT_NOT_FOUND));
 
+        if (targetSlot.getStatus() == InterviewSlotStatus.EXPIRED) {
+            throw slotExpired();
+        }
         if (targetSlot.getStatus() != InterviewSlotStatus.OPEN) {
             throw new ConflictException(
                     "SLOT_NOT_AVAILABLE", "Khung giờ này đã bị hủy hoặc đã được chọn trước đó.");
@@ -120,8 +123,7 @@ public class InterviewScheduleTxService {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         if (!targetSlot.getStartAt().isAfter(now)) {
-            throw new ConflictException(
-                    "SLOT_EXPIRED", "Khung giờ phỏng vấn này đã qua thời điểm hiện tại.");
+            throw slotExpired();
         }
 
         JobSummaryDto job = jobVerificationClient.getJobSummary(app.getJobId());
@@ -172,6 +174,9 @@ public class InterviewScheduleTxService {
                         .findFirst()
                         .orElseThrow(() -> new ResourceNotFoundException(SLOT_NOT_FOUND));
 
+        if (pickedSlot.getStatus() == InterviewSlotStatus.EXPIRED) {
+            throw slotExpired();
+        }
         if (pickedSlot.getStatus() != InterviewSlotStatus.OPEN) {
             throw new ConflictException(
                     "SLOT_NOT_AVAILABLE", "Khung giờ này đã bị hủy hoặc đã được chọn trước đó.");
@@ -179,8 +184,7 @@ public class InterviewScheduleTxService {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         if (!pickedSlot.getStartAt().isAfter(now)) {
-            throw new ConflictException(
-                    "SLOT_EXPIRED", "Khung giờ phỏng vấn này đã qua thời điểm hiện tại.");
+            throw slotExpired();
         }
 
         pickedSlot.setStatus(InterviewSlotStatus.PICKED);
@@ -228,6 +232,11 @@ public class InterviewScheduleTxService {
 
         return InterviewScheduleMapper.toScheduleResponse(
                 savedSchedule, Map.of(pickedSlot.getId(), pickedSlot));
+    }
+
+    private static ConflictException slotExpired() {
+        return new ConflictException(
+                "SLOT_EXPIRED", "Khung giờ phỏng vấn này đã qua thời điểm hiện tại.");
     }
 
     private static void validatePickEligibility(Application app, InterviewRound round) {

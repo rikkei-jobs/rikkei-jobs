@@ -34,6 +34,7 @@ import com.rikkei.jobs.recruitment.repository.ApplicationRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewRoundRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository;
 import com.rikkei.jobs.recruitment.repository.InterviewSlotRepository;
+import com.rikkei.jobs.recruitment.scheduler.InterviewExpiryScheduler;
 import com.rikkei.jobs.recruitment.scheduler.InterviewReminderScheduler;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.mail.BodyPart;
@@ -48,10 +49,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -180,6 +183,7 @@ class InterviewScheduleIntegrationTest {
     @Autowired private InterviewSlotRepository interviewSlotRepository;
     @Autowired private InterviewScheduleRepository interviewScheduleRepository;
     @Autowired private InterviewReminderScheduler interviewReminderScheduler;
+    @Autowired private InterviewExpiryScheduler interviewExpiryScheduler;
     @Autowired private Clock clock;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -560,6 +564,110 @@ class InterviewScheduleIntegrationTest {
                                 .content(reschedulePayload))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ROUND_ALREADY_EVALUATED"));
+    }
+
+    @Test
+    @DisplayName(
+            "Expiry job: unanswered slots expire, silent meetings become NO_SHOW once, and a late result closes them as DONE")
+    void expiryAndNoShowLifecycle() throws Exception {
+        // The job also sweeps seeded rows, so put them back afterwards.
+        List<Map<String, Object>> seedSlots =
+                jdbcTemplate.queryForList("SELECT id, status FROM interview_slots");
+        List<Map<String, Object>> seedSchedules =
+                jdbcTemplate.queryForList("SELECT id, status FROM interview_schedules");
+        try {
+            Application app =
+                    applicationRepository.save(
+                            new Application(
+                                    9101L,
+                                    1L,
+                                    701L,
+                                    "cv-an.pdf",
+                                    "Ready",
+                                    ApplicationStatus.INTERVIEW));
+            InterviewRound unanswered = newRound(app, 1);
+            InterviewRound silent = newRound(app, 2);
+            OffsetDateTime start = OffsetDateTime.parse("2026-12-05T09:00:00Z");
+
+            InterviewSlot lapsed =
+                    interviewSlotRepository.save(
+                            new InterviewSlot(unanswered.getId(), start, start.plusHours(1)));
+            InterviewSlot picked = new InterviewSlot(silent.getId(), start, start.plusHours(1));
+            picked.setStatus(InterviewSlotStatus.PICKED);
+            picked = interviewSlotRepository.save(picked);
+            InterviewSchedule schedule =
+                    interviewScheduleRepository.save(
+                            new InterviewSchedule(
+                                    silent.getId(), picked.getId(), "https://meet.test/silent"));
+
+            // The slot has started but not ended: still open.
+            ((MutableClock) clock).setInstant(Instant.parse("2026-12-05T09:30:00Z"));
+            interviewExpiryScheduler.runWithAdvisoryLock();
+            assertEquals(InterviewSlotStatus.OPEN, slotStatus(lapsed));
+
+            // Ended, still inside the 24h no-show grace period.
+            ((MutableClock) clock).setInstant(Instant.parse("2026-12-06T09:00:00Z"));
+            interviewExpiryScheduler.runWithAdvisoryLock();
+            assertEquals(InterviewSlotStatus.EXPIRED, slotStatus(lapsed));
+            assertEquals(InterviewScheduleStatus.SCHEDULED, scheduleStatus(schedule));
+
+            ((MutableClock) clock).setInstant(Instant.parse("2026-12-06T10:30:00Z"));
+            interviewExpiryScheduler.runWithAdvisoryLock();
+            assertEquals(InterviewScheduleStatus.NO_SHOW, scheduleStatus(schedule));
+            assertEquals(InterviewSlotStatus.EXPIRED, slotStatus(picked));
+            assertEquals(0, interviewExpiryScheduler.runWithAdvisoryLock());
+            assertEquals(
+                    ApplicationStatus.INTERVIEW,
+                    applicationRepository.findById(app.getId()).orElseThrow().getStatus());
+
+            await().atMost(Duration.ofSeconds(5))
+                    .untilAsserted(
+                            () ->
+                                    verify(javaMailSender, atLeast(4))
+                                            .send(
+                                                    org.mockito.ArgumentMatchers.any(
+                                                            MimeMessage.class)));
+
+            Long version =
+                    interviewRoundRepository.findById(silent.getId()).orElseThrow().getVersion();
+            mockMvc.perform(
+                            put("/api/v1/applications/" + app.getId() + "/rounds/" + silent.getId())
+                                    .with(asEmail("hr2@rikkeijobs.test"))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            "{\"result\":\"PASS\",\"score\":80,\"version\":"
+                                                    + version
+                                                    + "}"))
+                    .andExpect(status().isOk());
+            assertEquals(InterviewScheduleStatus.DONE, scheduleStatus(schedule));
+        } finally {
+            seedSlots.forEach(
+                    row ->
+                            jdbcTemplate.update(
+                                    "UPDATE interview_slots SET status = ? WHERE id = ?",
+                                    row.get("status"),
+                                    row.get("id")));
+            seedSchedules.forEach(
+                    row ->
+                            jdbcTemplate.update(
+                                    "UPDATE interview_schedules SET status = ? WHERE id = ?",
+                                    row.get("status"),
+                                    row.get("id")));
+        }
+    }
+
+    private InterviewRound newRound(Application app, int roundNo) {
+        return interviewRoundRepository.save(
+                new InterviewRound(
+                        app.getId(), roundNo, "Vòng " + roundNo, "tech@indochina.test", null));
+    }
+
+    private InterviewSlotStatus slotStatus(InterviewSlot slot) {
+        return interviewSlotRepository.findById(slot.getId()).orElseThrow().getStatus();
+    }
+
+    private InterviewScheduleStatus scheduleStatus(InterviewSchedule schedule) {
+        return interviewScheduleRepository.findById(schedule.getId()).orElseThrow().getStatus();
     }
 
     @Test

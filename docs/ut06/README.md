@@ -37,6 +37,13 @@
    - `sendScheduledReminders()` runs in `Propagation.NOT_SUPPORTED`, queries `InterviewScheduleRepository#findDueReminderCandidates` (single intra-module JPQL join skipping `HIRED`/`REJECTED`/`WITHDRAWN` apps and evaluated rounds), batch-loads jobs and users in `O(1)` calls, claims each 24h (`60 < min <= 1440`) or 1h (`0 <= min <= 60`) reminder atomically via separate bean `InterviewReminderTxService#claimReminder` (`Propagation.REQUIRES_NEW` + `findByIdForUpdate`), and dispatches reminder emails **outside** `@Transactional`.
    - `GET /api/v1/companies/me/interviews?from=&to=` executes single intra-module JPQL `findCalendarSchedules` + `O(1)` batch hydration without silent 500-row truncation.
 
+**Expiry and no-show (`InterviewExpiryScheduler`, `V99__interview_expiry_and_no_show.sql`)**:
+
+- Runs every 5 minutes (`app.recruitment.interview-expiry-cron`, `app.recruitment.interview-expiry-zone`) under its own advisory lock, one transaction per round, and is idempotent.
+- An `OPEN` slot whose `end_at` has passed becomes `EXPIRED`; picking it returns `409 SLOT_EXPIRED` (picking is already refused from `start_at`). When no open slot or confirmed schedule remains, candidate and interviewer are emailed once.
+- A `SCHEDULED` meeting with a `PENDING` result becomes `NO_SHOW` once `end_at` plus `app.recruitment.interview-no-show-grace-minutes` (default `1440`) has passed, and its slot is released as `EXPIRED`. There is no attendance signal from Rikkei Meet, so the long default avoids flagging interviews whose result is simply not entered yet; a result entered later turns it into `DONE`.
+- The application status is never changed automatically: HR reschedules, records a result, or rejects. The meeting link is hidden 15 minutes after the slot ends.
+
 ### 1.2. Run Locally & `V66` Sample Data (Zero Passwords in Docs)
 
 Start a clean Docker Compose stack with `--env-file .env.example`:
@@ -116,6 +123,13 @@ OpenAPI (`dev` profile only, disabled in `prod`) exposes **`109` paths / `126` o
 5. **Job nhắc lịch mỗi 15 phút & Lịch tuần HR (`InterviewReminderScheduler`)**:
    - Chạy theo `app.recruitment.interview-reminder-cron` (`0 */15 * * * *`) và `app.recruitment.interview-reminder-zone` (`UTC`) dưới khóa tư vấn phiên PostgreSQL (`pg_try_advisory_lock(7391846205193847261L)`).
    - Truy vấn SQL nội bộ `findDueReminderCandidates` loại sẵn đơn kết thúc và vòng đã chấm, nạp lô job/user theo lô `O(1)` (không N+1), đánh dấu từng mốc 24h (`60 < phút <= 1440`) hoặc 1h (`0 <= phút <= 60`) nguyên tử qua `InterviewReminderTxService#claimReminder` (`Propagation.REQUIRES_NEW` + `findByIdForUpdate`) rồi mới gửi email **ngoài** giao dịch DB.
+
+**Hết hạn khung giờ và không tham gia (`InterviewExpiryScheduler`, `V99__interview_expiry_and_no_show.sql`)**:
+
+- Chạy mỗi 5 phút (`app.recruitment.interview-expiry-cron`, `app.recruitment.interview-expiry-zone`) dưới khóa tư vấn riêng, mỗi vòng một giao dịch, chạy lại không đổi kết quả.
+- Slot `OPEN` đã qua `end_at` chuyển `EXPIRED`; chọn slot đó trả `409 SLOT_EXPIRED` (việc chọn vốn đã bị chặn từ `start_at`). Khi không còn slot mở hay lịch đã chốt, ứng viên và người phỏng vấn nhận một email.
+- Lịch `SCHEDULED` còn `PENDING` chuyển `NO_SHOW` khi đã qua `end_at` cộng `app.recruitment.interview-no-show-grace-minutes` (mặc định `1440`), slot được giải phóng thành `EXPIRED`. Rikkei Meet chưa gửi tín hiệu tham gia nên mặc định để dài, tránh gắn nhầm buổi chỉ chưa nhập kết quả; nhập kết quả sau đó sẽ chuyển thành `DONE`.
+- Trạng thái đơn ứng tuyển không tự đổi: HR đổi lịch, nhập kết quả hoặc từ chối. Link phòng họp bị ẩn sau khi slot kết thúc 15 phút.
 
 ### 2.2. Hướng dẫn Chạy & Dữ liệu Mẫu `V66` (Không chứa Mật khẩu)
 
