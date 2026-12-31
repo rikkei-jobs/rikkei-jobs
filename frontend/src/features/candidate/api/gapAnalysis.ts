@@ -1,10 +1,5 @@
 import { request } from '../../../shared/api/httpClient';
-import type {
-  GapAnalysisResponse,
-  GapTarget,
-  JobDetail,
-  TargetPosition,
-} from '../types';
+import type { GapAnalysisResponse, GapTarget, JobDetail, TargetPosition } from '../types';
 
 export const fetchTargetPositions = (signal?: AbortSignal): Promise<TargetPosition[]> =>
   request<TargetPosition[]>('/api/v1/target-positions', { method: 'GET', signal });

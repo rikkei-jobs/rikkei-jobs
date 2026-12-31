@@ -74,9 +74,7 @@ describe('NT-12 candidate data report', () => {
     globalThis.fetch = fetchMock as typeof fetch;
     const onSubmitted = vi.fn();
 
-    render(
-      <DataReportDialog evidence={EVIDENCE} onClose={vi.fn()} onSubmitted={onSubmitted} />,
-    );
+    render(<DataReportDialog evidence={EVIDENCE} onClose={vi.fn()} onSubmitted={onSubmitted} />);
 
     fireEvent.change(screen.getByLabelText('Nội dung báo sai'), {
       target: { value: 'Điểm nhập sai, đúng là 85' },
@@ -87,8 +85,7 @@ describe('NT-12 candidate data report', () => {
     expect(onSubmitted).toHaveBeenCalled();
     expect(
       fetchMock.mock.calls.some(
-        ([url, init]) =>
-          String(url).includes('/me/data-reports') && init?.method === 'POST',
+        ([url, init]) => String(url).includes('/me/data-reports') && init?.method === 'POST',
       ),
     ).toBe(true);
   });
