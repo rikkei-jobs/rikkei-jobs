@@ -13,6 +13,7 @@ import {
   handleDialogTabTrap,
   restoreDialogFocus,
 } from '../../../shared/utils/dialogFocusUtils';
+import { getInterviewLapse, isJoinWindowClosed } from '../api/interviewLapse';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
   formatApplicationDate,
@@ -634,6 +635,8 @@ export const CandidateInterviewsPage: React.FC = () => {
               const cancelledOrPast = inv.scheduleHistory.filter(
                 (item) => item.id !== inv.activeSchedule?.id,
               );
+              const lapse = getInterviewLapse(inv.slots, inv.scheduleHistory, inv.activeSchedule);
+              const joinClosed = isJoinWindowClosed(inv.activeSchedule?.endAt, nowMs);
 
               return (
                 <article
@@ -700,23 +703,40 @@ export const CandidateInterviewsPage: React.FC = () => {
                             Phòng họp: {inv.activeSchedule.meetUrl}
                           </span>
                         </div>
-                        <a
-                          href={inv.activeSchedule.meetUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rj-btn rj-btn-primary"
-                        >
-                          <Icon name="eye" size={16} />
-                          <span>Vào phòng họp</span>
-                        </a>
+                        {joinClosed ? (
+                          <span className="rec-status-badge rj-badge-neutral">
+                            Đã quá giờ phỏng vấn
+                          </span>
+                        ) : (
+                          <a
+                            href={inv.activeSchedule.meetUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rj-btn rj-btn-primary"
+                          >
+                            <Icon name="eye" size={16} />
+                            <span>Vào phòng họp</span>
+                          </a>
+                        )}
                       </div>
+                    </div>
+                  )}
+
+                  {lapse && (
+                    <div className="rj-alert rj-alert-danger" role="status">
+                      <Icon name="alert-circle" size={18} />
+                      <span>
+                        {lapse === 'NO_SHOW'
+                          ? 'Buổi phỏng vấn đã quá giờ mà chưa có kết quả. Nhà tuyển dụng có thể đề xuất khung giờ mới.'
+                          : 'Lời mời đã hết hạn vì không có khung giờ nào được chọn. Nhà tuyển dụng có thể đề xuất khung giờ mới.'}
+                      </span>
                     </div>
                   )}
 
                   {inv.slots.length > 0 && (
                     <div className="rj-stack-sm">
                       <strong className="rec-section-heading">
-                        {inv.activeSchedule
+                        {inv.activeSchedule || lapse
                           ? 'Danh sách khung giờ đã đề xuất'
                           : 'Vui lòng chọn 1 khung giờ phỏng vấn'}
                       </strong>

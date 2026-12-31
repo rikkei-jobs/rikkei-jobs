@@ -504,7 +504,7 @@ class AiGovernanceIntegrationTest {
                         "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68",
                         "69", "70", "71", "72", "73", "74", "75", "77", "79", "80", "81", "82",
                         "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "94", "96",
-                        "97", "98"),
+                        "97", "98", "99"),
                 jdbc.queryForList(
                         "SELECT version FROM public.flyway_schema_history WHERE success = true AND version IS NOT NULL ORDER BY installed_rank",
                         String.class));
@@ -526,7 +526,7 @@ class AiGovernanceIntegrationTest {
                                         "23", "25", "27", "31", "33", "47", "49", "51", "53", "55",
                                         "57", "59", "61", "63", "65", "67", "69", "71", "73", "75",
                                         "77", "79", "80", "82", "84", "86", "88", "90", "92", "94",
-                                        "96", "97")
+                                        "96", "97", "99")
                                 : List.of("1", "3", "5", "7", "9", "11", "13", "15");
                 assertEquals(
                         expected,

@@ -28,4 +28,7 @@ public interface InterviewScheduleService {
             UserPrincipal principal, OffsetDateTime from, OffsetDateTime to);
 
     int sendScheduledReminders();
+
+    /** Expires ended open slots and marks confirmed interviews past their grace period. */
+    int expireOverdueInterviews();
 }

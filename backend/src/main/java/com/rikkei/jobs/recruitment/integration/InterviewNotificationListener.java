@@ -176,6 +176,92 @@ public class InterviewNotificationListener {
         }
     }
 
+    @Async("notificationTaskExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void handleInterviewExpired(InterviewExpiredNotificationEvent event) {
+        if (event == null) {
+            return;
+        }
+        String candidateName = nonBlankOrDefault(event.candidateName(), "Ứng viên");
+        String roundName = nonBlankOrDefault(event.roundName(), "Phỏng vấn");
+        String jobTitle = nonBlankOrDefault(event.jobTitle(), "Vị trí tuyển dụng");
+        String companyName = nonBlankOrDefault(event.companyName(), "Doanh nghiệp");
+        String baseUrl = HrNotificationListener.normalizeBaseUrl(frontendUrl);
+        String subject =
+                HrNotificationListener.sanitizeHeader(
+                        "Rikkei Jobs - "
+                                + (event.noShow()
+                                        ? "Lịch phỏng vấn đã quá giờ: "
+                                        : "Lời mời phỏng vấn đã hết hạn: ")
+                                + roundName
+                                + " - "
+                                + jobTitle);
+        String summary =
+                (event.noShow()
+                                ? "Buổi phỏng vấn đã qua mà chưa có kết quả, lịch được đánh dấu không tham gia"
+                                : "Tất cả khung giờ đề xuất đã kết thúc mà chưa có khung giờ nào được chọn")
+                        + " cho vòng \""
+                        + roundName
+                        + "\", vị trí \""
+                        + jobTitle
+                        + "\" tại "
+                        + companyName
+                        + ". Nhà tuyển dụng có thể đề xuất khung giờ mới.";
+        if (event.noShow()) {
+            summary += " Thời gian: " + formatVietnamRange(event.startAt(), event.endAt()) + ".";
+        }
+
+        if (isNonBlank(event.candidateEmail())) {
+            dispatchExpiredEmail(
+                    event.candidateEmail(),
+                    candidateName,
+                    summary,
+                    baseUrl + CANDIDATE_INTERVIEWS_PATH,
+                    subject,
+                    event.roundId(),
+                    "candidate");
+        }
+        if (isNonBlank(event.interviewerEmail())) {
+            dispatchExpiredEmail(
+                    event.interviewerEmail(),
+                    INTERVIEWER_LABEL,
+                    summary + " Ứng viên: " + candidateName + ".",
+                    baseUrl + HR_INTERVIEWS_PATH,
+                    subject,
+                    event.roundId(),
+                    "interviewer");
+        }
+    }
+
+    private void dispatchExpiredEmail(
+            String toEmail,
+            String recipientName,
+            String summary,
+            String ctaUrl,
+            String subject,
+            Long roundId,
+            String audience) {
+        String plainText =
+                "Xin chào "
+                        + recipientName
+                        + ",\n\n"
+                        + summary
+                        + "\nXem chi tiết tại: "
+                        + ctaUrl
+                        + "\n\nTrân trọng,\nĐội ngũ Rikkei Jobs";
+        String htmlBody =
+                wrapCard(
+                        "Rikkei Jobs - Lịch phỏng vấn",
+                        recipientName,
+                        "<p style=\"color: "
+                                + HrNotificationListener.TEXT_PRIMARY_HEX
+                                + ";\">"
+                                + HtmlUtils.htmlEscape(summary)
+                                + "</p>"
+                                + buildCtaButton(ctaUrl, "Xem lịch phỏng vấn"));
+        sendEmail(toEmail, subject, plainText, htmlBody, null, roundId, audience);
+    }
+
     /** Sends 24h/1h reminder emails outside any database transaction. */
     public void sendInterviewReminder(InterviewReminderNotificationEvent event) {
         if (event == null) {

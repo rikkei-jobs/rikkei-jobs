@@ -4,5 +4,6 @@ package com.rikkei.jobs.recruitment.model;
 public enum InterviewSlotStatus {
     OPEN,
     PICKED,
-    CANCELLED
+    CANCELLED,
+    EXPIRED
 }

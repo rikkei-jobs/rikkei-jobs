@@ -312,6 +312,18 @@ public class RecruitmentProcessServiceImpl implements RecruitmentProcessService 
             interviewScheduleRepository
                     .findByRoundIdAndStatusForUpdate(
                             saved.getId(), InterviewScheduleStatus.SCHEDULED)
+                    .or(
+                            () ->
+                                    // A late result proves the interview happened after all.
+                                    interviewScheduleRepository
+                                            .findByRoundIdOrderByCreatedAtDescIdDesc(saved.getId())
+                                            .stream()
+                                            .findFirst()
+                                            .filter(
+                                                    s ->
+                                                            s.getStatus()
+                                                                    == InterviewScheduleStatus
+                                                                            .NO_SHOW))
                     .ifPresent(
                             schedule -> {
                                 schedule.setStatus(InterviewScheduleStatus.DONE);

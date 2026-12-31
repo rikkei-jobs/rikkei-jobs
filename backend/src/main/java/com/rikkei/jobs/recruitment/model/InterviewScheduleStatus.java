@@ -4,5 +4,6 @@ package com.rikkei.jobs.recruitment.model;
 public enum InterviewScheduleStatus {
     SCHEDULED,
     DONE,
-    CANCELLED
+    CANCELLED,
+    NO_SHOW
 }

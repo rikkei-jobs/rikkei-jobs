@@ -55,6 +55,7 @@ import com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository.Calend
 import com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository.ReminderCandidateRow;
 import com.rikkei.jobs.recruitment.repository.InterviewSlotRepository;
 import com.rikkei.jobs.recruitment.service.impl.IcsCalendarBuilder;
+import com.rikkei.jobs.recruitment.service.impl.InterviewExpiryTxService;
 import com.rikkei.jobs.recruitment.service.impl.InterviewReminderTxService;
 import com.rikkei.jobs.recruitment.service.impl.InterviewScheduleServiceImpl;
 import com.rikkei.jobs.recruitment.service.impl.InterviewScheduleTxService;
@@ -93,6 +94,7 @@ class InterviewScheduleServiceTest {
     @Mock private ExternalApiClient externalApiClient;
     @Mock private InterviewScheduleTxService interviewScheduleTxService;
     @Mock private InterviewReminderTxService interviewReminderTxService;
+    @Mock private InterviewExpiryTxService interviewExpiryTxService;
     @Mock private InterviewNotificationListener interviewNotificationListener;
     @Mock private ApplicationEventPublisher eventPublisher;
 
@@ -119,6 +121,8 @@ class InterviewScheduleServiceTest {
                         externalApiClient,
                         interviewScheduleTxService,
                         interviewReminderTxService,
+                        interviewExpiryTxService,
+                        1440L,
                         interviewNotificationListener,
                         eventPublisher,
                         clock);
