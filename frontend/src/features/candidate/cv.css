@@ -108,3 +108,32 @@
   border-bottom: 2px solid var(--rj-color-status-warning-border);
   border-radius: 2px;
 }
+
+/* Preview-first workspace: the content picker lives in a collapsible side panel. */
+.hs04-sheet {
+  width: 100%;
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 1024px) {
+  .hs04-workspace {
+    grid-template-columns: 21.5rem minmax(0, 1fr);
+  }
+
+  .hs04-side {
+    position: sticky;
+    top: 4.5rem;
+    max-height: calc(100dvh - 5.5rem);
+    overflow-y: auto;
+  }
+
+  .hs04-side > * {
+    flex-shrink: 0;
+  }
+}
+
+.hs04-sheet li > .rj-form-hint,
+.hs04-sheet li > .rj-section-title-subtitle {
+  display: block;
+}

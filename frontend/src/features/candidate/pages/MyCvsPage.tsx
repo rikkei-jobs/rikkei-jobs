@@ -280,6 +280,10 @@ export const MyCvsPage: React.FC = () => {
     readonly sections: readonly DraftSection[];
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Open beside the preview on wide screens; collapsed on small ones so the CV stays first.
+  const [panelOpen, setPanelOpen] = useState(
+    () => window.matchMedia?.('(max-width: 1023px)').matches !== true,
+  );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [statusFocusSeq, setStatusFocusSeq] = useState(0);
@@ -934,56 +938,180 @@ export const MyCvsPage: React.FC = () => {
         </form>
       ) : null}
 
-      <div className="rj-split-console rj-split-settings-nav">
-        <aside className="rj-surface-card rj-sticky-pane rj-stack-sm" aria-label="Danh sách CV">
-          <p className="rj-form-hint rj-tabular-nums">
-            {cvs.length}/{MAX_CVS} CV
-          </p>
-          {cvs.length === 0 ? (
-            <EmptyState
-              compact
-              headingLevel={2}
-              icon="file-text"
-              title="Bạn chưa có CV nào"
-              description="Hãy tạo CV đầu tiên theo vị trí ứng tuyển."
-            />
-          ) : (
-            <ul className="rj-list-reset rj-stack-2">
-              {cvs.map((cv) => (
-                <li key={cv.id} className="rj-stack-xs">
-                  <button
-                    type="button"
-                    className={
-                      cv.id === selectedId ? 'hs04-cv-chip hs04-cv-chip-active' : 'hs04-cv-chip'
-                    }
-                    onClick={() => {
-                      setSelectedId(cv.id);
-                      setEditingMeta(false);
-                      setEditNameError(null);
-                      setError(null);
-                    }}
-                    aria-pressed={cv.id === selectedId}
-                  >
-                    <strong>{cv.name}</strong>
-                    <span className="rj-form-hint">{cv.targetPosition || 'Chưa gắn vị trí'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="hs04-link hs04-link-danger"
-                    aria-label={`Xoá ${cv.name}`}
-                    onClick={(event) => {
-                      deleteTriggerRef.current = event.currentTarget;
-                      setPendingDelete(cv);
-                    }}
-                    disabled={busy}
-                  >
-                    Xoá
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
+      <div
+        className={
+          panelOpen ? 'rj-split-console hs04-workspace' : 'rj-split-console rj-split-settings-nav'
+        }
+      >
+        <div className="rj-stack-md rj-min-w-0 hs04-side">
+          <aside className="rj-surface-card rj-stack-sm" aria-label="Danh sách CV">
+            <p className="rj-form-hint rj-tabular-nums">
+              {cvs.length}/{MAX_CVS} CV
+            </p>
+            {cvs.length === 0 ? (
+              <EmptyState
+                compact
+                headingLevel={2}
+                icon="file-text"
+                title="Bạn chưa có CV nào"
+                description="Hãy tạo CV đầu tiên theo vị trí ứng tuyển."
+              />
+            ) : (
+              <ul className="rj-list-reset rj-stack-2">
+                {cvs.map((cv) => (
+                  <li key={cv.id} className="rj-stack-xs">
+                    <button
+                      type="button"
+                      className={
+                        cv.id === selectedId ? 'hs04-cv-chip hs04-cv-chip-active' : 'hs04-cv-chip'
+                      }
+                      onClick={() => {
+                        setSelectedId(cv.id);
+                        setEditingMeta(false);
+                        setEditNameError(null);
+                        setError(null);
+                      }}
+                      aria-pressed={cv.id === selectedId}
+                    >
+                      <strong>{cv.name}</strong>
+                      <span className="rj-form-hint">{cv.targetPosition || 'Chưa gắn vị trí'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="hs04-link hs04-link-danger"
+                      aria-label={`Xoá ${cv.name}`}
+                      onClick={(event) => {
+                        deleteTriggerRef.current = event.currentTarget;
+                        setPendingDelete(cv);
+                      }}
+                      disabled={busy}
+                    >
+                      Xoá
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+
+          {selectedCv && panelOpen ? (
+            <div id="hs04-content-panel">
+              <section className="rj-stack-sm rj-min-w-0" aria-label="Chọn mục cho CV">
+                <h3 className="rj-page-header-kicker">Mục trong CV</h3>
+                {[...draft]
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
+                  .map((section, index) => {
+                    const catalogSection = catalog?.sections.find(
+                      (entry) => entry.type === section.section,
+                    );
+                    return (
+                      <article key={section.section} className="rj-surface-card rj-stack-sm">
+                        <header className="rj-row-between">
+                          <label className="rj-row hs-checkbox-row">
+                            <input
+                              type="checkbox"
+                              checked={section.included}
+                              onChange={() => toggleIncluded(section.section)}
+                            />
+                            <span>{section.label}</span>
+                          </label>
+                          <span className="rj-row">
+                            {section.section === 'SUMMARY' ? (
+                              <button
+                                type="button"
+                                className="hs04-link"
+                                onClick={openAiSummary}
+                                disabled={busy || !catalog}
+                              >
+                                <Icon name="sparkles" size={14} aria-hidden />
+                                <span>AI viết giúp</span>
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="hs04-icon-btn"
+                              aria-label={`Đưa ${section.label} lên`}
+                              onClick={() => moveSection(section.section, -1)}
+                              disabled={index === 0}
+                            >
+                              <Icon name="arrow-up" size={14} aria-hidden />
+                            </button>
+                            <button
+                              type="button"
+                              className="hs04-icon-btn"
+                              aria-label={`Đưa ${section.label} xuống`}
+                              onClick={() => moveSection(section.section, 1)}
+                              disabled={index === draft.length - 1}
+                            >
+                              <Icon name="arrow-down" size={14} aria-hidden />
+                            </button>
+                          </span>
+                        </header>
+                        {section.included ? (
+                          catalogStatus === 'loading' ? (
+                            <p className="rj-form-hint">Đang tải dữ liệu mục...</p>
+                          ) : catalogStatus === 'error' ? (
+                            <p className="rj-form-hint">Không tải được dữ liệu mục.</p>
+                          ) : catalogSection && catalogSection.items.length > 0 ? (
+                            <ul className="rj-list-reset rj-stack-2">
+                              {catalogSection.items.map((item) => {
+                                const key = itemKey(section.section, item);
+                                const meta =
+                                  item.score !== null
+                                    ? [scoreLabel(item.score), levelLabel(item.level)]
+                                        .filter(Boolean)
+                                        .join(' · ')
+                                    : item.period;
+                                return (
+                                  <li key={key} className="rj-stack-xs">
+                                    <label className="hs04-item">
+                                      <input
+                                        type="checkbox"
+                                        checked={isItemChecked(section, item)}
+                                        disabled={item.id === null}
+                                        onChange={() => toggleItem(section.section, item)}
+                                      />
+                                      <span className="rj-stack-xs rj-min-w-0">
+                                        <span>{item.title}</span>
+                                        <span className="rj-form-hint rj-tabular-nums">
+                                          {[item.subtitle, meta].filter(Boolean).join(' — ')}
+                                        </span>
+                                      </span>
+                                      {item.verified ? (
+                                        <span className="rj-badge rj-badge-success">
+                                          Đã xác thực
+                                        </span>
+                                      ) : item.details.includes('Tự khai') ? (
+                                        <span className="rj-badge rj-badge-neutral">Tự khai</span>
+                                      ) : null}
+                                    </label>
+                                    {section.section === 'PROJECTS' && item.id !== null ? (
+                                      <button
+                                        type="button"
+                                        className="hs04-link"
+                                        onClick={(event) => openAiProject(item, event)}
+                                        disabled={busy}
+                                        aria-label={`AI viết giúp mô tả dự án ${item.title ?? ''}`}
+                                      >
+                                        <Icon name="sparkles" size={14} aria-hidden />
+                                        <span>AI viết giúp</span>
+                                      </button>
+                                    ) : null}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          ) : (
+                            <p className="rj-form-hint">Chưa có dữ liệu cho mục này trong hồ sơ.</p>
+                          )
+                        ) : null}
+                      </article>
+                    );
+                  })}
+              </section>
+            </div>
+          ) : null}
+        </div>
 
         <div className="rj-stack-md rj-min-w-0">
           {selectedCv ? (
@@ -998,6 +1126,16 @@ export const MyCvsPage: React.FC = () => {
                   />
                 </div>
                 <div className="rj-row">
+                  <button
+                    type="button"
+                    className="rj-btn rj-btn-secondary rj-btn-sm"
+                    onClick={() => setPanelOpen((open) => !open)}
+                    aria-expanded={panelOpen}
+                    aria-controls="hs04-content-panel"
+                  >
+                    <Icon name="sliders" size={14} aria-hidden />
+                    <span>{panelOpen ? 'Ẩn nội dung' : 'Chọn nội dung'}</span>
+                  </button>
                   <button
                     type="button"
                     className="rj-btn rj-btn-secondary rj-btn-sm"
@@ -1097,210 +1235,90 @@ export const MyCvsPage: React.FC = () => {
                 </form>
               ) : null}
 
-              <div className="rj-split-console rj-split-50-50">
-                <section className="rj-stack-sm rj-min-w-0" aria-label="Chọn mục cho CV">
-                  <h3 className="rj-page-header-kicker">Mục trong CV</h3>
-                  {[...draft]
-                    .sort((a, b) => a.sortOrder - b.sortOrder)
-                    .map((section, index) => {
-                      const catalogSection = catalog?.sections.find(
-                        (entry) => entry.type === section.section,
-                      );
-                      return (
-                        <article key={section.section} className="rj-surface-card rj-stack-sm">
-                          <header className="rj-row-between">
-                            <label className="rj-row hs-checkbox-row">
-                              <input
-                                type="checkbox"
-                                checked={section.included}
-                                onChange={() => toggleIncluded(section.section)}
-                              />
-                              <span>{section.label}</span>
-                            </label>
-                            <span className="rj-row">
-                              {section.section === 'SUMMARY' ? (
-                                <button
-                                  type="button"
-                                  className="hs04-link"
-                                  onClick={openAiSummary}
-                                  disabled={busy || !catalog}
-                                >
-                                  <Icon name="sparkles" size={14} aria-hidden />
-                                  <span>AI viết giúp</span>
-                                </button>
-                              ) : null}
-                              <button
-                                type="button"
-                                className="hs04-icon-btn"
-                                aria-label={`Đưa ${section.label} lên`}
-                                onClick={() => moveSection(section.section, -1)}
-                                disabled={index === 0}
+              <section className="rj-stack-sm rj-min-w-0" aria-label="Xem trước CV">
+                <h3 className="rj-page-header-kicker">Xem trước</h3>
+                <article className="rj-surface-card rj-stack-md hs04-sheet">
+                  <header className="rj-row-start hs04-sheet-head">
+                    <BrandMark size={32} />
+                    <div className="rj-min-w-0 rj-stack-xs">
+                      <p className="rj-section-title-heading">
+                        {catalog?.fullName?.trim() || selectedCv.name}
+                      </p>
+                      <p className="hs04-sheet-position">
+                        {selectedCv.targetPosition || 'Hồ sơ năng lực'}
+                      </p>
+                      <p className="rj-form-hint">
+                        {[catalog?.email, catalog?.phone, catalog?.address]
+                          .filter((value): value is string => Boolean(value))
+                          .join(' · ')}
+                      </p>
+                    </div>
+                  </header>
+                  {catalogStatus === 'loading' ? (
+                    <p className="rj-form-hint">Đang tải dữ liệu xem trước...</p>
+                  ) : catalogStatus === 'error' ? (
+                    <p className="rj-form-hint">Không tải được dữ liệu xem trước.</p>
+                  ) : previewSections.length === 0 ? (
+                    <p className="rj-form-hint">Chọn ít nhất một mục có dữ liệu để xem trước.</p>
+                  ) : (
+                    previewSections.map((section) => (
+                      <section key={section.type} className="rj-stack-2">
+                        <h4 className="rj-page-header-kicker rj-mb-0">{section.label}</h4>
+                        {section.type === 'SKILLS' ? (
+                          <ul className="rj-list-reset rj-stack-2">
+                            {section.items.map((item) => (
+                              <li
+                                key={itemKey(section.type, item)}
+                                className="rj-row-between rj-divider-top"
                               >
-                                <Icon name="arrow-up" size={14} aria-hidden />
-                              </button>
-                              <button
-                                type="button"
-                                className="hs04-icon-btn"
-                                aria-label={`Đưa ${section.label} xuống`}
-                                onClick={() => moveSection(section.section, 1)}
-                                disabled={index === draft.length - 1}
-                              >
-                                <Icon name="arrow-down" size={14} aria-hidden />
-                              </button>
-                            </span>
-                          </header>
-                          {section.included ? (
-                            catalogStatus === 'loading' ? (
-                              <p className="rj-form-hint">Đang tải dữ liệu mục...</p>
-                            ) : catalogStatus === 'error' ? (
-                              <p className="rj-form-hint">Không tải được dữ liệu mục.</p>
-                            ) : catalogSection && catalogSection.items.length > 0 ? (
-                              <ul className="rj-list-reset rj-stack-2">
-                                {catalogSection.items.map((item) => {
-                                  const key = itemKey(section.section, item);
-                                  const meta =
-                                    item.score !== null
-                                      ? [scoreLabel(item.score), levelLabel(item.level)]
-                                          .filter(Boolean)
-                                          .join(' · ')
-                                      : item.period;
-                                  return (
-                                    <li key={key} className="rj-stack-xs">
-                                      <label className="hs04-item">
-                                        <input
-                                          type="checkbox"
-                                          checked={isItemChecked(section, item)}
-                                          disabled={item.id === null}
-                                          onChange={() => toggleItem(section.section, item)}
-                                        />
-                                        <span className="rj-stack-xs rj-min-w-0">
-                                          <span>{item.title}</span>
-                                          <span className="rj-form-hint rj-tabular-nums">
-                                            {[item.subtitle, meta].filter(Boolean).join(' — ')}
-                                          </span>
-                                        </span>
-                                        {item.verified ? (
-                                          <span className="rj-badge rj-badge-success">
-                                            Đã xác thực
-                                          </span>
-                                        ) : item.details.includes('Tự khai') ? (
-                                          <span className="rj-badge rj-badge-neutral">Tự khai</span>
-                                        ) : null}
-                                      </label>
-                                      {section.section === 'PROJECTS' && item.id !== null ? (
-                                        <button
-                                          type="button"
-                                          className="hs04-link"
-                                          onClick={(event) => openAiProject(item, event)}
-                                          disabled={busy}
-                                          aria-label={`AI viết giúp mô tả dự án ${item.title ?? ''}`}
-                                        >
-                                          <Icon name="sparkles" size={14} aria-hidden />
-                                          <span>AI viết giúp</span>
-                                        </button>
-                                      ) : null}
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            ) : (
-                              <p className="rj-form-hint">
-                                Chưa có dữ liệu cho mục này trong hồ sơ.
-                              </p>
-                            )
-                          ) : null}
-                        </article>
-                      );
-                    })}
-                </section>
-
-                <section className="rj-stack-sm rj-min-w-0" aria-label="Xem trước CV">
-                  <h3 className="rj-page-header-kicker">Xem trước</h3>
-                  <article className="rj-surface-card rj-stack-md">
-                    <header className="rj-row-start hs04-sheet-head">
-                      <BrandMark size={32} />
-                      <div className="rj-min-w-0 rj-stack-xs">
-                        <p className="rj-section-title-heading">
-                          {catalog?.fullName?.trim() || selectedCv.name}
-                        </p>
-                        <p className="hs04-sheet-position">
-                          {selectedCv.targetPosition || 'Hồ sơ năng lực'}
-                        </p>
-                        <p className="rj-form-hint">
-                          {[catalog?.email, catalog?.phone, catalog?.address]
-                            .filter((value): value is string => Boolean(value))
-                            .join(' · ')}
-                        </p>
-                      </div>
-                    </header>
-                    {catalogStatus === 'loading' ? (
-                      <p className="rj-form-hint">Đang tải dữ liệu xem trước...</p>
-                    ) : catalogStatus === 'error' ? (
-                      <p className="rj-form-hint">Không tải được dữ liệu xem trước.</p>
-                    ) : previewSections.length === 0 ? (
-                      <p className="rj-form-hint">Chọn ít nhất một mục có dữ liệu để xem trước.</p>
-                    ) : (
-                      previewSections.map((section) => (
-                        <section key={section.type} className="rj-stack-2">
-                          <h4 className="rj-page-header-kicker rj-mb-0">{section.label}</h4>
-                          {section.type === 'SKILLS' ? (
-                            <ul className="rj-list-reset rj-stack-2">
-                              {section.items.map((item) => (
-                                <li
-                                  key={itemKey(section.type, item)}
-                                  className="rj-row-between rj-divider-top"
-                                >
-                                  <span className="rj-row">
-                                    <span>{item.title}</span>
-                                    {item.subtitle ? (
-                                      <span className="rj-mono rj-form-hint">{item.subtitle}</span>
-                                    ) : null}
-                                  </span>
-                                  <span className="rj-row rj-form-hint rj-tabular-nums">
-                                    {item.score !== null
-                                      ? `${scoreLabel(item.score)}${
-                                          item.level ? ` · ${levelLabel(item.level)}` : ''
-                                        }`
-                                      : ''}
-                                    {item.verified ? (
-                                      <span className="rj-badge rj-badge-success">Đã xác thực</span>
-                                    ) : (
-                                      <span className="rj-badge rj-badge-neutral">Tự khai</span>
-                                    )}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <ul className="rj-list-reset rj-stack-2">
-                              {section.items.map((item) => (
-                                <li key={itemKey(section.type, item)}>
-                                  <span className="rj-row-between">
-                                    <span>{item.title || item.subtitle}</span>
-                                    {item.period ? (
-                                      <span className="rj-form-hint rj-tabular-nums">
-                                        {item.period}
-                                      </span>
-                                    ) : null}
-                                  </span>
-                                  {item.subtitle && item.title ? (
-                                    <span className="rj-section-title-subtitle">
-                                      {item.subtitle}
+                                <span className="rj-row">
+                                  <span>{item.title}</span>
+                                  {item.subtitle ? (
+                                    <span className="rj-mono rj-form-hint">{item.subtitle}</span>
+                                  ) : null}
+                                </span>
+                                <span className="rj-row rj-form-hint rj-tabular-nums">
+                                  {item.score !== null
+                                    ? `${scoreLabel(item.score)}${
+                                        item.level ? ` · ${levelLabel(item.level)}` : ''
+                                      }`
+                                    : ''}
+                                  {item.verified ? (
+                                    <span className="rj-badge rj-badge-success">Đã xác thực</span>
+                                  ) : (
+                                    <span className="rj-badge rj-badge-neutral">Tự khai</span>
+                                  )}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <ul className="rj-list-reset rj-stack-2">
+                            {section.items.map((item) => (
+                              <li key={itemKey(section.type, item)}>
+                                <span className="rj-row-between">
+                                  <span>{item.title || item.subtitle}</span>
+                                  {item.period ? (
+                                    <span className="rj-form-hint rj-tabular-nums">
+                                      {item.period}
                                     </span>
                                   ) : null}
-                                  {item.description ? (
-                                    <span className="rj-form-hint">{item.description}</span>
-                                  ) : null}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </section>
-                      ))
-                    )}
-                  </article>
-                </section>
-              </div>
+                                </span>
+                                {item.subtitle && item.title ? (
+                                  <span className="rj-section-title-subtitle">{item.subtitle}</span>
+                                ) : null}
+                                {item.description ? (
+                                  <span className="rj-form-hint">{item.description}</span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    ))
+                  )}
+                </article>
+              </section>
             </>
           ) : (
             <EmptyState

@@ -93,6 +93,23 @@ public interface InterviewScheduleRepository extends JpaRepository<InterviewSche
                 to != null ? to : MAX_CALENDAR_BOUND);
     }
 
+    /** Rounds holding an open slot that has ended, or a confirmed meeting past its grace period. */
+    @Query(
+            "SELECT DISTINCT slot.roundId FROM InterviewSlot slot "
+                    + "WHERE (slot.status = com.rikkei.jobs.recruitment.model.InterviewSlotStatus.OPEN "
+                    + "AND slot.endAt <= :now) "
+                    + "OR EXISTS (SELECT 1 FROM InterviewSchedule sch, InterviewRound round, "
+                    + "Application app WHERE sch.slotId = slot.id AND round.id = sch.roundId "
+                    + "AND app.id = round.applicationId "
+                    + "AND sch.status = com.rikkei.jobs.recruitment.model.InterviewScheduleStatus.SCHEDULED "
+                    + "AND round.result = com.rikkei.jobs.recruitment.model.InterviewResult.PENDING "
+                    + "AND app.status NOT IN :terminalStatuses "
+                    + "AND slot.endAt <= :noShowCutoff)")
+    List<Long> findRoundIdsDueForExpiry(
+            @Param("now") OffsetDateTime now,
+            @Param("noShowCutoff") OffsetDateTime noShowCutoff,
+            @Param("terminalStatuses") Collection<ApplicationStatus> terminalStatuses);
+
     @Query(
             "SELECT new com.rikkei.jobs.recruitment.repository.InterviewScheduleRepository$ReminderCandidateRow("
                     + "sch.id, round.id, app.id, app.jobId, app.userId, round.name, round.interviewerEmail, "

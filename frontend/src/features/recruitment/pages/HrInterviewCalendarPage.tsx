@@ -10,6 +10,7 @@ import {
   handleDialogTabTrap,
   restoreDialogFocus,
 } from '../../../shared/utils/dialogFocusUtils';
+import { isJoinWindowClosed } from '../api/interviewLapse';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import {
   formatApplicationDate,
@@ -104,6 +105,7 @@ const ScheduleDetailDialog: React.FC<{
   readonly item: HrInterviewCalendarItemResponse;
   readonly onClose: () => void;
 }> = ({ item, onClose }) => {
+  const [joinClosed] = useState(() => isJoinWindowClosed(item.endAt, Date.now()));
   const titleId = useId();
   const descId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -236,7 +238,7 @@ const ScheduleDetailDialog: React.FC<{
               <Icon name="file-check" size={16} />
               <span>Xem đơn &amp; đổi lịch</span>
             </Link>
-            {item.status !== 'CANCELLED' && (
+            {item.status !== 'CANCELLED' && item.status !== 'NO_SHOW' && !joinClosed && (
               <a
                 href={item.meetUrl}
                 target="_blank"

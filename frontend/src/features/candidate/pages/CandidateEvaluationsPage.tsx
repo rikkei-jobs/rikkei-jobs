@@ -2,7 +2,6 @@ import React from 'react';
 import { RoleHomeLayout } from '../../identity/pages/role-homes/RoleHomeLayout';
 import { CandidateEvaluations } from '../components/CandidateEvaluations';
 
-
 export const CandidateEvaluationsPage: React.FC = () => {
   return (
     <RoleHomeLayout

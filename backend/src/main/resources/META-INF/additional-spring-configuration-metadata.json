@@ -59,6 +59,24 @@
       "type": "java.lang.String",
       "description": "IANA time zone ID used to evaluate the interview reminder cron expression.",
       "defaultValue": "UTC"
+    },
+    {
+      "name": "app.recruitment.interview-expiry-cron",
+      "type": "java.lang.String",
+      "description": "Cron expression for the job that expires interview slots and marks no-shows.",
+      "defaultValue": "0 */5 * * * *"
+    },
+    {
+      "name": "app.recruitment.interview-expiry-zone",
+      "type": "java.lang.String",
+      "description": "IANA time zone ID used to evaluate the interview expiry cron expression.",
+      "defaultValue": "UTC"
+    },
+    {
+      "name": "app.recruitment.interview-no-show-grace-minutes",
+      "type": "java.lang.Long",
+      "description": "Minutes after a confirmed slot ends, with no outcome recorded, before it becomes NO_SHOW.",
+      "defaultValue": "1440"
     }
   ]
 }

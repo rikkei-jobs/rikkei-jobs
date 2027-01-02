@@ -252,6 +252,12 @@ export const INTERVIEW_SLOT_STATUS_META: Readonly<
     icon: 'x',
     toneClass: 'rj-badge-neutral',
   },
+  EXPIRED: {
+    status: 'EXPIRED',
+    label: 'Hết hạn',
+    icon: 'clock',
+    toneClass: 'rj-badge-neutral',
+  },
 };
 
 export function getInterviewSlotStatusMeta(status: InterviewSlotStatus): InterviewSlotStatusMeta {
@@ -284,6 +290,12 @@ export const INTERVIEW_SCHEDULE_STATUS_META: Readonly<
     status: 'CANCELLED',
     label: 'Đã hủy',
     icon: 'x',
+    toneClass: 'rj-badge-error',
+  },
+  NO_SHOW: {
+    status: 'NO_SHOW',
+    label: 'Quá giờ',
+    icon: 'alert-circle',
     toneClass: 'rj-badge-error',
   },
 };

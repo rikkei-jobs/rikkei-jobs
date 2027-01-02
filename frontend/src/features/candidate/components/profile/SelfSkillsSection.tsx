@@ -146,10 +146,7 @@ export const SelfSkillsSection: React.FC<SelfSkillsSectionProps> = ({
             const fieldError = errors[row.skillId];
             const errorId = `hs02-skill-error-${row.skillId}`;
             return (
-              <li
-                key={row.skillId}
-                className="rj-surface-card--inset rj-row-between"
-              >
+              <li key={row.skillId} className="rj-surface-card--inset rj-row-between">
                 <div className="rj-row">
                   <strong>{row.name}</strong>
                   <span className="rj-mono rj-form-hint">{row.code}</span>
